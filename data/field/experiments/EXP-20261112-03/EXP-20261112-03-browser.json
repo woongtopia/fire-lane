@@ -1,0 +1,1081 @@
+{
+  "scenario": "scenario-b80eb52abd6b49958d3e3bfcebe1c8f0",
+  "executorTabId": "qa-347-420-20261112-jh",
+  "incident": "91476431-57de-4030-b52a-7862c7cf2e90",
+  "events": [
+    {
+      "at": "2026-11-12T05:16:07.929Z",
+      "tag": "local-ui",
+      "v": {
+        "notice": "요청한 공유 사진 또는 분석을 찾지 못했습니다.",
+        "api": {
+          "/api/photo-mode": 200,
+          "/api/v1/catalog": 200,
+          "/api/v1/scenarios": 404,
+          "/api/v1/capture-requests?executor_tab_id=qa-347-420-local&status=pending": 404
+        },
+        "scene": "통합 화면 준비 완료 · 소방차·일반 차량·장애물을 추가해 시험 배치하세요."
+      }
+    },
+    {
+      "at": "2026-11-12T05:16:14.534Z",
+      "tag": "team-ready",
+      "v": {
+        "gis": {
+          "title": "Fire-Lane · 동명동 소방차 진입 판정",
+          "viewport": {
+            "x": 0,
+            "y": 0,
+            "width": 1440,
+            "height": 960,
+            "top": 0,
+            "right": 1440,
+            "bottom": 960,
+            "left": 0
+          },
+          "capture": [
+            [
+              "scenario",
+              ""
+            ],
+            [
+              "scenario-notice",
+              ""
+            ],
+            [
+              "executor",
+              "tab-demo-1"
+            ],
+            [
+              "config",
+              ""
+            ],
+            [
+              "status",
+              "촬영 연결을 확인하고 있습니다."
+            ],
+            [
+              "items",
+              ""
+            ]
+          ],
+          "incident": "공용 신고\n\n출발지와 신고 지점을 선택하세요.",
+          "note": "출동",
+          "body": "공간정보 오픈플랫폼(브이월드) | 국토지리정보원 2025 정사영상\n정합 검증 · 정북 2D\n현재 시간\n14:16\n발생 시간\n미입력\nFire-Lane\n전남광주통합특별시 동구 동명동\n사진별 분석 보기\n출동\n기준 차량\n펌프차 (중형) · 2대\n구급차 · 1대\n펌프차 (중형) · 2대\n물탱크차 (대형) · 1대\n화학차 · 1대\n직진형 사다리차 53m · 1대\n굴절형 사다리차 27m · 1대\n구급차 · 3대\n조연차 · 1대\n구조차 · 2대\n데이터셋 \nreal\nsimulation\n출발지 · 도착지\n출발\n119\n×\n도착\n119\n직선 —\n비우기\n도착지 촬영 · 연결 설정\n\n도착지 150m 안의 CCTV · 15초 시험 간격 · 진행 중인 회차는 기다립니다.\n\n연결\n공통 서버\n예시 JSON\n시나리오\n시나리오·카메라 새로고침\n\n촬영 탭\n분석 설정\n연결·시작\n끝내기\n\nsimulation 전용 · real은 등록된 현장 사진을 사용합니다. 촬영 탭 ID 전달 방식은 팀 합의 전입니다.\n\n촬영 연결을 확인하고 있습니다.\n\n공용 신고\n\n출발지와 신고 지점을 선택하세요.\n\n선택 차량의 도로 폭 비교\n사진 AI 추정 폭 반영\n\n펌프차 (중형) · 전폭 2.410 m · 원본 폭 통과선 2.710 m · 관리카드 2대 최대 등록 전폭 ([비공개]·[비공개]) · 2026-10-06 정리 · 미러 포함 여부 미확인\n\n사진 AI 근거 조회 중 · 경로 계산 보류\n\n비교 기준\n선택 차량의 폭 비교\n폭 부족 / 차단\n0\n폭 여유 주의\n0\n폭 여유 있음\n0\n미확인\n1290\n레이어\n건물 3D\n가로등\n119안전센터\n소방서\n소화전\nCCTV\n└ 유효범위 25m 원\n항공영상 정합 검증 (25cm)\n스코프 밖 가리기\n시설\n119안전센터(소방차) · 소방서(119) · 소화전\nCCTV\n지주 + 하우징\n가로등\n지주 + 등기구"
+        },
+        "other": {
+          "tab-demo-1 pending": [
+            200,
+            []
+          ],
+          "tab-demo-1 running": [
+            200,
+            []
+          ],
+          "qa-347-420-20261112-jh pending": [
+            200,
+            []
+          ],
+          "qa-347-420-20261112-jh running": [
+            200,
+            []
+          ]
+        }
+      }
+    },
+    {
+      "at": "2026-11-12T05:17:00.094Z",
+      "tag": "observe opt",
+      "v": {
+        "v": "scenario-0dc7e9bd957f41948e0ac3dedd7c125c",
+        "list": [
+          [
+            "scenario-0dc7e9bd957f41948e0ac3dedd7c125c",
+            "시나리오 2"
+          ],
+          [
+            "scenario-b80eb52abd6b49958d3e3bfcebe1c8f0",
+            "시나리오 1"
+          ]
+        ]
+      }
+    },
+    {
+      "at": "2026-11-12T05:17:00.131Z",
+      "tag": "observe stored",
+      "v": {
+        "status": 200,
+        "rows": [
+          {
+            "id": "photo-0130aaf834ed4583bc650bdbe947d244",
+            "time": "2026-11-03T09:47:43.757000Z",
+            "cam": "CCTV-0ce720a141aa5b33b2a4f94b09ae2bc6",
+            "scenario": "scenario-b80eb52abd6b49958d3e3bfcebe1c8f0"
+          },
+          {
+            "id": "photo-0207d2323acf410c80e3e26ce7ed7e7d",
+            "time": "2026-11-03T09:56:34.566000Z",
+            "cam": "CCTV-3e3901698cac531b95efc23c717fac6a",
+            "scenario": "scenario-b80eb52abd6b49958d3e3bfcebe1c8f0"
+          },
+          {
+            "id": "photo-029abe7c324c426eb3c0c1155964da00",
+            "time": "2026-11-03T09:51:11.794000Z",
+            "cam": "CCTV-1198976540e158cf8d32e5a83a5ca80e",
+            "scenario": "scenario-b80eb52abd6b49958d3e3bfcebe1c8f0"
+          }
+        ]
+      }
+    },
+    {
+      "at": "2026-11-12T05:17:00.323Z",
+      "tag": "gis configure",
+      "v": {
+        "scenario": "scenario-b80eb52abd6b49958d3e3bfcebe1c8f0",
+        "tab": "qa-347-420-20261112-jh",
+        "config": "cfg-segformer-b2-corridor-v1"
+      }
+    },
+    {
+      "at": "2026-11-12T05:17:55.329Z",
+      "tag": "observe current",
+      "v": {
+        "incidentId": null,
+        "capture": "촬영 대기 · 대상 CCTV 4곳",
+        "notice": "공용 서버에 등록된 기준 차량을 선택하세요.",
+        "previousRoute": "1.47 km\n        29구간",
+        "review": "",
+        "items": [],
+        "flashingRouteCameras": []
+      }
+    },
+    {
+      "at": "2026-11-12T05:17:55.471Z",
+      "tag": "observe rounds",
+      "v": [
+        {
+          "id": "capture-request-f948551a7a464814a87b0fac5538f8b5",
+          "s": "pending",
+          "at": "2026-11-12T05:17:10.439247Z",
+          "roads": [
+            "DM-193201-283504-GO22",
+            "DM-193296-283454-GO22",
+            "DM-193315-283468-1GLE",
+            "DM-193327-283490-U9HZ",
+            "DM-193351-283495-U9HZ"
+          ],
+          "photos": [],
+          "count": 0
+        }
+      ]
+    },
+    {
+      "at": "2026-11-12T05:17:55.506Z",
+      "tag": "ui",
+      "v": {
+        "gis": {
+          "title": "Fire-Lane · 동명동 소방차 진입 판정",
+          "viewport": {
+            "x": 0,
+            "y": 0,
+            "width": 1440,
+            "height": 960,
+            "top": 0,
+            "right": 1440,
+            "bottom": 960,
+            "left": 0
+          },
+          "capture": [
+            [
+              "scenario",
+              "scenario-b80eb52abd6b49958d3e3bfcebe1c8f0"
+            ],
+            [
+              "scenario-notice",
+              "시나리오 자동 선택 · 시나리오 2"
+            ],
+            [
+              "executor",
+              "qa-347-420-20261112-jh"
+            ],
+            [
+              "config",
+              "cfg-segformer-b2-corridor-v1"
+            ],
+            [
+              "status",
+              "촬영 대기 · 대상 CCTV 4곳"
+            ],
+            [
+              "items",
+              ""
+            ]
+          ],
+          "incident": "공용 신고\n\n공용 서버에 등록된 기준 차량을 선택하세요.",
+          "note": "출동",
+          "body": "공간정보 오픈플랫폼(브이월드) | 국토지리정보원 2025 정사영상\n정합 검증 · 정북 2D\n현재 시간\n14:17\n발생 시간\n14:17\nFire-Lane\n전남광주통합특별시 동구 동명동\n사진별 분석 보기\n출동\n기준 차량\n펌프차 (중형) · 2대\n구급차 · 1대\n펌프차 (중형) · 2대\n물탱크차 (대형) · 1대\n화학차 · 1대\n직진형 사다리차 53m · 1대\n굴절형 사다리차 27m · 1대\n구급차 · 3대\n조연차 · 1대\n구조차 · 2대\n중형펌프차 · 2.5 m\n펌프차 경형 · 1.9 m\n데이터셋 \nreal\nsimulation\n출발지 · 도착지\n출발\n119\n×\n도착\n119\n×\n도착 도로 수정\n1.47 km\n29구간\n추천 경로의 CCTV\n한 화면\n전체 경로\n\n출발 → 목적지 순서 · 6개 CCTV\n\n1\n제봉로 212번길\n통행 가능\n설치 주소 · 동구 제봉로212번길 2\n사진 없음\n2\n구성로\n통행 가능\n설치 주소 · 동구 제봉로 208\n사진 없음\n3\n제봉로\n통행 가능\n설치 주소 · 동구 제봉로 191-1\n사진 없음\n4\n장동로\n통행 가능\n설치 주소 · 동구 제봉로110번길 10\n사진 없음\n5\n장동로\n통행 가능\n설치 주소 · 동구 백서로 219\n사진 없음\n6\n백서로\n통행 가능\n설치 주소 · 동구 백서로224번길 2\n사진 없음\n\n경로에서 25m 이내인 CCTV를 사진 유무와 관계없이 표시합니다. 항목을 누르면 CCTV와 해당 도로 영역을 표시합니다. 보라색은 사진에 연결된 도로 또는 CCTV 주변 25m 이내의 경로 구간입니다. 실제 촬영 범위는 미확인이며 현장 사진은 실시간 영상이 아닙니다.\n\n직선 1.33 km\n비우기\n도착지 촬영 · 연결 설정\n\n도착지 150m 안의 CCTV · 15초 시험 간격 · 진행 중인 회차는 기다립니다.\n\n연결\n공통 서버\n예시 JSON\n시나리오\n시나리오·카메라 새로고침\n\n시나리오 자동 선택 · 시나리오 2\n\n촬영 탭\n분석 설정\ncfg-segformer-b2-corridor-v1\n연결·시작\n끝내기\n\n저장된 시나리오 · 가상 CCTV 0대\n\nsimulation 전용 · real은 등록된 현장 사진을 사용합니다. 촬영 탭 ID 전달 방식은 팀 합의 전입니다.\n\n촬영 대기 · 대상 CCTV 4곳\n\n공용 신고\n\n공용 서버에 등록된 기준 차량을 선택하세요.\n\n선택 차량의 도로 폭 비교\n사진 AI 추정 폭 반영\n\n펌프차 (중형) · 전폭 2.410 m · 원본 폭 통과선 2.710 m · 관리카드 2대 최대 등록 전폭 ([비공개]·[비공개]) · 2026-10-06 정리 · 미러 포함 여부 미확인\n\n공통 API 가상 측정 폭 · 분석 기준 중형펌프차. 선택 차량 전폭으로 다시 비교합니다. AI 사진 결과 0구간 · 사진 미확인 0구간. 경로는 도면 폭으로 먼저 안내합니다. 분석이 끝나면 갱신하고, 통행 불가가 확인되면 바로 우회합니다. 서버 관측이 없는 도로는 도면 폭을 사용합니다. 차량 제원이 없으면 비교를 보류합니다.\n\n비교 기준\n선택 차량의 폭 비교\n폭 부족 / 차단\n214\n폭 여유 주의\n6\n폭 여유 있음\n601\n미확인\n469\n레이어\n건물 3D\n가로등\n119안전센터\n소방서\n소화전\nCCTV\n└ 유효범위 25m 원\n항공영상 정합 검증 (25cm)\n스코프 밖 가리기\n시설\n119안전센터(소방차) · 소방서(119) · 소화전\nCCTV\n지주 + 하우징\n가로등\n지주 + 등기구"
+        },
+        "scene": "closed",
+        "recent": [
+          {
+            "at": "2026-11-12T05:16:07.934Z",
+            "v": [
+              "local3D",
+              "GET",
+              "/api/scene3d/captures",
+              200,
+              {}
+            ]
+          },
+          {
+            "at": "2026-11-12T05:16:13.603Z",
+            "v": [
+              "gis",
+              "GET",
+              "/api/v1/session",
+              200,
+              {}
+            ]
+          },
+          {
+            "at": "2026-11-12T05:16:13.857Z",
+            "v": [
+              "gis",
+              "GET",
+              "/api/v1/scenarios/scenario-0dc7e9bd957f41948e0ac3dedd7c125c/virtual-cameras",
+              200,
+              {}
+            ]
+          },
+          {
+            "at": "2026-11-12T05:17:00.349Z",
+            "v": [
+              "gis",
+              "GET",
+              "/api/v1/scenarios/scenario-b80eb52abd6b49958d3e3bfcebe1c8f0/virtual-cameras",
+              200,
+              {}
+            ]
+          },
+          {
+            "at": "2026-11-12T05:17:10.747Z",
+            "v": [
+              "gis",
+              "POST",
+              "/api/v1/capture-requests",
+              201,
+              {
+                "round": "capture-request-f948551a7a464814a87b0fac5538f8b5",
+                "status": "pending",
+                "items": []
+              }
+            ]
+          },
+          {
+            "at": "2026-11-12T05:17:11.077Z",
+            "v": [
+              "gis",
+              "GET",
+              "/api/v1/capture-requests/capture-request-f948551a7a464814a87b0fac5538f8b5",
+              200,
+              {
+                "round": "capture-request-f948551a7a464814a87b0fac5538f8b5",
+                "status": "pending",
+                "items": []
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "at": "2026-11-12T05:18:17.603Z",
+      "tag": "observe track",
+      "v": "observing current route, camera states and analysis rows"
+    },
+    {
+      "at": "2026-11-12T05:18:17.921Z",
+      "tag": "observe vehicle",
+      "v": {
+        "chosen": "vehicle-midsize-pumper-team-v1",
+        "inc": "공용 신고\n\n공용 신고 연결 중…"
+      }
+    },
+    {
+      "at": "2026-11-12T05:18:17.950Z",
+      "tag": "observe current",
+      "v": {
+        "incidentId": null,
+        "capture": "도착지 촬영이 꺼져 있습니다.",
+        "notice": "공용 신고 연결 중…",
+        "previousRoute": "도로상 경로 없음출발지의 도로 지점은 도로 폭 자료 미확인입니다. 직접 지정한 도로를 확인하거나 자동 후보로 되돌려 주세요.",
+        "review": "",
+        "items": [],
+        "flashingRouteCameras": []
+      }
+    },
+    {
+      "at": "2026-11-12T05:18:29.338Z",
+      "tag": "observe current",
+      "v": {
+        "incidentId": "91476431-57de-4030-b52a-7862c7cf2e90",
+        "capture": "촬영 대기 · 대상 CCTV 4곳",
+        "notice": "같은 신고 링크에서 위치·차량·관제 판단을 확인할 수 있습니다.",
+        "previousRoute": "1.47 km\n        29구간",
+        "review": "",
+        "items": [],
+        "flashingRouteCameras": []
+      }
+    },
+    {
+      "at": "2026-11-12T05:18:29.393Z",
+      "tag": "observe rounds",
+      "v": [
+        {
+          "id": "capture-request-f948551a7a464814a87b0fac5538f8b5",
+          "s": "cancelled",
+          "at": "2026-11-12T05:17:10.439247Z",
+          "roads": [
+            "DM-193201-283504-GO22",
+            "DM-193296-283454-GO22",
+            "DM-193315-283468-1GLE",
+            "DM-193327-283490-U9HZ",
+            "DM-193351-283495-U9HZ"
+          ],
+          "photos": [],
+          "count": 0
+        },
+        {
+          "id": "capture-request-1393b0d0353f4481aca9d46d08259ce3",
+          "s": "pending",
+          "at": "2026-11-12T05:18:18.238031Z",
+          "roads": [
+            "DM-193201-283504-GO22",
+            "DM-193296-283454-GO22",
+            "DM-193315-283468-1GLE",
+            "DM-193327-283490-U9HZ",
+            "DM-193351-283495-U9HZ"
+          ],
+          "photos": [],
+          "count": 0
+        }
+      ]
+    },
+    {
+      "at": "2026-11-12T05:19:00.222Z",
+      "tag": "observe photoMenu",
+      "v": {
+        "gallery": true,
+        "buttons": [
+          {
+            "t": "한 화면",
+            "d": {
+              "act": "route-grid"
+            }
+          },
+          {
+            "t": "전체 경로",
+            "d": {
+              "act": "route-frame"
+            }
+          },
+          {
+            "t": "1\n제봉로 212번길\n통행 가능\n설치 주소 · 동구 제봉로212번길 2\n사진 없음",
+            "d": {
+              "act": "route-photo:CCTV-044f6e95550e5510a4b988b20abdff8f",
+              "cctvSiteId": "CCTV-044f6e95550e5510a4b988b20abdff8f",
+              "verdict": "clear"
+            }
+          },
+          {
+            "t": "2\n구성로\n통행 가능\n설치 주소 · 동구 제봉로 208\n사진 없음",
+            "d": {
+              "act": "route-photo:CCTV-62d16493b89a59018d15ca4e26ff02f0",
+              "cctvSiteId": "CCTV-62d16493b89a59018d15ca4e26ff02f0",
+              "verdict": "clear"
+            }
+          },
+          {
+            "t": "3\n제봉로\n통행 가능\n설치 주소 · 동구 제봉로 191-1\n사진 없음",
+            "d": {
+              "act": "route-photo:CCTV-3af3ecf7ca345bc686b8907b7427afbd",
+              "cctvSiteId": "CCTV-3af3ecf7ca345bc686b8907b7427afbd",
+              "verdict": "clear"
+            }
+          },
+          {
+            "t": "4\n장동로\n통행 가능\n설치 주소 · 동구 제봉로110번길 10\n사진 없음",
+            "d": {
+              "act": "route-photo:CCTV-7c314a9fdd125f8db1bfeb7eed45bdfe",
+              "cctvSiteId": "CCTV-7c314a9fdd125f8db1bfeb7eed45bdfe",
+              "verdict": "clear"
+            }
+          },
+          {
+            "t": "5\n장동로\n통행 가능\n설치 주소 · 동구 백서로 219\n사진 없음",
+            "d": {
+              "act": "route-photo:CCTV-5ac5e90a6ad75c6796d78b57cc90fda2",
+              "cctvSiteId": "CCTV-5ac5e90a6ad75c6796d78b57cc90fda2",
+              "verdict": "clear"
+            }
+          },
+          {
+            "t": "6\n백서로\n통행 가능\n설치 주소 · 동구 백서로224번길 2\n사진 없음",
+            "d": {
+              "act": "route-photo:CCTV-50e3d34ace375d9198ef46fd5d1ef3b8",
+              "cctvSiteId": "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8",
+              "verdict": "clear"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "at": "2026-11-12T05:19:00.264Z",
+      "tag": "observe current",
+      "v": {
+        "incidentId": "91476431-57de-4030-b52a-7862c7cf2e90",
+        "capture": "촬영 대기 · 대상 CCTV 4곳",
+        "notice": "같은 신고 링크에서 위치·차량·관제 판단을 확인할 수 있습니다.",
+        "previousRoute": "1.47 km\n        29구간",
+        "review": "",
+        "items": [],
+        "flashingRouteCameras": []
+      }
+    },
+    {
+      "at": "2026-11-12T05:19:35.040Z",
+      "tag": "observe closedCam",
+      "v": {
+        "label": "6\n백서로\n통행 가능\n설치 주소 · 동구 백서로224번길 2\n사진 없음",
+        "saved": {
+          "status": 200,
+          "rows": [
+            [
+              "photo-036441ab07f4426190438ecc1ffd01c0",
+              "2026-11-03T09:51:52.794000Z"
+            ],
+            [
+              "photo-0459d0bd167d40509d219792dc3606f6",
+              "2026-11-03T09:56:48.016000Z"
+            ],
+            [
+              "photo-3afca5cc38d54d2f8afdf016147d00ab",
+              "2026-11-03T09:54:34.978000Z"
+            ],
+            [
+              "photo-44f19454d20b42ae91533f901e1798a9",
+              "2026-11-03T09:54:38.658000Z"
+            ],
+            [
+              "photo-7b9cdbf6a9ac4d4e91a7ceccf0749205",
+              "2026-11-03T09:51:46.808000Z"
+            ],
+            [
+              "photo-a7c70fc2578542c3ba56f37c9c5d1f46",
+              "2026-11-03T09:49:13.091000Z"
+            ],
+            [
+              "photo-a8fa8d8fe1044da6a76cb1193d37d7c6",
+              "2026-11-03T09:49:05.517000Z"
+            ],
+            [
+              "photo-b0fc6a3f393e45a4bc19eb07f0c27e81",
+              "2026-11-03T09:48:57.879000Z"
+            ]
+          ]
+        },
+        "info": {
+          "text": "",
+          "photo": [],
+          "alerts": []
+        }
+      }
+    },
+    {
+      "at": "2026-11-12T05:20:00.534Z",
+      "tag": "observe pendingCheck",
+      "v": {
+        "r": [
+          {
+            "id": "capture-request-f948551a7a464814a87b0fac5538f8b5",
+            "s": "cancelled",
+            "at": "2026-11-12T05:17:10.439247Z",
+            "roads": [
+              "DM-193201-283504-GO22",
+              "DM-193296-283454-GO22",
+              "DM-193315-283468-1GLE",
+              "DM-193327-283490-U9HZ",
+              "DM-193351-283495-U9HZ"
+            ],
+            "photos": [],
+            "count": 0
+          },
+          {
+            "id": "capture-request-1393b0d0353f4481aca9d46d08259ce3",
+            "s": "pending",
+            "at": "2026-11-12T05:18:18.238031Z",
+            "roads": [
+              "DM-193201-283504-GO22",
+              "DM-193296-283454-GO22",
+              "DM-193315-283468-1GLE",
+              "DM-193327-283490-U9HZ",
+              "DM-193351-283495-U9HZ"
+            ],
+            "photos": [],
+            "count": 0
+          }
+        ],
+        "cur": {
+          "incidentId": "91476431-57de-4030-b52a-7862c7cf2e90",
+          "capture": "촬영 대기 · 대상 CCTV 4곳",
+          "notice": "같은 신고 링크에서 위치·차량·관제 판단을 확인할 수 있습니다.",
+          "previousRoute": "1.47 km\n        29구간",
+          "review": "",
+          "items": [],
+          "flashingRouteCameras": []
+        }
+      }
+    },
+    {
+      "at": "2026-11-12T05:20:36.073Z",
+      "tag": "observe popups",
+      "v": [
+        {
+          "page": "gis",
+          "name": "",
+          "details": {
+            "dlg": [],
+            "st": [],
+            "text": ""
+          }
+        },
+        {
+          "page": "photo",
+          "name": "firelane-cctv-photo",
+          "details": {
+            "dlg": [
+              "cctv-photo-dialog has-photo-tools has-camera has-management"
+            ],
+            "st": [
+              "촬영 시각 미확인\n\n이 지점에 연결된 현장 사진이 없습니다.\n\n− 100% + 맞춤"
+            ],
+            "text": "←\n현장 촬영 사진\n\n백서로224번길 접점 · 동쪽 골목\n\n✕\n\n추천 경로 · 연결 사진 없음\n\n이번 촬영의 사진을 기다리고 있습니다.\n\n촬영 시각 미확인\n\n이 지점에 연결된 현장 사진이 없습니다.\n\n− 100% + 맞춤\n사진을 보고 통행 가능 여부 판단\n  통행 가능   통행 불가\n사유 (선택)\n주차 차량 공사 기타\n\n판단할 사진이 없습니다.\n\n사진 0장"
+          }
+        }
+      ]
+    },
+    {
+      "at": "2026-11-12T05:20:36.138Z",
+      "tag": "observe closePhoto",
+      "v": true
+    },
+    {
+      "at": "2026-11-12T05:20:39.096Z",
+      "tag": "observe closedInspect",
+      "v": {
+        "scenarioId": "scenario-b80eb52abd6b49958d3e3bfcebe1c8f0",
+        "cameraId": "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8",
+        "previousIncident": "91476431-57de-4030-b52a-7862c7cf2e90",
+        "gridRows": [],
+        "empty": "도착지 150m 이내에서 추천 경로 구간을 비추는 것으로 확인된 CCTV가 없습니다.",
+        "shown": {
+          "decoded": false,
+          "pixels": null,
+          "dimensions": null,
+          "timestamp": "촬영 시각 미확인",
+          "scope": "",
+          "site": "백서로224번길 접점 · 동쪽 골목",
+          "photoMessage": "이 지점에 연결된 현장 사진이 없습니다."
+        },
+        "readPhotoIds": [],
+        "priorPhotoConfirmed": false,
+        "matchedPriorPhotoIds": []
+      }
+    },
+    {
+      "at": "2026-11-12T05:20:47.208Z",
+      "tag": "observe current",
+      "v": {
+        "incidentId": "91476431-57de-4030-b52a-7862c7cf2e90",
+        "capture": "촬영 대기 · 대상 CCTV 4곳",
+        "notice": "같은 신고 링크에서 위치·차량·관제 판단을 확인할 수 있습니다.",
+        "previousRoute": "1.47 km\n        29구간",
+        "review": "",
+        "items": [],
+        "flashingRouteCameras": []
+      }
+    },
+    {
+      "at": "2026-11-12T05:20:47.244Z",
+      "tag": "observe rounds",
+      "v": [
+        {
+          "id": "capture-request-f948551a7a464814a87b0fac5538f8b5",
+          "s": "cancelled",
+          "at": "2026-11-12T05:17:10.439247Z",
+          "roads": [
+            "DM-193201-283504-GO22",
+            "DM-193296-283454-GO22",
+            "DM-193315-283468-1GLE",
+            "DM-193327-283490-U9HZ",
+            "DM-193351-283495-U9HZ"
+          ],
+          "photos": [],
+          "count": 0
+        },
+        {
+          "id": "capture-request-1393b0d0353f4481aca9d46d08259ce3",
+          "s": "expired",
+          "at": "2026-11-12T05:18:18.238031Z",
+          "roads": [
+            "DM-193201-283504-GO22",
+            "DM-193296-283454-GO22",
+            "DM-193315-283468-1GLE",
+            "DM-193327-283490-U9HZ",
+            "DM-193351-283495-U9HZ"
+          ],
+          "photos": [],
+          "count": 0
+        },
+        {
+          "id": "capture-request-79825b66b9e14c28bd9854c14e9affaf",
+          "s": "pending",
+          "at": "2026-11-12T05:20:33.279169Z",
+          "roads": [
+            "DM-193201-283504-GO22",
+            "DM-193296-283454-GO22",
+            "DM-193315-283468-1GLE",
+            "DM-193327-283490-U9HZ",
+            "DM-193351-283495-U9HZ"
+          ],
+          "photos": [],
+          "count": 0
+        }
+      ]
+    },
+    {
+      "at": "2026-11-12T05:20:58.477Z",
+      "tag": "team-3d",
+      "v": {
+        "status": "자료를 확인하고 있습니다.",
+        "scenario": "장면 저장 준비 중",
+        "worker": "GIS 자동 촬영 준비 중",
+        "progress": "\n        \n        같은 사진 재시도중지 · Esc결과 기록 저장닫기\n        사진 등록 결과입니다. AI 분석·통행 판정은 포함하지 않습니다.\n      "
+      }
+    },
+    {
+      "at": "2026-11-12T05:21:08.839Z",
+      "tag": "observe current",
+      "v": {
+        "incidentId": "91476431-57de-4030-b52a-7862c7cf2e90",
+        "capture": "촬영 대기 · 대상 CCTV 4곳",
+        "notice": "같은 신고 링크에서 위치·차량·관제 판단을 확인할 수 있습니다.",
+        "previousRoute": "1.47 km\n        29구간",
+        "review": "",
+        "items": [],
+        "flashingRouteCameras": []
+      }
+    },
+    {
+      "at": "2026-11-12T05:21:11.452Z",
+      "tag": "observe tools",
+      "v": {
+        "tool": true,
+        "t": "저장된 시나리오 2개 · 미리보기를 확인하고 불러오세요.",
+        "drawer": "true"
+      }
+    },
+    {
+      "at": "2026-11-12T05:21:25.155Z",
+      "tag": "observe cards",
+      "v": [
+        {
+          "text": "시나리오 2\n\n2026-11-06T01:24:49.717881Z\n\n낮 · 맑음 · 객체 1개 · 가상 CCTV 0개\n\n불러오기\n\n도로·카메라·차량·고정 환경 자료 버전이 달라 불러올 수 없습니다.",
+          "buttons": [
+            [
+              "불러오기",
+              true,
+              ""
+            ]
+          ],
+          "h": "시나리오 2"
+        },
+        {
+          "text": "시나리오 1\n\n2026-11-03T08:52:54.034267Z\n\n낮 · 맑음 · 객체 0개 · 가상 CCTV 0개\n\n불러오기\n\n도로·카메라·차량·고정 환경 자료 버전이 달라 불러올 수 없습니다.",
+          "buttons": [
+            [
+              "불러오기",
+              true,
+              ""
+            ]
+          ],
+          "h": "시나리오 1"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-12T05:21:43.927Z",
+      "tag": "stop",
+      "v": {
+        "title": "Fire-Lane · 동명동 소방차 진입 판정",
+        "viewport": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 960,
+          "top": 0,
+          "right": 1440,
+          "bottom": 960,
+          "left": 0
+        },
+        "capture": [
+          [
+            "scenario",
+            "scenario-b80eb52abd6b49958d3e3bfcebe1c8f0"
+          ],
+          [
+            "scenario-notice",
+            "시나리오 자동 선택 · 시나리오 2"
+          ],
+          [
+            "executor",
+            "qa-347-420-20261112-jh"
+          ],
+          [
+            "config",
+            "cfg-segformer-b2-corridor-v1"
+          ],
+          [
+            "status",
+            "촬영 반복을 끝냈습니다."
+          ],
+          [
+            "items",
+            ""
+          ]
+        ],
+        "incident": "공용 신고\n\n같은 신고 링크에서 위치·차량·관제 판단을 확인할 수 있습니다.\n\n신고 링크 복사",
+        "note": "출동",
+        "body": "공간정보 오픈플랫폼(브이월드) | 국토지리정보원 2025 정사영상\n정합 검증 · 정북 2D\n현재 시간\n14:21\n발생 시간\n14:17\nFire-Lane\n전남광주통합특별시 동구 동명동\n사진별 분석 보기\n출동\n기준 차량\n펌프차 (중형) · 2대\n구급차 · 1대\n펌프차 (중형) · 2대\n물탱크차 (대형) · 1대\n화학차 · 1대\n직진형 사다리차 53m · 1대\n굴절형 사다리차 27m · 1대\n구급차 · 3대\n조연차 · 1대\n구조차 · 2대\n중형펌프차 · 2.5 m\n펌프차 경형 · 1.9 m\n데이터셋 \nreal\nsimulation\n출발지 · 도착지\n출발\n119\n×\n도착\n119\n×\n도착 도로 수정\n도로상 경로 없음\n출발지의 도로 지점은 도로 폭 자료 미확인입니다. 직접 지정한 도로를 확인하거나 자동 후보로 되돌려 주세요.\n도착지 주변 CCTV\n한 화면\n직선 1.33 km\n비우기\n도착지 촬영 · 연결 설정\n\n도착지 150m 안의 CCTV · 15초 시험 간격 · 진행 중인 회차는 기다립니다.\n\n연결\n공통 서버\n예시 JSON\n시나리오\n시나리오·카메라 새로고침\n\n시나리오 자동 선택 · 시나리오 2\n\n촬영 탭\n분석 설정\ncfg-segformer-b2-corridor-v1\n연결·시작\n끝내기\n\n저장된 시나리오 · 가상 CCTV 0대\n\nsimulation 전용 · real은 등록된 현장 사진을 사용합니다. 촬영 탭 ID 전달 방식은 팀 합의 전입니다.\n\n촬영 반복을 끝냈습니다.\n\n공용 신고\n\n같은 신고 링크에서 위치·차량·관제 판단을 확인할 수 있습니다.\n\n신고 링크 복사\n선택 차량의 도로 폭 비교\n사진 AI 추정 폭 반영\n\n중형펌프차 · 전폭 2.500 m · 원본 폭 통과선 2.800 m · 공용 서버 차량 목록에 등록된 시험 전폭\n\n공통 API 현장 측정 폭 · 분석 기준 차량 미확인. 선택 차량 전폭으로 다시 비교합니다. AI 사진 결과 0구간 · 사진 미확인 1290구간. 서버 관측이 없는 도로는 도면 폭을 사용합니다. 차량 제원이 없으면 비교를 보류합니다.\n\n비교 기준\n선택 차량의 폭 비교\n폭 부족 / 차단\n0\n폭 여유 주의\n0\n폭 여유 있음\n0\n미확인\n1290\n레이어\n건물 3D\n가로등\n119안전센터\n소방서\n소화전\nCCTV\n└ 유효범위 25m 원\n항공영상 정합 검증 (25cm)\n스코프 밖 가리기\n시설\n119안전센터(소방차) · 소방서(119) · 소화전\nCCTV\n지주 + 하우징\n가로등\n지주 + 등기구"
+      }
+    },
+    {
+      "at": "2026-11-12T05:22:39.214Z",
+      "tag": "observe current",
+      "v": {
+        "incidentId": "91476431-57de-4030-b52a-7862c7cf2e90",
+        "capture": "촬영 반복을 끝냈습니다.",
+        "notice": "같은 신고 링크에서 위치·차량·관제 판단을 확인할 수 있습니다.",
+        "previousRoute": "1.47 km\n        29구간",
+        "review": "",
+        "items": [],
+        "flashingRouteCameras": []
+      }
+    }
+  ],
+  "traffic": [
+    {
+      "at": "2026-11-12T05:15:57.605Z",
+      "v": [
+        "localGIS",
+        "GET",
+        "/api/photo-mode",
+        200,
+        {}
+      ]
+    },
+    {
+      "at": "2026-11-12T05:15:58.093Z",
+      "v": [
+        "localGIS",
+        "GET",
+        "/api/v1/catalog",
+        200,
+        {}
+      ]
+    },
+    {
+      "at": "2026-11-12T05:15:58.094Z",
+      "v": [
+        "localGIS",
+        "GET",
+        "/api/v1/photos",
+        200,
+        {}
+      ]
+    },
+    {
+      "at": "2026-11-12T05:15:58.151Z",
+      "v": [
+        "localGIS",
+        "GET",
+        "/api/v1/scenarios",
+        404,
+        {}
+      ]
+    },
+    {
+      "at": "2026-11-12T05:15:58.171Z",
+      "v": [
+        "localGIS",
+        "GET",
+        "/api/v1/roads/status",
+        200,
+        {}
+      ]
+    },
+    {
+      "at": "2026-11-12T05:16:00.104Z",
+      "v": [
+        "localGIS",
+        "GET",
+        "/api/v1/capture-requests",
+        404,
+        {}
+      ]
+    },
+    {
+      "at": "2026-11-12T05:16:07.934Z",
+      "v": [
+        "local3D",
+        "GET",
+        "/api/scene3d/captures",
+        200,
+        {}
+      ]
+    },
+    {
+      "at": "2026-11-12T05:16:13.603Z",
+      "v": [
+        "gis",
+        "GET",
+        "/api/v1/session",
+        200,
+        {}
+      ]
+    },
+    {
+      "at": "2026-11-12T05:16:13.857Z",
+      "v": [
+        "gis",
+        "GET",
+        "/api/v1/scenarios/scenario-0dc7e9bd957f41948e0ac3dedd7c125c/virtual-cameras",
+        200,
+        {}
+      ]
+    },
+    {
+      "at": "2026-11-12T05:17:00.349Z",
+      "v": [
+        "gis",
+        "GET",
+        "/api/v1/scenarios/scenario-b80eb52abd6b49958d3e3bfcebe1c8f0/virtual-cameras",
+        200,
+        {}
+      ]
+    },
+    {
+      "at": "2026-11-12T05:17:10.747Z",
+      "v": [
+        "gis",
+        "POST",
+        "/api/v1/capture-requests",
+        201,
+        {
+          "round": "capture-request-f948551a7a464814a87b0fac5538f8b5",
+          "status": "pending",
+          "items": []
+        }
+      ]
+    },
+    {
+      "at": "2026-11-12T05:17:11.077Z",
+      "v": [
+        "gis",
+        "GET",
+        "/api/v1/capture-requests/capture-request-f948551a7a464814a87b0fac5538f8b5",
+        200,
+        {
+          "round": "capture-request-f948551a7a464814a87b0fac5538f8b5",
+          "status": "pending",
+          "items": []
+        }
+      ]
+    },
+    {
+      "at": "2026-11-12T05:18:18.102Z",
+      "v": [
+        "gis",
+        "PUT",
+        "/api/v1/capture-requests/capture-request-f948551a7a464814a87b0fac5538f8b5",
+        200,
+        {
+          "round": "capture-request-f948551a7a464814a87b0fac5538f8b5",
+          "status": "cancelled",
+          "items": []
+        }
+      ]
+    },
+    {
+      "at": "2026-11-12T05:18:18.102Z",
+      "v": [
+        "gis",
+        "PUT",
+        "/api/v1/incidents/91476431-57de-4030-b52a-7862c7cf2e90",
+        200,
+        {
+          "incident_id": "91476431-57de-4030-b52a-7862c7cf2e90"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-12T05:18:18.279Z",
+      "v": [
+        "gis",
+        "POST",
+        "/api/v1/capture-requests",
+        201,
+        {
+          "round": "capture-request-1393b0d0353f4481aca9d46d08259ce3",
+          "status": "pending",
+          "items": []
+        }
+      ]
+    },
+    {
+      "at": "2026-11-12T05:18:18.453Z",
+      "v": [
+        "gis",
+        "GET",
+        "/api/v1/capture-requests/capture-request-1393b0d0353f4481aca9d46d08259ce3",
+        200,
+        {
+          "round": "capture-request-1393b0d0353f4481aca9d46d08259ce3",
+          "status": "pending",
+          "items": []
+        }
+      ]
+    },
+    {
+      "at": "2026-11-12T05:18:22.899Z",
+      "v": [
+        "gis",
+        "GET",
+        "/api/v1/incidents/91476431-57de-4030-b52a-7862c7cf2e90",
+        200,
+        {
+          "incident_id": "91476431-57de-4030-b52a-7862c7cf2e90"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-12T05:20:20.539Z",
+      "v": [
+        "gis",
+        "GET",
+        "/api/v1/capture-requests/capture-request-1393b0d0353f4481aca9d46d08259ce3",
+        200,
+        {
+          "round": "capture-request-1393b0d0353f4481aca9d46d08259ce3",
+          "status": "expired",
+          "items": []
+        }
+      ]
+    },
+    {
+      "at": "2026-11-12T05:20:33.308Z",
+      "v": [
+        "gis",
+        "POST",
+        "/api/v1/capture-requests",
+        201,
+        {
+          "round": "capture-request-79825b66b9e14c28bd9854c14e9affaf",
+          "status": "pending",
+          "items": []
+        }
+      ]
+    },
+    {
+      "at": "2026-11-12T05:20:33.505Z",
+      "v": [
+        "gis",
+        "GET",
+        "/api/v1/capture-requests/capture-request-79825b66b9e14c28bd9854c14e9affaf",
+        200,
+        {
+          "round": "capture-request-79825b66b9e14c28bd9854c14e9affaf",
+          "status": "pending",
+          "items": []
+        }
+      ]
+    },
+    {
+      "at": "2026-11-12T05:21:08.965Z",
+      "v": [
+        "3d",
+        "GET",
+        "/api/v1/scenarios/scenario-b80eb52abd6b49958d3e3bfcebe1c8f0/thumbnail",
+        200,
+        {}
+      ]
+    },
+    {
+      "at": "2026-11-12T05:21:08.966Z",
+      "v": [
+        "3d",
+        "GET",
+        "/api/v1/scenarios/scenario-0dc7e9bd957f41948e0ac3dedd7c125c/thumbnail",
+        200,
+        {}
+      ]
+    },
+    {
+      "at": "2026-11-12T05:21:43.960Z",
+      "v": [
+        "gis",
+        "PUT",
+        "/api/v1/capture-requests/capture-request-79825b66b9e14c28bd9854c14e9affaf",
+        200,
+        {
+          "round": "capture-request-79825b66b9e14c28bd9854c14e9affaf",
+          "status": "cancelled",
+          "items": []
+        }
+      ]
+    }
+  ],
+  "errors": [
+    [
+      "localGIS",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ],
+    [
+      "localGIS",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ],
+    [
+      "localGIS",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ],
+    [
+      "localGIS",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ],
+    [
+      "local3D",
+      "Failed to load resource: the server responded with a status of 404 (File not found)"
+    ],
+    [
+      "gis",
+      "/api/v1/roads/status",
+      "net::ERR_ABORTED"
+    ]
+  ],
+  "shots": [
+    "EXP-20261112-03-local-gis.png",
+    "EXP-20261112-03-closed-pending.png",
+    "EXP-20261112-03-scene-library.png"
+  ]
+}

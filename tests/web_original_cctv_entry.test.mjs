@@ -62,6 +62,8 @@ function mainUiHarness(){
       },CAPTURE_INTERVAL_MS,
       newBrowserId,setServerVehicleProfiles,onVehicleChange,registeredVehicleId,setVehicle,
       createPhotoWindow(){calls.created++;return photoWindow;},
+      // #459 탭 사이 통로는 이 VM에서 열지 않는다. 요청·수신은 web_cctv_photo_support의 #459 검사가 본다.
+      createLiveView:()=>null,
       setDispatchHandler(handler){dispatch=handler;},
       setDispatchMode(active){calls.modes.push(active);},
       setDispatchSituation(state){calls.situations.push(state);},

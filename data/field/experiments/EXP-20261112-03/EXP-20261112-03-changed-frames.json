@@ -1,0 +1,648 @@
+[
+  {
+    "judgment": {
+      "s": "active",
+      "id": "d2f47cae-d4db-4414-98c6-dbfec5db4008",
+      "decision": "passable",
+      "p": "photo-84b7baf56bbc4db388c8b760d7b93b41"
+    },
+    "observed": {
+      "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+      "direction_id": "gis-cctv-site-56:DM-193325-283628-1GLE:south",
+      "road_segment_id": "DM-193325-283628-1GLE",
+      "ai_color": "green",
+      "photo_id": "photo-8a6d40f2dbbd4eb0b2747b3374e67768",
+      "photo_version": 1,
+      "analysis_result_id": "analysis-eb2719b8f7b44ce5aa6a8f7e2ae4879e",
+      "free_width_m": 4.348090154
+    },
+    "routeDigest": "5f94cd93aabc96fef466daa722b8f75f6f6545e2e5596d27eb150ae9b4378672",
+    "segments": 45,
+    "route": "1.58 km\n        36구간관제가 통행 가능으로 확인한 구간을 경유합니다.",
+    "recheck": "관제 판단 다시 확인",
+    "iconLayers": [],
+    "label": "vehicle placed",
+    "compare": {
+      "state": "changed",
+      "keys": [
+        "reference_photo_id",
+        "reference_version",
+        "photo_id",
+        "version",
+        "comparison"
+      ],
+      "ref": "photo-84b7baf56bbc4db388c8b760d7b93b41",
+      "current": "photo-8a6d40f2dbbd4eb0b2747b3374e67768"
+    }
+  },
+  {
+    "judgment": {
+      "s": "active",
+      "id": "d2f47cae-d4db-4414-98c6-dbfec5db4008",
+      "decision": "passable",
+      "p": "photo-84b7baf56bbc4db388c8b760d7b93b41"
+    },
+    "observed": {
+      "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+      "direction_id": "gis-cctv-site-56:DM-193325-283628-1GLE:south",
+      "road_segment_id": "DM-193325-283628-1GLE",
+      "ai_color": "green",
+      "photo_id": "photo-eebb1aedf2424df1b0c7ae7170547ed5",
+      "photo_version": 1,
+      "analysis_result_id": "analysis-7f2b9ee114014515926bb2c2a0e0493e",
+      "free_width_m": 4.348090154
+    },
+    "routeDigest": "5f94cd93aabc96fef466daa722b8f75f6f6545e2e5596d27eb150ae9b4378672",
+    "segments": 45,
+    "route": "1.58 km\n        36구간관제가 통행 가능으로 확인한 구간을 경유합니다.",
+    "recheck": "관제 판단 다시 확인",
+    "iconLayers": [],
+    "label": "vehicle placed",
+    "compare": {
+      "state": "changed",
+      "keys": [
+        "reference_photo_id",
+        "reference_version",
+        "photo_id",
+        "version",
+        "comparison"
+      ],
+      "ref": "photo-84b7baf56bbc4db388c8b760d7b93b41",
+      "current": "photo-eebb1aedf2424df1b0c7ae7170547ed5"
+    },
+    "fromPrevious": {
+      "state": "unchanged",
+      "ref": "photo-8a6d40f2dbbd4eb0b2747b3374e67768",
+      "current": "photo-eebb1aedf2424df1b0c7ae7170547ed5"
+    }
+  },
+  {
+    "judgment": {
+      "s": "active",
+      "id": "d2f47cae-d4db-4414-98c6-dbfec5db4008",
+      "decision": "passable",
+      "p": "photo-84b7baf56bbc4db388c8b760d7b93b41"
+    },
+    "observed": {
+      "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+      "direction_id": "gis-cctv-site-56:DM-193325-283628-1GLE:south",
+      "road_segment_id": "DM-193325-283628-1GLE",
+      "ai_color": "green",
+      "photo_id": "photo-6e7954910fdf410e867ca34fe1f42c0c",
+      "photo_version": 1,
+      "analysis_result_id": "analysis-49be98c868874addb8dfec836fd12853",
+      "free_width_m": 4.348090154
+    },
+    "routeDigest": "5f94cd93aabc96fef466daa722b8f75f6f6545e2e5596d27eb150ae9b4378672",
+    "segments": 45,
+    "route": "1.58 km\n        36구간관제가 통행 가능으로 확인한 구간을 경유합니다.",
+    "recheck": "관제 판단 다시 확인",
+    "iconLayers": [],
+    "label": "vehicle placed",
+    "compare": {
+      "state": "changed",
+      "keys": [
+        "reference_photo_id",
+        "reference_version",
+        "photo_id",
+        "version",
+        "comparison"
+      ],
+      "ref": "photo-84b7baf56bbc4db388c8b760d7b93b41",
+      "current": "photo-6e7954910fdf410e867ca34fe1f42c0c"
+    },
+    "fromPrevious": {
+      "state": "unchanged",
+      "ref": "photo-eebb1aedf2424df1b0c7ae7170547ed5",
+      "current": "photo-6e7954910fdf410e867ca34fe1f42c0c"
+    }
+  },
+  {
+    "judgment": {
+      "s": "active",
+      "id": "d2f47cae-d4db-4414-98c6-dbfec5db4008",
+      "decision": "passable",
+      "p": "photo-84b7baf56bbc4db388c8b760d7b93b41"
+    },
+    "observed": {
+      "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+      "direction_id": "gis-cctv-site-56:DM-193325-283628-1GLE:south",
+      "road_segment_id": "DM-193325-283628-1GLE",
+      "ai_color": "green",
+      "photo_id": "photo-b59f6dcdf9b149f4b6fa9fd761615a70",
+      "photo_version": 1,
+      "analysis_result_id": "analysis-fc698494701046bea13da0820e0a8aac",
+      "free_width_m": 4.348090154
+    },
+    "routeDigest": "5f94cd93aabc96fef466daa722b8f75f6f6545e2e5596d27eb150ae9b4378672",
+    "segments": 45,
+    "route": "1.58 km\n        36구간관제가 통행 가능으로 확인한 구간을 경유합니다.",
+    "recheck": "관제 판단 다시 확인",
+    "iconLayers": [],
+    "label": "vehicle placed",
+    "compare": {
+      "state": "changed",
+      "keys": [
+        "reference_photo_id",
+        "reference_version",
+        "photo_id",
+        "version",
+        "comparison"
+      ],
+      "ref": "photo-84b7baf56bbc4db388c8b760d7b93b41",
+      "current": "photo-b59f6dcdf9b149f4b6fa9fd761615a70"
+    },
+    "fromPrevious": {
+      "state": "unchanged",
+      "ref": "photo-6e7954910fdf410e867ca34fe1f42c0c",
+      "current": "photo-b59f6dcdf9b149f4b6fa9fd761615a70"
+    }
+  },
+  {
+    "judgment": {
+      "s": "active",
+      "id": "d2f47cae-d4db-4414-98c6-dbfec5db4008",
+      "decision": "passable",
+      "p": "photo-84b7baf56bbc4db388c8b760d7b93b41"
+    },
+    "observed": {
+      "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+      "direction_id": "gis-cctv-site-56:DM-193325-283628-1GLE:south",
+      "road_segment_id": "DM-193325-283628-1GLE",
+      "ai_color": "red",
+      "photo_id": "photo-c15dc8c7811748c5825b2e418dc94f19",
+      "photo_version": 1,
+      "analysis_result_id": "analysis-b924a8d400404e6183f57ca900ea43e1",
+      "free_width_m": 2.101198304
+    },
+    "routeDigest": "5f94cd93aabc96fef466daa722b8f75f6f6545e2e5596d27eb150ae9b4378672",
+    "segments": 45,
+    "route": "1.58 km\n        36구간관제가 통행 가능으로 확인한 구간을 경유합니다.",
+    "recheck": "관제 판단 다시 확인",
+    "iconLayers": [],
+    "label": "vehicle placed",
+    "compare": {
+      "state": "unchanged",
+      "keys": [
+        "reference_photo_id",
+        "reference_version",
+        "photo_id",
+        "version",
+        "comparison"
+      ],
+      "ref": "photo-84b7baf56bbc4db388c8b760d7b93b41",
+      "current": "photo-c15dc8c7811748c5825b2e418dc94f19"
+    },
+    "fromPrevious": {
+      "state": "changed",
+      "ref": "photo-b59f6dcdf9b149f4b6fa9fd761615a70",
+      "current": "photo-c15dc8c7811748c5825b2e418dc94f19"
+    }
+  },
+  {
+    "judgment": {
+      "s": "active",
+      "id": "d2f47cae-d4db-4414-98c6-dbfec5db4008",
+      "decision": "passable",
+      "p": "photo-84b7baf56bbc4db388c8b760d7b93b41"
+    },
+    "observed": {
+      "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+      "direction_id": "gis-cctv-site-56:DM-193325-283628-1GLE:south",
+      "road_segment_id": "DM-193325-283628-1GLE",
+      "ai_color": "red",
+      "photo_id": "photo-c3fb90411d6c42888538211e9a44a5bb",
+      "photo_version": 1,
+      "analysis_result_id": "analysis-8a55fc08cb584f2e8580b7524d9c45d3",
+      "free_width_m": 2.101198304
+    },
+    "routeDigest": "5f94cd93aabc96fef466daa722b8f75f6f6545e2e5596d27eb150ae9b4378672",
+    "segments": 45,
+    "route": "1.58 km\n        36구간관제가 통행 가능으로 확인한 구간을 경유합니다.",
+    "recheck": "관제 판단 다시 확인",
+    "iconLayers": [],
+    "label": "vehicle placed",
+    "compare": {
+      "state": "unchanged",
+      "keys": [
+        "reference_photo_id",
+        "reference_version",
+        "photo_id",
+        "version",
+        "comparison"
+      ],
+      "ref": "photo-84b7baf56bbc4db388c8b760d7b93b41",
+      "current": "photo-c3fb90411d6c42888538211e9a44a5bb"
+    },
+    "fromPrevious": {
+      "state": "unchanged",
+      "ref": "photo-c15dc8c7811748c5825b2e418dc94f19",
+      "current": "photo-c3fb90411d6c42888538211e9a44a5bb"
+    }
+  },
+  {
+    "judgment": {
+      "s": "active",
+      "id": "d2f47cae-d4db-4414-98c6-dbfec5db4008",
+      "decision": "passable",
+      "p": "photo-84b7baf56bbc4db388c8b760d7b93b41"
+    },
+    "observed": {
+      "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+      "direction_id": "gis-cctv-site-56:DM-193325-283628-1GLE:south",
+      "road_segment_id": "DM-193325-283628-1GLE",
+      "ai_color": "red",
+      "photo_id": "photo-32c2f16499d54932a22ff961d0ea54b0",
+      "photo_version": 1,
+      "analysis_result_id": "analysis-481fe883bead48f2884cc932cd8601e3",
+      "free_width_m": 2.101198304
+    },
+    "routeDigest": "5f94cd93aabc96fef466daa722b8f75f6f6545e2e5596d27eb150ae9b4378672",
+    "segments": 45,
+    "route": "1.58 km\n        36구간관제가 통행 가능으로 확인한 구간을 경유합니다.",
+    "recheck": "관제 판단 다시 확인",
+    "iconLayers": [],
+    "label": "vehicle placed",
+    "compare": {
+      "state": "unchanged",
+      "keys": [
+        "reference_photo_id",
+        "reference_version",
+        "photo_id",
+        "version",
+        "comparison"
+      ],
+      "ref": "photo-84b7baf56bbc4db388c8b760d7b93b41",
+      "current": "photo-32c2f16499d54932a22ff961d0ea54b0"
+    },
+    "fromPrevious": {
+      "state": "unchanged",
+      "ref": "photo-c3fb90411d6c42888538211e9a44a5bb",
+      "current": "photo-32c2f16499d54932a22ff961d0ea54b0"
+    }
+  },
+  {
+    "judgment": {
+      "s": "active",
+      "id": "d2f47cae-d4db-4414-98c6-dbfec5db4008",
+      "decision": "passable",
+      "p": "photo-84b7baf56bbc4db388c8b760d7b93b41"
+    },
+    "observed": {
+      "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+      "direction_id": "gis-cctv-site-56:DM-193325-283628-1GLE:south",
+      "road_segment_id": "DM-193325-283628-1GLE",
+      "ai_color": "red",
+      "photo_id": "photo-a41a7004492941678c4167e3bb77b74c",
+      "photo_version": 1,
+      "analysis_result_id": "analysis-a7e8b61235404ea4b7aefc5e60870af1",
+      "free_width_m": 2.101198304
+    },
+    "routeDigest": "5f94cd93aabc96fef466daa722b8f75f6f6545e2e5596d27eb150ae9b4378672",
+    "segments": 45,
+    "route": "1.58 km\n        36구간관제가 통행 가능으로 확인한 구간을 경유합니다.",
+    "recheck": "관제 판단 다시 확인",
+    "iconLayers": [],
+    "label": "vehicle placed",
+    "compare": {
+      "state": "unchanged",
+      "keys": [
+        "reference_photo_id",
+        "reference_version",
+        "photo_id",
+        "version",
+        "comparison"
+      ],
+      "ref": "photo-84b7baf56bbc4db388c8b760d7b93b41",
+      "current": "photo-a41a7004492941678c4167e3bb77b74c"
+    },
+    "fromPrevious": {
+      "state": "unchanged",
+      "ref": "photo-32c2f16499d54932a22ff961d0ea54b0",
+      "current": "photo-a41a7004492941678c4167e3bb77b74c"
+    }
+  },
+  {
+    "judgment": {
+      "s": "active",
+      "id": "d2f47cae-d4db-4414-98c6-dbfec5db4008",
+      "decision": "passable",
+      "p": "photo-84b7baf56bbc4db388c8b760d7b93b41"
+    },
+    "observed": {
+      "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+      "direction_id": "gis-cctv-site-56:DM-193325-283628-1GLE:south",
+      "road_segment_id": "DM-193325-283628-1GLE",
+      "ai_color": "red",
+      "photo_id": "photo-4384c9b9558e4864bd14df46bb5501d6",
+      "photo_version": 1,
+      "analysis_result_id": "analysis-f80c17f183324f6fbcae59b76ece7e99",
+      "free_width_m": 2.101198304
+    },
+    "routeDigest": "5f94cd93aabc96fef466daa722b8f75f6f6545e2e5596d27eb150ae9b4378672",
+    "segments": 45,
+    "route": "1.58 km\n        36구간관제가 통행 가능으로 확인한 구간을 경유합니다.",
+    "recheck": "관제 판단 다시 확인",
+    "iconLayers": [],
+    "label": "vehicle placed",
+    "compare": {
+      "state": "unchanged",
+      "keys": [
+        "reference_photo_id",
+        "reference_version",
+        "photo_id",
+        "version",
+        "comparison"
+      ],
+      "ref": "photo-84b7baf56bbc4db388c8b760d7b93b41",
+      "current": "photo-4384c9b9558e4864bd14df46bb5501d6"
+    },
+    "fromPrevious": {
+      "state": "unchanged",
+      "ref": "photo-a41a7004492941678c4167e3bb77b74c",
+      "current": "photo-4384c9b9558e4864bd14df46bb5501d6"
+    }
+  },
+  {
+    "judgment": {
+      "s": "active",
+      "id": "d2f47cae-d4db-4414-98c6-dbfec5db4008",
+      "decision": "passable",
+      "p": "photo-84b7baf56bbc4db388c8b760d7b93b41"
+    },
+    "observed": {
+      "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+      "direction_id": "gis-cctv-site-56:DM-193325-283628-1GLE:south",
+      "road_segment_id": "DM-193325-283628-1GLE",
+      "ai_color": "red",
+      "photo_id": "photo-94c196fde5fd459bbc63e34491ccb7ba",
+      "photo_version": 1,
+      "analysis_result_id": "analysis-5396ee8134ea41e39302c703f24369f7",
+      "free_width_m": 2.101198304
+    },
+    "routeDigest": "5f94cd93aabc96fef466daa722b8f75f6f6545e2e5596d27eb150ae9b4378672",
+    "segments": 45,
+    "route": "1.58 km\n        36구간관제가 통행 가능으로 확인한 구간을 경유합니다.",
+    "recheck": "관제 판단 다시 확인",
+    "iconLayers": [],
+    "label": "vehicle placed",
+    "compare": {
+      "state": "unchanged",
+      "keys": [
+        "reference_photo_id",
+        "reference_version",
+        "photo_id",
+        "version",
+        "comparison"
+      ],
+      "ref": "photo-84b7baf56bbc4db388c8b760d7b93b41",
+      "current": "photo-94c196fde5fd459bbc63e34491ccb7ba"
+    },
+    "fromPrevious": {
+      "state": "unchanged",
+      "ref": "photo-4384c9b9558e4864bd14df46bb5501d6",
+      "current": "photo-94c196fde5fd459bbc63e34491ccb7ba"
+    }
+  },
+  {
+    "judgment": {
+      "s": "active",
+      "id": "d2f47cae-d4db-4414-98c6-dbfec5db4008",
+      "decision": "passable",
+      "p": "photo-84b7baf56bbc4db388c8b760d7b93b41"
+    },
+    "observed": {
+      "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+      "direction_id": "gis-cctv-site-56:DM-193325-283628-1GLE:south",
+      "road_segment_id": "DM-193325-283628-1GLE",
+      "ai_color": "red",
+      "photo_id": "photo-53bf86a3e65c48ed99252036768d35a2",
+      "photo_version": 1,
+      "analysis_result_id": "analysis-6f7f94edcd28457ca084ba9fc030bdff",
+      "free_width_m": 2.101198304
+    },
+    "routeDigest": "5f94cd93aabc96fef466daa722b8f75f6f6545e2e5596d27eb150ae9b4378672",
+    "segments": 45,
+    "route": "1.58 km\n        36구간관제가 통행 가능으로 확인한 구간을 경유합니다.",
+    "recheck": "관제 판단 다시 확인",
+    "iconLayers": [],
+    "label": "vehicle placed",
+    "compare": {
+      "state": "unchanged",
+      "keys": [
+        "reference_photo_id",
+        "reference_version",
+        "photo_id",
+        "version",
+        "comparison"
+      ],
+      "ref": "photo-84b7baf56bbc4db388c8b760d7b93b41",
+      "current": "photo-53bf86a3e65c48ed99252036768d35a2"
+    },
+    "fromPrevious": {
+      "state": "unchanged",
+      "ref": "photo-94c196fde5fd459bbc63e34491ccb7ba",
+      "current": "photo-53bf86a3e65c48ed99252036768d35a2"
+    }
+  },
+  {
+    "judgment": {
+      "s": "active",
+      "id": "d2f47cae-d4db-4414-98c6-dbfec5db4008",
+      "decision": "passable",
+      "p": "photo-84b7baf56bbc4db388c8b760d7b93b41"
+    },
+    "observed": {
+      "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+      "direction_id": "gis-cctv-site-56:DM-193325-283628-1GLE:south",
+      "road_segment_id": "DM-193325-283628-1GLE",
+      "ai_color": null,
+      "photo_id": "photo-77f1e33e2a3a42848d34a75ee8b09c0e",
+      "photo_version": 1,
+      "analysis_result_id": null,
+      "free_width_m": null
+    },
+    "routeDigest": "5f94cd93aabc96fef466daa722b8f75f6f6545e2e5596d27eb150ae9b4378672",
+    "segments": 45,
+    "route": "1.58 km\n        36구간관제가 통행 가능으로 확인한 구간을 경유합니다.",
+    "recheck": "관제 판단 다시 확인",
+    "iconLayers": [],
+    "label": "vehicle placed",
+    "compare": {
+      "state": "unavailable",
+      "keys": [
+        "reference_photo_id",
+        "reference_version",
+        "photo_id",
+        "version",
+        "comparison"
+      ],
+      "ref": "photo-84b7baf56bbc4db388c8b760d7b93b41",
+      "current": "photo-77f1e33e2a3a42848d34a75ee8b09c0e"
+    },
+    "fromPrevious": {
+      "state": "unavailable",
+      "ref": "photo-53bf86a3e65c48ed99252036768d35a2",
+      "current": "photo-77f1e33e2a3a42848d34a75ee8b09c0e"
+    }
+  },
+  {
+    "judgment": {
+      "s": "active",
+      "id": "d2f47cae-d4db-4414-98c6-dbfec5db4008",
+      "decision": "passable",
+      "p": "photo-84b7baf56bbc4db388c8b760d7b93b41"
+    },
+    "observed": {
+      "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+      "direction_id": "gis-cctv-site-56:DM-193325-283628-1GLE:south",
+      "road_segment_id": "DM-193325-283628-1GLE",
+      "ai_color": null,
+      "photo_id": "photo-bdfb3862773a4ea7ab329cc4a5bb715f",
+      "photo_version": 1,
+      "analysis_result_id": null,
+      "free_width_m": null
+    },
+    "routeDigest": "5f94cd93aabc96fef466daa722b8f75f6f6545e2e5596d27eb150ae9b4378672",
+    "segments": 45,
+    "route": "1.58 km\n        36구간관제가 통행 가능으로 확인한 구간을 경유합니다.",
+    "recheck": "관제 판단 다시 확인",
+    "iconLayers": [],
+    "label": "vehicle placed",
+    "compare": {
+      "state": "unavailable",
+      "keys": [
+        "reference_photo_id",
+        "reference_version",
+        "photo_id",
+        "version",
+        "comparison"
+      ],
+      "ref": "photo-84b7baf56bbc4db388c8b760d7b93b41",
+      "current": "photo-bdfb3862773a4ea7ab329cc4a5bb715f"
+    },
+    "fromPrevious": {
+      "state": "unchanged",
+      "ref": "photo-77f1e33e2a3a42848d34a75ee8b09c0e",
+      "current": "photo-bdfb3862773a4ea7ab329cc4a5bb715f"
+    }
+  },
+  {
+    "judgment": {
+      "s": "active",
+      "id": "d2f47cae-d4db-4414-98c6-dbfec5db4008",
+      "decision": "passable",
+      "p": "photo-84b7baf56bbc4db388c8b760d7b93b41"
+    },
+    "observed": {
+      "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+      "direction_id": "gis-cctv-site-56:DM-193325-283628-1GLE:south",
+      "road_segment_id": "DM-193325-283628-1GLE",
+      "ai_color": null,
+      "photo_id": "photo-bdfb3862773a4ea7ab329cc4a5bb715f",
+      "photo_version": 1,
+      "analysis_result_id": null,
+      "free_width_m": null
+    },
+    "routeDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "segments": 0,
+    "route": "도로상 경로 없음통행 불가 217구간을 제외하면 선택한 두 도로가 이어지지 않습니다. 다른 도로로 자동 이동하지 않습니다.",
+    "recheck": "관제 판단 다시 확인",
+    "iconLayers": [],
+    "label": "vehicle placed",
+    "compare": {
+      "state": "unavailable",
+      "keys": [
+        "reference_photo_id",
+        "reference_version",
+        "photo_id",
+        "version",
+        "comparison"
+      ],
+      "ref": "photo-84b7baf56bbc4db388c8b760d7b93b41",
+      "current": "photo-bdfb3862773a4ea7ab329cc4a5bb715f"
+    }
+  },
+  {
+    "judgment": {
+      "s": "active",
+      "id": "d2f47cae-d4db-4414-98c6-dbfec5db4008",
+      "decision": "passable",
+      "p": "photo-84b7baf56bbc4db388c8b760d7b93b41"
+    },
+    "observed": {
+      "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+      "direction_id": "gis-cctv-site-56:DM-193325-283628-1GLE:south",
+      "road_segment_id": "DM-193325-283628-1GLE",
+      "ai_color": "red",
+      "photo_id": "photo-bf97f63f01db4574aafa6d7705596296",
+      "photo_version": 1,
+      "analysis_result_id": "analysis-702caec8d3d6450d8653fdf08c14ad09",
+      "free_width_m": 1.212857975
+    },
+    "routeDigest": "5f94cd93aabc96fef466daa722b8f75f6f6545e2e5596d27eb150ae9b4378672",
+    "segments": 45,
+    "route": "1.58 km\n        36구간관제가 통행 가능으로 확인한 구간을 경유합니다.",
+    "recheck": "관제 판단 다시 확인",
+    "iconLayers": [],
+    "label": "vehicle placed",
+    "compare": {
+      "state": "changed",
+      "keys": [
+        "reference_photo_id",
+        "reference_version",
+        "photo_id",
+        "version",
+        "comparison"
+      ],
+      "ref": "photo-84b7baf56bbc4db388c8b760d7b93b41",
+      "current": "photo-bf97f63f01db4574aafa6d7705596296"
+    },
+    "fromPrevious": {
+      "state": "unavailable",
+      "ref": "photo-bdfb3862773a4ea7ab329cc4a5bb715f",
+      "current": "photo-bf97f63f01db4574aafa6d7705596296"
+    }
+  },
+  {
+    "judgment": {
+      "s": "needs_review",
+      "id": "d2f47cae-d4db-4414-98c6-dbfec5db4008",
+      "decision": "passable",
+      "p": "photo-84b7baf56bbc4db388c8b760d7b93b41"
+    },
+    "observed": {
+      "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+      "direction_id": "gis-cctv-site-56:DM-193325-283628-1GLE:south",
+      "road_segment_id": "DM-193325-283628-1GLE",
+      "ai_color": "red",
+      "photo_id": "photo-21e410f023734a6783bcd3dd56f4b43a",
+      "photo_version": 1,
+      "analysis_result_id": "analysis-c13af9b5e2e2483097b85d0b70bf4abe",
+      "free_width_m": 1.212857975
+    },
+    "routeDigest": "5f94cd93aabc96fef466daa722b8f75f6f6545e2e5596d27eb150ae9b4378672",
+    "segments": 45,
+    "route": "1.58 km\n        36구간관제가 통행 가능으로 확인한 구간을 경유합니다.",
+    "recheck": "관제 판단 다시 확인",
+    "iconLayers": [],
+    "label": "vehicle placed",
+    "compare": {
+      "state": "changed",
+      "keys": [
+        "reference_photo_id",
+        "reference_version",
+        "photo_id",
+        "version",
+        "comparison"
+      ],
+      "ref": "photo-84b7baf56bbc4db388c8b760d7b93b41",
+      "current": "photo-21e410f023734a6783bcd3dd56f4b43a"
+    },
+    "fromPrevious": {
+      "state": "unchanged",
+      "ref": "photo-bf97f63f01db4574aafa6d7705596296",
+      "current": "photo-21e410f023734a6783bcd3dd56f4b43a"
+    }
+  }
+]

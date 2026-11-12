@@ -366,6 +366,9 @@ export function createRoutePhotos({
       scopeLabel:"도착지 주변 · 추천 경로 구간을 비추는 사진",
       filterPhoto:photo=>matchesDestinationPhoto(site,photo,photos.getCatalog(),matchesDirection),
     };
+    if(photos.getCatalog().dataset==="simulation")options.filterSavedPhoto=(photo,captureItem)=>
+      matchesDirection({siteId:site.siteId,siteCoordinates:site.coordinates,
+        sourceFeatureIndex:site.sourceFeatureIndex,roadId:photo.roadId,photo,captureItem});
     return site.photoUrls.length ? photos.openSite(site.siteId,{...options,photoUrls:site.photoUrls})
       : photos.locateSite(site.siteId,options);
   };

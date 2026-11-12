@@ -1,0 +1,1106 @@
+{
+  "simulation": {
+    "incident": "91476431-57de-4030-b52a-7862c7cf2e90",
+    "historical": "capture-request-1393b0d0353f4481aca9d46d08259ce3",
+    "actualLatest": "capture-request-79825b66b9e14c28bd9854c14e9affaf",
+    "scenario": "scenario-b80eb52abd6b49958d3e3bfcebe1c8f0",
+    "camera": "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8",
+    "actualTerminal": "expired",
+    "actualTerminalItems": 0,
+    "actualExpiresAt": "2026-11-12T05:20:18.238031Z"
+  },
+  "source": {
+    "photoId": "photo-da3e9203c24f460eadaf27a0aace7b74",
+    "timeUtc": "2026-11-03T09:56:50.908000Z",
+    "width": 1920,
+    "height": 1080,
+    "sha256": "ef42fedea91152907e9924afb3401ef7d34d65ee162b2ec1d4a13121ef0496e3",
+    "photos": 12,
+    "scopedInput": [
+      [
+        "photo-036441ab07f4426190438ecc1ffd01c0",
+        "2026-11-03T09:51:52.794000Z"
+      ],
+      [
+        "photo-0459d0bd167d40509d219792dc3606f6",
+        "2026-11-03T09:56:48.016000Z"
+      ],
+      [
+        "photo-3afca5cc38d54d2f8afdf016147d00ab",
+        "2026-11-03T09:54:34.978000Z"
+      ],
+      [
+        "photo-44f19454d20b42ae91533f901e1798a9",
+        "2026-11-03T09:54:38.658000Z"
+      ],
+      [
+        "photo-7b9cdbf6a9ac4d4e91a7ceccf0749205",
+        "2026-11-03T09:51:46.808000Z"
+      ],
+      [
+        "photo-a7c70fc2578542c3ba56f37c9c5d1f46",
+        "2026-11-03T09:49:13.091000Z"
+      ],
+      [
+        "photo-a8fa8d8fe1044da6a76cb1193d37d7c6",
+        "2026-11-03T09:49:05.517000Z"
+      ],
+      [
+        "photo-b0fc6a3f393e45a4bc19eb07f0c27e81",
+        "2026-11-03T09:48:57.879000Z"
+      ],
+      [
+        "photo-c1184d195bd541ccab047bce3a594455",
+        "2026-11-03T09:56:44.684000Z"
+      ],
+      [
+        "photo-da3e9203c24f460eadaf27a0aace7b74",
+        "2026-11-03T09:56:50.908000Z"
+      ],
+      [
+        "photo-de11358fa18e4c36a659d7d4ee2ad9ed",
+        "2026-11-03T09:51:49.548000Z"
+      ],
+      [
+        "photo-deab9d0b690647f1a52f8c5de693e215",
+        "2026-11-03T09:54:32.151000Z"
+      ]
+    ]
+  },
+  "date": "2026-11-12",
+  "method": "Chrome, 로컬 GIS 모듈 + 팀 simulation GET. 기존 신고를 같은 신고의 실제 만료 회차에 맞췄다. 대기 전이는 이 회차의 빈 목록·생성 시각과 짧은 시험 마감 시각을 재생했고, 만료 본문과 사진 목록·원본은 서버의 실제 응답을 사용했다.",
+  "pending": {
+    "style": {
+      "display": "flex",
+      "bodyClass": "cctv-photo-page",
+      "styles": [
+        {
+          "file": "maplibre-gl.css",
+          "ready": true
+        },
+        {
+          "file": "pretendard.min.css",
+          "ready": true
+        },
+        {
+          "file": "style.css",
+          "ready": true
+        },
+        {
+          "file": "cctv-photos.css",
+          "ready": true
+        },
+        {
+          "file": "vehicle-assessment.css",
+          "ready": true
+        }
+      ]
+    },
+    "sha256": "ef42fedea91152907e9924afb3401ef7d34d65ee162b2ec1d4a13121ef0496e3",
+    "width": 1920,
+    "height": 1080,
+    "time": "촬영 시각 2026-11-03 18:56:50 (KST)",
+    "lines": [
+      "←",
+      "CCTV 저장 사진",
+      "백서로224번길 접점 · 동쪽 골목",
+      "✕",
+      "추천 경로의 CCTV",
+      "이번 촬영의 새 사진을 아직 받지 못했습니다.",
+      "촬영 시각 2026-11-03 18:56:50 (KST)",
+      "−",
+      "100%",
+      "+",
+      "맞춤",
+      "촬영 시각",
+      "2026-11-03 18:56:50 (KST)",
+      "AI 추정 폭",
+      "미산출",
+      "상태",
+      "새 사진 미수신 · 마지막 저장 사진",
+      "관제자 판단",
+      "판단 대상 아님",
+      "사진 1 / 1"
+    ],
+    "reviewDisabled": []
+  },
+  "expired": {
+    "style": {
+      "display": "flex",
+      "bodyClass": "cctv-photo-page",
+      "styles": [
+        {
+          "file": "maplibre-gl.css",
+          "ready": true
+        },
+        {
+          "file": "pretendard.min.css",
+          "ready": true
+        },
+        {
+          "file": "style.css",
+          "ready": true
+        },
+        {
+          "file": "cctv-photos.css",
+          "ready": true
+        },
+        {
+          "file": "vehicle-assessment.css",
+          "ready": true
+        }
+      ]
+    },
+    "sha256": "ef42fedea91152907e9924afb3401ef7d34d65ee162b2ec1d4a13121ef0496e3",
+    "width": 1920,
+    "height": 1080,
+    "time": "촬영 시각 2026-11-03 18:56:50 (KST)",
+    "lines": [
+      "←",
+      "CCTV 저장 사진",
+      "백서로224번길 접점 · 동쪽 골목",
+      "✕",
+      "추천 경로의 CCTV",
+      "촬영 요청이 만료되어 새 사진을 받지 못했습니다.",
+      "촬영 시각 2026-11-03 18:56:50 (KST)",
+      "−",
+      "100%",
+      "+",
+      "맞춤",
+      "촬영 시각",
+      "2026-11-03 18:56:50 (KST)",
+      "AI 추정 폭",
+      "미산출",
+      "상태",
+      "새 사진 미수신 · 마지막 저장 사진",
+      "관제자 판단",
+      "판단 대상 아님",
+      "사진 1 / 1"
+    ],
+    "reviewDisabled": []
+  },
+  "reopened": {
+    "style": {
+      "display": "flex",
+      "bodyClass": "cctv-photo-page",
+      "styles": [
+        {
+          "file": "maplibre-gl.css",
+          "ready": true
+        },
+        {
+          "file": "pretendard.min.css",
+          "ready": true
+        },
+        {
+          "file": "style.css",
+          "ready": true
+        },
+        {
+          "file": "cctv-photos.css",
+          "ready": true
+        },
+        {
+          "file": "vehicle-assessment.css",
+          "ready": true
+        }
+      ]
+    },
+    "sha256": "ef42fedea91152907e9924afb3401ef7d34d65ee162b2ec1d4a13121ef0496e3",
+    "width": 1920,
+    "height": 1080,
+    "time": "촬영 시각 2026-11-03 18:56:50 (KST)",
+    "lines": [
+      "←",
+      "CCTV 저장 사진",
+      "백서로224번길 접점 · 동쪽 골목",
+      "✕",
+      "추천 경로의 CCTV",
+      "촬영 요청이 만료되어 새 사진을 받지 못했습니다.",
+      "촬영 시각 2026-11-03 18:56:50 (KST)",
+      "−",
+      "100%",
+      "+",
+      "맞춤",
+      "촬영 시각",
+      "2026-11-03 18:56:50 (KST)",
+      "AI 추정 폭",
+      "미산출",
+      "상태",
+      "새 사진 미수신 · 마지막 저장 사진",
+      "관제자 판단",
+      "판단 대상 아님",
+      "사진 1 / 1"
+    ],
+    "reviewDisabled": []
+  },
+  "steps": {
+    "firstReopenAfterButton": "촬영 시각 2026-11-03 18:56:50 (KST)",
+    "lastReopenAfterWindow": "촬영 시각 2026-11-03 18:56:50 (KST)"
+  },
+  "backendErrors": [
+    {
+      "path": "/favicon.ico",
+      "status": 404
+    }
+  ],
+  "routeBefore": [
+    "1.47 km"
+  ],
+  "routeAfter": [
+    "1.47 km"
+  ],
+  "routeGeometrySHA256": "14067f5bd2c5ae5431c8afd7bca871caf991106e8c8a347c85e27485ea31cab5",
+  "trace": [
+    {
+      "action": "CSS request",
+      "phase": "pending",
+      "file": "maplibre-gl.css",
+      "page": 0
+    },
+    {
+      "action": "CSS request",
+      "phase": "pending",
+      "file": "pretendard.min.css",
+      "page": 0
+    },
+    {
+      "action": "CSS request",
+      "phase": "pending",
+      "file": "style.css",
+      "page": 0
+    },
+    {
+      "action": "CSS request",
+      "phase": "pending",
+      "file": "cctv-photos.css",
+      "page": 0
+    },
+    {
+      "action": "CSS request",
+      "phase": "pending",
+      "file": "vehicle-assessment.css",
+      "page": 0
+    },
+    {
+      "action": "CSS",
+      "phase": "pending",
+      "file": "cctv-photos.css",
+      "status": 200,
+      "type": "text/css; charset=utf-8",
+      "page": 0
+    },
+    {
+      "action": "CSS",
+      "phase": "pending",
+      "file": "style.css",
+      "status": 200,
+      "type": "text/css; charset=utf-8",
+      "page": 0
+    },
+    {
+      "action": "CSS",
+      "phase": "pending",
+      "file": "vehicle-assessment.css",
+      "status": 200,
+      "type": "text/css; charset=utf-8",
+      "page": 0
+    },
+    {
+      "action": "CSS",
+      "phase": "pending",
+      "file": "pretendard.min.css",
+      "status": 200,
+      "type": "text/css; charset=utf-8",
+      "page": 0
+    },
+    {
+      "action": "CSS",
+      "phase": "pending",
+      "file": "maplibre-gl.css",
+      "status": 200,
+      "type": "text/css; charset=utf-8",
+      "page": 0
+    },
+    {
+      "action": "GET incident",
+      "returnedReferenceVersion": 1,
+      "phase": "pending"
+    },
+    {
+      "action": "photos",
+      "status": 200,
+      "path": "/api/v1/photos",
+      "camera": null,
+      "scenario": null
+    },
+    {
+      "action": "photos",
+      "status": 200,
+      "path": "/api/v1/photos",
+      "camera": null,
+      "scenario": null
+    },
+    {
+      "action": "photos",
+      "status": 200,
+      "path": "/api/v1/photos",
+      "camera": null,
+      "scenario": null
+    },
+    {
+      "action": "photos",
+      "status": 200,
+      "path": "/api/v1/photos",
+      "camera": null,
+      "scenario": null
+    },
+    {
+      "action": "photos",
+      "status": 200,
+      "path": "/api/v1/photos",
+      "camera": null,
+      "scenario": null
+    },
+    {
+      "action": "photos",
+      "status": 200,
+      "path": "/api/v1/photos",
+      "camera": null,
+      "scenario": null
+    },
+    {
+      "action": "photos",
+      "status": 200,
+      "path": "/api/v1/photos",
+      "camera": null,
+      "scenario": null
+    },
+    {
+      "action": "photos",
+      "status": 200,
+      "path": "/api/v1/photos",
+      "camera": null,
+      "scenario": null
+    },
+    {
+      "action": "CSS request",
+      "phase": "pending",
+      "file": "maplibre-gl.css",
+      "page": 1
+    },
+    {
+      "action": "CSS request",
+      "phase": "pending",
+      "file": "pretendard.min.css",
+      "page": 1
+    },
+    {
+      "action": "CSS request",
+      "phase": "pending",
+      "file": "style.css",
+      "page": 1
+    },
+    {
+      "action": "CSS request",
+      "phase": "pending",
+      "file": "cctv-photos.css",
+      "page": 1
+    },
+    {
+      "action": "CSS request",
+      "phase": "pending",
+      "file": "vehicle-assessment.css",
+      "page": 1
+    },
+    {
+      "action": "CSS",
+      "phase": "pending",
+      "file": "maplibre-gl.css",
+      "status": 200,
+      "type": "text/css; charset=utf-8",
+      "page": 1
+    },
+    {
+      "action": "CSS",
+      "phase": "pending",
+      "file": "pretendard.min.css",
+      "status": 200,
+      "type": "text/css; charset=utf-8",
+      "page": 1
+    },
+    {
+      "action": "CSS",
+      "phase": "pending",
+      "file": "style.css",
+      "status": 200,
+      "type": "text/css; charset=utf-8",
+      "page": 1
+    },
+    {
+      "action": "CSS",
+      "phase": "pending",
+      "file": "cctv-photos.css",
+      "status": 200,
+      "type": "text/css; charset=utf-8",
+      "page": 1
+    },
+    {
+      "action": "CSS",
+      "phase": "pending",
+      "file": "vehicle-assessment.css",
+      "status": 200,
+      "type": "text/css; charset=utf-8",
+      "page": 1
+    },
+    {
+      "action": "GET capture",
+      "phase": "pending",
+      "version": 1
+    },
+    {
+      "action": "photos",
+      "status": 200,
+      "path": "/api/v1/photos",
+      "camera": null,
+      "scenario": null
+    },
+    {
+      "action": "photos",
+      "status": 200,
+      "path": "/api/v1/photos",
+      "camera": null,
+      "scenario": null
+    },
+    {
+      "action": "photos",
+      "status": 200,
+      "path": "/api/v1/photos",
+      "camera": null,
+      "scenario": null
+    },
+    {
+      "action": "photos",
+      "status": 200,
+      "path": "/api/v1/photos",
+      "camera": null,
+      "scenario": null
+    },
+    {
+      "action": "photos",
+      "status": 200,
+      "path": "/api/v1/photos",
+      "camera": null,
+      "scenario": null
+    },
+    {
+      "action": "photos",
+      "status": 200,
+      "path": "/api/v1/photos",
+      "camera": null,
+      "scenario": null
+    },
+    {
+      "action": "photos",
+      "status": 200,
+      "path": "/api/v1/photos",
+      "camera": null,
+      "scenario": null
+    },
+    {
+      "action": "photos",
+      "status": 200,
+      "path": "/api/v1/photos",
+      "camera": null,
+      "scenario": null
+    },
+    {
+      "action": "photos",
+      "status": 200,
+      "path": "/api/v1/photos",
+      "camera": null,
+      "scenario": null
+    },
+    {
+      "action": "photos",
+      "status": 200,
+      "path": "/api/v1/photos",
+      "camera": null,
+      "scenario": null
+    },
+    {
+      "action": "photos",
+      "status": 200,
+      "path": "/api/v1/photos",
+      "camera": null,
+      "scenario": null
+    },
+    {
+      "action": "photos",
+      "status": 200,
+      "path": "/api/v1/photos",
+      "camera": null,
+      "scenario": null
+    },
+    {
+      "action": "photos",
+      "status": 200,
+      "path": "/api/v1/photos",
+      "camera": null,
+      "scenario": null
+    },
+    {
+      "action": "photos",
+      "status": 200,
+      "path": "/api/v1/photos",
+      "camera": null,
+      "scenario": null
+    },
+    {
+      "action": "photos",
+      "status": 200,
+      "path": "/api/v1/photos",
+      "camera": null,
+      "scenario": null
+    },
+    {
+      "action": "photos",
+      "status": 200,
+      "path": "/api/v1/photos",
+      "camera": null,
+      "scenario": null
+    },
+    {
+      "action": "photos",
+      "status": 200,
+      "path": "/api/v1/photos",
+      "camera": null,
+      "scenario": null
+    },
+    {
+      "action": "photos",
+      "status": 200,
+      "path": "/api/v1/photos",
+      "camera": null,
+      "scenario": null
+    },
+    {
+      "action": "photos",
+      "status": 200,
+      "path": "/api/v1/photos",
+      "camera": null,
+      "scenario": null
+    },
+    {
+      "action": "photos",
+      "status": 200,
+      "path": "/api/v1/photos",
+      "camera": null,
+      "scenario": null
+    },
+    {
+      "action": "photos",
+      "status": 200,
+      "path": "/api/v1/photos",
+      "camera": null,
+      "scenario": null
+    },
+    {
+      "action": "photos",
+      "status": 200,
+      "path": "/api/v1/photos",
+      "camera": null,
+      "scenario": null
+    },
+    {
+      "action": "photos",
+      "status": 200,
+      "path": "/api/v1/photos",
+      "camera": null,
+      "scenario": null
+    },
+    {
+      "action": "photos",
+      "status": 200,
+      "path": "/api/v1/photos",
+      "camera": null,
+      "scenario": null
+    },
+    {
+      "action": "photos",
+      "status": 200,
+      "path": "/api/v1/photos",
+      "camera": null,
+      "scenario": null
+    },
+    {
+      "action": "photos",
+      "status": 200,
+      "path": "/api/v1/photos",
+      "camera": null,
+      "scenario": null
+    },
+    {
+      "action": "photos",
+      "status": 200,
+      "path": "/api/v1/photos",
+      "camera": null,
+      "scenario": null
+    },
+    {
+      "action": "photos",
+      "status": 200,
+      "path": "/api/v1/photos",
+      "camera": null,
+      "scenario": null
+    },
+    {
+      "action": "photos",
+      "status": 200,
+      "path": "/api/v1/photos",
+      "camera": null,
+      "scenario": null
+    },
+    {
+      "action": "photos",
+      "status": 200,
+      "path": "/api/v1/photos",
+      "camera": null,
+      "scenario": null
+    },
+    {
+      "action": "photos",
+      "status": 200,
+      "path": "/api/v1/photos",
+      "camera": null,
+      "scenario": null
+    },
+    {
+      "action": "photos",
+      "status": 200,
+      "path": "/api/v1/photos",
+      "camera": null,
+      "scenario": null
+    },
+    {
+      "action": "photos",
+      "status": 200,
+      "path": "/api/v1/photos",
+      "camera": null,
+      "scenario": null
+    },
+    {
+      "action": "photos",
+      "status": 200,
+      "path": "/api/v1/photos",
+      "camera": null,
+      "scenario": null
+    },
+    {
+      "action": "photos",
+      "status": 200,
+      "path": "/api/v1/photos",
+      "camera": null,
+      "scenario": null
+    },
+    {
+      "action": "photos",
+      "status": 200,
+      "path": "/api/v1/photos",
+      "camera": null,
+      "scenario": null
+    },
+    {
+      "action": "photos",
+      "status": 200,
+      "path": "/api/v1/photos",
+      "camera": null,
+      "scenario": null
+    },
+    {
+      "action": "photos",
+      "status": 200,
+      "path": "/api/v1/photos",
+      "camera": null,
+      "scenario": null
+    },
+    {
+      "action": "photos",
+      "status": 200,
+      "path": "/api/v1/photos",
+      "camera": null,
+      "scenario": null
+    },
+    {
+      "action": "photos",
+      "status": 200,
+      "path": "/api/v1/photos",
+      "camera": null,
+      "scenario": null
+    },
+    {
+      "action": "CSS request",
+      "phase": "pending",
+      "file": "maplibre-gl.css",
+      "page": 2
+    },
+    {
+      "action": "CSS request",
+      "phase": "pending",
+      "file": "pretendard.min.css",
+      "page": 2
+    },
+    {
+      "action": "CSS request",
+      "phase": "pending",
+      "file": "style.css",
+      "page": 2
+    },
+    {
+      "action": "CSS request",
+      "phase": "pending",
+      "file": "cctv-photos.css",
+      "page": 2
+    },
+    {
+      "action": "CSS request",
+      "phase": "pending",
+      "file": "vehicle-assessment.css",
+      "page": 2
+    },
+    {
+      "action": "CSS",
+      "phase": "pending",
+      "file": "maplibre-gl.css",
+      "status": 200,
+      "type": "text/css; charset=utf-8",
+      "page": 2
+    },
+    {
+      "action": "CSS",
+      "phase": "pending",
+      "file": "pretendard.min.css",
+      "status": 200,
+      "type": "text/css; charset=utf-8",
+      "page": 2
+    },
+    {
+      "action": "CSS",
+      "phase": "pending",
+      "file": "style.css",
+      "status": 200,
+      "type": "text/css; charset=utf-8",
+      "page": 2
+    },
+    {
+      "action": "CSS",
+      "phase": "pending",
+      "file": "cctv-photos.css",
+      "status": 200,
+      "type": "text/css; charset=utf-8",
+      "page": 2
+    },
+    {
+      "action": "CSS",
+      "phase": "pending",
+      "file": "vehicle-assessment.css",
+      "status": 200,
+      "type": "text/css; charset=utf-8",
+      "page": 2
+    },
+    {
+      "action": "photos",
+      "status": 200,
+      "path": "/api/v1/photos",
+      "camera": "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8",
+      "scenario": "scenario-b80eb52abd6b49958d3e3bfcebe1c8f0"
+    },
+    {
+      "action": "photos",
+      "status": 200,
+      "path": "/api/v1/photos",
+      "camera": "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8",
+      "scenario": "scenario-b80eb52abd6b49958d3e3bfcebe1c8f0"
+    },
+    {
+      "action": "photos",
+      "status": 200,
+      "path": "/api/v1/photos/photo-da3e9203c24f460eadaf27a0aace7b74/content",
+      "camera": null,
+      "scenario": null
+    },
+    {
+      "action": "photos",
+      "status": 200,
+      "path": "/api/v1/photos/photo-da3e9203c24f460eadaf27a0aace7b74/content",
+      "camera": null,
+      "scenario": null
+    },
+    {
+      "action": "GET incident",
+      "returnedReferenceVersion": 1,
+      "phase": "expired"
+    },
+    {
+      "action": "GET incident",
+      "returnedReferenceVersion": 1,
+      "phase": "expired"
+    },
+    {
+      "action": "GET incident",
+      "returnedReferenceVersion": 1,
+      "phase": "expired"
+    },
+    {
+      "action": "GET incident",
+      "returnedReferenceVersion": 1,
+      "phase": "expired"
+    },
+    {
+      "action": "GET incident",
+      "returnedReferenceVersion": 1,
+      "phase": "expired"
+    },
+    {
+      "action": "GET capture",
+      "phase": "expired",
+      "version": 2
+    },
+    {
+      "action": "photos",
+      "status": 200,
+      "path": "/api/v1/photos",
+      "camera": "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8",
+      "scenario": "scenario-b80eb52abd6b49958d3e3bfcebe1c8f0"
+    },
+    {
+      "action": "photos",
+      "status": 200,
+      "path": "/api/v1/photos",
+      "camera": "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8",
+      "scenario": "scenario-b80eb52abd6b49958d3e3bfcebe1c8f0"
+    },
+    {
+      "action": "CSS request",
+      "phase": "expired",
+      "file": "maplibre-gl.css",
+      "page": 2
+    },
+    {
+      "action": "CSS request",
+      "phase": "expired",
+      "file": "pretendard.min.css",
+      "page": 2
+    },
+    {
+      "action": "CSS request",
+      "phase": "expired",
+      "file": "style.css",
+      "page": 2
+    },
+    {
+      "action": "CSS request",
+      "phase": "expired",
+      "file": "cctv-photos.css",
+      "page": 2
+    },
+    {
+      "action": "CSS request",
+      "phase": "expired",
+      "file": "vehicle-assessment.css",
+      "page": 2
+    },
+    {
+      "action": "CSS",
+      "phase": "expired",
+      "file": "maplibre-gl.css",
+      "status": 200,
+      "type": "text/css; charset=utf-8",
+      "page": 2
+    },
+    {
+      "action": "CSS",
+      "phase": "expired",
+      "file": "pretendard.min.css",
+      "status": 200,
+      "type": "text/css; charset=utf-8",
+      "page": 2
+    },
+    {
+      "action": "CSS",
+      "phase": "expired",
+      "file": "style.css",
+      "status": 200,
+      "type": "text/css; charset=utf-8",
+      "page": 2
+    },
+    {
+      "action": "CSS",
+      "phase": "expired",
+      "file": "cctv-photos.css",
+      "status": 200,
+      "type": "text/css; charset=utf-8",
+      "page": 2
+    },
+    {
+      "action": "CSS",
+      "phase": "expired",
+      "file": "vehicle-assessment.css",
+      "status": 200,
+      "type": "text/css; charset=utf-8",
+      "page": 2
+    },
+    {
+      "action": "photos",
+      "status": 200,
+      "path": "/api/v1/photos",
+      "camera": "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8",
+      "scenario": "scenario-b80eb52abd6b49958d3e3bfcebe1c8f0"
+    },
+    {
+      "action": "photos",
+      "status": 200,
+      "path": "/api/v1/photos",
+      "camera": "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8",
+      "scenario": "scenario-b80eb52abd6b49958d3e3bfcebe1c8f0"
+    },
+    {
+      "action": "photos",
+      "status": 200,
+      "path": "/api/v1/photos/photo-da3e9203c24f460eadaf27a0aace7b74/content",
+      "camera": null,
+      "scenario": null
+    },
+    {
+      "action": "photos",
+      "status": 200,
+      "path": "/api/v1/photos/photo-da3e9203c24f460eadaf27a0aace7b74/content",
+      "camera": null,
+      "scenario": null
+    },
+    {
+      "action": "CSS request",
+      "phase": "expired",
+      "file": "maplibre-gl.css",
+      "page": 2
+    },
+    {
+      "action": "CSS request",
+      "phase": "expired",
+      "file": "pretendard.min.css",
+      "page": 2
+    },
+    {
+      "action": "CSS request",
+      "phase": "expired",
+      "file": "style.css",
+      "page": 2
+    },
+    {
+      "action": "CSS request",
+      "phase": "expired",
+      "file": "cctv-photos.css",
+      "page": 2
+    },
+    {
+      "action": "CSS request",
+      "phase": "expired",
+      "file": "vehicle-assessment.css",
+      "page": 2
+    },
+    {
+      "action": "CSS",
+      "phase": "expired",
+      "file": "maplibre-gl.css",
+      "status": 200,
+      "type": "text/css; charset=utf-8",
+      "page": 2
+    },
+    {
+      "action": "CSS",
+      "phase": "expired",
+      "file": "pretendard.min.css",
+      "status": 200,
+      "type": "text/css; charset=utf-8",
+      "page": 2
+    },
+    {
+      "action": "CSS",
+      "phase": "expired",
+      "file": "style.css",
+      "status": 200,
+      "type": "text/css; charset=utf-8",
+      "page": 2
+    },
+    {
+      "action": "CSS",
+      "phase": "expired",
+      "file": "cctv-photos.css",
+      "status": 200,
+      "type": "text/css; charset=utf-8",
+      "page": 2
+    },
+    {
+      "action": "CSS",
+      "phase": "expired",
+      "file": "vehicle-assessment.css",
+      "status": 200,
+      "type": "text/css; charset=utf-8",
+      "page": 2
+    },
+    {
+      "action": "photos",
+      "status": 200,
+      "path": "/api/v1/photos",
+      "camera": "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8",
+      "scenario": "scenario-b80eb52abd6b49958d3e3bfcebe1c8f0"
+    },
+    {
+      "action": "photos",
+      "status": 200,
+      "path": "/api/v1/photos",
+      "camera": "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8",
+      "scenario": "scenario-b80eb52abd6b49958d3e3bfcebe1c8f0"
+    },
+    {
+      "action": "photos",
+      "status": 200,
+      "path": "/api/v1/photos/photo-da3e9203c24f460eadaf27a0aace7b74/content",
+      "camera": null,
+      "scenario": null
+    },
+    {
+      "action": "photos",
+      "status": 200,
+      "path": "/api/v1/photos/photo-da3e9203c24f460eadaf27a0aace7b74/content",
+      "camera": null,
+      "scenario": null
+    },
+    {
+      "action": "GET incident",
+      "returnedReferenceVersion": 1,
+      "phase": "expired"
+    }
+  ],
+  "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ],
+  "responseErrors": [],
+  "failedRequests": [],
+  "uncaught": [],
+  "blockedWriteRequests": [],
+  "servedProductFiles": {
+    "/js/ui/cctv-photo-support.js": "a8e979bbc9df14f8ae60c43df4d1fb337197c3f3bd961cda45d1fd09409bc0c8",
+    "/js/ui/route-photos.js": "837b3d92cd77f3beb7302e5e14c1e7b79a02c88405cf05b7561c91ae8b067b50",
+    "/js/ui/cctv-photo-access.js": "a5e965e1af2afec7256b6110913c1660362fc160ab21f3092f89637e4119a764",
+    "/js/ui/capture-panel.js": "45a0617b43f38d229b9d5bc5f1b2ecd317474118723fa5a028f2521260b68832",
+    "/js/ui/destination-capture.js": "99ee4c9563591f2cb4725216881a6299e55a6e0146e35ea7ff405adcb789c830",
+    "/js/ui/cctv-photos.js": "9f1f0ab2dbd8db64f6c43d01343a07fca8ab83678e2aeb29f12b1e52510b4122",
+    "/js/ui/capture-results.js": "559f04b5b56f6edf116fbf51ec84891cb1340bfd5cd9fa23039608d711cd94bb",
+    "/js/ui/cctv-photo-api.js": "e5770f9af67215bfbe4d2769ae4a67286b4205bb50452939e1dcc3aacc695e93",
+    "/js/ui/cctv-photo-local.js": "acc130baed96e9be16554926952bde479aa8262e054bb9cb0d84ea4737a5e787",
+    "/js/ui/capture-example.js": "f9a1e30d83c9b12056db52de50c4cf390f828515aeb7d0e520c1a3f929c87e0b",
+    "/js/ui/cctv-photo-editor.js": "402cb6703de9b0c4594ca0e7ae77f6164f9e38cc4dc126d316afe0b34f8f0cc3",
+    "/js/demo/capture-road-evidence.js": "468069261fb2b5a72d677f18d2a4bb2b85022fd0943174e0b25cd2812cb21fb4"
+  }
+}
