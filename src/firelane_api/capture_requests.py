@@ -156,6 +156,24 @@ def get(tx: ScopedTransaction, request_id: str) -> dict[str, Any]:
     return public(_row(tx, request_id), _now())
 
 
+def round_timing(row: dict[str, Any]) -> dict[str, int | None]:
+    """접수부터 3D 수령·마지막 갱신까지의 서버 기준 경과 ms. 수령 전에 끝난 회차는 claim_ms가 None이다.
+
+    세 시각은 모두 이 서버가 회차 행에 적은 값이라 기기 간 시계 차이가 없다. GIS가 완료를 확인하고
+    화면에 그리는 시간은 여기에 없다.
+    """
+    created = row["created_at"]
+
+    def since(end: datetime | None) -> int | None:
+        return None if end is None else max(0, round((end - created).total_seconds() * 1000))
+
+    return {"claim_ms": since(row.get("claimed_at")), "elapsed_ms": since(row["updated_at"])}
+
+
+def timing(tx: ScopedTransaction, request_id: str) -> dict[str, int | None]:
+    return round_timing(_row(tx, request_id))
+
+
 def _encode_cursor(row: dict[str, Any]) -> str:
     raw = json.dumps([_utc(row["created_at"]), row["id"]], separators=(",", ":"))
     return base64.urlsafe_b64encode(raw.encode()).decode().rstrip("=")
