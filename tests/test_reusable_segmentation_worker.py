@@ -593,6 +593,8 @@ def fake_model(tmp_path, monkeypatch):
             raise preview.PreviewError("PRIVATE_DECODE_PATH must not be exposed")
         if data.startswith(b"PRIVATE_CRASH"):
             raise SyntaxError("PRIVATE_DECODER_DETAIL")  # A decoder error load_photo_bytes does not wrap.
+        if data.startswith(b"PRIVATE_MEMORY"):
+            raise MemoryError("PRIVATE_ALLOCATION_DETAIL")
         photo = FakePhoto(data)
         state.opened.append(photo)
         return photo, {"sha256": hashlib.sha256(data).hexdigest(), "width": 2, "height": 2}
@@ -662,6 +664,15 @@ def test_unexpected_decoder_error_fails_only_that_photo(fake_model):
     assert [item["code"] for item in replies[0]] == [0, 2]
     assert [item["code"] for item in replies[1]] == [0]
     assert fake_model.loads == 1
+    assert "PRIVATE" not in raw
+
+
+def test_memory_error_while_decoding_restarts_the_worker(fake_model):
+    code, replies, raw = run_stream(fake_model.model_dir, [b"road", b"PRIVATE_MEMORY"], [b"never"])
+    assert code == 1
+    assert replies == [[{"code": 1, "payload": preview.INFERENCE_ERROR}] * 2]
+    assert fake_model.batches == []
+    assert all(photo.closed for photo in fake_model.opened)
     assert "PRIVATE" not in raw
 
 

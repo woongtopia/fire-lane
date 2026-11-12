@@ -454,8 +454,7 @@ class LocalSegmentationService:
             if self._analysis_worker.closed:
                 return False, "로컬 AI 작업자가 종료됐거나 정리가 필요해요. 서버를 확인하고 다시 실행해 주세요."
             try:
-                files = [self.model_dir / name for name in segment_photo.MODEL_FILES]
-                key = tuple((path.stat().st_mtime_ns, path.stat().st_size) for path in files)
+                key = segment_photo.model_file_key(self.model_dir)
                 if key == self._ready_key and time.monotonic() - self._ready_at < 30:
                     return True, "이 컴퓨터의 SegFormer로 분석할 준비가 됐어요."
                 segment_photo.verify_model_files(self.model_dir)
@@ -478,7 +477,7 @@ class LocalSegmentationService:
         return reply
 
     def analyze_many(self, photos: list[bytes], *, timeout: float = WORKER_TIMEOUT_SECONDS) -> list:
-        """Segment photos in exchanges of up to MAX_BATCH_PHOTOS (#418, DECISIONS §417).
+        """Segment photos in exchanges of up to MAX_BATCH_PHOTOS (#418, DECISIONS §417·§425).
 
         Returns one item per photo, in order: its preview dict, or the LocalAnalysisError of
         that photo alone. Only a failure of the whole service (not ready) raises. An empty or

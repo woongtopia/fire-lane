@@ -179,6 +179,15 @@ def infer_labels(photo: Any, model_dir: Path) -> tuple[Any, float]:
     return labels[0], seconds
 
 
+def model_file_key(model_dir: Path) -> tuple:
+    """(mtime_ns, size) of each model file; a change means the checksum must be verified again.
+
+    Shared by the stream worker's resident model and serve's readiness check. Raises OSError.
+    """
+    return tuple((stat.st_mtime_ns, stat.st_size) for stat in
+                 ((model_dir / name).stat() for name in MODEL_FILES))
+
+
 class ResidentModel:
     """Keep one loaded model in the stream worker until a model file changes (#418).
 
@@ -193,8 +202,7 @@ class ResidentModel:
 
     def _file_key(self) -> tuple:
         try:
-            return tuple((stat.st_mtime_ns, stat.st_size) for stat in
-                         ((self.model_dir / name).stat() for name in MODEL_FILES))
+            return model_file_key(self.model_dir)
         except OSError as exc:
             self._key = self._loaded = None
             raise PreviewError("The three required local model files are missing.") from exc
@@ -302,8 +310,10 @@ def run_many(photos: list[bytes], resident: ResidentModel) -> list[tuple[int, di
         for index, data in enumerate(photos):
             try:
                 photo, source = load_photo_bytes(data)
+            except MemoryError:
+                raise  # The process itself is unhealthy: code 1 for all, then a fresh worker.
             except Exception:
-                # Any decoder error belongs to this photo alone; the model is untouched.
+                # Any other decoder error belongs to this photo alone; the model is untouched.
                 results[index] = (2, PHOTO_ERROR)
                 continue
             decoded.append((index, photo, source))
