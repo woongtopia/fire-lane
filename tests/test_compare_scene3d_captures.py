@@ -864,6 +864,37 @@ def test_matching_lighting_preserves_camera_shadow_source_and_active_lights_with
     assert report["width_accuracy"] is report["passability"] is None
 
 
+@pytest.mark.parametrize("period", ["day", "night"])
+def test_explicit_shadow_off_preserves_sun_and_condition_identity(tmp_path, period):
+    lighting = lighting_state(period)
+    original_sun = deepcopy(lighting["time_of_day"]["sun"])
+    lighting["time_of_day"]["shadow"].update(requested_enabled=False, enabled=False)
+    saved = comparison.load_capture(capture(tmp_path, "off", lighting=lighting))
+    assert saved["conditions"]["lighting"] == lighting
+    assert saved["conditions"]["lighting"]["time_of_day"]["sun"] == original_sun
+    assert comparison.lighting_condition({"lighting": lighting_state(period)}) != saved["conditions"]["lighting"]
+
+
+@pytest.mark.parametrize("requested,enabled", [(None, False), (0, False), (1, True), ("false", False),
+                                               (False, True), (True, False)])
+def test_shadow_request_must_be_boolean_and_match_actual_day_state(requested, enabled):
+    lighting = lighting_state("day")
+    lighting["time_of_day"]["shadow"].update(requested_enabled=requested, enabled=enabled)
+    with pytest.raises(comparison.ComparisonError, match="INVALID_LIGHTING_SUN_SHADOW"):
+        comparison.lighting_condition({"lighting": lighting})
+
+
+def test_legacy_day_without_shadow_request_still_requires_enabled_shadow():
+    lighting = lighting_state("day")
+    lighting["time_of_day"]["shadow"]["enabled"] = False
+    with pytest.raises(comparison.ComparisonError, match="INVALID_LIGHTING_SUN_SHADOW"):
+        comparison.lighting_condition({"lighting": lighting})
+    lighting = lighting_state("night")
+    lighting["time_of_day"]["shadow"].update(requested_enabled=True, enabled=True)
+    with pytest.raises(comparison.ComparisonError, match="INVALID_LIGHTING_SUN_SHADOW"):
+        comparison.lighting_condition({"lighting": lighting})
+
+
 def test_legacy_static_day_does_not_match_new_time_control_day(tmp_path, monkeypatch):
     assert comparison.lighting_condition({}) == {"mode": "DEFAULT_STATIC_DAY_NO_TIME_CONTROL"}
     before = capture(tmp_path, "before")

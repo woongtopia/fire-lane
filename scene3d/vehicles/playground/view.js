@@ -12,6 +12,7 @@ import { createRoadSurfaceWeather } from "../../weather/road-surface.js";
 import { createTimeOfDayLighting, describeTimeOfDay } from "../../lighting/time-of-day.js";
 import { createStreetlights } from "../../lighting/streetlights.js";
 import { createRoadsideWalls, ROAD_SIDE_WALL_SPEC } from "../../gis/roadside-walls.js";
+import { createRoadManholes } from "../../gis/road-manholes.js";
 
 /** Validate saved observation geometry before changing the live camera. Ground/world axes stay fixed. */
 export function validateViewState(value, { minDistance = 0, maxDistance = Infinity,
@@ -52,7 +53,8 @@ function disposeTree(root) {
 
 export function createTrialView({ THREE, OrbitControls, container, site, onRender, onFailure,
   gisAppearance = false, navigation = false, canNavigate, timeOfDay = false, streetlightData = null,
-  roadsideWalls = false }) {
+  roadsideWalls = false, shadowsEnabled = true }) {
+  if (typeof shadowsEnabled !== "boolean") throw new TypeError("그림자 표시 설정은 참 또는 거짓이어야 합니다.");
   const gis = createGisObjects(THREE, site, { photoReference: gisAppearance });
   if (roadsideWalls) gis.maxHeight = Math.max(gis.maxHeight, ROAD_SIDE_WALL_SPEC.height_m);
   const scene = new THREE.Scene();
@@ -85,7 +87,7 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
   let renderer, controls, observer, keyboard, labelZoom;
   let appearance = null, clearDaylight = null, appearanceMode = "data";
   let weather = null, roadWeather = null, weatherState = describeWeather();
-  let timeLighting = null, streetlights = null, timePeriod = "day", wallLayer = null;
+  let timeLighting = null, streetlights = null, timePeriod = "day", wallLayer = null, manholeLayer = null;
   const originalBeforeRender = scene.onBeforeRender;
   let afterRender = typeof onRender === "function" ? onRender : null;
   let disposed = false, rendering = false, lost = false, mode = "perspective";
@@ -225,9 +227,11 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
         const cleanup = configureGisDaylight(THREE, { renderer, scene, sun, bounds: gis.bounds, maxHeight: gis.maxHeight });
         try {
           appearance.setMode(next);
+          manholeLayer?.setVisible(true);
         } catch (error) {
           const errors = [error];
           try { appearance.setMode("data"); } catch (rollbackError) { errors.push(rollbackError); }
+          try { manholeLayer?.setVisible(false); } catch (rollbackError) { errors.push(rollbackError); }
           try { cleanup(); } catch (cleanupError) { errors.push(cleanupError); }
           if (errors.length > 1) throw new AggregateError(errors, "GIS 표시 전환과 복구에 실패했습니다.");
           throw error;
@@ -240,6 +244,7 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
         const errors = [];
         try { cleanup?.(); } catch (error) { errors.push(error); }
         try { appearance.setMode(next); } catch (error) { errors.push(error); }
+        try { manholeLayer?.setVisible(false); } catch (error) { errors.push(error); }
         floor.visible = true;
         appearanceMode = next;
         if (errors.length) throw new AggregateError(errors, "GIS 자료 색상 복구에 실패했습니다.");
@@ -247,7 +252,8 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
       appearanceMode = next;
     } finally {
       if (rebuildLighting) {
-        timeLighting = createTimeOfDayLighting(THREE, { scene, renderer, sun, bounds: gis.bounds, maxHeight: gis.maxHeight });
+        timeLighting = createTimeOfDayLighting(THREE, { scene, renderer, sun, bounds: gis.bounds,
+          maxHeight: gis.maxHeight, shadowsEnabled });
         configurePhysicalShadows();
         applyAtmosphere(timePeriod, weatherState);
       } else weather?.set(weatherState);
@@ -485,6 +491,8 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
     clearDaylight = null;
     attempt(() => appearance?.dispose());
     appearance = null;
+    attempt(() => manholeLayer?.dispose());
+    manholeLayer = null;
     attempt(() => wallLayer?.dispose());
     wallLayer = null;
     // 호출자는 자기 차량/CCTV 계층을 먼저 정리한다. 다른 scene 자원은 순회하지 않는다.
@@ -539,10 +547,12 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
       canNavigate, beforeMove: syncNavigationSpeed, onFailure: reportFailure });
     if (gisAppearance) {
       appearance = createGisAppearance(THREE, gis.group);
+      manholeLayer = createRoadManholes(THREE, gis.group, site.roads);
       setGisAppearance("realistic");
     }
     if (timeOfDay) {
-      timeLighting = createTimeOfDayLighting(THREE, { scene, renderer, sun, bounds: gis.bounds, maxHeight: gis.maxHeight });
+      timeLighting = createTimeOfDayLighting(THREE, { scene, renderer, sun, bounds: gis.bounds,
+        maxHeight: gis.maxHeight, shadowsEnabled });
       streetlights = createStreetlights(THREE, { scene, data: streetlightData, site });
       configurePhysicalShadows();
       applyAtmosphere(timePeriod, weatherState);
@@ -552,7 +562,8 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
       // Three의 행렬 갱신 뒤, render list 생성 전에 현재 카메라 밖의 날씨 표면을 제외한다.
       roadWeather?.prepare(activeCamera);
       // RGB·미리보기에는 각 카메라의 근처 조명을 사용한다. 이진 정답 마스크는 조명을 쓰지 않는다.
-      if (activeRenderer.shadowMap.enabled) {
+      // 그림자 OFF는 햇빛 방향이나 가로등의 시점별 선택을 끄지 않는다.
+      if (activeRenderer.shadowMap.enabled || !shadowsEnabled) {
         timeLighting?.prepare(activeCamera, activeRenderer);
         streetlights?.prepare(activeCamera);
       }

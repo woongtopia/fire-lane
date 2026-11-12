@@ -24,6 +24,9 @@ function fixture(t, { failTextureAt, failObserve = false, failDispose = false,
     set(value) { this.value = value; return this; }
     copy(p) { return this.set(p.value); }
     clone() { return new Color(this.value); }
+    multiplyScalar(scale) { this.value *= scale; return this; }
+    lerp(other, alpha) { this.value += (other.value - this.value) * alpha; return this; }
+    getHex() { return Math.round(this.value); }
   }
   // 수명주기 테스트에서는 모두 가시 범위로 둔다. 실제 절두체 수학은 브라우저에서 대조한다.
   class Matrix4 { multiplyMatrices() { return this; } }
@@ -34,7 +37,7 @@ function fixture(t, { failTextureAt, failObserve = false, failDispose = false,
   }
   class Object3D {
     constructor() {
-      Object.assign(this, { children: [], userData: {}, position: new Vector3(), rotation: {},
+      Object.assign(this, { children: [], userData: {}, position: new Vector3(), rotation: { set(x, y, z) { Object.assign(this, { x, y, z }); } },
         visible: true, castShadow: false, receiveShadow: false,
         matrixAutoUpdate: true, matrixWorldAutoUpdate: true, matrixWorldNeedsUpdate: false,
         matrixUpdates: 0, worldUpdates: 0, localPosition: new Vector3(), worldPosition: new Vector3() });
@@ -45,6 +48,9 @@ function fixture(t, { failTextureAt, failObserve = false, failDispose = false,
     removeFromParent() { this.parent?.remove(this); }
     clear() { for (const child of [...this.children]) this.remove(child); }
     traverse(fn) { fn(this); for (const child of this.children) child.traverse(fn); }
+    updateMatrix() { this.matrix = {}; }
+    getWorldPosition(out) { return out.copy(this.position); }
+    getWorldDirection(out) { return out.set(0, -1, 0); }
     updateMatrixWorld(force = false) {
       // Three의 자동 갱신 플래그·부모 force 전파를 따른 위치 전용 대역이다.
       if (this.matrixAutoUpdate) {
@@ -139,7 +145,26 @@ function fixture(t, { failTextureAt, failObserve = false, failDispose = false,
     }
   }
   class DirectionalLight extends Object3D {
-    constructor(color, intensity) { super(); Object.assign(this, { color: new Color(color), intensity, target: new Object3D() }); }
+    constructor(color, intensity) {
+      super(); Object.assign(this, { color: new Color(color), intensity, target: new Object3D(), shadow: newShadow() });
+    }
+  }
+  function newShadow(owned = false) {
+    const shadow = { kind: "shadow", disposals: 0, autoUpdate: true, needsUpdate: false,
+      mapSize: { set(x, y) { Object.assign(this, { x, y }); } }, camera: { updateProjectionMatrix() {} },
+      clone() { return newShadow(true); }, dispose() { this.disposals++; } };
+    if (owned) resources.push(shadow);
+    return shadow;
+  }
+  class InstancedMesh extends Mesh {
+    constructor(...args) { super(...args); this.instanceMatrix = {}; this.disposals = 0; resources.push(this); }
+    setMatrixAt() {}
+    computeBoundingSphere() {}
+    dispose() { this.disposals++; }
+  }
+  class SpotLight extends Object3D {
+    constructor(color, intensity) { super(); Object.assign(this, { color: new Color(color), intensity, target: new Object3D(), disposals: 0 }); resources.push(this); }
+    dispose() { this.disposals++; }
   }
   class PerspectiveCamera extends Object3D {
     constructor(fov, aspect, near, far) { super(); Object.assign(this, { fov, aspect, near, far, up: new Vector3() }); }
@@ -209,7 +234,8 @@ function fixture(t, { failTextureAt, failObserve = false, failDispose = false,
     BufferGeometry, BufferAttribute: Attribute, Shape, Path: Shape, ShapeGeometry, ExtrudeGeometry,
     EdgesGeometry: BufferGeometry, PlaneGeometry, Mesh, Line, LineLoop: Line, LineSegments: Line, Points: Line,
     MeshStandardMaterial: Material, MeshBasicMaterial: Material, LineBasicMaterial: Material, PointsMaterial: Material,
-    DataTexture, HemisphereLight, DirectionalLight, WebGLRenderer, Plane: class {}, MOUSE,
+    DataTexture, HemisphereLight, DirectionalLight, SpotLight, InstancedMesh, CylinderGeometry: BufferGeometry,
+    BoxGeometry: BufferGeometry, WebGLRenderer, Plane: class {}, MOUSE,
     MathUtils: { degToRad: (value) => value * Math.PI / 180 }, ACESFilmicToneMapping: "aces", SRGBColorSpace: "srgb" };
   const site = {
     kind: "REAL_GIS_REVIEW",
@@ -318,6 +344,31 @@ test("도로 옆 벽을 만든 뒤 초기화가 실패해도 geometry·material�
   assert.throws(() => f.create({ roadsideWalls: true }), /observer failure/);
   const wall = f.objects.find(object => object.userData.role === "gis_roadside_wall");
   assert.ok(wall); assert.equal(wall.parent, null); assertReleased(f);
+});
+
+test("맨홀은 현실감 보기에서만 원래 도로 높이에 표시하고 도로·배치·가림 후보를 바꾸지 않는다", t => {
+  const plain = fixture(t), plainView = plain.create();
+  assert.equal(plain.objects.some(o => o.userData.role === "gis_road_manhole"), false);
+  plainView.dispose(); assertReleased(plain);
+  const f = fixture(t), before = structuredClone(f.site), view = f.create({ gisAppearance: true });
+  const covers = f.objects.filter(o => o.userData.role === "gis_road_manhole");
+  assert.equal(covers.length, 1);
+  const [cover] = covers, geometry = cover.geometry, material = cover.material;
+  assert.equal(cover.userData.count, 50);
+  assert.equal(cover.parent.userData.roadManholes.road_counts[0].placed, 50);
+  assert.equal(cover.visible, true);
+  const roadSurface = f.objects.find(o => o.userData.role === "gis_min_width_band");
+  assert.equal(geometry.getAttribute("position").getY(0), roadSurface.geometry.getAttribute("position").getY(0));
+  assert.equal(view.getPlacementRoads(), f.site.roads);
+  const ray = captureGroundRayCandidates(f, view);
+  view.groundPick(400, 300);
+  assert.ok(ray.calls.every(call => !call.objects.includes(cover)));
+  view.setGisAppearance("data"); assert.equal(cover.visible, false);
+  view.setGisAppearance("realistic"); assert.equal(cover.visible, true);
+  assert.equal(cover.geometry, geometry); assert.equal(cover.material, material);
+  assert.deepEqual(f.site, before);
+  view.dispose(); view.dispose();
+  assert.equal(cover.parent, null); assertReleased(f);
 });
 
 test("저장된 화면 위치·각도·확대와 모드를 재배향 없이 복원한다", (t) => {
@@ -1304,7 +1355,8 @@ test("GIS 전체뷰의 깊이와 차량 5m 근접 near를 분리하며 외부 �
 
 for (const [name, options] of [
   ["재질 텍스처 생성", { failTextureAt: 2 }],
-  ["낮 조명 생성", { failTextureAt: 8 }],
+  ["맨홀 표면 생성", { failTextureAt: 8 }],
+  ["낮 조명 생성", { failTextureAt: 9 }],
   ["화면 크기 구독", { failObserve: true }],
 ]) {
   test(name + " 실패도 초기화된 자원과 DOM을 정리한다", (t) => {
@@ -1321,6 +1373,64 @@ test("일부 텍스처 정리가 실패해도 다른 자원·renderer·DOM을 �
   const f = fixture(t, { failDispose: true }), view = f.create({ gisAppearance: true, navigation: true });
   assert.throws(() => view.dispose(), AggregateError);
   view.dispose(); assertReleased(f);
+});
+
+test("그림자 OFF는 시간·날씨·표시 왕복과 별도 카메라에서도 유지하고 가로등 선택은 계속 갱신한다", (t) => {
+  const f = fixture(t);
+  f.THREE.DirectionalLight.prototype.isDirectionalLight = true;
+  f.THREE.Color.prototype.isColor = true;
+  f.THREE.FogExp2 = class { constructor(color, density) { Object.assign(this, { color, density }); } };
+  for (const name of ["MeshStandardMaterial", "MeshBasicMaterial"]) {
+    const Base = f.THREE[name];
+    f.THREE[name] = class extends Base {
+      constructor(options) { super({ ...options, color: new f.THREE.Color(options.color ?? 0xffffff) }); }
+    };
+  }
+  Object.assign(f.site.frame, { origin_lonlat: [127, 38], coordinate_quantization_m: 0.001 });
+  const poles = [40, 940].map((east, index) => ({ id: `lightpole-record:${index}`, source_feature_index: index,
+    source_lonlat: [127, 38], pole_kind: "가로등", point: [east, 1] }));
+  const streetlightData = { kind: "GIS_LIGHTPOLES", version: 1, frame: structuredClone(f.site.frame),
+    site_sha256: "a".repeat(64), position_status: "GIS_SOURCE_NO_SNAP",
+    source: { path: "web/data/lightpoles.geojson", sha256: "b".repeat(64), count: poles.length }, poles };
+  const view = f.create({ gisAppearance: true, timeOfDay: true, streetlightData, shadowsEnabled: false });
+  const sun = f.objects.find((object) => object.isDirectionalLight);
+  view.camera.position.set(40, 5, -1);
+  for (const period of ["morning", "day", "evening", "night", "day"]) {
+    view.setTimeOfDay(period);
+    for (const mode of ["fog", "clear"]) {
+      view.setWeather({ mode, strength: 0.6 });
+      for (const appearance of ["data", "realistic"]) {
+        view.setGisAppearance(appearance);
+        const lighting = view.getLightingSnapshot().time_of_day;
+        assert.equal(lighting.period, period); assert.equal(lighting.weather.mode, mode);
+        assert.equal(lighting.shadow.requested_enabled, false); assert.equal(lighting.shadow.enabled, false);
+        assert.equal(view.renderer.shadowMap.enabled, false); assert.equal(view.renderer.shadowMap.needsUpdate, false);
+        assert.equal(sun.castShadow, false); assert.equal(sun.shadow.needsUpdate, false);
+        assert.equal(sun.intensity, lighting.atmosphere.sun_intensity);
+        assert.deepEqual([sun.position.x, sun.position.y, sun.position.z], lighting.shadow.sun_position_world_m);
+      }
+    }
+  }
+  view.setTimeOfDay("night");
+  const active = () => f.objects.filter((object) => object.name === "gis-streetlight-pool" && object.intensity > 0);
+  assert.equal(active().length, 1); assert.equal(active()[0].position.x, 40);
+  const captureCamera = new f.THREE.PerspectiveCamera(50, 1, 0.1, 2000);
+  captureCamera.position.set(940, 5, -1);
+  const captureRenderer = { shadowMap: { enabled: false, needsUpdate: false } };
+  view.scene.onBeforeRender(captureRenderer, view.scene, captureCamera);
+  assert.equal(active().length, 1); assert.equal(active()[0].position.x, 940);
+  assert.equal(captureRenderer.shadowMap.enabled, false); assert.equal(captureRenderer.shadowMap.needsUpdate, false);
+  assert.deepEqual(view.getLightingSnapshot(captureCamera).streetlights.active_ids, ["lightpole-record:1"]);
+  view.render(); assert.equal(active()[0].position.x, 40);
+  view.dispose(); view.dispose(); assertReleased(f);
+  assert.equal(view.renderer.shadowMap.enabled, false); assert.equal(sun.castShadow, false);
+  assert.equal(sun.intensity, 2.7, "종료하면 표시·시간·날씨 적용 전 빌린 조명으로 복구한다");
+});
+
+test("잘못된 그림자 옵션은 장면 자원을 만들기 전에 거부한다", (t) => {
+  const f = fixture(t);
+  assert.throws(() => f.create({ shadowsEnabled: "false" }), /참 또는 거짓/);
+  assert.equal(f.resources.length, 0);
 });
 
 test('날씨는 표시 전환 후 유지되고 맑음·종료 시 재질과 조명을 복구하며 GIS를 바꾸지 않는다',t=>{

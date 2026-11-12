@@ -5,7 +5,7 @@ import { captureCctvFrame, CCTV_FRAME_SIZE, flipRgbaRows } from "./capture-frame
 import { describeCctvFault, LENS_OBSCURATION_REGIONS } from "./fault-simulation.js";
 import { describeWeather } from "../weather/weather.js";
 
-function harness({ failAt = null, deferBlob = false, tagsOnly = false, includeRoadMask = false, maskAllRoad = false, junctionDisplayVisible = true } = {}) {
+function harness({ failAt = null, deferBlob = false, tagsOnly = false, includeRoadMask = false, maskAllRoad = false, junctionDisplayVisible = true, manholesVisible = true } = {}) {
   const calls = [], renderers = [], canvases = [], maskMaterials = [], targets = [], images = [], finishBlobs = [];
   const rainLines = [], snowDots = [];
   const selected = { visible: true, userData: { excludeFromCctvCapture: true } };
@@ -18,10 +18,11 @@ function harness({ failAt = null, deferBlob = false, tagsOnly = false, includeRo
   const paint = mesh("gis_road_marking"), building = mesh("gis_building"), car = mesh("vehicle");
   const ground = mesh("gis_presentation_ground");
   const unknownJunction = mesh("gis_junction_display_only", junctionDisplayVisible);
+  const manholes = mesh("gis_road_manhole", manholesVisible);
   const snow = mesh("weather_road_snow"), water = mesh("weather_road_puddles", false);
   snow.userData.weatherSurface = water.userData.weatherSurface = true;
   const line = { isLine: true, visible: true, userData: { role: "gis_road_centerline" } };
-  const physical = [road, hiddenRoad, paint, building, car, line, ground, snow, water, unknownJunction];
+  const physical = [road, hiddenRoad, paint, building, car, line, ground, snow, water, unknownJunction, manholes];
   const scene = { background: "sky", fog: "fog", overrideMaterial: null,
     traverse(fn) { [selected, alreadyHidden, extra, obstacle, ...physical].forEach(fn); } };
   let renderedImage, finishBlob;
@@ -107,6 +108,9 @@ function harness({ failAt = null, deferBlob = false, tagsOnly = false, includeRo
         assert.equal(unknownJunction.visible, false, "display-only junctions must not occlude confirmed road pixels");
         assert.equal(unknownJunction.material, originalMaterial, "hidden presentation geometry needs no label material");
         this.maskJunctionVisible = unknownJunction.visible;
+        this.maskManholesVisible = manholes.visible;
+        assert.equal(manholes.visible, false, "맨홀 표시는 원래 포장면 정답·물리 가림을 바꾸지 않는다");
+        assert.equal(manholes.material, originalMaterial);
         assert.equal(car.material.color, 0x000000);
         assert.equal(car.material.depthWrite, true);
         assert.equal(car.material.transparent, false);
@@ -126,6 +130,8 @@ function harness({ failAt = null, deferBlob = false, tagsOnly = false, includeRo
         assert.equal(unknownJunction.material, originalMaterial, "RGB에는 원래 표시 보완면을 보존한다");
         assert.equal(unknownJunction.visible, junctionDisplayVisible);
         this.rgbJunctionVisible = unknownJunction.visible;
+        this.rgbManholesVisible = manholes.visible;
+        assert.equal(manholes.visible, manholesVisible);
         assert.equal(snow.visible, true, "road snow must be included in RGB capture");
         assert.equal(water.visible, false, "inactive weather surfaces remain hidden");
         this.rgbCamera = camera;
@@ -409,6 +415,19 @@ test("display-only junctions keep their RGB visibility without labeling or occlu
     assert.equal(h.renderers[0].maskJunctionVisible, false);
     assert.deepEqual(beforeEncoding, h.before, "restore the exact display before asynchronous encoding");
   }
+});
+
+test("맨홀 표시 유무는 RGB에만 반영하고 동일 도로 마스크와 이전 표시 상태를 보존한다", async () => {
+  const masks = [];
+  for (const manholesVisible of [true, false]) {
+    const h = harness({ includeRoadMask: true, manholesVisible });
+    await captureCctvFrame(h.input);
+    assert.equal(h.renderers[0].rgbManholesVisible, manholesVisible);
+    assert.equal(h.renderers[0].maskManholesVisible, false);
+    masks.push(h.images[1].data);
+    assert.deepEqual(h.state(), h.before);
+  }
+  assert.deepEqual(masks[0], masks[1]);
 });
 
 test("failed mask render, readback, invalid color and encoding cannot return a partial capture or change the display", async () => {

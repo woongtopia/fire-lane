@@ -605,6 +605,32 @@ test("lighting capture keeps the exact camera-specific shadow and GIS lamp selec
   }
 });
 
+test("explicit shadow OFF preserves daylight and legacy records keep their original rule", () => {
+  const input = { selection: {}, gctvNumber: 1, placementSnapshot: {}, site: {}, cameraData: {}, appearanceMode: "realistic" };
+  for (const period of ["day", "night"]) {
+    const lighting = captureLighting(period), sun = structuredClone(lighting.time_of_day.sun);
+    Object.assign(lighting.time_of_day.shadow, { requested_enabled: false, enabled: false });
+    const saved = buildCaptureMetadata({ ...input, lighting }).lighting;
+    assert.deepEqual(saved.time_of_day.sun, sun);
+    assert.equal(saved.time_of_day.shadow.requested_enabled, false);
+    assert.equal(saved.time_of_day.shadow.enabled, false);
+  }
+  for (const requested of [null, 0, 1, "false"]) {
+    const lighting = captureLighting("day");
+    Object.assign(lighting.time_of_day.shadow, { requested_enabled: requested, enabled: false });
+    assert.throws(() => buildCaptureMetadata({ ...input, lighting }), /그림자/);
+  }
+  for (const requested of [undefined, true, false]) {
+    const lighting = captureLighting("day");
+    if (requested !== undefined) lighting.time_of_day.shadow.requested_enabled = requested;
+    lighting.time_of_day.shadow.enabled = requested === false;
+    assert.throws(() => buildCaptureMetadata({ ...input, lighting }), /그림자/);
+  }
+  const night = captureLighting("night");
+  Object.assign(night.time_of_day.shadow, { requested_enabled: true, enabled: true });
+  assert.throws(() => buildCaptureMetadata({ ...input, lighting: night }), /그림자/);
+});
+
 test("lighting metadata rejects malformed or falsely measured lighting before an image can be saved", () => {
   const input = { selection: {}, gctvNumber: 1, placementSnapshot: {}, site: {}, cameraData: {}, appearanceMode: "realistic" };
   for (const corrupt of [

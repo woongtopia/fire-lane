@@ -44,7 +44,8 @@ export function snapshotCaptureLighting(lighting) {
       || !object(shadow) || !integer(shadow.map_size, 1)
       || !number(shadow.half_extent_m, Number.MIN_VALUE) || !number(shadow.bias)
       || !number(shadow.normal_bias, 0) || !number(shadow.radius, 0)
-      || shadow.enabled !== (sun.intensity > 0) || !vector(shadow.focus_m, 2)
+      || (Object.hasOwn(shadow, "requested_enabled") && typeof shadow.requested_enabled !== "boolean")
+      || shadow.enabled !== ((shadow.requested_enabled ?? true) && sun.intensity > 0) || !vector(shadow.focus_m, 2)
       || !vector(shadow.sun_position_world_m, 3) || !object(camera)
       || ![camera.left, camera.right, camera.bottom, camera.top, camera.near, camera.far].every(Number.isFinite)
       || camera.left >= camera.right || camera.bottom >= camera.top || camera.near <= 0 || camera.far <= camera.near) {

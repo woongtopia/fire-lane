@@ -61,13 +61,14 @@ export function shadowFocus({ position, direction, bounds, halfExtent = SHADOW.h
     Math.max(bounds[1], Math.min(bounds[3], Math.round(north / snap) * snap)) || 0];
 }
 
-function describeShadow(time, focus, maxHeight, weather) {
+function describeShadow(time, focus, maxHeight, weather, shadowsEnabled = true) {
   const strength = weather?.mode && weather.mode !== "clear" ? weather.strength ?? 0 : 0;
   if (!Number.isFinite(strength) || strength < 0 || strength > 1) throw new RangeError("그림자 날씨 강도가 유효하지 않습니다.");
   const distance = 300 + maxHeight * 2, direction = sunDirection(time.sun.azimuth_deg, time.sun.elevation_deg);
   const position = [focus[0] + direction[0] * distance, direction[1] * distance, -focus[1] + direction[2] * distance];
   // PCFSoftShadowMap ignores radius. Weather reduces direct/ambient contrast instead of claiming blur.
-  return Object.freeze({ ...time.shadow, enabled: time.sun.intensity > 0,
+  return Object.freeze({ ...time.shadow, requested_enabled: shadowsEnabled,
+    enabled: shadowsEnabled && time.sun.intensity > 0,
     focus_m: Object.freeze(focus.slice()), sun_position_world_m: Object.freeze(position),
     camera: Object.freeze({ left: -time.shadow.half_extent_m, right: time.shadow.half_extent_m,
       bottom: -time.shadow.half_extent_m, top: time.shadow.half_extent_m + Math.min(maxHeight, 120),
@@ -77,13 +78,14 @@ function describeShadow(time, focus, maxHeight, weather) {
 
 /**
  * Applies a time baseline before weather.set(). Owns a copy of the sun shadow and its target;
- * Caller owns caster/receiver flags. Every on-demand render refreshes the shadow, including edits.
- * prepare is suitable for scene.onBeforeRender and skips binary-mask renderers explicitly.
+ * Caller owns caster/receiver flags. Every on-demand render refreshes an enabled shadow, including edits.
+ * prepare keeps the sun pose when shadows are globally disabled; default-on skips mask renderers.
  */
-export function createTimeOfDayLighting(THREE, { scene, renderer, sun, bounds, maxHeight = 0 }) {
+export function createTimeOfDayLighting(THREE, { scene, renderer, sun, bounds, maxHeight = 0,
+  shadowsEnabled = true }) {
   validateBounds(bounds);
   if (!Number.isFinite(maxHeight) || !Number.isFinite(300 + maxHeight * 3 + 220)
-      || maxHeight < 0 || !sun?.shadow?.clone || !renderer?.shadowMap) {
+      || maxHeight < 0 || typeof shadowsEnabled !== "boolean" || !sun?.shadow?.clone || !renderer?.shadowMap) {
     throw new TypeError("시간대 조명에 태양과 그림자 설정이 필요합니다.");
   }
   const target = new THREE.Object3D();
@@ -144,7 +146,7 @@ export function createTimeOfDayLighting(THREE, { scene, renderer, sun, bounds, m
     }) };
   }
   function snapshot(camera) {
-    return Object.freeze({ ...state, shadow: describeShadow(state, focusFor(camera), maxHeight, weatherState),
+    return Object.freeze({ ...state, shadow: describeShadow(state, focusFor(camera), maxHeight, weatherState, shadowsEnabled),
       weather: Object.freeze({ mode: weatherState.mode, strength: weatherState.strength }),
       atmosphere: atmosphere().values,
       weather_coupling: "TIME_BASELINE_THEN_WEATHER" });
@@ -158,9 +160,9 @@ export function createTimeOfDayLighting(THREE, { scene, renderer, sun, bounds, m
     return current.values;
   }
   function prepare(camera, activeRenderer = renderer) {
-    if (disposed || !baseline || activeRenderer.shadowMap?.enabled === false) return;
+    if (disposed || !baseline || (shadowsEnabled && activeRenderer.shadowMap?.enabled === false)) return;
     // Rendering needs only the shadow pose. Full atmosphere/capture metadata is computed on request.
-    const shadow = describeShadow(state, focusFor(camera), maxHeight, weatherState);
+    const shadow = describeShadow(state, focusFor(camera), maxHeight, weatherState, shadowsEnabled);
     sun.position.set(...shadow.sun_position_world_m);
     target.position.set(shadow.focus_m[0], 0, -shadow.focus_m[1]);
     target.updateMatrixWorld(true); sun.updateMatrixWorld(true);
@@ -169,6 +171,10 @@ export function createTimeOfDayLighting(THREE, { scene, renderer, sun, bounds, m
     ownedShadow.bias = shadow.bias; ownedShadow.normalBias = shadow.normal_bias; ownedShadow.radius = shadow.radius;
     ownedShadow.needsUpdate = shadow.enabled;
     activeRenderer.shadowMap.needsUpdate = shadow.enabled;
+    if (!shadowsEnabled) {
+      activeRenderer.shadowMap.enabled = false;
+      sun.castShadow = false;
+    }
     return shadow;
   }
   function set(input = {}, { weather = { mode: "clear", strength: 0 } } = {}) {
@@ -176,7 +182,7 @@ export function createTimeOfDayLighting(THREE, { scene, renderer, sun, bounds, m
     const next = describeTimeOfDay(typeof input === "string" ? { period: input } : input);
     const nextWeather = describeWeather(weather);
     // Validate everything that can reject before removing the current baseline.
-    describeShadow(next, [0, 0], maxHeight, nextWeather);
+    describeShadow(next, [0, 0], maxHeight, nextWeather, shadowsEnabled);
     const previous = capture(), previousBaseline = baseline, previousState = state, previousWeather = weatherState;
     const previousShadow = snapshot(null).shadow, previousTarget = target.position.clone();
     baseline ??= previous;
@@ -184,14 +190,14 @@ export function createTimeOfDayLighting(THREE, { scene, renderer, sun, bounds, m
       state = next; weatherState = nextWeather;
       scene.background = new THREE.Color(state.sky.background_color);
       renderer.toneMappingExposure = state.exposure;
-      renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.shadowMap.enabled = shadowsEnabled; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       renderer.shadowMap.autoUpdate = false;
       for (const saved of baseline.hemispheres) {
         saved.object.color.set(state.sky.color); saved.object.groundColor.set(state.sky.ground_color);
         saved.object.intensity = state.sky.intensity;
       }
       sun.color.set(state.sun.color); sun.intensity = state.sun.intensity;
-      sun.shadow = ownedShadow; sun.castShadow = state.sun.intensity > 0; sun.target = target;
+      sun.shadow = ownedShadow; sun.castShadow = shadowsEnabled && state.sun.intensity > 0; sun.target = target;
       if (target.parent !== scene) scene.add(target);
       prepare(null);
       return state;
@@ -212,5 +218,5 @@ export function createTimeOfDayLighting(THREE, { scene, renderer, sun, bounds, m
     try { restore(); } finally { target.removeFromParent(); ownedShadow.dispose(); }
   }
   return { set, restore, prepare, snapshot, finishWeather, dispose,
-    invalidateShadows() { if (!disposed && baseline) ownedShadow.needsUpdate = true; } };
+    invalidateShadows() { if (!disposed && baseline) ownedShadow.needsUpdate = shadowsEnabled && state.sun.intensity > 0; } };
 }

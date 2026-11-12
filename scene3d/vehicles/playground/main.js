@@ -791,8 +791,9 @@ async function initialize() {
   chooseModel(profiles.some((item)=>item.model_id===requestedModelId) ? requestedModelId : $('vehicle-model').value);
   // 통합 화면만 채팅1의 GIS 예시 재질·조명을 사용한다. 개별 차량 시험 화면은 유지한다.
   view=createTrialView({THREE,OrbitControls,container:$('viewport'),site,gisAppearance:integrated,onFailure:fail,
+    // 로컬 도로 인식 시험: 투영그림자 OFF · 가상 흰색벽 ON. 정식 반영 전 검증 중.
     roadsideWalls:integrated,
-    timeOfDay:integrated,streetlightData:integrated ? decode(integratedAssets[8]) : null,
+    timeOfDay:integrated,shadowsEnabled:false,streetlightData:integrated ? decode(integratedAssets[8]) : null,
     navigation:integrated,canNavigate:()=>!sceneCaptureBusy && !scenarioBusy && mode==='idle' && !drag && rotatePointerId===null && !virtualCameraEditor?.isBusy() && !failed && !disposed});
   if (failed || disposed) { view.dispose(); return; }
   state.setRoads(view.getPlacementRoads());
@@ -1242,7 +1243,8 @@ async function initialize() {
     cleanups.push(()=>faultControls.dispose());
     // 자료가 다른 장면에 오래된 좌표·제원을 조용히 적용하지 않는다.
     const fingerprintBytes=new TextEncoder().encode(JSON.stringify({site,cameraData,profiles,
-      roadsideWalls:view.getRoadsideWalls()}));
+      roadsideWalls:view.getRoadsideWalls(),appearanceRevision:SURFACE_APPEARANCE_REVISION,
+      shadowsEnabled:view.getLightingSnapshot().time_of_day.shadow.requested_enabled}));
     const fingerprint=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',fingerprintBytes)),
       byte=>byte.toString(16).padStart(2,'0')).join('');
     const getSceneState=()=>({

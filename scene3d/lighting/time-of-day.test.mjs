@@ -119,6 +119,47 @@ test("time switches share one owned shadow and restore every borrowed scene sett
   assert.throws(() => controller.set("day"), /정리된/);
 });
 
+test("explicit shadows off preserves illumination across time, weather and capture renderers", () => {
+  const enabled = fixture(), disabled = fixture();
+  disabled.options.renderer.shadowMap.enabled = true;
+  disabled.options.sun.castShadow = true;
+  const before = visualState(disabled);
+  const control = createTimeOfDayLighting(enabled.THREE, enabled.options);
+  const controller = createTimeOfDayLighting(disabled.THREE, { ...disabled.options, shadowsEnabled: false });
+  const camera = disabled.camera([20, 4, -60], [0, -0.2, -Math.sqrt(0.96)]);
+  for (const period of [...TIME_PERIODS, "day"]) for (const mode of ["clear", "rain", "fog"]) {
+    const weather = { mode, strength: mode === "clear" ? 0 : 0.6 };
+    control.set(period, { weather }); controller.set(period, { weather });
+    control.prepare(camera); controller.prepare(camera);
+    assert.deepEqual(controller.finishWeather(), control.finishWeather());
+    const original = control.snapshot(camera), actual = controller.snapshot(camera);
+    assert.equal(actual.shadow.requested_enabled, false);
+    assert.equal(actual.shadow.enabled, false);
+    assert.deepEqual({ ...actual, shadow: null }, { ...original, shadow: null });
+    assert.deepEqual({ ...actual.shadow, enabled: null, requested_enabled: null },
+      { ...original.shadow, enabled: null, requested_enabled: null });
+    const { sun, renderer } = disabled.options;
+    assert.deepEqual({ ...sun.position }, { ...enabled.options.sun.position },
+      "sun direction/position is retained without a shadow map");
+    assert.equal(sun.intensity, enabled.options.sun.intensity);
+    assert.equal(sun.color.value, enabled.options.sun.color.value);
+    assert.deepEqual([disabled.hemi.color.value, disabled.hemi.groundColor.value, disabled.hemi.intensity],
+      [enabled.hemi.color.value, enabled.hemi.groundColor.value, enabled.hemi.intensity]);
+    assert.equal(renderer.shadowMap.enabled, false); assert.equal(renderer.shadowMap.needsUpdate, false);
+    assert.equal(sun.castShadow, false); assert.equal(sun.shadow.needsUpdate, false);
+    controller.invalidateShadows(); assert.equal(sun.shadow.needsUpdate, false);
+    const captureRenderer = { shadowMap: { enabled: true, needsUpdate: true } };
+    const prepared = controller.prepare(camera, captureRenderer);
+    assert.equal(prepared.enabled, false); assert.equal(captureRenderer.shadowMap.enabled, false);
+    assert.equal(captureRenderer.shadowMap.needsUpdate, false); assert.equal(sun.castShadow, false);
+  }
+  controller.restore(); assert.deepEqual(visualState(disabled), before);
+  controller.set("morning"); controller.dispose(); controller.dispose();
+  assert.deepEqual(visualState(disabled), before);
+  assert.equal(disabled.resources[0].disposeCount, 0); assert.equal(disabled.resources[1].disposeCount, 1);
+  control.dispose();
+});
+
 test("CCTV and main cameras use deterministic local shadows, refreshed after placement edits", () => {
   const input = fixture(), controller = createTimeOfDayLighting(input.THREE, input.options);
   const { sun, renderer } = input.options;
@@ -166,7 +207,7 @@ test("render preparation skips atmosphere colors while capture snapshots retain 
 });
 
 test("invalid inputs and initial attachment failure preserve the scene and can be retried", () => {
-  for (const change of [{ bounds: [1, 0, -1, 0] }, { maxHeight: NaN },
+  for (const change of [{ bounds: [1, 0, -1, 0] }, { maxHeight: NaN }, { shadowsEnabled: "false" },
     { bounds: [-Number.MAX_VALUE, 0, Number.MAX_VALUE, 1] }]) {
     const input = fixture(), before = visualState(input);
     assert.throws(() => createTimeOfDayLighting(input.THREE, { ...input.options, ...change }));

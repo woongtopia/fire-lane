@@ -298,7 +298,8 @@ def validate_time_lighting(time: dict) -> None:
             or not lighting_number(shadow.get("half_extent_m"), 0) or shadow["half_extent_m"] == 0
             or not lighting_number(shadow.get("bias"))
             or any(not lighting_number(shadow.get(key), 0) for key in ("normal_bias", "radius"))
-            or shadow.get("enabled") is not (sun["intensity"] > 0)
+            or ("requested_enabled" in shadow and type(shadow["requested_enabled"]) is not bool)
+            or shadow.get("enabled") is not (shadow.get("requested_enabled", True) and sun["intensity"] > 0)
             or not lighting_vector(shadow.get("focus_m"), 2)
             or not lighting_vector(shadow.get("sun_position_world_m"), 3)
             or not isinstance(camera, dict)
