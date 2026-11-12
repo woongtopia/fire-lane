@@ -13,6 +13,18 @@ services:
       AWS_EC2_METADATA_V1_DISABLED: "true"
     secrets:
       - storage_config
+    # API 로그를 CloudWatch에도 쌓는다(DECISIONS §429). infra/ec2-ai-test/logs.tf의 로그 그룹·권한이
+    # 먼저 적용돼 있어야 한다. 로그 그룹이 없으면 이 컨테이너는 시작하지 못한다.
+    # 인증은 도커 데몬이 EC2 역할로 한다. docker logs는 그대로 보인다(도커의 로컬 캐시).
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: ap-northeast-2
+        awslogs-group: /firelane/ai-test/api
+        tag: "api-{{.ID}}"
+        # CloudWatch가 느리거나 끊겨도 API 요청을 붙잡지 않는다. 버퍼가 차면 새 로그를 버린다.
+        mode: non-blocking
+        max-buffer-size: 4m
 
 secrets:
   storage_config:

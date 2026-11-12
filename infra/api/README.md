@@ -577,6 +577,37 @@ EC2용 파일은 AWS 인증·설정 파일 경로를 `/dev/null`로 두고 IMDSv
 
 2026-10-20 기존 EC2의 API 이미지 안에서 개인 인증 파일 없이 `iam-role` 인증과 버킷 접근을 확인했다. 합성 PNG·JSON 4개의 저장·조회·삭제와 금지 경로 거부를 검증했고 실제 사진 승인 관문은 그대로 차단됐다. 시험값은 연결 3초·읽기 5초·총 2회, 파일 종류별 1,024바이트이며 운영 기본값이 아니다. 시험 객체·컨테이너·서버 작업 폴더를 정리한 뒤 EC2를 중지했다. 정식 사진 HTTP API·DB·웹의 EC2 통합 배포 시험은 아니다.
 
+## EC2 API 로그를 CloudWatch에 쌓기
+
+EC2의 API 컨테이너 로그는 도커 로그와 함께 CloudWatch 로그 그룹 `/firelane/ai-test/api`에도 쌓인다(DECISIONS §429, [#462](https://github.com/woongtopia/fire-lane/issues/462)). 도커 로그는 배포로 컨테이너가 바뀌면 사라지고 볼 때마다 서버에 접속해야 하지만, CloudWatch에는 30일 동안 남고 AWS 콘솔에서 검색·집계할 수 있다. 서버 프로그램은 바꾸지 않으며 지금처럼 한 줄의 `key=value` 사건을 출력한다.
+
+| 구성 | 위치 | 내용 |
+| --- | --- | --- |
+| 로그 그룹·보관 기간 | `infra/ec2-ai-test/logs.tf` | `/firelane/ai-test/api`, 30일 |
+| 서버 권한 | `infra/ec2-ai-test/logs.tf` | EC2 역할에 그 그룹의 스트림 만들기·로그 쓰기만. 읽기·지우기·그룹 만들기는 없음 |
+| 컨테이너 설정 | `infra/api/compose.ec2.yml` | `api` 서비스 하나만 `awslogs`로 전송. nginx·DB 로그는 보내지 않음 |
+
+**순서를 지킨다.** 로그 그룹과 권한(Terraform)을 먼저 적용하고 그다음에 컨테이너 설정이 든 릴리스를 배포한다. 로그 그룹이 없거나 권한이 없으면 `api` 컨테이너가 시작하지 못한다. 되돌릴 때는 `compose.ec2.yml`의 `logging` 블록만 빼고 다시 배포한다. 로그 그룹과 권한은 남겨 두어도 동작에 영향이 없다.
+
+- 인증은 도커 데몬이 EC2 역할로 한다. 컨테이너 안에 키를 넣지 않는다.
+- `docker logs`와 `docker compose logs`는 그대로 보인다. 도커가 원격 드라이버용 로컬 캐시를 자동으로 둔다.
+- 전송은 `non-blocking`이다. CloudWatch가 느리거나 끊기면 API 요청을 붙잡지 않고, 버퍼(4MB)가 차면 새 로그를 버린다. CloudWatch의 로그가 감사 기록의 전부라고 보지 않는다.
+- 토큰·비밀번호·원본 URL·요청 본문은 서버가 로그에 남기지 않으므로(위 "공통 API 로컬 실행과 확인"의 사건 표) CloudWatch에도 들어가지 않는다.
+- 대시보드·경보·지표 필터·수집 프로그램은 만들지 않는다.
+
+**응답시간 집계.** AWS 콘솔의 CloudWatch → Logs Insights에서 로그 그룹 `/firelane/ai-test/api`와 기간을 고르고 아래 검색문을 실행한다. 촬영 회차의 서버 기준 시간(`capture_round`, DECISIONS §428)이다.
+
+```
+filter @message like /event=capture_round/ and @message like /outcome=(completed|partial)/
+| parse @message /count=(?<directions>\d+)/
+| parse @message /claim_ms=(?<claim_ms>\d+)/
+| parse @message /elapsed_ms=(?<elapsed_ms>\d+)/
+| stats count(*) as rounds, avg(elapsed_ms) as avg_ms, max(elapsed_ms) as max_ms,
+        sum(elapsed_ms > 5000) as over_5s, avg(claim_ms) as avg_claim_ms by directions
+```
+
+이 값은 촬영 요청 접수부터 3D의 종료 보고까지다. KPI의 끝인 GIS 화면 표시까지의 시간이 아니므로 5초 KPI의 판정에는 쓰지 않는다(08 일정 및 역할 계획서의 KPI 측정 문단). GIS의 표시 보고가 들어오면 같은 방식으로 집계한다(#462).
+
 ## 팀원 HTTPS API 주소(EC2)
 
 2026-10-26 팀원이 학교·집에서 SSH 터널 없이 공통 API를 쓰도록 EC2 앞에 HTTPS 문을 달았다(DECISIONS §368). 팀원은 HTTPS 주소와 본인 토큰(`trial-<GitHub 아이디>`)만 쓰고, AWS 로그인·IAM 사용자·SSM·SSH는 필요 없다. 주소·공인 IP는 저장소와 채팅에 적지 않고 재웅이 팀원에게 직접 전한다. 구조는 `팀원 PC → HTTPS 443 → edge(nginx) → api:8001 → db`이며 edge는 `/api/v1`만 넘기고 웹 화면·3D 자료는 내주지 않는다.
