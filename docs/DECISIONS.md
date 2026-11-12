@@ -10422,6 +10422,8 @@ PR #399의 차량 모델 CI는 `ubuntu-latest`가 Ubuntu 26.04를 선택하면�
 
 강제자 — `capture-batch.test.mjs`의 방향 간 겹침·4개 제한·중지/재시도, `analysis-api.test.mjs`의 용량 대기·동일 요청 보존·인증, `automatic-capture.test.mjs`의 회차 전용 실행 설정과 기존 등록·분석 연결, `capture-request-worker.test.mjs`의 동시 보고·취소 검사가 맡는다. 실제 전체 15초·응답 5초 측정과 dev 통합, 서버 재사용의 구분 기록·통합 검증은 #396·#397의 남은 완료 조건으로 확인한다.
 
+2026-11-12 후속 구현([#397](https://github.com/woongtopia/fire-lane/issues/397)): 자동 촬영 결과 저장에 서버가 반환한 `publication_reason_code`를 보존한다. `same_frame`·`frame_unchanged`를 확인해 서버 재사용을 구분하되, null이나 `superseded_input`을 신규 추론의 증거로 해석하지 않는다. 이번 사진의 `succeeded`·사진/작업/결과 ID와 서버 PUT 형식은 유지하고 이 필드는 로컬 결과 JSON에만 남긴다. 기존 과거 결과 참조용 `reused` 처리도 유지한다. 이는 진단 기록 보완이며 15초 회차·GIS 5초 KPI 완료를 뜻하지 않는다.
+
 ### 383-5. 요청한 경로 도로에 대응하는 CCTV 방향만 촬영한다
 
 > 2026-11-09 · 사용자 요청 · [#416](https://github.com/woongtopia/fire-lane/issues/416)의 3D D1~D3
