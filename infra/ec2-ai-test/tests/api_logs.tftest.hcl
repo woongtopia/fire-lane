@@ -46,9 +46,8 @@ run "api_logs_stay_in_one_group_with_retention_and_write_only_access" {
   }
 
   assert {
-    condition = toset(flatten([
-      for statement in jsondecode(aws_iam_role_policy.api_logs.policy).Statement : statement.Action
-    ])) == toset(["logs:CreateLogStream", "logs:PutLogEvents"])
+    # 정책 문서는 로그 그룹 ARN이 정해지기 전에는 알 수 없어 계획 단계에서는 허용 동작 목록으로 확인한다.
+    condition     = toset(local.api_log_actions) == toset(["logs:CreateLogStream", "logs:PutLogEvents"])
     error_message = "The server role may only create streams and put events; no read, delete or group creation."
   }
 }

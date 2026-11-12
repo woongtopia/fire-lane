@@ -10,6 +10,10 @@ resource "aws_cloudwatch_log_group" "api" {
 
 # 도커의 awslogs 드라이버가 쓰는 두 동작만, 위 로그 그룹의 스트림에만 허용한다.
 # 로그 그룹 만들기·읽기·지우기 권한은 서버에 주지 않는다.
+locals {
+  api_log_actions = ["logs:CreateLogStream", "logs:PutLogEvents"]
+}
+
 resource "aws_iam_role_policy" "api_logs" {
   name = "api-container-logs"
   role = aws_iam_role.ai_test.name
@@ -18,7 +22,7 @@ resource "aws_iam_role_policy" "api_logs" {
     Statement = [{
       Sid      = "WriteApiLogStreams"
       Effect   = "Allow"
-      Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
+      Action   = local.api_log_actions
       Resource = ["${aws_cloudwatch_log_group.api.arn}:log-stream:*"]
     }]
   })
