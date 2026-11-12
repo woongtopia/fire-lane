@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import logging
 import sqlite3
 import uuid
 from contextlib import closing
@@ -20,7 +21,7 @@ from pydantic import ValidationError
 
 from contracts.navigation import NARROW_VEHICLE_ID, TEAM_VEHICLE_WIDTHS_M
 from contracts.navigation import TEMPORARY_VEHICLE_ID as VEHICLE_ID
-from firelane_api import capture_requests
+from firelane_api import audit, capture_requests
 from firelane_api.analysis_runtime import WidthEstimate
 from firelane_api.app import create_app
 from firelane_api.auth import TokenRegistry
@@ -833,6 +834,57 @@ def test_pending_and_running_rounds_expire_and_free_the_dataset(pg):
     with psycopg.connect(pg.readonly_dsn) as connection:
         assert connection.execute("SELECT status FROM simulation.capture_request WHERE id = %s",
                                   (first,)).fetchone() == ("expired",)  # 다음 회차를 만들 때 적었다
+
+
+def test_round_timing_is_server_elapsed_ms_and_fits_the_audit_line():
+    created = datetime(2026, 11, 12, 5, 44, 45, 658000, tzinfo=UTC)
+    row = {"created_at": created, "claimed_at": created + timedelta(seconds=1.5),
+           "updated_at": created + timedelta(seconds=14.9)}
+    assert capture_requests.round_timing(row) == {"claim_ms": 1500, "elapsed_ms": 14900}
+    # GIS가 3D 수령 전에 취소한 회차에는 수령 시각이 없다.
+    assert capture_requests.round_timing(row | {"claimed_at": None}) == {"claim_ms": None, "elapsed_ms": 14900}
+    line = audit.format_event("capture_round", {"capture_request_id": "capture-request-" + "0" * 32,
+                                                "outcome": "partial", "count": 6,
+                                                **capture_requests.round_timing(row)})
+    assert line.endswith("capture_request_id=capture-request-" + "0" * 32 + " claim_ms=1500 elapsed_ms=14900")
+    assert "dropped=" not in line
+
+
+def test_ended_round_logs_its_server_times_once_and_requests_carry_the_round_id(pg, caplog):
+    caplog.set_level(logging.INFO, logger="firelane_api.audit")
+    lines = lambda event: [r.message for r in caplog.records if r.message.startswith(f"event={event} ")]  # noqa: E731
+    with api(pg) as client:
+        request_id = create(client, camera_ids=[CAMERA_ID, OTHER_CAMERA]).json()["capture_request_id"]
+        missing = {"camera_id": OTHER_CAMERA, "direction_id": None, "road_segment_id": None,
+                   "client_run_id": str(uuid.uuid4()), "analysis_status": "failed", "photo_id": None,
+                   "captured_at": None, "scene_version": None, "analysis_photo_id": None, "job_id": None,
+                   "analysis_result_id": None, "reason_code": "not_in_scene", "reason_message": None}
+        assert put(client, request_id, report(1, [item("north"), missing])).status_code == 200
+        assert not lines("capture_round")  # 수령·진행 보고는 회차의 끝이 아니다
+        photo = register_photo(client)
+        job = analyze(client, photo["photo_id"], item()["client_run_id"])
+        finish = report(2, [analysed(photo, job), missing], "partial")
+        assert put(client, request_id, finish, key="finish-1").status_code == 200
+        assert put(client, request_id, finish, key="finish-1").status_code == 200  # 같은 보고의 재전송
+        assert client.get(f"/api/v1/capture-requests/{request_id}", headers=headers()).status_code == 200
+
+        cancelled_id = create(client, key="round-2").json()["capture_request_id"]
+        cancel = {"expected_version": 1, "status": "cancelled"}
+        assert put(client, cancelled_id, cancel, token=GIS).status_code == 200
+
+    ended = lines("capture_round")
+    assert len(ended) == 2, ended  # 종료 보고 한 번과 취소 한 번. 재전송은 다시 남기지 않는다
+    finished = dict(part.split("=", 1) for part in ended[0].split())
+    # 방향이 없는 실패 항목(장면에 없는 CCTV)은 방향 수에 넣지 않는다. 찍은 방향은 north 하나다.
+    assert (finished["capture_request_id"], finished["outcome"], finished["count"]) == (request_id, "partial", "1")
+    assert int(finished["elapsed_ms"]) >= int(finished["claim_ms"]) >= 0 and finished["dataset"] == "simulation"
+    cancelled = dict(part.split("=", 1) for part in ended[1].split())
+    assert (cancelled["capture_request_id"], cancelled["outcome"], cancelled["count"]) == (cancelled_id, "cancelled", "0")
+    assert "claim_ms" not in cancelled and int(cancelled["elapsed_ms"]) >= 0  # 받아 간 3D가 없었다
+    # 주소의 틀만 남는 요청 로그에서도 어느 회차의 요청인지 알 수 있다.
+    for method in ("POST", "PUT", "GET"):
+        assert any(f"method={method} " in line and f"capture_request_id={request_id}" in line
+                   for line in lines("api_request")), method
 
 
 def test_put_replay_returns_the_first_response_and_other_body_conflicts(pg):

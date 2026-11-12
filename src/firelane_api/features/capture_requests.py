@@ -16,7 +16,7 @@ from starlette.responses import JSONResponse
 from contracts.api_v1 import OPERATE, READ
 from contracts.cctv import DESTINATION_CAPTURE_RADIUS_M
 from contracts.navigation import TEAM_VEHICLE_WIDTHS_M
-from firelane_api import capture_requests
+from firelane_api import audit, capture_requests
 from firelane_api.auth import resolve_context
 from firelane_api.errors import ApiError
 from firelane_api.features.photos import registered_camera_ids
@@ -128,6 +128,15 @@ read_router = api_router(permission=READ, tags=["capture-requests"])
 write_router = api_router(permission=OPERATE, tags=["capture-requests"])
 
 
+# 3D의 종료 보고와 GIS의 취소. 만료는 요청 없이 시간이 지나 생기므로 여기서 기록하지 않는다.
+_ENDED = (*capture_requests.FINISHED, "cancelled")
+
+
+def _trace(request: Request, capture_request_id: str) -> None:
+    """이 요청의 api_request 로그에 회차 번호를 붙인다. 주소의 틀만으로는 회차를 구분할 수 없다."""
+    request.scope.setdefault(audit.AUDIT_SCOPE_KEY, {})["capture_request_id"] = capture_request_id
+
+
 def _simulation_only(request: Request) -> None:
     if resolve_context(request).dataset_id != "simulation":
         raise ApiError("invalid_input", "촬영 요청은 simulation 데이터셋에서만 씁니다.",
@@ -149,6 +158,7 @@ def create_capture_request(request: Request, body: CreateCaptureRequestIn) -> JS
     # 도로 목록이나 신고 ID가 없는 요청은 그 필드를 추가하기 전과 같은 재전송 본문으로 비교한다.
     # 빠진 것과 null은 같은 뜻이다. 이 모델의 다른 필드는 null을 받지 않는다.
     result = execute_idempotent(request, payload=body.model_dump(mode="json", exclude_none=True), action=save)
+    _trace(request, result.body["capture_request_id"])
     return JSONResponse(result.body, status_code=result.status_code)
 
 
@@ -176,6 +186,7 @@ def _known_round(capture_request_id: str) -> None:
 def get_capture_request(request: Request, capture_request_id: str) -> dict:
     _simulation_only(request)
     _known_round(capture_request_id)
+    _trace(request, capture_request_id)
     return read_scoped(request, lambda tx: capture_requests.get(tx, capture_request_id))
 
 
@@ -184,6 +195,7 @@ def update_capture_request(request: Request, capture_request_id: str,
                            body: UpdateCaptureRequestIn) -> JSONResponse:
     _simulation_only(request)
     _known_round(capture_request_id)
+    _trace(request, capture_request_id)
     change = body.model_dump(mode="python")
 
     def save(tx: ScopedTransaction) -> StoredResponse:
@@ -192,6 +204,14 @@ def update_capture_request(request: Request, capture_request_id: str,
             from firelane_api.incident_judgments import recheck_completed_round
 
             recheck_completed_round(tx, request, result)
+        if result["status"] in _ENDED:
+            # 회차 하나의 서버 기준 시간. 같은 PUT을 다시 보내면 저장된 응답만 돌려주므로 한 번만 남는다.
+            # count는 방향 수다. 방향을 찾지 못한 CCTV의 실패 항목(direction_id=None)은 방향이 아니므로 세지 않는다.
+            # 방향이 정해진 뒤 촬영·분석에 실패한 항목은 한 방향으로 센다.
+            tx.audit_after_commit("capture_round", dataset=tx.context.dataset_id,
+                                  capture_request_id=capture_request_id, outcome=result["status"],
+                                  count=sum(1 for item in result["items"] if item.get("direction_id")),
+                                  **capture_requests.timing(tx, capture_request_id))
         return StoredResponse(200, result, resource_id=capture_request_id)
 
     result = execute_idempotent(request, payload=body.model_dump(mode="json"), action=save)

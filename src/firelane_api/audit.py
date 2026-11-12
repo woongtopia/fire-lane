@@ -50,6 +50,9 @@ FIELDS = (
     "comparison",  # 사진 분석의 기준 사진 비교 결과 코드(frame_change)
     "scenario_id",  # 시나리오 전체 삭제(DECISIONS §411). 서버가 만든 scenario-<hex>
     "files_failed",  # 그 삭제에서 지우지 못했거나 미룬 파일 수(장부 cleanup_failed·deferred 등)
+    "capture_request_id",  # 촬영 회차 번호. 한 회차의 요청·분석·완료 기록을 이 번호로 잇는다
+    "claim_ms",  # 회차 접수부터 3D가 받아 가기까지의 서버 기준 경과 ms
+    "elapsed_ms",  # 회차 접수부터 종료 보고까지의 서버 기준 경과 ms. 요청 한 건의 duration_ms와 구분한다
 )
 
 # 값 하나의 최대 길이. 넘으면 잘라 끝에 ~ 를 붙인다.
