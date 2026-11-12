@@ -122,17 +122,14 @@ server {
     location = /index.html {
         try_files $uri =404;
     }
-    location = /api-check.html {
-        alias /opt/firelane/api-check.html;
-    }
+    # 개발 점검 화면은 로컬에서만 제공한다. 공통 API 상태 검사는 유지한다.
+    location = /api-check.html { return 404; }
     location = /scene3d/deployment.json {
         default_type application/json;
         alias /opt/firelane/team-site-deployment.json;
     }
-    location = /scene3d/ {
-        root /usr/share/firelane;
-        try_files /scene3d/index.html =404;
-    }
+    location = /scene3d/ { return 404; }
+    location = /scene3d/index.html { return 404; }
     location = /scene3d/integrated/ {
         root /usr/share/firelane;
         try_files /scene3d/integrated/index.html =404;

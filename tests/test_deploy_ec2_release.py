@@ -16,6 +16,7 @@ import sys
 import tarfile
 import threading
 import time
+from email.message import Message
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -281,6 +282,9 @@ def test_failed_rollback_requires_explicit_manual_recovery(installation, capsys)
 
 def test_post_switch_service_failure_restores_previous_release(installation):
     installed = installation
+    old_page = installed.previous / "infra/web/api-check.html"
+    old_page.parent.mkdir(parents=True, exist_ok=True)
+    old_page.write_text("legacy check page", encoding="utf-8")
     package = write_package(installed.tmp / "package")
     runner = Runner()
     checks = []
@@ -297,7 +301,24 @@ def test_post_switch_service_failure_restores_previous_release(installation):
     assert len(switches) == 2
     assert switches[-1][1] == installed.previous
     assert len(checks) == deployer.SERVICE_CHECK_ATTEMPTS + 2
+    assert [check["local_tools_public"] for check in checks] == [
+        True, *([False] * deployer.SERVICE_CHECK_ATTEMPTS), True]
     assert installed.state_file.read_bytes() == before
+
+
+def test_removed_tools_policy_follows_release_on_switch_and_same_commit_check(installation):
+    installed = installation
+    old_page = installed.previous / "infra/web/api-check.html"
+    old_page.parent.mkdir(parents=True, exist_ok=True)
+    old_page.write_text("legacy check page", encoding="utf-8")
+    package = write_package(installed.tmp / "package")
+    checks = []
+    checker = lambda config: checks.append(config["local_tools_public"])
+    deployer.deploy(package, NEW, installed.config, runner=Runner(), checker=checker)
+    assert checks == [True, False]
+    deployer.deploy(package, NEW, installed.config, runner=Runner(), checker=checker)
+    assert checks == [True, False, False]
+    assert "local_tools_public" not in installed.config
 
 
 def test_release_path_with_linked_ancestor_is_refused(installation, monkeypatch):
@@ -467,12 +488,22 @@ def service_checks(monkeypatch):
     def urlopen(request, timeout):
         assert 0 < timeout <= deployer.SERVICE_HTTP_SECONDS
         requests.append(request)
-        assert not request.header_items(), "No credentials may be forwarded by deployment checks"
+        assert {name.lower() for name, _ in request.header_items()} <= {"host", "user-agent"}, \
+            "No credentials may be forwarded by deployment checks"
+        if (not config.get("local_tools_public", True)
+                and request.full_url.removeprefix("https://team.example.invalid") in deployer.LOCAL_TOOL_URLS):
+            return deployer.urllib.error.HTTPError(request.full_url, 404, "not found", {}, io.BytesIO(b""))
         body = {"error": {"code": "authentication_required"}} if request.full_url.endswith("/health") else {}
-        raise deployer.urllib.error.HTTPError(request.full_url, 401, "unauthorized", {},
-                                              io.BytesIO(json.dumps(body).encode()))
+        return deployer.urllib.error.HTTPError(request.full_url, 401, "unauthorized", {},
+                                               io.BytesIO(json.dumps(body).encode()))
 
-    monkeypatch.setattr(deployer.urllib.request, "urlopen", urlopen)
+    # Replace only transport, keeping urllib's real status/redirect processing.
+    monkeypatch.setattr(deployer.urllib.request.HTTPHandler, "http_open",
+                        lambda self, request: urlopen(request, request.timeout))
+    monkeypatch.setattr(deployer.urllib.request.HTTPSHandler, "https_open",
+                        lambda self, request: urlopen(request, request.timeout))
+    monkeypatch.setattr(deployer.urllib.request, "_opener",
+                        deployer.urllib.request.build_opener(deployer.urllib.request.ProxyHandler({})))
     return SimpleNamespace(config=config, requests=requests, commands=commands, runner=runner,
                            dependencies=dependencies, timeouts=timeouts)
 
@@ -495,6 +526,17 @@ def test_no_secret_health_reuses_production_probes_and_checks_auth(service_check
     assert ["docker", "exec", "edge-container", "nginx", "-t"] in checks.commands
     assert checks.timeouts == [deployer.SERVICE_COMMAND_SECONDS, deployer.SERVICE_COMMAND_SECONDS,
                                deployer.SERVICE_PROBE_SECONDS, deployer.SERVICE_COMMAND_SECONDS]
+
+
+def test_protected_release_keeps_api_auth_checks_when_local_tools_are_removed(service_checks):
+    checks = service_checks
+    checks.config["local_tools_public"] = False
+    deployer.verify_service(checks.config, runner=checks.runner)
+    assert [request.full_url for request in checks.requests] == [
+        "http://127.0.0.1:8001/api/v1/health", "https://team.example.invalid/",
+        "https://team.example.invalid/scene3d/integrated/",
+        *("https://team.example.invalid" + path for path in deployer.LOCAL_TOOL_URLS),
+    ]
 
 
 @pytest.fixture
@@ -520,6 +562,8 @@ def public_service_checks(service_checks, monkeypatch):
                     "expires_at": None, "access_mode": "public"}
         elif path == "/api/v1/catalog":
             body = {"dataset_id": headers["X-dataset-id"]}
+        elif path in deployer.LOCAL_TOOL_URLS and not checks.config.get("local_tools_public", True):
+            status, response_headers, body = 404, {"Content-Type": "text/html"}, b"not found"
         else:
             assert path in ("/", "/scene3d/integrated/", "/api-check.html")
             response_headers = {"Content-Type": "text/html"}
@@ -528,7 +572,8 @@ def public_service_checks(service_checks, monkeypatch):
         raw = body if isinstance(body, bytes) else json.dumps(body).encode()
         return deployer.urllib.error.HTTPError(request.full_url, status, "test", response_headers, io.BytesIO(raw))
 
-    monkeypatch.setattr(deployer.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(deployer.urllib.request.HTTPSHandler, "https_open",
+                        lambda self, request: urlopen(request, request.timeout))
     return checks
 
 
@@ -539,6 +584,72 @@ def test_public_deployment_checks_both_datasets_pages_and_invalid_bearer(public_
     catalogs = [r for r in checks.requests if r.full_url.endswith("/catalog")]
     assert [r.get_header("X-dataset-id") for r in catalogs] == ["real", "simulation", "simulation"]
     assert catalogs[-1].get_header("Authorization") == "Bearer deployment-invalid-token"
+
+
+def test_public_deployment_keeps_real_api_checks_and_requires_removed_tools_404(public_service_checks):
+    checks = public_service_checks
+    checks.config["local_tools_public"] = False
+    deployer.verify_service(checks.config, runner=checks.runner)
+    paths = [r.full_url.removeprefix("https://team.example.invalid") for r in checks.requests]
+    assert paths == ["/api/photo-mode", "/api/v1/session", "/api/v1/catalog", "/api/v1/catalog",
+                     *deployer.LOCAL_TOOL_URLS, "/", "/scene3d/integrated/", "/api/v1/catalog"]
+    catalogs = [r for r in checks.requests if r.full_url.endswith("/catalog")]
+    assert [r.get_header("X-dataset-id") for r in catalogs] == ["real", "simulation", "simulation"]
+    assert catalogs[-1].get_header("Authorization") == "Bearer deployment-invalid-token"
+
+
+@pytest.mark.parametrize("path", deployer.LOCAL_TOOL_URLS)
+@pytest.mark.parametrize("status", [200, 302, 401])
+def test_removed_tool_returning_anything_except_404_fails_deployment(public_service_checks, path, status):
+    checks = public_service_checks
+    checks.config["local_tools_public"] = False
+    checks.overrides[path] = (status, {"Content-Type": "text/html"}, b"unexpected page")
+    with pytest.raises(deployer.DeployError, match="public_demo_boundary_changed"):
+        deployer.verify_service(checks.config, runner=checks.runner)
+
+
+@pytest.mark.parametrize("public_mode", [False, True], ids=["protected", "public"])
+@pytest.mark.parametrize("path", deployer.LOCAL_TOOL_URLS)
+@pytest.mark.parametrize("initial_status", [404, 302], ids=["direct-404", "redirect-to-404"])
+def test_removed_tools_require_initial_404_with_real_urllib_redirects(
+    request, monkeypatch, public_mode, path, initial_status,
+):
+    checks = request.getfixturevalue("public_service_checks" if public_mode else "service_checks")
+    checks.config["local_tools_public"] = False
+    original_transport = deployer.urllib.request.HTTPSHandler.https_open
+    visited = []
+
+    def transport(handler, http_request):
+        requested_path = http_request.full_url.removeprefix("https://team.example.invalid")
+        if requested_path not in (path, "/gone"):
+            return original_transport(handler, http_request)
+        visited.append(requested_path)
+        status = initial_status if requested_path == path else 404
+        headers = Message()
+        headers["Content-Type"] = "text/html"
+        if status == 302:
+            headers["Location"] = "/gone"
+        return deployer.urllib.error.HTTPError(
+            http_request.full_url, status, "test", headers, io.BytesIO(b"not found"),
+        )
+
+    monkeypatch.setattr(deployer.urllib.request.HTTPSHandler, "https_open", transport)
+    # Demonstrate that the normal urllib opener follows this real 302 chain.
+    with pytest.raises(deployer.urllib.error.HTTPError) as result:
+        deployer.urllib.request.urlopen("https://team.example.invalid" + path,
+                                       timeout=deployer.SERVICE_HTTP_SECONDS)
+    assert result.value.code == 404
+    result.value.close()
+    assert visited == ([path, "/gone"] if initial_status == 302 else [path])
+    visited.clear()
+
+    if initial_status == 404:
+        deployer.verify_service(checks.config, runner=checks.runner)
+    else:
+        boundary = "public_demo_boundary_changed" if public_mode else "authentication_boundary_changed"
+        with pytest.raises(deployer.DeployError, match=boundary):
+            deployer.verify_service(checks.config, runner=checks.runner)
+    assert visited == [path], "Deployment must check the initial response without following Location"
 
 
 @pytest.mark.parametrize("path,status,headers,body", [
@@ -564,7 +675,7 @@ def test_public_deployment_rejects_silently_accepted_invalid_bearer(public_servi
     def response(request, timeout):
         if request.get_header("Authorization"):
             return deployer.urllib.error.HTTPError(request.full_url, 200, "test", {}, io.BytesIO(b"{}"))
-        return original(request, timeout)
+        return original(request, timeout=timeout)
 
     monkeypatch.setattr(deployer.urllib.request, "urlopen", response)
     with pytest.raises(deployer.DeployError, match="public_demo_boundary_changed"):
@@ -598,7 +709,7 @@ def test_public_authentication_must_remain_enabled(service_checks, monkeypatch, 
         if request.full_url.startswith("https://"):
             error = deployer.urllib.error.HTTPError(request.full_url, public_status, "test", {}, io.BytesIO(b"{}"))
             return error
-        return original(request, timeout)
+        return original(request, timeout=timeout)
 
     monkeypatch.setattr(deployer.urllib.request, "urlopen", response)
     with pytest.raises(deployer.DeployError, match="authentication_boundary_changed"):

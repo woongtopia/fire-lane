@@ -166,6 +166,50 @@ def test_package_uses_commit_and_excludes_local_settings_raw_inputs_and_document
         assert hashlib.sha256((output / name).read_bytes()).hexdigest() == digest
 
 
+def test_local_tools_stay_in_checkout_but_not_release_and_shared_3d_modules_ship(source, tmp_path):
+    repo, _ = source
+    actual = Path(__file__).resolve().parents[1]
+    local_only = {
+        "infra/web/api-check.html", "scene3d/index.html", "scene3d/style.css",
+        "scene3d/app/main.js", "scene3d/app/request.js",
+        "scene3d/app/status-text.js", "scene3d/app/recover.js",
+        "scene3d/fixtures/trial-road.js",
+        *(path.relative_to(actual).as_posix()
+          for path in (actual / "scene3d/fixtures").glob("synthetic-*.scene.json")),
+    }
+    shared = {
+        "scene3d/integrated/index.html", "scene3d/integrated/virtual-camera-editor.js",
+        "scene3d/vehicles/playground/main.js", "scene3d/vehicles/playground/state.js",
+        "scene3d/app/press.js", "scene3d/core/geometry.js", "scene3d/core/placement.js",
+        "scene3d/core/scene-package.js", "scene3d/core/history.js",
+        "scene3d/view/ground-frame.js", "scene3d/view/rotate-handle.js",
+        "scene3d/view/interim-view.js", "scene3d/view/fit-points.js",
+    }
+    for relative in local_only | shared:
+        _write(repo, relative, (actual / relative).read_bytes())
+    # A new synthetic case must remain local without needing another exact-path entry.
+    added_fixture = "scene3d/fixtures/synthetic-new-case.scene.json"
+    _write(repo, added_fixture, '{"source_kind":"SYNTHETIC_FIXTURE"}\n')
+    local_only.add(added_fixture)
+    commit = _commit(repo)
+    before = {path: (repo / path).read_bytes() for path in local_only}
+
+    result = package(repo, commit, tmp_path / "output")
+
+    output = Path(result["output_dir"])
+    manifest = json.loads((output / "manifest.json").read_bytes())
+    manifest_paths = {item["path"] for item in manifest["files"]}
+    with tarfile.open(output / "source.tar.gz", "r:gz") as archive:
+        paths = set(archive.getnames())
+        assert paths == manifest_paths
+        assert not paths & local_only
+        assert shared <= paths
+        for relative in shared:
+            assert archive.extractfile(relative).read() == (actual / relative).read_bytes()
+    assert {path: (repo / path).read_bytes() for path in local_only} == before
+    assert _command(repo, "status", "--porcelain=v1", "-uall") == b""
+
+
 @pytest.mark.parametrize("commit", ["HEAD", "main", "1234567", "-" * 40])
 def test_package_refuses_moving_or_non_sha_identifiers(source, tmp_path, commit):
     repo, _ = source

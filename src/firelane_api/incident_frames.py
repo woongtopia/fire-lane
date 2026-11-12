@@ -3,18 +3,9 @@ from __future__ import annotations
 
 from psycopg import sql
 
+# 확정 규칙의 정본은 공통 계약에 있다(이슈 #448 규칙 3·4·5). 여기서는 기록을 읽고 쓰기만 한다.
+from contracts.frame_confirmation import COLOR_RANK, advance
 from firelane_api.photo_repository import get_photo_revision
-
-COLOR_RANK = {"green": 0, "yellow": 1, "red": 2}
-
-
-def advance(confirmed, previous, color, comparison):
-    """첫 판정과 호전은 즉시 반영하고, 악화는 연속된 사진의 근거로 확인한다."""
-    if color is None:
-        return confirmed
-    if confirmed is None or COLOR_RANK[color] <= COLOR_RANK[confirmed]:
-        return color
-    return color if previous == color and comparison == "unchanged" else confirmed
 
 
 def record(tx, incident_id, direction_id, photo, result, compare):

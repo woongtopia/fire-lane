@@ -1627,3 +1627,46 @@ def test_retirement_audit_is_emitted_only_after_commit(pg, monkeypatch, caplog):
         events = [r.message for r in caplog.records if "retired_model_config" in r.message]
         assert len(events) == 1
         assert "outcome=failed" in events[0] and "count=1" in events[0] and "dropped=" not in events[0]
+
+
+def test_one_failed_photo_in_a_batch_leaves_the_other_jobs_recorded(pg, monkeypatch):
+    """묶음 중 한 장이 실패해도 나머지 작업은 성공으로 기록·게시된다(#418). 실제 PostgreSQL."""
+    from firelane_api.photo_analysis_service import AnalysisBatcher
+    from tests import test_api_capture_requests as capture
+    from tests.test_api_photos import image_bytes as solid
+
+    photos = [solid(color=color) for color in ("green", "red", "blue")]
+    calls = []
+
+    def analyze_many(items):
+        calls.append(sorted(item[0] for item in items))
+        return [AnalysisRuntimeError("internal_error") if data == photos[1]
+                else WidthEstimate("estimated", 3.1, 0.5, "synthetic", PREVIEW) for data, *_ in items]
+
+    with capture.api(pg) as client:
+        service = client.app.state.photo_analysis_service
+        # 세 장이 모두 모여야 실행한다. 기한(30초)에 기대지 않으므로 순서 운에 좌우되지 않는다.
+        monkeypatch.setattr(service, "_batcher", AnalysisBatcher(analyze_many, max_size=3, wait_seconds=30))
+        real_run, queued = service.run_job, []
+        monkeypatch.setattr(service, "run_job", lambda context, job_id: queued.append((context, job_id)))
+        for number, photo in enumerate(photos):
+            photo_id = capture.register_photo(client, content=photo)["photo_id"]
+            accepted = client.post("/api/v1/analysis-jobs", headers=capture.headers(capture.SCENE3D, key=f"batch-{number}"),
+                                   json={"client_run_id": f"batch-{number}", "photo_id": photo_id,
+                                         "config_id": CONFIG_ID, "vehicle_profile_id": VEHICLE_ID})
+            assert accepted.status_code == 202, accepted.text
+        monkeypatch.setattr(service, "run_job", real_run)
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            for future in [pool.submit(real_run, context, job_id) for context, job_id in queued]:
+                future.result(timeout=60)
+        jobs = [client.get(f"/api/v1/analysis-jobs/{job_id}", headers=capture.headers(capture.SCENE3D)).json()
+                for _, job_id in queued]
+        assert calls == [sorted(photos)]
+        assert [job["status"] for job in jobs] == ["succeeded", "failed", "succeeded"]
+        assert jobs[1]["reason_code"] == "internal_error"
+        assert [job["result"]["status"] for job in jobs] == ["succeeded", "failed", "succeeded"]
+        assert jobs[0]["result"]["raw_free_width_m"] == jobs[2]["result"]["raw_free_width_m"] == 3.1
+        # 마지막에 접수한 사진이 도로의 현재 관측이 된다. 가운데 실패가 이를 막지 않는다.
+        [status] = client.get("/api/v1/roads/status", headers=capture.headers(), params={
+            "vehicle_profile_id": VEHICLE_ID, "road_segment_id": ROAD_ID}).json()["items"]
+        assert status["analysis_result_id"] == jobs[2]["result"]["analysis_result_id"]

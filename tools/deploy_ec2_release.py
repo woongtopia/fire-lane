@@ -29,6 +29,7 @@ AI_SHARED_JS = (
     "web/js/package.json", "web/js/segmentation-preview.js", "web/js/segmentation-line.js",
     "web/js/road-roi.js", "web/js/road-minimum.js",
 )
+LOCAL_TOOL_URLS = ("/api-check.html", "/scene3d/?mode=fixture", "/scene3d/index.html")
 DEFAULT_MIN_FREE_BYTES = 6 * 1024 ** 3
 # Fit transfer, worst-case build, verification, and rollback inside SSM's
 # executionTimeout. Regression tests compare this budget with the dispatcher.
@@ -179,6 +180,11 @@ def image_fingerprint(release):
     return {path.relative_to(release).as_posix(): sha(path.read_bytes()) for path in files if path.is_file()}
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 def verify_service(config, runner=None):
     """Check existing probes and auth boundaries without copying credentials.
 
@@ -241,13 +247,25 @@ def verify_service(config, runner=None):
     # worker=unknown is the existing deployment's documented state, not ready.
     runner(["docker", "exec", containers["edge"], "nginx", "-t"],
            timeout=remaining(SERVICE_COMMAND_SECONDS))
+    pages = ("/", "/scene3d/integrated/")
+    local_tools_public = config.get("local_tools_public", True)
+    if local_tools_public:
+        pages += ("/api-check.html",)
+
+    def open_response(request, expected_status):
+        # Removed local tools must return 404 at the requested URL itself.
+        # Keep the existing redirect behavior for normal pages and API probes.
+        open_url = (urllib.request.build_opener(_NoRedirect()).open
+                    if expected_status == 404 else urllib.request.urlopen)
+        try:
+            return open_url(request, timeout=remaining(SERVICE_HTTP_SECONDS))
+        except urllib.error.HTTPError as error:
+            return error
+
     if public_mode == "true":
         def get(path, *, headers=None, status=200, as_json=True):
             request = urllib.request.Request("https://" + host + path, headers=headers or {})
-            try:
-                response = urllib.request.urlopen(request, timeout=remaining(SERVICE_HTTP_SECONDS))
-            except urllib.error.HTTPError as error:
-                response = error
+            response = open_response(request, status)
             with response:
                 if response.status != status or response.headers.get("Set-Cookie"):
                     raise DeployError("public_demo_boundary_changed")
@@ -271,7 +289,10 @@ def verify_service(config, runner=None):
             catalog = get("/api/v1/catalog", headers={"X-Dataset-Id": dataset})
             if catalog.get("dataset_id") != dataset:
                 raise DeployError("unexpected_public_catalog")
-        for path in ("/", "/scene3d/integrated/", "/api-check.html"):
+        if not local_tools_public:
+            for path in LOCAL_TOOL_URLS:
+                get(path, status=404, as_json=False)
+        for path in pages:
             get(path, as_json=False)
         rejected = get("/api/v1/catalog", headers={"X-Dataset-Id": "simulation",
                        "Authorization": "Bearer deployment-invalid-token"}, status=401)
@@ -279,23 +300,26 @@ def verify_service(config, runner=None):
             raise DeployError("unexpected_api_auth_response")
         remaining(SERVICE_CHECK_SECONDS)
         return
-    urls = ["http://127.0.0.1:8001/api/v1/health", *("https://" + host + path for path in
-                                                              ("/", "/scene3d/integrated/", "/api-check.html"))]
-    for index, url in enumerate(urls):
+    urls = [("http://127.0.0.1:8001/api/v1/health", 401),
+            *(("https://" + host + path, 401) for path in pages)]
+    if not local_tools_public:
+        urls.extend(("https://" + host + path, 404) for path in LOCAL_TOOL_URLS)
+    for index, (url, expected_status) in enumerate(urls):
         request = urllib.request.Request(url)
-        try:
-            response = urllib.request.urlopen(request, timeout=remaining(SERVICE_HTTP_SECONDS))
-        except urllib.error.HTTPError as error:
-            response = error
+        response = open_response(request, expected_status)
         with response:
-            if response.status != 401:
+            if response.status != expected_status:
                 raise DeployError("authentication_boundary_changed")
             if index == 0 and json.load(response).get("error", {}).get("code") != "authentication_required":
                 raise DeployError("unexpected_api_auth_response")
         remaining(SERVICE_CHECK_SECONDS)
 
 
-def wait_for_service(config, checker=verify_service, attempts=SERVICE_CHECK_ATTEMPTS):
+def wait_for_service(config, checker=verify_service, attempts=SERVICE_CHECK_ATTEMPTS, *, release=None):
+    if release is not None:
+        # Before switching and on rollback, use the checked release's page set.
+        # Older releases still publish the API check page; new packages omit it.
+        config = {**config, "local_tools_public": (release / "infra/web/api-check.html").is_file()}
     for attempt in range(attempts):
         try:
             checker(config)
@@ -316,7 +340,7 @@ def deploy(package, commit, config, *, runner=run_command, checker=verify_servic
     if not previous.is_relative_to(release_root) or not previous.is_dir():
         raise DeployError("previous_release_outside_root")
     if state["commit"] == commit:
-        wait_for_service(config, checker)
+        wait_for_service(config, checker, release=previous)
         emit("dev_deploy", outcome="already_current", commit=commit)
         return state
     members = verified_members(package, commit)
@@ -379,12 +403,12 @@ def deploy(package, commit, config, *, runner=run_command, checker=verify_servic
         compose(release, "build", "api", timeout=IMAGE_BUILD_SECONDS)
     else:
         environment["FIRELANE_API_AI_IMAGE"] = new_image
-    wait_for_service(config, checker, attempts=1)
+    wait_for_service(config, checker, attempts=1, release=previous)
     switched = False
     try:
         switched = True  # A failing compose can still have partially replaced API.
         compose(release, "up", "-d", "--no-deps", "--no-build", "--force-recreate", "api", "edge")
-        wait_for_service(config, checker)
+        wait_for_service(config, checker, release=release)
         updated = {"commit": commit, "release": str(release), "image": new_image,
                    "previous": state}
         # Keep only current + one prior state, no recursive state growth.
@@ -400,7 +424,7 @@ def deploy(package, commit, config, *, runner=run_command, checker=verify_servic
             environment["FIRELANE_API_AI_IMAGE"] = state["image"]
             try:
                 compose(previous, "up", "-d", "--no-deps", "--no-build", "--force-recreate", "api", "edge")
-                wait_for_service(config, checker)
+                wait_for_service(config, checker, release=previous)
                 emit("dev_deploy", outcome="rolled_back", commit=commit)
             except BaseException:
                 emit("dev_deploy", outcome="rollback_failed", commit=commit)

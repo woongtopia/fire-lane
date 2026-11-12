@@ -11150,3 +11150,27 @@ DaCUP을 쓰지 않는 서비스 방향에 맞춰 GIS 사진창의 DaCUP 보기 
 저장된 DaCUP 결과·근거 조회 API와 실험 코드는 보존한다. 사용자 요청은 화면 선택·입력 제거로 한정하며, 리뷰의 과거 DaCUP 판단을 새 설정으로 전환하는 처리는 이번에 추가하지 않는다. 이는 운영 DB에 과거 판단이 없음을 실사한 결과가 아니며 기존 판단 재확인 정책을 변경하지 않는다.
 
 강제자 — `scene3d/integrated/analysis-panel.test.mjs`(설정 입력칸 없이 SegFormer로 제출), `scene3d/cctv/analysis-api.test.mjs`(비활성 설정에서 HTTP 요청 0건), `tests/web_cctv_photos.test.mjs`·`tests/web_photo_judgment_ui.test.mjs`(GIS 탭 목록과 기존 사진·판단 동작).
+
+## 423. 개발용 점검·합성 화면은 로컬에 남기고 EC2 배포에서 제외한다
+
+> 2026-11-11 · 사용자 요청 · [#451](https://github.com/woongtopia/fire-lane/issues/451)
+
+API 연결 점검과 3D 합성 시험은 개발·문제 확인용 보조 화면이므로 공용 시연의 기본 GIS·3D 통합 화면과 구분한다. 사용자 요청에 따라 `/api-check.html`과 `/scene3d/?mode=fixture`는 로컬에서 유지하고 EC2에서는 404로 제외한다. 두 도구의 원본·로컬 Compose·serve 실행은 보존하며 EC2 패키저에서 점검 HTML, 합성 편집기의 전용 진입 파일·시험 장면만 제외한다. 통합 화면이 재사용하는 `app/press.js`와 공통 배치·표시 코드는 계속 배포한다. 기존 EC2의 과거 릴리스나 업무 자료를 삭제하는 작업은 포함하지 않는다.
+
+점검 HTML의 접속 성공은 서버 전체 정상 여부를 대신하지 않는다. 배포기의 `HealthService`는 기존 API·DB·저장소·모델 준비 상태를 그대로 확인하고 real·simulation catalog, 공개 모드·세션 응답과 잘못된 Bearer의 인증 거부 검사도 유지한다. 공개 릴리스의 화면 검사만 GIS·3D 통합 화면 200과 로컬 전용 두 화면 404로 바꾼다. 검증 대상 릴리스의 점검 HTML 포함 여부로 화면 검사 조건을 고르며, 사전 점검·같은 버전 재검증·복구에서는 이전 공개 릴리스의 점검 페이지 200과 보호 릴리스의 401 조건을 보존한다.
+
+강제자 — `tests/test_package_ec2_team.py`(시험 전용 파일 제외·공용 의존 파일 포함·로컬 원본 보존), `tests/test_ec2_team_site.py`(두 화면 404·GIS/3D/공통 API 제공), `tests/test_deploy_ec2_release.py`(제외 경로 검사와 기존 상태·API 검사), `tests/test_api_web.py`·`tests/test_api_web_scene3d.py`(로컬 점검·3D 제공). 이 기록은 part/infra 구현 기준이다. 사용자 요청으로 이번 작업은 part/infra 푸시까지만 진행하며 dev 병합·EC2 배포는 하지 않는다. 실제 EC2 반영·외부 화면 확인은 이슈의 완료 조건으로 남긴다.
+
+## 424. 프레임 확정은 PR #450의 구현을 쓰고 규칙의 정본을 공통 계약에 둔다
+
+> 2026-11-11 · 사용자 결정 · [#448](https://github.com/woongtopia/fire-lane/issues/448) · PR #449·#450
+
+같은 날 프레임 확정(#448)을 두 사람이 따로 구현했다. PR #449는 서버만 구현해 신고 조회에 `frame_confirmations`를 붙였고, PR #450은 서버·GIS·3D를 함께 구현해 `direction_observations`·`confirmed_roads`를 붙였다. 화면이 #450의 응답을 쓰고 브라우저에서 우회와 복귀까지 확인됐으며, #450은 두 사진을 직접 비교해 "화면이 그대로"를 판단하므로 #450을 기준으로 삼는다. #449의 `frame_confirmations` 계산과 그 테스트·문서는 뺐다.
+
+규칙은 리뷰를 거치며 이슈 #448의 현재 본문으로 맞췄다. 처음 찍은 사진은 그대로 확정하고, 같거나 좋아진 사진은 한 장으로 반영하며, 나빠진 사진은 바로 앞 사진과 화면이 그대로이고 판정이 같을 때만 확정한다. "불가 세 장 연속이면 확정"과 "가능 두 장 연속일 때 복원"은 넣지 않는다. 움직이는 차는 소방차가 오면 비켜 줄 수 있어 막힌 길로 보지 않고, 빈 길 사진은 그 순간 길이 열려 있다는 직접 증거이며, 프레임으로 판단이 안 서는 곳은 관제자가 CCTV를 보고 직접 막기 때문이다.
+
+이 규칙은 GIS가 경로에 쓰는 색을 정하므로 `src/contracts/frame_confirmation.py`를 정본으로 두고 `src/firelane_api/incident_frames.py`가 가져다 쓴다. 동작은 바꾸지 않았다. 마이그레이션 `62d54a7c83bf`는 적용 시점의 규칙을 자기 파일 안에 따로 갖고 있으므로 고치지 않는다.
+
+남은 것: 분석 결과를 저장하는 트랜잭션 안에서 사진 두 장을 비교하는 위치는 그대로다. 잠금 범위를 건드리는 변경이라 기능 개발 종료 뒤 따로 다룬다. 실제 사진 분석 요청에 신고·방향 ID를 붙이는 화면 호출은 확인하지 못했다.
+
+강제자 — `tests/test_frame_confirmation.py`(DB 없이 #448 표의 지나가는 차·주차한 차·움직이다 멈춘 차·계속 지나다니는 길·좋아지는 변화·분석 실패, 서버가 같은 함수를 쓰는지), `tests/test_api_incidents.py`의 기존 PostgreSQL 검사.
