@@ -1,0 +1,44 @@
+{
+  "repo": "C:\\dev\\fire-lane-418",
+  "mode": "batch",
+  "photos": [
+    "29ccc8a0fd7d383c53dd7e15312d3160b5e8123254d3f1ce0c527d528132bb9a",
+    "054672de25ed7e8019f73208fedb9c3edf7c2f437bef2fac628f745f3661b68c",
+    "94b4a278a880a0107674e05d128bda0051022c5ef5805a12a760c9ac675af37d"
+  ],
+  "rounds": [
+    {
+      "total_seconds": 2.9313,
+      "per_photo_seconds": null,
+      "inference_seconds": [
+        1.786081,
+        1.786081,
+        1.786081
+      ]
+    },
+    {
+      "total_seconds": 2.7991,
+      "per_photo_seconds": null,
+      "inference_seconds": [
+        1.657537,
+        1.657537,
+        1.657537
+      ]
+    },
+    {
+      "total_seconds": 2.794,
+      "per_photo_seconds": null,
+      "inference_seconds": [
+        1.650081,
+        1.650081,
+        1.650081
+      ]
+    }
+  ],
+  "warmup_seconds": 8.2914,
+  "mask_sha256": [
+    "b4d523150db4f9be10e4a8e526b5d534501ca2b3abc3d1df8bd420e25f6c00cd",
+    "af92b322a3e83cd50f856420212c5655e459b86b1a5ad73150c89181242a0694",
+    "c8d784d8b57e10e3797a3ff8771ad52f32424e45d767234e97b63804b70ff5c9"
+  ]
+}

@@ -351,7 +351,18 @@ class ReusableSegmentationWorker:
 
     def request(self, data: bytes, *, timeout: float = WORKER_TIMEOUT_SECONDS,
                 max_output: int = MAX_RESULT_BYTES) -> tuple[int, bytes]:
-        if not 0 < len(data) <= segment_photo.MAX_PHOTO_BYTES:
+        return self.request_many([data], timeout=timeout, max_output=max_output)[0]
+
+    def request_many(self, photos: list[bytes], *, timeout: float = WORKER_TIMEOUT_SECONDS,
+                     max_output: int = MAX_RESULT_BYTES) -> list[tuple[int, bytes]]:
+        """One exchange for up to MAX_BATCH_PHOTOS photos; (code, payload JSON) per photo (#418).
+
+        max_output bounds each photo's result. A reply the worker cannot be trusted for
+        (wrong count, broken frame, timeout) fails the whole exchange and discards the process.
+        """
+        if not 0 < len(photos) <= segment_photo.MAX_BATCH_PHOTOS:
+            raise LocalAnalysisError(413, "한 번에 분석할 수 있는 사진 수를 넘었어요.")
+        if any(not 0 < len(data) <= segment_photo.MAX_PHOTO_BYTES for data in photos):
             raise LocalAnalysisError(413, "40 MiB 이하의 사진 한 장을 선택해 주세요.")
         with self._exchange_lock:
             with self._state_lock:
@@ -367,8 +378,8 @@ class ReusableSegmentationWorker:
 
             def exchange():
                 try:
-                    segment_photo.write_frame(process.stdin, data)
-                    reply.append(segment_photo.read_frame(process.stdout, max_output))
+                    segment_photo.write_batch(process.stdin, photos)
+                    reply.append(segment_photo.read_frame(process.stdout, max_output * len(photos)))
                 except (OSError, ValueError):
                     pass
                 finally:
@@ -394,16 +405,21 @@ class ReusableSegmentationWorker:
                 if not reply or reply[0] is None:
                     raise ValueError("Missing worker response")
                 envelope = json.loads(reply[0])
-                if (not isinstance(envelope, dict) or type(envelope.get("code")) is not int
-                        or envelope["code"] not in (0, 1, 2)
-                        or not isinstance(envelope.get("payload"), dict)):
+                items = envelope.get("results") if isinstance(envelope, dict) else None
+                if not isinstance(items, list) or len(items) != len(photos):
                     raise ValueError("Invalid worker response")
-                code = envelope["code"]
-                output = json.dumps(envelope["payload"], ensure_ascii=True,
-                                    separators=(",", ":"), allow_nan=False).encode("utf-8")
-                if code == 1:
+                outputs = []
+                for item in items:
+                    if (not isinstance(item, dict) or type(item.get("code")) is not int
+                            or item["code"] not in (0, 1, 2)
+                            or not isinstance(item.get("payload"), dict)):
+                        raise ValueError("Invalid worker response")
+                    outputs.append((item["code"], json.dumps(
+                        item["payload"], ensure_ascii=True, separators=(",", ":"), allow_nan=False,
+                    ).encode("utf-8")))
+                if any(code == 1 for code, _output in outputs):
                     self.discard()
-                return code, output
+                return outputs
             except LocalAnalysisError:
                 self.discard()
                 raise
@@ -449,23 +465,52 @@ class LocalSegmentationService:
             self._ready_key, self._ready_at = key, time.monotonic()
             return True, "이 컴퓨터의 SegFormer로 분석할 준비가 됐어요."
 
-    def analyze(self, data: bytes) -> dict:
+    def analyze(self, data: bytes, *, timeout: float = WORKER_TIMEOUT_SECONDS) -> dict:
+        reply = self.analyze_many([data], timeout=timeout)[0]
+        if isinstance(reply, LocalAnalysisError):
+            raise reply
+        return reply
+
+    def analyze_many(self, photos: list[bytes], *, timeout: float = WORKER_TIMEOUT_SECONDS) -> list:
+        """Segment photos in exchanges of up to MAX_BATCH_PHOTOS (#418, DECISIONS §417).
+
+        Returns one item per photo, in order: its preview dict, or the LocalAnalysisError of
+        that photo alone. Only a failure of the whole service (not ready) raises. When an
+        exchange fails as a whole, its photos and every later photo get that same error.
+        """
+        if not photos:
+            return []
         ready, message = self.check_ready()
         if not ready:
             raise LocalAnalysisError(503, message)
-        code, output = self._analysis_worker.request(data)
-        if code:
-            raise LocalAnalysisError(422 if code == 2 else 500,
-                                     "사진 분석에 실패했어요. JPG·PNG·WebP 형식과 사진 크기, 로컬 모델을 확인해 주세요.")
-        try:
-            payload = json.loads(output)
-        except ValueError as exc:
-            self._analysis_worker.discard()
-            raise LocalAnalysisError(502, "AI 결과를 읽지 못했어요. 다시 실행해 주세요.") from exc
-        if not isinstance(payload, dict) or payload.get("schema") != segment_photo.SCHEMA:
-            self._analysis_worker.discard()
-            raise LocalAnalysisError(502, "AI 결과 형식이 올바르지 않아요.")
-        return payload
+        replies: list = []
+        size = segment_photo.MAX_BATCH_PHOTOS
+        for start in range(0, len(photos), size):
+            try:
+                replies.extend(self._exchange(photos[start:start + size], timeout))
+            except LocalAnalysisError as exc:
+                replies.extend([exc] * (len(photos) - start))
+                break
+        return replies
+
+    def _exchange(self, photos: list[bytes], timeout: float) -> list:
+        replies = []
+        for code, output in self._analysis_worker.request_many(photos, timeout=timeout):
+            if code:
+                replies.append(LocalAnalysisError(
+                    422 if code == 2 else 500,
+                    "사진 분석에 실패했어요. JPG·PNG·WebP 형식과 사진 크기, 로컬 모델을 확인해 주세요."))
+                continue
+            try:
+                payload = json.loads(output)
+            except ValueError as exc:
+                self._analysis_worker.discard()
+                raise LocalAnalysisError(502, "AI 결과를 읽지 못했어요. 다시 실행해 주세요.") from exc
+            if not isinstance(payload, dict) or payload.get("schema") != segment_photo.SCHEMA:
+                self._analysis_worker.discard()
+                raise LocalAnalysisError(502, "AI 결과 형식이 올바르지 않아요.")
+            replies.append(payload)
+        return replies
 
     def close(self):
         self._analysis_worker.close()

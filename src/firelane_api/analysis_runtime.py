@@ -223,8 +223,8 @@ def analyze_photos(
 
 
 def _call_segmentation(method, argument):
-    # dev의 tools/serve.py(진욱 공동 소유)에는 analyze의 timeout 인자가 없다. 그 인자는 가연의
-    # 후속 PR로 들어오고, 그 전에는 serve의 기본 한도(WORKER_TIMEOUT_SECONDS)로 묶인다.
+    # tools/serve.py의 analyze·analyze_many는 timeout 인자를 받는다(#418, DECISIONS §425).
+    # 인자가 없는 작업자 서비스(예전 serve나 시험 대역)는 serve의 기본 한도(WORKER_TIMEOUT_SECONDS)로 묶인다.
     if "timeout" in inspect.signature(method).parameters:
         return method(argument, timeout=SEGMENTATION_TIMEOUT_SECONDS)
     return method(argument)
