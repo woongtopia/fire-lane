@@ -1,0 +1,29 @@
+{
+  "attempt": "attempt-01",
+  "status": "FAILED",
+  "phase": "Windows sandbox local output permission",
+  "results": [
+    {
+      "capture": "GCTV1-1_0001",
+      "exit_code": 1,
+      "error_type": "PermissionError",
+      "cli_wall_seconds": 14.234742,
+      "log": "GCTV1-1_0001-cli.log"
+    },
+    {
+      "capture": "GCTV3-1_0001",
+      "exit_code": 1,
+      "error_type": "PermissionError",
+      "cli_wall_seconds": 12.852684,
+      "log": "GCTV3-1_0001-cli.log"
+    },
+    {
+      "capture": "GCTV4-3_0001",
+      "exit_code": 1,
+      "error_type": "PermissionError",
+      "cli_wall_seconds": 13.063357,
+      "log": "GCTV4-3_0001-cli.log"
+    }
+  ],
+  "note": "Original logs retained. No successful prediction artifact from this attempt. Retried unchanged model/settings using actual OS temporary output directory."
+}

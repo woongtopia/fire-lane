@@ -1,0 +1,53 @@
+[
+  {
+    "camera": "GCTV3-1_0001",
+    "unchanged_conditions": {
+      "camera": true,
+      "scene": true,
+      "placement_snapshot": true,
+      "image_size": true,
+      "fault_simulation": true,
+      "weather": true,
+      "lighting": true
+    },
+    "walls_on": "roadside-walls-v4",
+    "walls_off": null,
+    "road_mask_same_bytes": false,
+    "on_image": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-03\\walls\\original\\GCTV3\\GCTV3-1_0001.png",
+    "off_image": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-03\\no-walls\\original\\GCTV3\\GCTV3-1_0001.png"
+  },
+  {
+    "camera": "GCTV2-1_0001",
+    "unchanged_conditions": {
+      "camera": true,
+      "scene": true,
+      "placement_snapshot": true,
+      "image_size": true,
+      "fault_simulation": true,
+      "weather": true,
+      "lighting": true
+    },
+    "walls_on": "roadside-walls-v4",
+    "walls_off": null,
+    "road_mask_same_bytes": false,
+    "on_image": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-03\\walls\\original\\GCTV2\\GCTV2-1_0001.png",
+    "off_image": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-03\\no-walls\\original\\GCTV2\\GCTV2-1_0001.png"
+  },
+  {
+    "camera": "GCTV100-2_0001",
+    "unchanged_conditions": {
+      "camera": true,
+      "scene": true,
+      "placement_snapshot": true,
+      "image_size": true,
+      "fault_simulation": true,
+      "weather": true,
+      "lighting": true
+    },
+    "walls_on": "roadside-walls-v4",
+    "walls_off": null,
+    "road_mask_same_bytes": false,
+    "on_image": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-03\\walls\\original\\GCTV100\\GCTV100-2_0001.png",
+    "off_image": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-03\\no-walls\\original\\GCTV100\\GCTV100-2_0001.png"
+  }
+]

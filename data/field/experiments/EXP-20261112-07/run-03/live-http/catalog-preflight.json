@@ -1,0 +1,33 @@
+{
+  "http_status": 200,
+  "body": {
+    "dataset_id": "simulation",
+    "dataset_kind": "simulation",
+    "road_graph_version": "segments-sha256:093d75299652ecf8b5203ecf5f8dabbbc98a80a0f522c9e1c16e112b36d280a1",
+    "road_data_url": "/api/v1/road-graph",
+    "vehicle_profiles": [
+      {
+        "id": "vehicle-midsize-pumper-team-v1",
+        "name": "중형펌프차",
+        "input_width_m": 2.5,
+        "width_basis": "unknown",
+        "source_ref": "web/data/vehicle_spec.json(정본 sources.yaml vehicle_spec), 팀 임시값(DECISIONS §317)"
+      },
+      {
+        "id": "vehicle-narrow-pumper-team-v1",
+        "name": "펌프차 경형",
+        "input_width_m": 1.9,
+        "width_basis": "unknown",
+        "source_ref": "sources.yaml vehicle_profiles.items.pump_light(KFS-1-0073-2025-00 경형 전폭 규격 상한, 실측 아님), 팀 임시값(DECISIONS §368)"
+      }
+    ],
+    "analysis_configs": [
+      {
+        "id": "cfg-segformer-b2-corridor-v1",
+        "algorithm_version": "segformer-b2-corridor-v1",
+        "passage_deduction_m": 0.3,
+        "yellow_upper_m": 0.3
+      }
+    ]
+  }
+}

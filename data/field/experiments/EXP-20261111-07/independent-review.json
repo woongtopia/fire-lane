@@ -1,0 +1,20 @@
+{
+  "method": "Independent NumPy confusion matrices from saved RLE, not copied aggregate values",
+  "comparisons_recalculated": 30,
+  "original_crop_sha_and_pixels_match": true,
+  "full_GT_resized_lower_equals_crop_GT_resized": true,
+  "model_identity_verified": true,
+  "stored_A_C_results_match": true,
+  "manholes_macro_B_to_C_pp": {
+    "iou": 4.001978045553544,
+    "precision": 12.313003645203624,
+    "recall": -11.248500548298946
+  },
+  "figures_reviewed": [
+    "manholes-abc-table.png",
+    "manholes-bc-errors.png"
+  ],
+  "visual_review": "No clipped Korean text or table overlap; same-lower-area error masks aligned",
+  "conclusion": "Less overprediction and more missed road; no blanket accuracy-improvement claim",
+  "writes_by_independent_reviewer": false
+}

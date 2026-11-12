@@ -1,0 +1,47 @@
+{
+  "status": "passed",
+  "url": "http://127.0.0.1:54054/__scenario_check",
+  "api_mocked": false,
+  "checks": [
+    "확인 취소: DELETE 0건, 카드 유지",
+    "실제 DELETE 200, 삭제 응답 검증, 카드 제거, 삭제 알림",
+    "같은 요청 키 실제 HTTP 재전송, 동일 응답, 빈 목록 재조회",
+    "페이지·콘솔·HTTP·네트워크 오류 0"
+  ],
+  "page_errors": [],
+  "console_errors": [],
+  "http_failures": [],
+  "network_failures": [],
+  "expected_http_failures": [],
+  "expected_network_failures": [],
+  "deletions": [
+    {
+      "url": "http://127.0.0.1:54054/api/v1/scenarios/scenario-b0687dbba0224c7f9e0ca10dd08e8fa9",
+      "key": "c00c11f9-3a17-44b0-b47a-d64f7730564a",
+      "dataset": "simulation"
+    },
+    {
+      "url": "http://127.0.0.1:54054/api/v1/scenarios/scenario-b0687dbba0224c7f9e0ca10dd08e8fa9",
+      "key": "c00c11f9-3a17-44b0-b47a-d64f7730564a",
+      "dataset": "simulation"
+    }
+  ],
+  "screenshots": [
+    "01-live-library.png",
+    "02-live-deleted.png"
+  ],
+  "browser": "157.0.8103.40",
+  "deleted": {
+    "scenario_id": "scenario-b0687dbba0224c7f9e0ca10dd08e8fa9",
+    "name": "시나리오 1",
+    "deleted_at": "2026-11-12T01:51:23.922536Z",
+    "deleted": {
+      "analysis_results": 0,
+      "analysis_jobs": 0,
+      "photos": 0,
+      "virtual_cameras": 0,
+      "objects": 1
+    },
+    "changed_roads": []
+  }
+}

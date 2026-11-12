@@ -1,0 +1,21 @@
+{
+  "checks": [
+    {
+      "repository_path": "tools/segment_photo.py",
+      "sha256": "8d4042cb2fd8fcd97178e6889712bf7ab13a87e1232b0a5607bb0f6e09e68aeb",
+      "matches_baseline_commit": true,
+      "matches_original_archive": true,
+      "matches_EXP06_both_crop_reports": true,
+      "matches_new_full_manifest": true
+    },
+    {
+      "repository_path": "tools/compare_scene3d_captures.py",
+      "sha256": "3ab28c68d0d6dbc195b351608d0fe4726c9f0297ff28d46b041e7abce8e8c382",
+      "matches_baseline_commit": true,
+      "matches_original_archive": true,
+      "matches_EXP06_both_crop_reports": true,
+      "matches_new_full_manifest": true
+    }
+  ],
+  "all_match": true
+}

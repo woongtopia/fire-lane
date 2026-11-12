@@ -1,0 +1,82 @@
+[
+  {
+    "id": "shadow-on-no-walls",
+    "shadows": true,
+    "walls": false,
+    "manholes": true,
+    "captures_root": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\original",
+    "full_report": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-07\\manholes-full\\results.json",
+    "crop540_report": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\results.json",
+    "crop810_report": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-09\\shadow-on-no-walls\\crop810-attempt-01\\results.json"
+  },
+  {
+    "id": "no-shadows-no-walls",
+    "shadows": false,
+    "walls": false,
+    "manholes": true,
+    "captures_root": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-no-walls\\original",
+    "full_report": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-no-walls\\full\\results.json",
+    "crop540_report": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-no-walls\\crop-attempt-01\\results.json",
+    "crop810_report": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-09\\no-shadows-no-walls\\crop810-attempt-01\\results.json"
+  },
+  {
+    "id": "no-shadows-white-walls",
+    "shadows": false,
+    "walls": true,
+    "manholes": true,
+    "captures_root": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-white-walls\\original",
+    "full_report": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-white-walls\\full\\results.json",
+    "crop540_report": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-white-walls\\crop-attempt-01\\results.json",
+    "crop810_report": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-09\\no-shadows-white-walls\\crop810-attempt-01\\results.json"
+  },
+  {
+    "id": "shadow-on-no-walls-no-manholes",
+    "shadows": true,
+    "walls": false,
+    "manholes": false,
+    "captures_root": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\baseline\\original",
+    "full_report": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-05\\baseline\\results.json",
+    "crop540_report": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\baseline\\crop-attempt-01\\results.json",
+    "crop810_report": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-09\\shadow-on-no-walls-no-manholes\\crop810-attempt-01\\results.json"
+  },
+  {
+    "id": "shadow-on-white-walls",
+    "shadows": true,
+    "walls": true,
+    "manholes": true,
+    "captures_root": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-09\\shadow-on-white-walls\\original",
+    "full_report": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-09\\shadow-on-white-walls\\full\\results.json",
+    "crop540_report": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-09\\shadow-on-white-walls\\crop540-attempt-01\\results.json",
+    "crop810_report": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-09\\shadow-on-white-walls\\crop810-attempt-01\\results.json"
+  },
+  {
+    "id": "no-shadows-no-walls-no-manholes",
+    "shadows": false,
+    "walls": false,
+    "manholes": false,
+    "captures_root": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-09\\no-shadows-no-walls-no-manholes\\original",
+    "full_report": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-09\\no-shadows-no-walls-no-manholes\\full\\results.json",
+    "crop540_report": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-09\\no-shadows-no-walls-no-manholes\\crop540-attempt-01\\results.json",
+    "crop810_report": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-09\\no-shadows-no-walls-no-manholes\\crop810-attempt-01\\results.json"
+  },
+  {
+    "id": "no-shadows-white-walls-no-manholes",
+    "shadows": false,
+    "walls": true,
+    "manholes": false,
+    "captures_root": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-09\\no-shadows-white-walls-no-manholes\\original",
+    "full_report": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-09\\no-shadows-white-walls-no-manholes\\full\\results.json",
+    "crop540_report": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-09\\no-shadows-white-walls-no-manholes\\crop540-attempt-01\\results.json",
+    "crop810_report": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-09\\no-shadows-white-walls-no-manholes\\crop810-attempt-01\\results.json"
+  },
+  {
+    "id": "shadow-on-white-walls-no-manholes",
+    "shadows": true,
+    "walls": true,
+    "manholes": false,
+    "captures_root": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-09\\shadow-on-white-walls-no-manholes\\original",
+    "full_report": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-09\\shadow-on-white-walls-no-manholes\\full\\results.json",
+    "crop540_report": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-09\\shadow-on-white-walls-no-manholes\\crop540-attempt-01\\results.json",
+    "crop810_report": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-09\\shadow-on-white-walls-no-manholes\\crop810-attempt-01\\results.json"
+  }
+]

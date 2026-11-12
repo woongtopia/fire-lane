@@ -1,0 +1,106 @@
+{
+  "status": "passed",
+  "scope": "Original GIS scenario selection UI and 3D library in focused two-tab fixtures",
+  "api_mocked": false,
+  "checks": [
+    "원형 GIS datalist에 실제 API 저장본2개표시·보존할시나리오선택·카메라조회성공",
+    "3D삭제확인취소 DELETE0건·GIS실제새로고침후두목록유지",
+    "실제3D삭제200→원형GIS시나리오·카메라새로고침→삭제ID제외·다른ID와선택유지",
+    "API응답모의0·실제DELETE1건·예상밖브라우저/HTTP오류0"
+  ],
+  "page_errors": [],
+  "console_errors": [],
+  "http_failures": [],
+  "network_failures": [],
+  "deletions": [
+    {
+      "path": "/api/v1/scenarios/scenario-b831bf641cbe4283bf11b86610a28a3f",
+      "key": "bb079375-a029-4f4f-bfe9-9d4560c7fd2a",
+      "dataset": "simulation"
+    }
+  ],
+  "requests": [
+    {
+      "page": "library",
+      "method": "GET",
+      "path": "/api/v1/scenarios"
+    },
+    {
+      "page": "library",
+      "method": "GET",
+      "path": "/api/v1/scenarios/scenario-2aaac00592a14030ac7786fdf13ca757/thumbnail"
+    },
+    {
+      "page": "library",
+      "method": "GET",
+      "path": "/api/v1/scenarios/scenario-b831bf641cbe4283bf11b86610a28a3f/thumbnail"
+    },
+    {
+      "page": "gis",
+      "method": "GET",
+      "path": "/api/v1/catalog"
+    },
+    {
+      "page": "gis",
+      "method": "GET",
+      "path": "/api/v1/scenarios"
+    },
+    {
+      "page": "gis",
+      "method": "GET",
+      "path": "/api/v1/scenarios/scenario-2aaac00592a14030ac7786fdf13ca757/virtual-cameras"
+    },
+    {
+      "page": "gis",
+      "method": "GET",
+      "path": "/api/v1/scenarios"
+    },
+    {
+      "page": "gis",
+      "method": "GET",
+      "path": "/api/v1/scenarios/scenario-2aaac00592a14030ac7786fdf13ca757/virtual-cameras"
+    },
+    {
+      "page": "library",
+      "method": "DELETE",
+      "path": "/api/v1/scenarios/scenario-b831bf641cbe4283bf11b86610a28a3f"
+    },
+    {
+      "page": "gis",
+      "method": "GET",
+      "path": "/api/v1/scenarios"
+    },
+    {
+      "page": "gis",
+      "method": "GET",
+      "path": "/api/v1/scenarios/scenario-2aaac00592a14030ac7786fdf13ca757/virtual-cameras"
+    }
+  ],
+  "screenshots": [
+    "01-library-two.png",
+    "02-gis-two.png",
+    "03-library-one.png",
+    "04-gis-refreshed-one.png"
+  ],
+  "browser": "157.0.8103.40",
+  "before": [
+    "scenario-2aaac00592a14030ac7786fdf13ca757",
+    "scenario-b831bf641cbe4283bf11b86610a28a3f"
+  ],
+  "after": [
+    "scenario-2aaac00592a14030ac7786fdf13ca757"
+  ],
+  "deleted": {
+    "scenario_id": "scenario-b831bf641cbe4283bf11b86610a28a3f",
+    "name": "시나리오 1",
+    "deleted_at": "2026-11-12T06:18:09.108630Z",
+    "deleted": {
+      "analysis_results": 0,
+      "analysis_jobs": 0,
+      "photos": 0,
+      "virtual_cameras": 0,
+      "objects": 1
+    },
+    "changed_roads": []
+  }
+}

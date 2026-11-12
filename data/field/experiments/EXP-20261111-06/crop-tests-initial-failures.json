@@ -1,0 +1,45 @@
+{
+  "experiment_id": "EXP-20261111-06",
+  "record_kind": "TEST_ENVIRONMENT_FAILURE_SUMMARY",
+  "provenance": "Summarized from the completed exec tool output; no separate raw log file was created by the initial invocation. Tests were not repeated to create this record.",
+  "command_argv": [
+    "C:/Users/aica_/AppData/Local/FireLane/photo-ai-venv/Scripts/python.exe",
+    "-B",
+    "data/field/experiments/EXP-20261111-06/test-crop-analyze.py"
+  ],
+  "exit_code": 1,
+  "tests_run": 5,
+  "passed": 1,
+  "errors": 4,
+  "elapsed_seconds_reported_by_unittest": 0.119,
+  "status": "FAILED_ERRORS_4",
+  "model_inference_runs": 0,
+  "error_type": "PermissionError",
+  "windows_error": 5,
+  "reason": "The sandbox redirected the default TEMP directory. Creating files/subdirectories and subsequent TemporaryDirectory cleanup were denied there.",
+  "temporary_parent": "C:\\Users\\aica_\\AppData\\Local\\Packages\\openai.codex_2p2nqsd0c76g0\\AC\\#!sandbox.{5cc2d3fd-c235-4a16-abda-422a217e9b36}\\Temp",
+  "failed_tests": [
+    {
+      "test": "test_failed_and_timed_out_workers_keep_utf8_logs",
+      "initial_failing_operation": "failed.mkdir()"
+    },
+    {
+      "test": "test_ground_truth_resizing_uses_existing_nearest_metric_implementation",
+      "initial_failing_operation": "Image.fromarray(truth).save(mask)"
+    },
+    {
+      "test": "test_real_capture_prepare_only_validates_and_crops_without_inference",
+      "initial_failing_operation": "captures.mkdir()"
+    },
+    {
+      "test": "test_rgb_and_truth_use_exact_same_bottom_half_without_source_changes",
+      "initial_failing_operation": "Image.fromarray(rgb).save(image)"
+    }
+  ],
+  "resolution": {
+    "test_configuration": "FIRELANE_TEST_TEMP_ROOT=C:/Users/aica_/AppData/Local/Temp",
+    "stdout_encoding": "PYTHONIOENCODING=utf-8",
+    "subsequent_completed_run": "5 tests passed; see crop-tests-pass.log",
+    "runner_default_temp_policy": "On Windows, LOCALAPPDATA/Temp/firelane-validation-20261111; explicit --temp-root remains available."
+  }
+}

@@ -1,0 +1,4133 @@
+{
+  "experiment_id": "EXP-20261111-08",
+  "status": "EVALUATED",
+  "new_inference_runs_by_evaluator": 0,
+  "primary_aggregate": "macro_unweighted_per_photo",
+  "methods": {
+    "A": "A 전체 입력 / 전체 채점",
+    "B": "B 전체 입력 / 하단 채점",
+    "C": "C 하단 입력 / 하단 채점"
+  },
+  "conditions": {
+    "shadow-on-no-walls": {
+      "full_report": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-07\\manholes-full\\results.json",
+      "crop_report": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\results.json",
+      "full_report_sha256": "9369dea48d717f4dfdf73ac396ed411d6a3039763bf77b5e96597db4db994f15",
+      "crop_report_sha256": "2dfb527a6efabcfadd6b971aac53042da2179f62671b445c7ea60a7291aa7754",
+      "full_model": {
+        "id": "nvidia/segformer-b2-finetuned-cityscapes-1024-1024",
+        "revision": "0c7deb3b8c00f93d13c5e2d69763810e2114df0d",
+        "weights_sha256": "9da37afadcec53d31c5f5c5c8a4eedd6b9d04f89bd1a31c7794c56599a97a550",
+        "input_width": 512,
+        "input_height": 512,
+        "device": "cpu",
+        "weights_provenance": "SFconvertbot conversion PR #3; not merged main"
+      },
+      "rows": [
+        {
+          "camera": "GCTV3-1",
+          "A": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 576,
+            "true_positive": 177729,
+            "false_positive": 217981,
+            "false_negative": 100,
+            "true_negative": 194014,
+            "iou": 0.4490260478512418,
+            "precision": 0.4491395213666574,
+            "recall": 0.9994376620236295,
+            "predicted_road_fraction": 0.6708950466579862,
+            "ground_truth_road_fraction": 0.3014950222439236,
+            "undefined_metrics": []
+          },
+          "B": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 288,
+            "true_positive": 128472,
+            "false_positive": 108314,
+            "false_negative": 0,
+            "true_negative": 58126,
+            "iou": 0.542565861157332,
+            "precision": 0.542565861157332,
+            "recall": 1.0,
+            "predicted_road_fraction": 0.8029039171006944,
+            "ground_truth_road_fraction": 0.4356282552083333,
+            "undefined_metrics": []
+          },
+          "C": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 288,
+            "true_positive": 111223,
+            "false_positive": 63141,
+            "false_negative": 17249,
+            "true_negative": 103299,
+            "iou": 0.5804564408469154,
+            "precision": 0.637878231745085,
+            "recall": 0.8657372812752974,
+            "predicted_road_fraction": 0.5912407769097222,
+            "ground_truth_road_fraction": 0.4356282552083333,
+            "undefined_metrics": []
+          },
+          "B_to_C_delta_percentage_points": {
+            "iou": 3.7890579689583426,
+            "precision": 9.5312370587753,
+            "recall": -13.426271872470263
+          },
+          "validation": {
+            "original_rgb_sha256": "d95d6dc439d297e7ee9aa2fd94cd0dab58a3ce628bcdf5b968a39e5f2a49b55a",
+            "original_gt_sha256": "b130a591628e4d1537b530ebc76fc9d4f4dc18d3ae3c26c8829449685ee39150",
+            "crop_rgb_sha256": "c32fd5c434e13f4ef87732ce7a86c2dc15270c7c5a0084db33d31af095654543",
+            "crop_gt_sha256": "97a960ca384e16280e2a63a34fed1f8279d360222d6ccd64fc3ac2a4cc833a8e",
+            "full_prediction_sha256": "f58aa6c57a617ab80c09a7acf7fa03dcff70d7328ff12b7cebb04b4f939bcf39",
+            "crop_prediction_sha256": "01230c9c38a08fefe97c0e4415b76efb8578f395fb5b4c583724c2baca483c5e",
+            "source_identity_verified": true,
+            "model_identity_verified": true,
+            "B_C_ground_truth_pixels_identical": true,
+            "crop_box_original_xyxy": [
+              0,
+              540,
+              1920,
+              1080
+            ],
+            "B_box_in_full_prediction_xyxy": [
+              0,
+              288,
+              1024,
+              576
+            ]
+          },
+          "files": {
+            "original_rgb": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\original\\GCTV3\\GCTV3-1_0004.png",
+            "original_gt": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\original\\GCTV3\\GCTV3-1_0004_road_mask.png",
+            "cropped_rgb": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV3-1_0004\\bottom-half-rgb.png",
+            "cropped_gt": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV3-1_0004\\bottom-half-road-mask.png",
+            "full_prediction": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-07\\manholes-full\\attempt-01\\GCTV3-1_0004-segmentation.json",
+            "crop_prediction": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV3-1_0004\\segmentation.json"
+          }
+        },
+        {
+          "camera": "GCTV2-1",
+          "A": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 576,
+            "true_positive": 269595,
+            "false_positive": 44651,
+            "false_negative": 5903,
+            "true_negative": 269675,
+            "iou": 0.8420922757840881,
+            "precision": 0.8579106814406547,
+            "recall": 0.9785733471749342,
+            "predicted_road_fraction": 0.5327792697482638,
+            "ground_truth_road_fraction": 0.4670850965711806,
+            "undefined_metrics": []
+          },
+          "B": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 288,
+            "true_positive": 223945,
+            "false_positive": 15379,
+            "false_negative": 4833,
+            "true_negative": 50755,
+            "iou": 0.9172172004079342,
+            "precision": 0.9357398338653875,
+            "recall": 0.9788747169745342,
+            "predicted_road_fraction": 0.8115098741319444,
+            "ground_truth_road_fraction": 0.7757500542534722,
+            "undefined_metrics": []
+          },
+          "C": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 288,
+            "true_positive": 222714,
+            "false_positive": 2179,
+            "false_negative": 6064,
+            "true_negative": 63955,
+            "iou": 0.9643093736063423,
+            "precision": 0.9903109478729885,
+            "recall": 0.9734939548383149,
+            "predicted_road_fraction": 0.7625766330295138,
+            "ground_truth_road_fraction": 0.7757500542534722,
+            "undefined_metrics": []
+          },
+          "B_to_C_delta_percentage_points": {
+            "iou": 4.709217319840809,
+            "precision": 5.457111400760095,
+            "recall": -0.5380762136219297
+          },
+          "validation": {
+            "original_rgb_sha256": "e9ce775ca8173e18a259e882b86d59961e92f78b44641dfbd06790c97433456d",
+            "original_gt_sha256": "c2bc19de905ddce767fb709daaebc2a405a6d675539ea53980023d0bb5610c2d",
+            "crop_rgb_sha256": "2fef610b034377eff358f67df1c303bc385453140af036f75f96d393f27f099c",
+            "crop_gt_sha256": "21b3b134876df91ef09b1bad89f05097bc2b295c8c87b6f833f69a9f105882d9",
+            "full_prediction_sha256": "80741b53d367b31a772fc6098a0746d314c520d4b015304236103572f18a50d9",
+            "crop_prediction_sha256": "af8ae9fe8c0398497abb2f58f480ab692b4fb4b91acfa9330be7f0b65c0cad68",
+            "source_identity_verified": true,
+            "model_identity_verified": true,
+            "B_C_ground_truth_pixels_identical": true,
+            "crop_box_original_xyxy": [
+              0,
+              540,
+              1920,
+              1080
+            ],
+            "B_box_in_full_prediction_xyxy": [
+              0,
+              288,
+              1024,
+              576
+            ]
+          },
+          "files": {
+            "original_rgb": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\original\\GCTV2\\GCTV2-1_0004.png",
+            "original_gt": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\original\\GCTV2\\GCTV2-1_0004_road_mask.png",
+            "cropped_rgb": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV2-1_0004\\bottom-half-rgb.png",
+            "cropped_gt": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV2-1_0004\\bottom-half-road-mask.png",
+            "full_prediction": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-07\\manholes-full\\attempt-01\\GCTV2-1_0004-segmentation.json",
+            "crop_prediction": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV2-1_0004\\segmentation.json"
+          }
+        },
+        {
+          "camera": "GCTV100-2",
+          "A": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 576,
+            "true_positive": 174454,
+            "false_positive": 132724,
+            "false_negative": 1955,
+            "true_negative": 280691,
+            "iou": 0.5643331511032468,
+            "precision": 0.5679247862802674,
+            "recall": 0.9889177989785102,
+            "predicted_road_fraction": 0.5207960340711806,
+            "ground_truth_road_fraction": 0.2990875244140625,
+            "undefined_metrics": []
+          },
+          "B": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 288,
+            "true_positive": 132214,
+            "false_positive": 106826,
+            "false_negative": 801,
+            "true_negative": 55071,
+            "iou": 0.5512568743459209,
+            "precision": 0.5531040829986613,
+            "recall": 0.9939781227681088,
+            "predicted_road_fraction": 0.810546875,
+            "ground_truth_road_fraction": 0.4510328504774306,
+            "undefined_metrics": []
+          },
+          "C": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 288,
+            "true_positive": 127208,
+            "false_positive": 68990,
+            "false_negative": 5807,
+            "true_negative": 92907,
+            "iou": 0.6297269869557685,
+            "precision": 0.6483654267627601,
+            "recall": 0.9563432695560651,
+            "predicted_road_fraction": 0.6652764214409722,
+            "ground_truth_road_fraction": 0.4510328504774306,
+            "undefined_metrics": []
+          },
+          "B_to_C_delta_percentage_points": {
+            "iou": 7.847011260984759,
+            "precision": 9.526134376409878,
+            "recall": -3.763485321204374
+          },
+          "validation": {
+            "original_rgb_sha256": "fdc9c55a8f1d8b5686d8113e970ddee80f396fd151694b35537d222f926eeab9",
+            "original_gt_sha256": "ced106a82eeb58f8a6aa9ff15dce299bda459c509cea8b79a3b8eeba581db2d9",
+            "crop_rgb_sha256": "18350e47e0bdd42abb368ef136b2b4aa696a1d125bd98e0361848393cff06feb",
+            "crop_gt_sha256": "cd5ea9832b1b742e11747191fea8460174f78b9a20b1622de83879b35e584981",
+            "full_prediction_sha256": "7f088d1977250df7f316a620245c71863e548acd10d952e3c08c697bbfd7e7af",
+            "crop_prediction_sha256": "ebfe0549eb9081d711a592adfcc75d8037ce702e760f56b7fc741c539175f468",
+            "source_identity_verified": true,
+            "model_identity_verified": true,
+            "B_C_ground_truth_pixels_identical": true,
+            "crop_box_original_xyxy": [
+              0,
+              540,
+              1920,
+              1080
+            ],
+            "B_box_in_full_prediction_xyxy": [
+              0,
+              288,
+              1024,
+              576
+            ]
+          },
+          "files": {
+            "original_rgb": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\original\\GCTV100\\GCTV100-2_0004.png",
+            "original_gt": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\original\\GCTV100\\GCTV100-2_0004_road_mask.png",
+            "cropped_rgb": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV100-2_0004\\bottom-half-rgb.png",
+            "cropped_gt": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV100-2_0004\\bottom-half-road-mask.png",
+            "full_prediction": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-07\\manholes-full\\attempt-01\\GCTV100-2_0004-segmentation.json",
+            "crop_prediction": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV100-2_0004\\segmentation.json"
+          }
+        },
+        {
+          "camera": "GCTV59-2",
+          "A": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 576,
+            "true_positive": 251633,
+            "false_positive": 7593,
+            "false_negative": 22639,
+            "true_negative": 307959,
+            "iou": 0.892742979795292,
+            "precision": 0.9707089566632977,
+            "recall": 0.9174578520592697,
+            "predicted_road_fraction": 0.4394972059461806,
+            "ground_truth_road_fraction": 0.4650065104166667,
+            "undefined_metrics": []
+          },
+          "B": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 288,
+            "true_positive": 185328,
+            "false_positive": 6310,
+            "false_negative": 2357,
+            "true_negative": 100917,
+            "iou": 0.9553235908141963,
+            "precision": 0.9670733361859339,
+            "recall": 0.98744172416549,
+            "predicted_road_fraction": 0.6498141818576388,
+            "ground_truth_road_fraction": 0.6364101833767362,
+            "undefined_metrics": []
+          },
+          "C": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 288,
+            "true_positive": 168398,
+            "false_positive": 0,
+            "false_negative": 19287,
+            "true_negative": 107227,
+            "iou": 0.8972373924394598,
+            "precision": 1.0,
+            "recall": 0.8972373924394598,
+            "predicted_road_fraction": 0.5710110134548612,
+            "ground_truth_road_fraction": 0.6364101833767362,
+            "undefined_metrics": []
+          },
+          "B_to_C_delta_percentage_points": {
+            "iou": -5.80861983747365,
+            "precision": 3.292666381406606,
+            "recall": -9.020433172603026
+          },
+          "validation": {
+            "original_rgb_sha256": "a67e6c977f003b8c459154ca10727c8e532173441ce00b6e31f95d437ccba522",
+            "original_gt_sha256": "119998b51caf3260d68fff696ec12668c892d19cb8fe2d6a63c94e998c19addf",
+            "crop_rgb_sha256": "561dbd61c00e3f24ea1ae710bd8a8eecc02a78855219660448b309fcad15ea22",
+            "crop_gt_sha256": "c76895cfcd3609141f1840e3a88d727a6c8c0dede30ea52b7575beecfa165b2f",
+            "full_prediction_sha256": "79add6d5ee571424da1538fbe717bdf4aa8c1599f60020e5cdd52f54bd2b31b4",
+            "crop_prediction_sha256": "d5177c5369e2f05f52376227e61c25268c4b27ceee87bdadb9d3a032770a8224",
+            "source_identity_verified": true,
+            "model_identity_verified": true,
+            "B_C_ground_truth_pixels_identical": true,
+            "crop_box_original_xyxy": [
+              0,
+              540,
+              1920,
+              1080
+            ],
+            "B_box_in_full_prediction_xyxy": [
+              0,
+              288,
+              1024,
+              576
+            ]
+          },
+          "files": {
+            "original_rgb": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\original\\GCTV59\\GCTV59-2_0004.png",
+            "original_gt": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\original\\GCTV59\\GCTV59-2_0004_road_mask.png",
+            "cropped_rgb": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV59-2_0004\\bottom-half-rgb.png",
+            "cropped_gt": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV59-2_0004\\bottom-half-road-mask.png",
+            "full_prediction": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-07\\manholes-full\\attempt-01\\GCTV59-2_0004-segmentation.json",
+            "crop_prediction": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV59-2_0004\\segmentation.json"
+          }
+        },
+        {
+          "camera": "GCTV93-2",
+          "A": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 576,
+            "true_positive": 199966,
+            "false_positive": 164634,
+            "false_negative": 9532,
+            "true_negative": 215692,
+            "iou": 0.5344798092651791,
+            "precision": 0.5484530992868898,
+            "recall": 0.954500758957126,
+            "predicted_road_fraction": 0.6181504991319444,
+            "ground_truth_road_fraction": 0.3551873101128472,
+            "undefined_metrics": []
+          },
+          "B": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 288,
+            "true_positive": 154063,
+            "false_positive": 123342,
+            "false_negative": 1,
+            "true_negative": 17506,
+            "iou": 0.5553701073516795,
+            "precision": 0.5553721093707756,
+            "recall": 0.9999935091909856,
+            "predicted_road_fraction": 0.9406365288628472,
+            "ground_truth_road_fraction": 0.5224066840277778,
+            "undefined_metrics": []
+          },
+          "C": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 288,
+            "true_positive": 108623,
+            "false_positive": 13022,
+            "false_negative": 45441,
+            "true_negative": 127826,
+            "iou": 0.6501023425062543,
+            "precision": 0.8929507994574376,
+            "recall": 0.7050511475750337,
+            "predicted_road_fraction": 0.4124789767795139,
+            "ground_truth_road_fraction": 0.5224066840277778,
+            "undefined_metrics": []
+          },
+          "B_to_C_delta_percentage_points": {
+            "iou": 9.473223515457486,
+            "precision": 33.7578690086662,
+            "recall": -29.49423616159519
+          },
+          "validation": {
+            "original_rgb_sha256": "bc9cba2369c9d0c90a9249b4b18ec0c6a7aaa575c20319fd814f7950ae5b7803",
+            "original_gt_sha256": "c9c53fbf8109ac1f606f37ab70c8d95bce806742a1e918ad4e7a04848d6410ff",
+            "crop_rgb_sha256": "7f0a7e9dca9634e3f8a25922448c4479d77d5a5014a14536a76cb532f8aedd6c",
+            "crop_gt_sha256": "dcd15722fef9da674cdc3c9a51791de53c2d9a4aedbb5f011578b5a9c5a06a44",
+            "full_prediction_sha256": "7bf08d9481baaed2371af881265ef81f7be14cb53c7cfd52313ace5b77d65c4e",
+            "crop_prediction_sha256": "deb871360a01941188271218deed1fc8b07d985f2112ca33f8819f3c5ec8e544",
+            "source_identity_verified": true,
+            "model_identity_verified": true,
+            "B_C_ground_truth_pixels_identical": true,
+            "crop_box_original_xyxy": [
+              0,
+              540,
+              1920,
+              1080
+            ],
+            "B_box_in_full_prediction_xyxy": [
+              0,
+              288,
+              1024,
+              576
+            ]
+          },
+          "files": {
+            "original_rgb": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\original\\GCTV93\\GCTV93-2_0004.png",
+            "original_gt": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\original\\GCTV93\\GCTV93-2_0004_road_mask.png",
+            "cropped_rgb": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV93-2_0004\\bottom-half-rgb.png",
+            "cropped_gt": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV93-2_0004\\bottom-half-road-mask.png",
+            "full_prediction": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-07\\manholes-full\\attempt-01\\GCTV93-2_0004-segmentation.json",
+            "crop_prediction": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV93-2_0004\\segmentation.json"
+          }
+        }
+      ],
+      "aggregates": {
+        "A": {
+          "macro": {
+            "iou": 0.6565348527598095,
+            "precision": 0.6788274090075535,
+            "recall": 0.967777483838694,
+            "valid_photo_counts": {
+              "iou": 5,
+              "precision": 5,
+              "recall": 5
+            },
+            "photo_count": 5
+          },
+          "pooled": {
+            "true_positive": 1073377,
+            "false_positive": 567583,
+            "false_negative": 40129,
+            "true_negative": 1268031,
+            "pixels": 2949120,
+            "iou": 0.6385009954856643,
+            "precision": 0.6541152739859595,
+            "recall": 0.9639615772164676
+          }
+        },
+        "B": {
+          "macro": {
+            "iou": 0.7043467268154125,
+            "precision": 0.710771044715618,
+            "recall": 0.9920576146198237,
+            "valid_photo_counts": {
+              "iou": 5,
+              "precision": 5,
+              "recall": 5
+            },
+            "photo_count": 5
+          },
+          "pooled": {
+            "true_positive": 824022,
+            "false_positive": 360171,
+            "false_negative": 7992,
+            "true_negative": 282375,
+            "pixels": 1474560,
+            "iou": 0.6911863511116144,
+            "precision": 0.6958510985962593,
+            "recall": 0.990394392402051
+          }
+        },
+        "C": {
+          "macro": {
+            "iou": 0.744366507270948,
+            "precision": 0.8339010811676543,
+            "recall": 0.8795726091368342,
+            "valid_photo_counts": {
+              "iou": 5,
+              "precision": 5,
+              "recall": 5
+            },
+            "photo_count": 5
+          },
+          "pooled": {
+            "true_positive": 738166,
+            "false_positive": 147332,
+            "false_negative": 93848,
+            "true_negative": 495214,
+            "pixels": 1474560,
+            "iou": 0.7537336140648964,
+            "precision": 0.8336167896483109,
+            "recall": 0.887203821089549
+          }
+        },
+        "B_to_C_macro_delta_percentage_points": {
+          "iou": 4.001978045553544,
+          "precision": 12.313003645203624,
+          "recall": -11.248500548298946
+        }
+      }
+    },
+    "no-shadows-no-walls": {
+      "full_report": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-no-walls\\full\\results.json",
+      "crop_report": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-no-walls\\crop-attempt-01\\results.json",
+      "full_report_sha256": "aa190c1ac7d71ccd80e0c47de6d3305f4cec267beeec670198ac17cdf6e390f8",
+      "crop_report_sha256": "e09811e94972128c5eb69094248a7ff50a7af94279c2a62c4aa673f20405bc86",
+      "full_model": {
+        "id": "nvidia/segformer-b2-finetuned-cityscapes-1024-1024",
+        "revision": "0c7deb3b8c00f93d13c5e2d69763810e2114df0d",
+        "weights_sha256": "9da37afadcec53d31c5f5c5c8a4eedd6b9d04f89bd1a31c7794c56599a97a550",
+        "input_width": 512,
+        "input_height": 512,
+        "device": "cpu",
+        "weights_provenance": "SFconvertbot conversion PR #3; not merged main"
+      },
+      "rows": [
+        {
+          "camera": "GCTV3-1",
+          "A": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 576,
+            "true_positive": 177387,
+            "false_positive": 162438,
+            "false_negative": 442,
+            "true_negative": 249557,
+            "iou": 0.5213170833492522,
+            "precision": 0.5219951445596999,
+            "recall": 0.9975144661444422,
+            "predicted_road_fraction": 0.5761464436848959,
+            "ground_truth_road_fraction": 0.3014950222439236,
+            "undefined_metrics": []
+          },
+          "B": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 288,
+            "true_positive": 128318,
+            "false_positive": 95668,
+            "false_negative": 154,
+            "true_negative": 70772,
+            "iou": 0.5724904077808513,
+            "precision": 0.5728840195369354,
+            "recall": 0.998801295223862,
+            "predicted_road_fraction": 0.7595011393229166,
+            "ground_truth_road_fraction": 0.4356282552083333,
+            "undefined_metrics": []
+          },
+          "C": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 288,
+            "true_positive": 109626,
+            "false_positive": 82460,
+            "false_negative": 18846,
+            "true_negative": 83980,
+            "iou": 0.5197219957142586,
+            "precision": 0.5707131180825256,
+            "recall": 0.8533065570708014,
+            "predicted_road_fraction": 0.6513332790798612,
+            "ground_truth_road_fraction": 0.4356282552083333,
+            "undefined_metrics": []
+          },
+          "B_to_C_delta_percentage_points": {
+            "iou": -5.276841206659267,
+            "precision": -0.21709014544097904,
+            "recall": -14.549473815306058
+          },
+          "validation": {
+            "original_rgb_sha256": "7ab1f17c1cb0b3deadbada866ce3be20215c366743239d7684b51d471af4bbac",
+            "original_gt_sha256": "b130a591628e4d1537b530ebc76fc9d4f4dc18d3ae3c26c8829449685ee39150",
+            "crop_rgb_sha256": "813d35b1efd14be1c2690736807a9e1a6b4a56ed92315a1ca1aab39022e86605",
+            "crop_gt_sha256": "97a960ca384e16280e2a63a34fed1f8279d360222d6ccd64fc3ac2a4cc833a8e",
+            "full_prediction_sha256": "191e9b4f6ece872c5f13e1b5a7a35b3932889406bb56a7acae897242dec0bcd9",
+            "crop_prediction_sha256": "93155e8f60357e7f3263dfe62880ec459440e4a7014f40c31600c56defaca2ab",
+            "source_identity_verified": true,
+            "model_identity_verified": true,
+            "B_C_ground_truth_pixels_identical": true,
+            "crop_box_original_xyxy": [
+              0,
+              540,
+              1920,
+              1080
+            ],
+            "B_box_in_full_prediction_xyxy": [
+              0,
+              288,
+              1024,
+              576
+            ]
+          },
+          "files": {
+            "original_rgb": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-no-walls\\original\\GCTV3\\GCTV3-1_0008.png",
+            "original_gt": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-no-walls\\original\\GCTV3\\GCTV3-1_0008_road_mask.png",
+            "cropped_rgb": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-no-walls\\crop-attempt-01\\GCTV3-1_0008\\bottom-half-rgb.png",
+            "cropped_gt": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-no-walls\\crop-attempt-01\\GCTV3-1_0008\\bottom-half-road-mask.png",
+            "full_prediction": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-no-walls\\full\\attempt-01\\GCTV3-1_0008-segmentation.json",
+            "crop_prediction": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-no-walls\\crop-attempt-01\\GCTV3-1_0008\\segmentation.json"
+          }
+        },
+        {
+          "camera": "GCTV2-1",
+          "A": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 576,
+            "true_positive": 269759,
+            "false_positive": 33211,
+            "false_negative": 5739,
+            "true_negative": 281115,
+            "iou": 0.8738293992076681,
+            "precision": 0.8903818859953131,
+            "recall": 0.9791686328031419,
+            "predicted_road_fraction": 0.5136617024739584,
+            "ground_truth_road_fraction": 0.4670850965711806,
+            "undefined_metrics": []
+          },
+          "B": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 288,
+            "true_positive": 225158,
+            "false_positive": 15945,
+            "false_negative": 3620,
+            "true_negative": 50189,
+            "iou": 0.9200524674836448,
+            "precision": 0.9338664388249006,
+            "recall": 0.9841768002168041,
+            "predicted_road_fraction": 0.8175421820746528,
+            "ground_truth_road_fraction": 0.7757500542534722,
+            "undefined_metrics": []
+          },
+          "C": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 288,
+            "true_positive": 223040,
+            "false_positive": 2944,
+            "false_negative": 5738,
+            "true_negative": 63190,
+            "iou": 0.9625326900337473,
+            "precision": 0.9869725290286038,
+            "recall": 0.9749189170287352,
+            "predicted_road_fraction": 0.7662760416666666,
+            "ground_truth_road_fraction": 0.7757500542534722,
+            "undefined_metrics": []
+          },
+          "B_to_C_delta_percentage_points": {
+            "iou": 4.2480222550102535,
+            "precision": 5.3106090203703165,
+            "recall": -0.9257883188068861
+          },
+          "validation": {
+            "original_rgb_sha256": "cab9fc195a39db20d6997427d7d9749acf85fdf75ad3a3f2f717ae3a5d9866f4",
+            "original_gt_sha256": "c2bc19de905ddce767fb709daaebc2a405a6d675539ea53980023d0bb5610c2d",
+            "crop_rgb_sha256": "190780c2ecd0730a5479e5e5a4966b3a0595c83449d0ab5d8424b05cfdfa1ad8",
+            "crop_gt_sha256": "21b3b134876df91ef09b1bad89f05097bc2b295c8c87b6f833f69a9f105882d9",
+            "full_prediction_sha256": "74bc146cfc71cc4d992885efe8e58d6b948ef954862745b8bcd0bdf5e5318798",
+            "crop_prediction_sha256": "d29bad706dc7c8e7cb8511fffd3db520a0923245581389d39a965b72f6bdc547",
+            "source_identity_verified": true,
+            "model_identity_verified": true,
+            "B_C_ground_truth_pixels_identical": true,
+            "crop_box_original_xyxy": [
+              0,
+              540,
+              1920,
+              1080
+            ],
+            "B_box_in_full_prediction_xyxy": [
+              0,
+              288,
+              1024,
+              576
+            ]
+          },
+          "files": {
+            "original_rgb": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-no-walls\\original\\GCTV2\\GCTV2-1_0005.png",
+            "original_gt": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-no-walls\\original\\GCTV2\\GCTV2-1_0005_road_mask.png",
+            "cropped_rgb": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-no-walls\\crop-attempt-01\\GCTV2-1_0005\\bottom-half-rgb.png",
+            "cropped_gt": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-no-walls\\crop-attempt-01\\GCTV2-1_0005\\bottom-half-road-mask.png",
+            "full_prediction": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-no-walls\\full\\attempt-01\\GCTV2-1_0005-segmentation.json",
+            "crop_prediction": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-no-walls\\crop-attempt-01\\GCTV2-1_0005\\segmentation.json"
+          }
+        },
+        {
+          "camera": "GCTV100-2",
+          "A": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 576,
+            "true_positive": 174514,
+            "false_positive": 123139,
+            "false_negative": 1895,
+            "true_negative": 290276,
+            "iou": 0.5825911039299211,
+            "precision": 0.5863001548783314,
+            "recall": 0.989257917679937,
+            "predicted_road_fraction": 0.5046471489800347,
+            "ground_truth_road_fraction": 0.2990875244140625,
+            "undefined_metrics": []
+          },
+          "B": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 288,
+            "true_positive": 132866,
+            "false_positive": 98448,
+            "false_negative": 149,
+            "true_negative": 63449,
+            "iou": 0.5740269503117129,
+            "precision": 0.5743967075058146,
+            "recall": 0.9988798255835808,
+            "predicted_road_fraction": 0.7843492296006944,
+            "ground_truth_road_fraction": 0.4510328504774306,
+            "undefined_metrics": []
+          },
+          "C": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 288,
+            "true_positive": 121414,
+            "false_positive": 70740,
+            "false_negative": 11601,
+            "true_negative": 91157,
+            "iou": 0.5958823096365733,
+            "precision": 0.6318577807383661,
+            "recall": 0.9127842724504756,
+            "predicted_road_fraction": 0.6515638563368056,
+            "ground_truth_road_fraction": 0.4510328504774306,
+            "undefined_metrics": []
+          },
+          "B_to_C_delta_percentage_points": {
+            "iou": 2.185535932486038,
+            "precision": 5.746107323255146,
+            "recall": -8.609555313310524
+          },
+          "validation": {
+            "original_rgb_sha256": "841090be1cf03e1b12bddef55f0750508ceca0e432a2db3e37501b4c9a780b0a",
+            "original_gt_sha256": "ced106a82eeb58f8a6aa9ff15dce299bda459c509cea8b79a3b8eeba581db2d9",
+            "crop_rgb_sha256": "f2bfc107d2127848c2510c34d7acf81bd2a691ea3ab5a0ae3f861d42e03809ef",
+            "crop_gt_sha256": "cd5ea9832b1b742e11747191fea8460174f78b9a20b1622de83879b35e584981",
+            "full_prediction_sha256": "2408373b40cbcf443f013efed59b493d846f43f3374e9e33bf7bc6ee54fe19a9",
+            "crop_prediction_sha256": "4e1ed02bb7600f5206c62193c00ba984e48ea5e8d71f6c750e6f539ba007db86",
+            "source_identity_verified": true,
+            "model_identity_verified": true,
+            "B_C_ground_truth_pixels_identical": true,
+            "crop_box_original_xyxy": [
+              0,
+              540,
+              1920,
+              1080
+            ],
+            "B_box_in_full_prediction_xyxy": [
+              0,
+              288,
+              1024,
+              576
+            ]
+          },
+          "files": {
+            "original_rgb": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-no-walls\\original\\GCTV100\\GCTV100-2_0005.png",
+            "original_gt": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-no-walls\\original\\GCTV100\\GCTV100-2_0005_road_mask.png",
+            "cropped_rgb": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-no-walls\\crop-attempt-01\\GCTV100-2_0005\\bottom-half-rgb.png",
+            "cropped_gt": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-no-walls\\crop-attempt-01\\GCTV100-2_0005\\bottom-half-road-mask.png",
+            "full_prediction": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-no-walls\\full\\attempt-01\\GCTV100-2_0005-segmentation.json",
+            "crop_prediction": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-no-walls\\crop-attempt-01\\GCTV100-2_0005\\segmentation.json"
+          }
+        },
+        {
+          "camera": "GCTV59-2",
+          "A": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 576,
+            "true_positive": 244279,
+            "false_positive": 14623,
+            "false_negative": 29993,
+            "true_negative": 300929,
+            "iou": 0.8455632669308919,
+            "precision": 0.9435191694154546,
+            "recall": 0.8906450530859876,
+            "predicted_road_fraction": 0.4389478895399306,
+            "ground_truth_road_fraction": 0.4650065104166667,
+            "undefined_metrics": []
+          },
+          "B": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 288,
+            "true_positive": 185849,
+            "false_positive": 11849,
+            "false_negative": 1836,
+            "true_negative": 95378,
+            "iou": 0.9314151974099653,
+            "precision": 0.940065149875062,
+            "recall": 0.9902176519167755,
+            "predicted_road_fraction": 0.6703626844618056,
+            "ground_truth_road_fraction": 0.6364101833767362,
+            "undefined_metrics": []
+          },
+          "C": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 288,
+            "true_positive": 168398,
+            "false_positive": 0,
+            "false_negative": 19287,
+            "true_negative": 107227,
+            "iou": 0.8972373924394598,
+            "precision": 1.0,
+            "recall": 0.8972373924394598,
+            "predicted_road_fraction": 0.5710110134548612,
+            "ground_truth_road_fraction": 0.6364101833767362,
+            "undefined_metrics": []
+          },
+          "B_to_C_delta_percentage_points": {
+            "iou": -3.4177804970505488,
+            "precision": 5.993485012493805,
+            "recall": -9.29802594773157
+          },
+          "validation": {
+            "original_rgb_sha256": "944f554e9940d1906574f1e8a16044315524a33776257df7531da5a9439e0344",
+            "original_gt_sha256": "119998b51caf3260d68fff696ec12668c892d19cb8fe2d6a63c94e998c19addf",
+            "crop_rgb_sha256": "561dbd61c00e3f24ea1ae710bd8a8eecc02a78855219660448b309fcad15ea22",
+            "crop_gt_sha256": "c76895cfcd3609141f1840e3a88d727a6c8c0dede30ea52b7575beecfa165b2f",
+            "full_prediction_sha256": "26c7f53c9dd9041bdb28cf673a8f03366ebb01f4c3fcb6206399b80640b44325",
+            "crop_prediction_sha256": "d7ab08b5a765824357b6fffdf09262dba0036e9615a6e4e4fa1b4d864eae15f4",
+            "source_identity_verified": true,
+            "model_identity_verified": true,
+            "B_C_ground_truth_pixels_identical": true,
+            "crop_box_original_xyxy": [
+              0,
+              540,
+              1920,
+              1080
+            ],
+            "B_box_in_full_prediction_xyxy": [
+              0,
+              288,
+              1024,
+              576
+            ]
+          },
+          "files": {
+            "original_rgb": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-no-walls\\original\\GCTV59\\GCTV59-2_0005.png",
+            "original_gt": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-no-walls\\original\\GCTV59\\GCTV59-2_0005_road_mask.png",
+            "cropped_rgb": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-no-walls\\crop-attempt-01\\GCTV59-2_0005\\bottom-half-rgb.png",
+            "cropped_gt": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-no-walls\\crop-attempt-01\\GCTV59-2_0005\\bottom-half-road-mask.png",
+            "full_prediction": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-no-walls\\full\\attempt-01\\GCTV59-2_0005-segmentation.json",
+            "crop_prediction": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-no-walls\\crop-attempt-01\\GCTV59-2_0005\\segmentation.json"
+          }
+        },
+        {
+          "camera": "GCTV93-2",
+          "A": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 576,
+            "true_positive": 169657,
+            "false_positive": 61890,
+            "false_negative": 39841,
+            "true_negative": 318436,
+            "iou": 0.6251455480713959,
+            "precision": 0.7327108535200197,
+            "recall": 0.8098263467909002,
+            "predicted_road_fraction": 0.3925696478949653,
+            "ground_truth_road_fraction": 0.3551873101128472,
+            "undefined_metrics": []
+          },
+          "B": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 288,
+            "true_positive": 152671,
+            "false_positive": 55341,
+            "false_negative": 1393,
+            "true_negative": 85507,
+            "iou": 0.7290704615458083,
+            "precision": 0.7339528488741034,
+            "recall": 0.9909583030428912,
+            "predicted_road_fraction": 0.7053358289930556,
+            "ground_truth_road_fraction": 0.5224066840277778,
+            "undefined_metrics": []
+          },
+          "C": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 288,
+            "true_positive": 109773,
+            "false_positive": 6583,
+            "false_negative": 44291,
+            "true_negative": 134265,
+            "iou": 0.6833180825038749,
+            "precision": 0.9434236309257795,
+            "recall": 0.7125155779416347,
+            "predicted_road_fraction": 0.3945448133680556,
+            "ground_truth_road_fraction": 0.5224066840277778,
+            "undefined_metrics": []
+          },
+          "B_to_C_delta_percentage_points": {
+            "iou": -4.575237904193341,
+            "precision": 20.947078205167614,
+            "recall": -27.844272510125656
+          },
+          "validation": {
+            "original_rgb_sha256": "208d9867c16ce5075c945eb7475920bc30babfc7eb183c38b1935e75c217d45c",
+            "original_gt_sha256": "c9c53fbf8109ac1f606f37ab70c8d95bce806742a1e918ad4e7a04848d6410ff",
+            "crop_rgb_sha256": "04f9fb887c4f80a0f9228dc9addb8b66c85b1a9c7d54514261fa841bed5ea2c6",
+            "crop_gt_sha256": "dcd15722fef9da674cdc3c9a51791de53c2d9a4aedbb5f011578b5a9c5a06a44",
+            "full_prediction_sha256": "a21a9b9a5ddd984cafc2bda1ff097a25cab79a9451cfaa2d992557e7be7c3ce5",
+            "crop_prediction_sha256": "96373e1a5eff2d8842f8fd3080f3aaaf687cff681f1c67da16cd3d1fd3832ed3",
+            "source_identity_verified": true,
+            "model_identity_verified": true,
+            "B_C_ground_truth_pixels_identical": true,
+            "crop_box_original_xyxy": [
+              0,
+              540,
+              1920,
+              1080
+            ],
+            "B_box_in_full_prediction_xyxy": [
+              0,
+              288,
+              1024,
+              576
+            ]
+          },
+          "files": {
+            "original_rgb": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-no-walls\\original\\GCTV93\\GCTV93-2_0005.png",
+            "original_gt": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-no-walls\\original\\GCTV93\\GCTV93-2_0005_road_mask.png",
+            "cropped_rgb": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-no-walls\\crop-attempt-01\\GCTV93-2_0005\\bottom-half-rgb.png",
+            "cropped_gt": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-no-walls\\crop-attempt-01\\GCTV93-2_0005\\bottom-half-road-mask.png",
+            "full_prediction": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-no-walls\\full\\attempt-01\\GCTV93-2_0005-segmentation.json",
+            "crop_prediction": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-no-walls\\crop-attempt-01\\GCTV93-2_0005\\segmentation.json"
+          }
+        }
+      ],
+      "aggregates": {
+        "A": {
+          "macro": {
+            "iou": 0.6896892802978257,
+            "precision": 0.7349814416737639,
+            "recall": 0.9332824833008818,
+            "valid_photo_counts": {
+              "iou": 5,
+              "precision": 5,
+              "recall": 5
+            },
+            "photo_count": 5
+          },
+          "pooled": {
+            "true_positive": 1035596,
+            "false_positive": 395301,
+            "false_negative": 77910,
+            "true_negative": 1440313,
+            "pixels": 2949120,
+            "iou": 0.6863674412963354,
+            "precision": 0.7237390252408105,
+            "recall": 0.9300318094379375
+          }
+        },
+        "B": {
+          "macro": {
+            "iou": 0.7454110969063965,
+            "precision": 0.7510330329233631,
+            "recall": 0.9926067751967829,
+            "valid_photo_counts": {
+              "iou": 5,
+              "precision": 5,
+              "recall": 5
+            },
+            "photo_count": 5
+          },
+          "pooled": {
+            "true_positive": 824862,
+            "false_positive": 277251,
+            "false_negative": 7152,
+            "true_negative": 365295,
+            "pixels": 1474560,
+            "iou": 0.7436113101918839,
+            "precision": 0.748436866274148,
+            "recall": 0.9914039907982317
+          }
+        },
+        "C": {
+          "macro": {
+            "iou": 0.7317384940655828,
+            "precision": 0.8265934117550551,
+            "recall": 0.8701525433862212,
+            "valid_photo_counts": {
+              "iou": 5,
+              "precision": 5,
+              "recall": 5
+            },
+            "photo_count": 5
+          },
+          "pooled": {
+            "true_positive": 732251,
+            "false_positive": 162727,
+            "false_negative": 99763,
+            "true_negative": 479819,
+            "pixels": 1474560,
+            "iou": 0.7361222670021644,
+            "precision": 0.8181776535289136,
+            "recall": 0.8800945657164423
+          }
+        },
+        "B_to_C_macro_delta_percentage_points": {
+          "iou": -1.367260284081373,
+          "precision": 7.556037883169198,
+          "recall": -12.24542318105617
+        }
+      }
+    },
+    "no-shadows-white-walls": {
+      "full_report": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-white-walls\\full\\results.json",
+      "crop_report": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-white-walls\\crop-attempt-01\\results.json",
+      "full_report_sha256": "048be3cc9f0874b46460a36df776fe3c010b7d209e23e1acbb6f6d87c247ca78",
+      "crop_report_sha256": "02aa4a7d20ac64a27617cbb9871dad144ba736e20251bb66b11971baffb9f456",
+      "full_model": {
+        "id": "nvidia/segformer-b2-finetuned-cityscapes-1024-1024",
+        "revision": "0c7deb3b8c00f93d13c5e2d69763810e2114df0d",
+        "weights_sha256": "9da37afadcec53d31c5f5c5c8a4eedd6b9d04f89bd1a31c7794c56599a97a550",
+        "input_width": 512,
+        "input_height": 512,
+        "device": "cpu",
+        "weights_provenance": "SFconvertbot conversion PR #3; not merged main"
+      },
+      "rows": [
+        {
+          "camera": "GCTV3-1",
+          "A": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 576,
+            "true_positive": 163797,
+            "false_positive": 62669,
+            "false_negative": 13897,
+            "true_negative": 349461,
+            "iou": 0.6814567965951498,
+            "precision": 0.7232741338655693,
+            "recall": 0.9217925197249204,
+            "predicted_road_fraction": 0.3839552137586806,
+            "ground_truth_road_fraction": 0.3012661404079861,
+            "undefined_metrics": []
+          },
+          "B": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 288,
+            "true_positive": 127720,
+            "false_positive": 56579,
+            "false_negative": 752,
+            "true_negative": 109861,
+            "iou": 0.6901881103047268,
+            "precision": 0.693004302790574,
+            "recall": 0.9941465844697678,
+            "predicted_road_fraction": 0.6249287923177084,
+            "ground_truth_road_fraction": 0.4356282552083333,
+            "undefined_metrics": []
+          },
+          "C": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 288,
+            "true_positive": 98373,
+            "false_positive": 21137,
+            "false_negative": 30099,
+            "true_negative": 145303,
+            "iou": 0.657533971886718,
+            "precision": 0.8231361392352105,
+            "recall": 0.7657154866430039,
+            "predicted_road_fraction": 0.4052395290798611,
+            "ground_truth_road_fraction": 0.4356282552083333,
+            "undefined_metrics": []
+          },
+          "B_to_C_delta_percentage_points": {
+            "iou": -3.2654138418008793,
+            "precision": 13.013183644463645,
+            "recall": -22.843109782676386
+          },
+          "validation": {
+            "original_rgb_sha256": "2eb4aca35097dbef705abc609be8e6f5925d1da72d29b106901c2cebe2062b2e",
+            "original_gt_sha256": "681af51d9d6d3bf158a2aef8225bc328953f785e5c4ec6c23ce33d592b84b114",
+            "crop_rgb_sha256": "825e4c3494bb908d226520d871e8f5b8023959dcf19aeeae8074d1d3b9923100",
+            "crop_gt_sha256": "97a960ca384e16280e2a63a34fed1f8279d360222d6ccd64fc3ac2a4cc833a8e",
+            "full_prediction_sha256": "2a73565843739eee31f69bea8003a1e71ce20b62dfef9c87685357035253734e",
+            "crop_prediction_sha256": "6ce217fe276c3b484f2f868af248afb207c3e4795245261a939879f6be3dcae3",
+            "source_identity_verified": true,
+            "model_identity_verified": true,
+            "B_C_ground_truth_pixels_identical": true,
+            "crop_box_original_xyxy": [
+              0,
+              540,
+              1920,
+              1080
+            ],
+            "B_box_in_full_prediction_xyxy": [
+              0,
+              288,
+              1024,
+              576
+            ]
+          },
+          "files": {
+            "original_rgb": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-white-walls\\original\\GCTV3\\GCTV3-1_0009.png",
+            "original_gt": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-white-walls\\original\\GCTV3\\GCTV3-1_0009_road_mask.png",
+            "cropped_rgb": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-white-walls\\crop-attempt-01\\GCTV3-1_0009\\bottom-half-rgb.png",
+            "cropped_gt": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-white-walls\\crop-attempt-01\\GCTV3-1_0009\\bottom-half-road-mask.png",
+            "full_prediction": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-white-walls\\full\\attempt-01\\GCTV3-1_0009-segmentation.json",
+            "crop_prediction": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-white-walls\\crop-attempt-01\\GCTV3-1_0009\\segmentation.json"
+          }
+        },
+        {
+          "camera": "GCTV2-1",
+          "A": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 576,
+            "true_positive": 254349,
+            "false_positive": 11008,
+            "false_negative": 4228,
+            "true_negative": 320239,
+            "iou": 0.9434835024203869,
+            "precision": 0.9585162629966423,
+            "recall": 0.9836489710995178,
+            "predicted_road_fraction": 0.4498918321397569,
+            "ground_truth_road_fraction": 0.4383968777126736,
+            "undefined_metrics": []
+          },
+          "B": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 288,
+            "true_positive": 224288,
+            "false_positive": 3187,
+            "false_negative": 3568,
+            "true_negative": 63869,
+            "iou": 0.9707630181394805,
+            "precision": 0.985989669194417,
+            "recall": 0.9843409872902183,
+            "predicted_road_fraction": 0.771331787109375,
+            "ground_truth_road_fraction": 0.7726236979166666,
+            "undefined_metrics": []
+          },
+          "C": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 288,
+            "true_positive": 223215,
+            "false_positive": 1333,
+            "false_negative": 4641,
+            "true_negative": 65723,
+            "iou": 0.9739341765966081,
+            "precision": 0.9940636300479185,
+            "recall": 0.9796318727617442,
+            "predicted_road_fraction": 0.7614067925347222,
+            "ground_truth_road_fraction": 0.7726236979166666,
+            "undefined_metrics": []
+          },
+          "B_to_C_delta_percentage_points": {
+            "iou": 0.31711584571275653,
+            "precision": 0.8073960853501538,
+            "recall": -0.4709114528474112
+          },
+          "validation": {
+            "original_rgb_sha256": "d6fc371815d90739617a2cf4c460b583904c391b5ab97d4d48a65e3d612772e0",
+            "original_gt_sha256": "fc80d95c19fdf071d42dac857df5b47ef3b78fc01d38880c2076cc2db83a30ff",
+            "crop_rgb_sha256": "760feea9b2fec3d84a75c8f417252a3c012855e362508fdeaa31cd73b8e07566",
+            "crop_gt_sha256": "334bab033edeede1b6f94edb3b9b15bbd60b742a389af73674d39edf1812089f",
+            "full_prediction_sha256": "83e3ba98280731d05e973524db506fc928ce5d0a6b18720e538d361566b0a4e9",
+            "crop_prediction_sha256": "f04c9123d6bbc24e6a0334872b26dae1e470eef3bbdb7588f857021a69d3fa28",
+            "source_identity_verified": true,
+            "model_identity_verified": true,
+            "B_C_ground_truth_pixels_identical": true,
+            "crop_box_original_xyxy": [
+              0,
+              540,
+              1920,
+              1080
+            ],
+            "B_box_in_full_prediction_xyxy": [
+              0,
+              288,
+              1024,
+              576
+            ]
+          },
+          "files": {
+            "original_rgb": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-white-walls\\original\\GCTV2\\GCTV2-1_0006.png",
+            "original_gt": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-white-walls\\original\\GCTV2\\GCTV2-1_0006_road_mask.png",
+            "cropped_rgb": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-white-walls\\crop-attempt-01\\GCTV2-1_0006\\bottom-half-rgb.png",
+            "cropped_gt": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-white-walls\\crop-attempt-01\\GCTV2-1_0006\\bottom-half-road-mask.png",
+            "full_prediction": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-white-walls\\full\\attempt-01\\GCTV2-1_0006-segmentation.json",
+            "crop_prediction": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-white-walls\\crop-attempt-01\\GCTV2-1_0006\\segmentation.json"
+          }
+        },
+        {
+          "camera": "GCTV100-2",
+          "A": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 576,
+            "true_positive": 118800,
+            "false_positive": 7096,
+            "false_negative": 34368,
+            "true_negative": 429560,
+            "iou": 0.7412768931263415,
+            "precision": 0.9436360170299295,
+            "recall": 0.7756189282356628,
+            "predicted_road_fraction": 0.2134467230902778,
+            "ground_truth_road_fraction": 0.2596842447916667,
+            "undefined_metrics": []
+          },
+          "B": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 288,
+            "true_positive": 106354,
+            "false_positive": 7096,
+            "false_negative": 4119,
+            "true_negative": 177343,
+            "iou": 0.9046092082096471,
+            "precision": 0.9374526223005729,
+            "recall": 0.962714871507065,
+            "predicted_road_fraction": 0.3846910264756944,
+            "ground_truth_road_fraction": 0.3745964898003472,
+            "undefined_metrics": []
+          },
+          "C": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 288,
+            "true_positive": 38664,
+            "false_positive": 639,
+            "false_negative": 71809,
+            "true_negative": 183800,
+            "iou": 0.3479732162142703,
+            "precision": 0.9837416991069384,
+            "recall": 0.3499859694223928,
+            "predicted_road_fraction": 0.133270263671875,
+            "ground_truth_road_fraction": 0.3745964898003472,
+            "undefined_metrics": []
+          },
+          "B_to_C_delta_percentage_points": {
+            "iou": -55.66359919953767,
+            "precision": 4.6289076806365514,
+            "recall": -61.272890208467224
+          },
+          "validation": {
+            "original_rgb_sha256": "8ea73e2d18074fdfe288f25ca70cdb4cd70f0ed5a0cf2f0fa950952b47e999ed",
+            "original_gt_sha256": "a0346f6fa020682d4d162d5536481c8be861a3abe047759affb66daf7fe5dd2b",
+            "crop_rgb_sha256": "ce7de464bd14da0599496fe011b9819275b19044736a90a255cebc5f2ab2df9b",
+            "crop_gt_sha256": "13902ba14b367e7e0de99e65a2d19570ced4e2c49dc0a72d9c2214ee45013542",
+            "full_prediction_sha256": "ce76717b2a25a97472f8370fbd691c141c2d8b19bc732f17839628585787fad7",
+            "crop_prediction_sha256": "d77774ed6fb1a8b54c2dd2a135696b237a4c8cdc133d0f2ff238058b05e360b4",
+            "source_identity_verified": true,
+            "model_identity_verified": true,
+            "B_C_ground_truth_pixels_identical": true,
+            "crop_box_original_xyxy": [
+              0,
+              540,
+              1920,
+              1080
+            ],
+            "B_box_in_full_prediction_xyxy": [
+              0,
+              288,
+              1024,
+              576
+            ]
+          },
+          "files": {
+            "original_rgb": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-white-walls\\original\\GCTV100\\GCTV100-2_0006.png",
+            "original_gt": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-white-walls\\original\\GCTV100\\GCTV100-2_0006_road_mask.png",
+            "cropped_rgb": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-white-walls\\crop-attempt-01\\GCTV100-2_0006\\bottom-half-rgb.png",
+            "cropped_gt": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-white-walls\\crop-attempt-01\\GCTV100-2_0006\\bottom-half-road-mask.png",
+            "full_prediction": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-white-walls\\full\\attempt-01\\GCTV100-2_0006-segmentation.json",
+            "crop_prediction": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-white-walls\\crop-attempt-01\\GCTV100-2_0006\\segmentation.json"
+          }
+        },
+        {
+          "camera": "GCTV59-2",
+          "A": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 576,
+            "true_positive": 247608,
+            "false_positive": 20546,
+            "false_negative": 25552,
+            "true_negative": 296118,
+            "iou": 0.8430471287614145,
+            "precision": 0.9233798488928004,
+            "recall": 0.9064577536974667,
+            "predicted_road_fraction": 0.4546339246961806,
+            "ground_truth_road_fraction": 0.4631212022569444,
+            "undefined_metrics": []
+          },
+          "B": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 288,
+            "true_positive": 186182,
+            "false_positive": 16277,
+            "false_negative": 1503,
+            "true_negative": 90950,
+            "iou": 0.912826899128269,
+            "precision": 0.9196034752715364,
+            "recall": 0.9919919013240269,
+            "predicted_road_fraction": 0.6865064832899306,
+            "ground_truth_road_fraction": 0.6364101833767362,
+            "undefined_metrics": []
+          },
+          "C": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 288,
+            "true_positive": 168398,
+            "false_positive": 0,
+            "false_negative": 19287,
+            "true_negative": 107227,
+            "iou": 0.8972373924394598,
+            "precision": 1.0,
+            "recall": 0.8972373924394598,
+            "predicted_road_fraction": 0.5710110134548612,
+            "ground_truth_road_fraction": 0.6364101833767362,
+            "undefined_metrics": []
+          },
+          "B_to_C_delta_percentage_points": {
+            "iou": -1.5589506688809207,
+            "precision": 8.03965247284636,
+            "recall": -9.475450888456717
+          },
+          "validation": {
+            "original_rgb_sha256": "3f5ca392e17e5c742d6b6cb87ebf03535132965d242c9fcdf11999a499112a8a",
+            "original_gt_sha256": "1f9c916b7f9d4698655e9438d5cd6efcb4dacad05cc5959b0cdd0396fc8d98bb",
+            "crop_rgb_sha256": "561dbd61c00e3f24ea1ae710bd8a8eecc02a78855219660448b309fcad15ea22",
+            "crop_gt_sha256": "c76895cfcd3609141f1840e3a88d727a6c8c0dede30ea52b7575beecfa165b2f",
+            "full_prediction_sha256": "55d894bdfd1253ae7c56496b9e2687c4f123317746655ce352237cbbe310d6fc",
+            "crop_prediction_sha256": "603b7c8ec83c9327ab3d2d14a43509a47d6f4e0a01b11f34b79a7b088ab62582",
+            "source_identity_verified": true,
+            "model_identity_verified": true,
+            "B_C_ground_truth_pixels_identical": true,
+            "crop_box_original_xyxy": [
+              0,
+              540,
+              1920,
+              1080
+            ],
+            "B_box_in_full_prediction_xyxy": [
+              0,
+              288,
+              1024,
+              576
+            ]
+          },
+          "files": {
+            "original_rgb": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-white-walls\\original\\GCTV59\\GCTV59-2_0006.png",
+            "original_gt": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-white-walls\\original\\GCTV59\\GCTV59-2_0006_road_mask.png",
+            "cropped_rgb": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-white-walls\\crop-attempt-01\\GCTV59-2_0006\\bottom-half-rgb.png",
+            "cropped_gt": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-white-walls\\crop-attempt-01\\GCTV59-2_0006\\bottom-half-road-mask.png",
+            "full_prediction": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-white-walls\\full\\attempt-01\\GCTV59-2_0006-segmentation.json",
+            "crop_prediction": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-white-walls\\crop-attempt-01\\GCTV59-2_0006\\segmentation.json"
+          }
+        },
+        {
+          "camera": "GCTV93-2",
+          "A": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 576,
+            "true_positive": 112165,
+            "false_positive": 20317,
+            "false_negative": 64422,
+            "true_negative": 392920,
+            "iou": 0.569643074797871,
+            "precision": 0.846643317582766,
+            "recall": 0.6351826578400448,
+            "predicted_road_fraction": 0.2246127658420139,
+            "ground_truth_road_fraction": 0.2993893093532986,
+            "undefined_metrics": []
+          },
+          "B": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 288,
+            "true_positive": 112165,
+            "false_positive": 16543,
+            "false_negative": 34667,
+            "true_negative": 131537,
+            "iou": 0.6865493496557,
+            "precision": 0.8714687509711906,
+            "recall": 0.7639002397297592,
+            "predicted_road_fraction": 0.4364284939236111,
+            "ground_truth_road_fraction": 0.4978841145833333,
+            "undefined_metrics": []
+          },
+          "C": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 288,
+            "true_positive": 103966,
+            "false_positive": 571,
+            "false_negative": 42866,
+            "true_negative": 147509,
+            "iou": 0.705318073580592,
+            "precision": 0.9945378191453743,
+            "recall": 0.7080609131524463,
+            "predicted_road_fraction": 0.3544684516059028,
+            "ground_truth_road_fraction": 0.4978841145833333,
+            "undefined_metrics": []
+          },
+          "B_to_C_delta_percentage_points": {
+            "iou": 1.8768723924891928,
+            "precision": 12.306906817418373,
+            "recall": -5.5839326577312836
+          },
+          "validation": {
+            "original_rgb_sha256": "da06af73cae3ba1e0860548e1774651ce38b2ce484a58b16fbb5a8517b854b32",
+            "original_gt_sha256": "7243217d7b62106ee53413754230d6d385fc66507dbc2e941d07e2acd55c9909",
+            "crop_rgb_sha256": "811aa89ced2f366f16b96e6f35ff50daf55ec6324b31ab75e8663ed97f7f1b1f",
+            "crop_gt_sha256": "d7c8a7fa9988471185c3c84edf0b845ed7bde94a427c1ecfbe0a6e4eb689a342",
+            "full_prediction_sha256": "3c9d9b74ca59fc7a883034a630d529b6620b5eacf639b8cfc78fcbb938df0ee8",
+            "crop_prediction_sha256": "262fd75d5cab6b6f38ed9a64de1ea54c52f076b86434e8cc4aae9baf0841d531",
+            "source_identity_verified": true,
+            "model_identity_verified": true,
+            "B_C_ground_truth_pixels_identical": true,
+            "crop_box_original_xyxy": [
+              0,
+              540,
+              1920,
+              1080
+            ],
+            "B_box_in_full_prediction_xyxy": [
+              0,
+              288,
+              1024,
+              576
+            ]
+          },
+          "files": {
+            "original_rgb": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-white-walls\\original\\GCTV93\\GCTV93-2_0006.png",
+            "original_gt": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-white-walls\\original\\GCTV93\\GCTV93-2_0006_road_mask.png",
+            "cropped_rgb": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-white-walls\\crop-attempt-01\\GCTV93-2_0006\\bottom-half-rgb.png",
+            "cropped_gt": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-white-walls\\crop-attempt-01\\GCTV93-2_0006\\bottom-half-road-mask.png",
+            "full_prediction": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-white-walls\\full\\attempt-01\\GCTV93-2_0006-segmentation.json",
+            "crop_prediction": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-white-walls\\crop-attempt-01\\GCTV93-2_0006\\segmentation.json"
+          }
+        }
+      ],
+      "aggregates": {
+        "A": {
+          "macro": {
+            "iou": 0.7557814791402327,
+            "precision": 0.8790899160735414,
+            "recall": 0.8445401661195225,
+            "valid_photo_counts": {
+              "iou": 5,
+              "precision": 5,
+              "recall": 5
+            },
+            "photo_count": 5
+          },
+          "pooled": {
+            "true_positive": 896719,
+            "false_positive": 121636,
+            "false_negative": 142467,
+            "true_negative": 1788298,
+            "pixels": 2949120,
+            "iou": 0.7724862209710016,
+            "precision": 0.8805563875073035,
+            "recall": 0.8629051969522299
+          }
+        },
+        "B": {
+          "macro": {
+            "iou": 0.8329873170875647,
+            "precision": 0.881503764105658,
+            "recall": 0.9394189168641673,
+            "valid_photo_counts": {
+              "iou": 5,
+              "precision": 5,
+              "recall": 5
+            },
+            "photo_count": 5
+          },
+          "pooled": {
+            "true_positive": 756709,
+            "false_positive": 99682,
+            "false_negative": 44609,
+            "true_negative": 573560,
+            "pixels": 1474560,
+            "iou": 0.8398546059933407,
+            "precision": 0.8836022330921273,
+            "recall": 0.9443304655579932
+          }
+        },
+        "C": {
+          "macro": {
+            "iou": 0.7163993661435296,
+            "precision": 0.9590958575070884,
+            "recall": 0.7401263268838093,
+            "valid_photo_counts": {
+              "iou": 5,
+              "precision": 5,
+              "recall": 5
+            },
+            "photo_count": 5
+          },
+          "pooled": {
+            "true_positive": 632616,
+            "false_positive": 23680,
+            "false_negative": 168702,
+            "true_negative": 649562,
+            "pixels": 1474560,
+            "iou": 0.766809131658501,
+            "precision": 0.9639187196021307,
+            "recall": 0.7894693492471154
+          }
+        },
+        "B_to_C_macro_delta_percentage_points": {
+          "iou": -11.658795094403507,
+          "precision": 7.759209340143036,
+          "recall": -19.929258998035802
+        }
+      }
+    }
+  },
+  "limitations": [
+    "Five previously used synthetic tuning views; no independent or field validation.",
+    "A and B/C have different evaluation regions; do not claim improvement from A-to-C.",
+    "Wall-condition own-GT IoU may change when road becomes hidden. Common-road recall is separate.",
+    "흰벽은 GIS 폭 6m 미만 도로에 적용. GCTV59-2의 주도로(7.85m)에는 적용되지 않습니다."
+  ],
+  "code": {
+    "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\evaluate.py": "2497177bed9a2a9cdea8a47c42857ac0342a56e2e0ecda4f882ea3e520e75087",
+    "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-07\\evaluate.py": "5d3f9480c29fa335065bf0f18cd47d200672dec90dfd035474c5658eacc6948b",
+    "C:\\Users\\aica_\\fire-lane\\tools\\compare_scene3d_captures.py": "7280eee1bfb00cd31c25f22b2eababe3047e230862dde84e3b882e5c9b38b370",
+    "C:\\Users\\aica_\\fire-lane\\tools\\segment_photo.py": "8d4042cb2fd8fcd97178e6889712bf7ab13a87e1232b0a5607bb0f6e09e68aeb"
+  },
+  "comparisons": {
+    "shadow_effect_no_walls": {
+      "before": "shadow-on-no-walls",
+      "after": "no-shadows-no-walls",
+      "rows": [
+        {
+          "camera": "GCTV3-1",
+          "ground_truth_sha256_identical": true,
+          "original_rgb_identical": false,
+          "delta_percentage_points": {
+            "A": {
+              "iou": 7.229103549801041,
+              "precision": 7.285562319304245,
+              "recall": -0.19231958791873227
+            },
+            "B": {
+              "iou": 2.992454662351929,
+              "precision": 3.031815837960339,
+              "recall": -0.11987047761380376
+            },
+            "C": {
+              "iou": -6.07344451326568,
+              "precision": -6.71651136625594,
+              "recall": -1.243072420449598
+            }
+          }
+        },
+        {
+          "camera": "GCTV2-1",
+          "ground_truth_sha256_identical": true,
+          "original_rgb_identical": false,
+          "delta_percentage_points": {
+            "A": {
+              "iou": 3.173712342358004,
+              "precision": 3.247120455465835,
+              "recall": 0.059528562820776454
+            },
+            "B": {
+              "iou": 0.2835267075710579,
+              "precision": -0.18733950404868915,
+              "recall": 0.5302083242269884
+            },
+            "C": {
+              "iou": -0.17766835725949726,
+              "precision": -0.3338418844384683,
+              "recall": 0.14249621904203202
+            }
+          }
+        },
+        {
+          "camera": "GCTV100-2",
+          "ground_truth_sha256_identical": true,
+          "original_rgb_identical": false,
+          "delta_percentage_points": {
+            "A": {
+              "iou": 1.8257952826674306,
+              "precision": 1.837536859806399,
+              "recall": 0.03401187014268059
+            },
+            "B": {
+              "iou": 2.277007596579206,
+              "precision": 2.12926245071533,
+              "recall": 0.49017028154719755
+            },
+            "C": {
+              "iou": -3.384467731919516,
+              "precision": -1.650764602439403,
+              "recall": -4.355899710558953
+            }
+          }
+        },
+        {
+          "camera": "GCTV59-2",
+          "ground_truth_sha256_identical": true,
+          "original_rgb_identical": false,
+          "delta_percentage_points": {
+            "A": {
+              "iou": -4.717971286440015,
+              "precision": -2.7189787247843156,
+              "recall": -2.6812798973282037
+            },
+            "B": {
+              "iou": -2.390839340423101,
+              "precision": -2.7008186310871984,
+              "recall": 0.2775927751285434
+            },
+            "C": {
+              "iou": 0.0,
+              "precision": 0.0,
+              "recall": 0.0
+            }
+          }
+        },
+        {
+          "camera": "GCTV93-2",
+          "ground_truth_sha256_identical": true,
+          "original_rgb_identical": false,
+          "delta_percentage_points": {
+            "A": {
+              "iou": 9.066573880621675,
+              "precision": 18.425775423312995,
+              "recall": -14.46744121662259
+            },
+            "B": {
+              "iou": 17.370035419412886,
+              "precision": 17.858073950332777,
+              "recall": -0.9035206148094388
+            },
+            "C": {
+              "iou": 3.321573999762062,
+              "precision": 5.047283146834191,
+              "recall": 0.7464430366600938
+            }
+          }
+        }
+      ],
+      "same_ground_truth_required_and_verified": true,
+      "macro_delta_percentage_points": {
+        "A": {
+          "iou": 3.315442753801623,
+          "precision": 5.615403266621044,
+          "recall": -3.449500053781218
+        },
+        "B": {
+          "iou": 4.106437009098396,
+          "precision": 4.026198820774507,
+          "recall": 0.05491605769591956
+        },
+        "C": {
+          "iou": -1.2628013205365218,
+          "precision": -0.7307669412599194,
+          "recall": -0.9420065750613049
+        }
+      }
+    },
+    "wall_effect_no_shadows": {
+      "before": "no-shadows-no-walls",
+      "after": "no-shadows-white-walls",
+      "rows": [
+        {
+          "camera": "GCTV3-1",
+          "own_ground_truth_delta_percentage_points": {
+            "A": {
+              "iou": 16.01397132458976,
+              "precision": 20.12789893058694,
+              "recall": -7.572194641952179
+            },
+            "B": {
+              "iou": 11.769770252387557,
+              "precision": 12.012028325363866,
+              "recall": -0.46547107540941823
+            },
+            "C": {
+              "iou": 13.781197617245944,
+              "precision": 25.24230211526849,
+              "recall": -8.759107042779746
+            }
+          },
+          "ground_truth_changes": {
+            "original_1920x1080": {
+              "width": 1920,
+              "height": 1080,
+              "no_wall_road_pixels": 625031,
+              "wall_road_pixels": 624709,
+              "common_road_pixels": 624709,
+              "no_wall_road_hidden_with_walls_pixels": 322,
+              "road_only_in_wall_condition_pixels": 0,
+              "hidden_fraction_of_no_wall_road": 0.0005151744473474116
+            },
+            "original_lower_1920x540": {
+              "width": 1920,
+              "height": 540,
+              "no_wall_road_pixels": 451673,
+              "wall_road_pixels": 451673,
+              "common_road_pixels": 451673,
+              "no_wall_road_hidden_with_walls_pixels": 0,
+              "road_only_in_wall_condition_pixels": 0,
+              "hidden_fraction_of_no_wall_road": 0.0
+            },
+            "A_native_1024x576": {
+              "width": 1024,
+              "height": 576,
+              "no_wall_road_pixels": 177829,
+              "wall_road_pixels": 177694,
+              "common_road_pixels": 177694,
+              "no_wall_road_hidden_with_walls_pixels": 135,
+              "road_only_in_wall_condition_pixels": 0,
+              "hidden_fraction_of_no_wall_road": 0.0007591562681002536
+            },
+            "B_C_native_lower_1024x288": {
+              "width": 1024,
+              "height": 288,
+              "no_wall_road_pixels": 128472,
+              "wall_road_pixels": 128472,
+              "common_road_pixels": 128472,
+              "no_wall_road_hidden_with_walls_pixels": 0,
+              "road_only_in_wall_condition_pixels": 0,
+              "hidden_fraction_of_no_wall_road": 0.0
+            }
+          },
+          "common_road_recall": {
+            "A": {
+              "common_road_pixels": 177694,
+              "no_wall": {
+                "true_positive_on_common_road": 177362,
+                "recall": 0.9981316195257015
+              },
+              "white_walls": {
+                "true_positive_on_common_road": 163797,
+                "recall": 0.9217925197249204
+              },
+              "delta_recall_percentage_points": -7.633909980078113
+            },
+            "B": {
+              "common_road_pixels": 128472,
+              "no_wall": {
+                "true_positive_on_common_road": 128318,
+                "recall": 0.998801295223862
+              },
+              "white_walls": {
+                "true_positive_on_common_road": 127720,
+                "recall": 0.9941465844697678
+              },
+              "delta_recall_percentage_points": -0.46547107540941823
+            },
+            "C": {
+              "common_road_pixels": 128472,
+              "no_wall": {
+                "true_positive_on_common_road": 109626,
+                "recall": 0.8533065570708014
+              },
+              "white_walls": {
+                "true_positive_on_common_road": 98373,
+                "recall": 0.7657154866430039
+              },
+              "delta_recall_percentage_points": -8.759107042779746
+            }
+          }
+        },
+        {
+          "camera": "GCTV2-1",
+          "own_ground_truth_delta_percentage_points": {
+            "A": {
+              "iou": 6.9654103212718805,
+              "precision": 6.813437700132918,
+              "recall": 0.4480338296375841
+            },
+            "B": {
+              "iou": 5.0710550655835736,
+              "precision": 5.212323036951638,
+              "recall": 0.016418707341425698
+            },
+            "C": {
+              "iou": 1.1401486562860774,
+              "precision": 0.7091101019314761,
+              "recall": 0.47129557330090055
+            }
+          },
+          "ground_truth_changes": {
+            "original_1920x1080": {
+              "width": 1920,
+              "height": 1080,
+              "no_wall_road_pixels": 968560,
+              "wall_road_pixels": 909240,
+              "common_road_pixels": 909240,
+              "no_wall_road_hidden_with_walls_pixels": 59320,
+              "road_only_in_wall_condition_pixels": 0,
+              "hidden_fraction_of_no_wall_road": 0.06124556041959197
+            },
+            "original_lower_1920x540": {
+              "width": 1920,
+              "height": 540,
+              "no_wall_road_pixels": 804285,
+              "wall_road_pixels": 801088,
+              "common_road_pixels": 801088,
+              "no_wall_road_hidden_with_walls_pixels": 3197,
+              "road_only_in_wall_condition_pixels": 0,
+              "hidden_fraction_of_no_wall_road": 0.003974959125185724
+            },
+            "A_native_1024x576": {
+              "width": 1024,
+              "height": 576,
+              "no_wall_road_pixels": 275498,
+              "wall_road_pixels": 258577,
+              "common_road_pixels": 258577,
+              "no_wall_road_hidden_with_walls_pixels": 16921,
+              "road_only_in_wall_condition_pixels": 0,
+              "hidden_fraction_of_no_wall_road": 0.06141968362746735
+            },
+            "B_C_native_lower_1024x288": {
+              "width": 1024,
+              "height": 288,
+              "no_wall_road_pixels": 228778,
+              "wall_road_pixels": 227856,
+              "common_road_pixels": 227856,
+              "no_wall_road_hidden_with_walls_pixels": 922,
+              "road_only_in_wall_condition_pixels": 0,
+              "hidden_fraction_of_no_wall_road": 0.004030107790084711
+            }
+          },
+          "common_road_recall": {
+            "A": {
+              "common_road_pixels": 258577,
+              "no_wall": {
+                "true_positive_on_common_road": 254980,
+                "recall": 0.9860892500106351
+              },
+              "white_walls": {
+                "true_positive_on_common_road": 254349,
+                "recall": 0.9836489710995178
+              },
+              "delta_recall_percentage_points": -0.24402789111173107
+            },
+            "B": {
+              "common_road_pixels": 227856,
+              "no_wall": {
+                "true_positive_on_common_road": 224259,
+                "recall": 0.9842137139245839
+              },
+              "white_walls": {
+                "true_positive_on_common_road": 224288,
+                "recall": 0.9843409872902183
+              },
+              "delta_recall_percentage_points": 0.012727336563445046
+            },
+            "C": {
+              "common_road_pixels": 227856,
+              "no_wall": {
+                "true_positive_on_common_road": 222990,
+                "recall": 0.9786444069938909
+              },
+              "white_walls": {
+                "true_positive_on_common_road": 223215,
+                "recall": 0.9796318727617442
+              },
+              "delta_recall_percentage_points": 0.09874657678533572
+            }
+          }
+        },
+        {
+          "camera": "GCTV100-2",
+          "own_ground_truth_delta_percentage_points": {
+            "A": {
+              "iou": 15.86857891964204,
+              "precision": 35.733586215159804,
+              "recall": -21.36389894442742
+            },
+            "B": {
+              "iou": 33.05822578979342,
+              "precision": 36.30559147947583,
+              "recall": -3.6164954076515765
+            },
+            "C": {
+              "iou": -24.7909093422303,
+              "precision": 35.188391836857235,
+              "recall": -56.27983030280828
+            }
+          },
+          "ground_truth_changes": {
+            "original_1920x1080": {
+              "width": 1920,
+              "height": 1080,
+              "no_wall_road_pixels": 620270,
+              "wall_road_pixels": 538493,
+              "common_road_pixels": 538493,
+              "no_wall_road_hidden_with_walls_pixels": 81777,
+              "road_only_in_wall_condition_pixels": 0,
+              "hidden_fraction_of_no_wall_road": 0.13184097247972656
+            },
+            "original_lower_1920x540": {
+              "width": 1920,
+              "height": 540,
+              "no_wall_road_pixels": 467743,
+              "wall_road_pixels": 388401,
+              "common_road_pixels": 388401,
+              "no_wall_road_hidden_with_walls_pixels": 79342,
+              "road_only_in_wall_condition_pixels": 0,
+              "hidden_fraction_of_no_wall_road": 0.16962733808950642
+            },
+            "A_native_1024x576": {
+              "width": 1024,
+              "height": 576,
+              "no_wall_road_pixels": 176409,
+              "wall_road_pixels": 153168,
+              "common_road_pixels": 153168,
+              "no_wall_road_hidden_with_walls_pixels": 23241,
+              "road_only_in_wall_condition_pixels": 0,
+              "hidden_fraction_of_no_wall_road": 0.13174497899767018
+            },
+            "B_C_native_lower_1024x288": {
+              "width": 1024,
+              "height": 288,
+              "no_wall_road_pixels": 133015,
+              "wall_road_pixels": 110473,
+              "common_road_pixels": 110473,
+              "no_wall_road_hidden_with_walls_pixels": 22542,
+              "road_only_in_wall_condition_pixels": 0,
+              "hidden_fraction_of_no_wall_road": 0.16946960869074917
+            }
+          },
+          "common_road_recall": {
+            "A": {
+              "common_road_pixels": 153168,
+              "no_wall": {
+                "true_positive_on_common_road": 151757,
+                "recall": 0.9907878930324872
+              },
+              "white_walls": {
+                "true_positive_on_common_road": 118800,
+                "recall": 0.7756189282356628
+              },
+              "delta_recall_percentage_points": -21.516896479682433
+            },
+            "B": {
+              "common_road_pixels": 110473,
+              "no_wall": {
+                "true_positive_on_common_road": 110381,
+                "recall": 0.9991672173291212
+              },
+              "white_walls": {
+                "true_positive_on_common_road": 106354,
+                "recall": 0.962714871507065
+              },
+              "delta_recall_percentage_points": -3.6452345822056142
+            },
+            "C": {
+              "common_road_pixels": 110473,
+              "no_wall": {
+                "true_positive_on_common_road": 100011,
+                "recall": 0.9052981271441891
+              },
+              "white_walls": {
+                "true_positive_on_common_road": 38664,
+                "recall": 0.3499859694223928
+              },
+              "delta_recall_percentage_points": -55.531215772179635
+            }
+          }
+        },
+        {
+          "camera": "GCTV59-2",
+          "own_ground_truth_delta_percentage_points": {
+            "A": {
+              "iou": -0.25161381694773777,
+              "precision": -2.0139320522654103,
+              "recall": 1.5812700611479102
+            },
+            "B": {
+              "iou": -1.858829828169628,
+              "precision": -2.046167460352555,
+              "recall": 0.17742494072514603
+            },
+            "C": {
+              "iou": 0.0,
+              "precision": 0.0,
+              "recall": 0.0
+            }
+          },
+          "ground_truth_changes": {
+            "original_1920x1080": {
+              "width": 1920,
+              "height": 1080,
+              "no_wall_road_pixels": 964179,
+              "wall_road_pixels": 960412,
+              "common_road_pixels": 960412,
+              "no_wall_road_hidden_with_walls_pixels": 3767,
+              "road_only_in_wall_condition_pixels": 0,
+              "hidden_fraction_of_no_wall_road": 0.003906950887750096
+            },
+            "original_lower_1920x540": {
+              "width": 1920,
+              "height": 540,
+              "no_wall_road_pixels": 659835,
+              "wall_road_pixels": 659835,
+              "common_road_pixels": 659835,
+              "no_wall_road_hidden_with_walls_pixels": 0,
+              "road_only_in_wall_condition_pixels": 0,
+              "hidden_fraction_of_no_wall_road": 0.0
+            },
+            "A_native_1024x576": {
+              "width": 1024,
+              "height": 576,
+              "no_wall_road_pixels": 274272,
+              "wall_road_pixels": 273160,
+              "common_road_pixels": 273160,
+              "no_wall_road_hidden_with_walls_pixels": 1112,
+              "road_only_in_wall_condition_pixels": 0,
+              "hidden_fraction_of_no_wall_road": 0.0040543693851359235
+            },
+            "B_C_native_lower_1024x288": {
+              "width": 1024,
+              "height": 288,
+              "no_wall_road_pixels": 187685,
+              "wall_road_pixels": 187685,
+              "common_road_pixels": 187685,
+              "no_wall_road_hidden_with_walls_pixels": 0,
+              "road_only_in_wall_condition_pixels": 0,
+              "hidden_fraction_of_no_wall_road": 0.0
+            }
+          },
+          "common_road_recall": {
+            "A": {
+              "common_road_pixels": 273160,
+              "no_wall": {
+                "true_positive_on_common_road": 244279,
+                "recall": 0.8942707570654561
+              },
+              "white_walls": {
+                "true_positive_on_common_road": 247608,
+                "recall": 0.9064577536974667
+              },
+              "delta_recall_percentage_points": 1.2186996632010616
+            },
+            "B": {
+              "common_road_pixels": 187685,
+              "no_wall": {
+                "true_positive_on_common_road": 185849,
+                "recall": 0.9902176519167755
+              },
+              "white_walls": {
+                "true_positive_on_common_road": 186182,
+                "recall": 0.9919919013240269
+              },
+              "delta_recall_percentage_points": 0.17742494072514603
+            },
+            "C": {
+              "common_road_pixels": 187685,
+              "no_wall": {
+                "true_positive_on_common_road": 168398,
+                "recall": 0.8972373924394598
+              },
+              "white_walls": {
+                "true_positive_on_common_road": 168398,
+                "recall": 0.8972373924394598
+              },
+              "delta_recall_percentage_points": 0.0
+            }
+          }
+        },
+        {
+          "camera": "GCTV93-2",
+          "own_ground_truth_delta_percentage_points": {
+            "A": {
+              "iou": -5.550247327352487,
+              "precision": 11.393246406274626,
+              "recall": -17.464368895085535
+            },
+            "B": {
+              "iou": -4.252111189010832,
+              "precision": 13.75159020970872,
+              "recall": -22.705806331313205
+            },
+            "C": {
+              "iou": 2.199999107671702,
+              "precision": 5.111418821959479,
+              "recall": -0.4454664789188323
+            }
+          },
+          "ground_truth_changes": {
+            "original_1920x1080": {
+              "width": 1920,
+              "height": 1080,
+              "no_wall_road_pixels": 736625,
+              "wall_road_pixels": 620941,
+              "common_road_pixels": 620941,
+              "no_wall_road_hidden_with_walls_pixels": 115684,
+              "road_only_in_wall_condition_pixels": 0,
+              "hidden_fraction_of_no_wall_road": 0.15704598676395723
+            },
+            "original_lower_1920x540": {
+              "width": 1920,
+              "height": 540,
+              "no_wall_road_pixels": 541638,
+              "wall_road_pixels": 516098,
+              "common_road_pixels": 516098,
+              "no_wall_road_hidden_with_walls_pixels": 25540,
+              "road_only_in_wall_condition_pixels": 0,
+              "hidden_fraction_of_no_wall_road": 0.04715326472662553
+            },
+            "A_native_1024x576": {
+              "width": 1024,
+              "height": 576,
+              "no_wall_road_pixels": 209498,
+              "wall_road_pixels": 176587,
+              "common_road_pixels": 176587,
+              "no_wall_road_hidden_with_walls_pixels": 32911,
+              "road_only_in_wall_condition_pixels": 0,
+              "hidden_fraction_of_no_wall_road": 0.15709457846852953
+            },
+            "B_C_native_lower_1024x288": {
+              "width": 1024,
+              "height": 288,
+              "no_wall_road_pixels": 154064,
+              "wall_road_pixels": 146832,
+              "common_road_pixels": 146832,
+              "no_wall_road_hidden_with_walls_pixels": 7232,
+              "road_only_in_wall_condition_pixels": 0,
+              "hidden_fraction_of_no_wall_road": 0.04694153079239796
+            }
+          },
+          "common_road_recall": {
+            "A": {
+              "common_road_pixels": 176587,
+              "no_wall": {
+                "true_positive_on_common_road": 161243,
+                "recall": 0.9131079864316173
+              },
+              "white_walls": {
+                "true_positive_on_common_road": 112165,
+                "recall": 0.6351826578400448
+              },
+              "delta_recall_percentage_points": -27.792532859157248
+            },
+            "B": {
+              "common_road_pixels": 146832,
+              "no_wall": {
+                "true_positive_on_common_road": 145849,
+                "recall": 0.9933052740547019
+              },
+              "white_walls": {
+                "true_positive_on_common_road": 112165,
+                "recall": 0.7639002397297592
+              },
+              "delta_recall_percentage_points": -22.940503432494275
+            },
+            "C": {
+              "common_road_pixels": 146832,
+              "no_wall": {
+                "true_positive_on_common_road": 109470,
+                "recall": 0.7455459300424976
+              },
+              "white_walls": {
+                "true_positive_on_common_road": 103966,
+                "recall": 0.7080609131524463
+              },
+              "delta_recall_percentage_points": -3.7485016890051237
+            }
+          }
+        }
+      ],
+      "own_ground_truth_macro_delta_percentage_points": {
+        "A": {
+          "iou": 6.609219884240702,
+          "precision": 14.410847439977747,
+          "recall": -8.874231718135928
+        },
+        "B": {
+          "iou": 8.757622018116818,
+          "precision": 13.047073118229491,
+          "recall": -5.318785833261552
+        },
+        "C": {
+          "iou": -1.5339127922053164,
+          "precision": 13.250244575203329,
+          "recall": -13.002621650241187
+        }
+      },
+      "common_road_recall": {
+        "A": {
+          "photo_count": 5,
+          "photos_with_common_road": 5,
+          "no_wall": {
+            "macro_recall": 0.9564775012131795,
+            "pooled_recall": 0.9523040148731796,
+            "pooled_true_positive": 989621,
+            "pooled_common_road_pixels": 1039186
+          },
+          "white_walls": {
+            "macro_recall": 0.8445401661195225,
+            "pooled_recall": 0.8629051969522299,
+            "pooled_true_positive": 896719,
+            "pooled_common_road_pixels": 1039186
+          },
+          "macro_delta_recall_percentage_points": -11.1937335093657
+        },
+        "B": {
+          "photo_count": 5,
+          "photos_with_common_road": 5,
+          "no_wall": {
+            "macro_recall": 0.9931410304898091,
+            "pooled_recall": 0.9916861969904582,
+            "pooled_true_positive": 794656,
+            "pooled_common_road_pixels": 801318
+          },
+          "white_walls": {
+            "macro_recall": 0.9394189168641673,
+            "pooled_recall": 0.9443304655579932,
+            "pooled_true_positive": 756709,
+            "pooled_common_road_pixels": 801318
+          },
+          "macro_delta_recall_percentage_points": -5.3722113625641725
+        },
+        "C": {
+          "photo_count": 5,
+          "photos_with_common_road": 5,
+          "no_wall": {
+            "macro_recall": 0.8760064827381677,
+            "pooled_recall": 0.8866579809763415,
+            "pooled_true_positive": 710495,
+            "pooled_common_road_pixels": 801318
+          },
+          "white_walls": {
+            "macro_recall": 0.7401263268838093,
+            "pooled_recall": 0.7894693492471154,
+            "pooled_true_positive": 632616,
+            "pooled_common_road_pixels": 801318
+          },
+          "macro_delta_recall_percentage_points": -13.588015585435842
+        }
+      },
+      "interpretation": "Own-GT IoU includes changed visible geometry. Assess common-road recall and hidden-road loss separately.",
+      "GCTV59-2_note": "흰벽은 GIS 폭 6m 미만 도로에 적용. GCTV59-2의 주도로(7.85m)에는 적용되지 않습니다."
+    }
+  },
+  "paired_validation": {
+    "same_camera_GIS_placements_weather_sun_sky_and_appearance": true,
+    "shadow_only_no_wall_pairs_identical_GT": true,
+    "conditions": {
+      "shadow-on-no-walls": {
+        "GCTV3-1": {
+          "sidecar": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\original\\GCTV3\\GCTV3-1_0004.json",
+          "sidecar_sha256": "16c9685acf11868245dcedd92fbe8b8c988bf1a9c0b4169701143457f9223330",
+          "appearance_revision": "weathered-road-v3-gis-surface-manholes-trial-v1",
+          "lighting": {
+            "time_of_day": {
+              "schema": "firelane.time-of-day.v1",
+              "revision": "illustrative-day-cycle-v1",
+              "period": "day",
+              "source_kind": "SIMULATION",
+              "is_measured": false,
+              "basis": "ILLUSTRATIVE_PRESET_NOT_ASTRONOMICAL",
+              "sun": {
+                "azimuth_deg": 145,
+                "elevation_deg": 62,
+                "color": 16773599,
+                "intensity": 3.15
+              },
+              "sky": {
+                "background_color": 15134193,
+                "color": 15331839,
+                "ground_color": 11905428,
+                "intensity": 1.25,
+                "weather_tint_scale": 1
+              },
+              "exposure": 1,
+              "streetlights_enabled": false,
+              "shadow": {
+                "map_size": 2048,
+                "half_extent_m": 70,
+                "bias": -0.0002,
+                "normal_bias": 0.025,
+                "radius": 2,
+                "enabled": true,
+                "focus_m": [
+                  0.41015625,
+                  11.89453125
+                ],
+                "sun_position_world_m": [
+                  141.61944817864554,
+                  463.0177176952212,
+                  189.77323755136038
+                ],
+                "camera": {
+                  "left": -70,
+                  "right": 70,
+                  "bottom": -70,
+                  "top": 182.2,
+                  "near": 0.5,
+                  "far": 856.6
+                }
+              },
+              "weather": {
+                "mode": "clear",
+                "strength": 0
+              },
+              "atmosphere": {
+                "background_color": 15134193,
+                "fog_color": null,
+                "fog_density_per_m": 0,
+                "sun_intensity": 3.15,
+                "sky_intensity": 1.25,
+                "exposure": 1
+              },
+              "weather_coupling": "TIME_BASELINE_THEN_WEATHER"
+            },
+            "streetlights": {
+              "schema": "firelane.gis-streetlights.v1",
+              "revision": "gis-lightpoles-v1",
+              "source_kind": "GIS_POSITION_WITH_SIMULATED_LIGHTS",
+              "position_status": "GIS_SOURCE_NO_SNAP",
+              "is_measured": false,
+              "period": "day",
+              "enabled": false,
+              "source": {
+                "path": "web/data/lightpoles.geojson",
+                "sha256": "9293409249ba470cb0f2366125bc696b08b8da735b96bae0c3596a8d6c8c2fe3",
+                "count": 1143
+              },
+              "frame": {
+                "metric_crs": "EPSG:5186",
+                "origin": [
+                  193319.86059711163,
+                  283487.9611762134
+                ],
+                "units": "m",
+                "ground_axes": [
+                  "east",
+                  "north"
+                ]
+              },
+              "rendered_count": 1143,
+              "outside_count": 0,
+              "active_ids": [],
+              "parameters": {
+                "height_m": 6,
+                "arm_length_m": 0.8,
+                "pole_radius_m": 0.07,
+                "light_intensity_cd": 900,
+                "light_distance_m": 32,
+                "light_angle_rad": 1.0471975511965976,
+                "light_penumbra": 0.8,
+                "light_decay": 2,
+                "max_active_lights": 8,
+                "selection_radius_m": 100,
+                "cast_shadow": false,
+                "orientation_basis": "NEAREST_GIS_ROAD_DISPLAY_CENTERLINE"
+              }
+            }
+          },
+          "roadside_walls": null
+        },
+        "GCTV2-1": {
+          "sidecar": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\original\\GCTV2\\GCTV2-1_0004.json",
+          "sidecar_sha256": "cb67c376d69027b187fd5f0d072786d56e43c98f8e3c04cd6c31e509cf3d1374",
+          "appearance_revision": "weathered-road-v3-gis-surface-manholes-trial-v1",
+          "lighting": {
+            "time_of_day": {
+              "schema": "firelane.time-of-day.v1",
+              "revision": "illustrative-day-cycle-v1",
+              "period": "day",
+              "source_kind": "SIMULATION",
+              "is_measured": false,
+              "basis": "ILLUSTRATIVE_PRESET_NOT_ASTRONOMICAL",
+              "sun": {
+                "azimuth_deg": 145,
+                "elevation_deg": 62,
+                "color": 16773599,
+                "intensity": 3.15
+              },
+              "sky": {
+                "background_color": 15134193,
+                "color": 15331839,
+                "ground_color": 11905428,
+                "intensity": 1.25,
+                "weather_tint_scale": 1
+              },
+              "exposure": 1,
+              "streetlights_enabled": false,
+              "shadow": {
+                "map_size": 2048,
+                "half_extent_m": 70,
+                "bias": -0.0002,
+                "normal_bias": 0.025,
+                "radius": 2,
+                "enabled": true,
+                "focus_m": [
+                  -12.919921875,
+                  -31.171875
+                ],
+                "sun_position_world_m": [
+                  128.28937005364554,
+                  463.0177176952212,
+                  232.83964380136038
+                ],
+                "camera": {
+                  "left": -70,
+                  "right": 70,
+                  "bottom": -70,
+                  "top": 182.2,
+                  "near": 0.5,
+                  "far": 856.6
+                }
+              },
+              "weather": {
+                "mode": "clear",
+                "strength": 0
+              },
+              "atmosphere": {
+                "background_color": 15134193,
+                "fog_color": null,
+                "fog_density_per_m": 0,
+                "sun_intensity": 3.15,
+                "sky_intensity": 1.25,
+                "exposure": 1
+              },
+              "weather_coupling": "TIME_BASELINE_THEN_WEATHER"
+            },
+            "streetlights": {
+              "schema": "firelane.gis-streetlights.v1",
+              "revision": "gis-lightpoles-v1",
+              "source_kind": "GIS_POSITION_WITH_SIMULATED_LIGHTS",
+              "position_status": "GIS_SOURCE_NO_SNAP",
+              "is_measured": false,
+              "period": "day",
+              "enabled": false,
+              "source": {
+                "path": "web/data/lightpoles.geojson",
+                "sha256": "9293409249ba470cb0f2366125bc696b08b8da735b96bae0c3596a8d6c8c2fe3",
+                "count": 1143
+              },
+              "frame": {
+                "metric_crs": "EPSG:5186",
+                "origin": [
+                  193319.86059711163,
+                  283487.9611762134
+                ],
+                "units": "m",
+                "ground_axes": [
+                  "east",
+                  "north"
+                ]
+              },
+              "rendered_count": 1143,
+              "outside_count": 0,
+              "active_ids": [],
+              "parameters": {
+                "height_m": 6,
+                "arm_length_m": 0.8,
+                "pole_radius_m": 0.07,
+                "light_intensity_cd": 900,
+                "light_distance_m": 32,
+                "light_angle_rad": 1.0471975511965976,
+                "light_penumbra": 0.8,
+                "light_decay": 2,
+                "max_active_lights": 8,
+                "selection_radius_m": 100,
+                "cast_shadow": false,
+                "orientation_basis": "NEAREST_GIS_ROAD_DISPLAY_CENTERLINE"
+              }
+            }
+          },
+          "roadside_walls": null
+        },
+        "GCTV100-2": {
+          "sidecar": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\original\\GCTV100\\GCTV100-2_0004.json",
+          "sidecar_sha256": "ba1c5f9aef805530962346fb53e9aaa9de24c0e60572fbd1cf511d7f4275da0c",
+          "appearance_revision": "weathered-road-v3-gis-surface-manholes-trial-v1",
+          "lighting": {
+            "time_of_day": {
+              "schema": "firelane.time-of-day.v1",
+              "revision": "illustrative-day-cycle-v1",
+              "period": "day",
+              "source_kind": "SIMULATION",
+              "is_measured": false,
+              "basis": "ILLUSTRATIVE_PRESET_NOT_ASTRONOMICAL",
+              "sun": {
+                "azimuth_deg": 145,
+                "elevation_deg": 62,
+                "color": 16773599,
+                "intensity": 3.15
+              },
+              "sky": {
+                "background_color": 15134193,
+                "color": 15331839,
+                "ground_color": 11905428,
+                "intensity": 1.25,
+                "weather_tint_scale": 1
+              },
+              "exposure": 1,
+              "streetlights_enabled": false,
+              "shadow": {
+                "map_size": 2048,
+                "half_extent_m": 70,
+                "bias": -0.0002,
+                "normal_bias": 0.025,
+                "radius": 2,
+                "enabled": true,
+                "focus_m": [
+                  1049.521484375,
+                  220.390625
+                ],
+                "sun_position_world_m": [
+                  1190.7307763036456,
+                  463.0177176952212,
+                  -18.72285619863962
+                ],
+                "camera": {
+                  "left": -70,
+                  "right": 70,
+                  "bottom": -70,
+                  "top": 182.2,
+                  "near": 0.5,
+                  "far": 856.6
+                }
+              },
+              "weather": {
+                "mode": "clear",
+                "strength": 0
+              },
+              "atmosphere": {
+                "background_color": 15134193,
+                "fog_color": null,
+                "fog_density_per_m": 0,
+                "sun_intensity": 3.15,
+                "sky_intensity": 1.25,
+                "exposure": 1
+              },
+              "weather_coupling": "TIME_BASELINE_THEN_WEATHER"
+            },
+            "streetlights": {
+              "schema": "firelane.gis-streetlights.v1",
+              "revision": "gis-lightpoles-v1",
+              "source_kind": "GIS_POSITION_WITH_SIMULATED_LIGHTS",
+              "position_status": "GIS_SOURCE_NO_SNAP",
+              "is_measured": false,
+              "period": "day",
+              "enabled": false,
+              "source": {
+                "path": "web/data/lightpoles.geojson",
+                "sha256": "9293409249ba470cb0f2366125bc696b08b8da735b96bae0c3596a8d6c8c2fe3",
+                "count": 1143
+              },
+              "frame": {
+                "metric_crs": "EPSG:5186",
+                "origin": [
+                  193319.86059711163,
+                  283487.9611762134
+                ],
+                "units": "m",
+                "ground_axes": [
+                  "east",
+                  "north"
+                ]
+              },
+              "rendered_count": 1143,
+              "outside_count": 0,
+              "active_ids": [],
+              "parameters": {
+                "height_m": 6,
+                "arm_length_m": 0.8,
+                "pole_radius_m": 0.07,
+                "light_intensity_cd": 900,
+                "light_distance_m": 32,
+                "light_angle_rad": 1.0471975511965976,
+                "light_penumbra": 0.8,
+                "light_decay": 2,
+                "max_active_lights": 8,
+                "selection_radius_m": 100,
+                "cast_shadow": false,
+                "orientation_basis": "NEAREST_GIS_ROAD_DISPLAY_CENTERLINE"
+              }
+            }
+          },
+          "roadside_walls": null
+        },
+        "GCTV59-2": {
+          "sidecar": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\original\\GCTV59\\GCTV59-2_0004.json",
+          "sidecar_sha256": "b4f9c0831bdea916ed15fe66bb07aeb0a5e5b54458c7e691650ef363dc2c7e81",
+          "appearance_revision": "weathered-road-v3-gis-surface-manholes-trial-v1",
+          "lighting": {
+            "time_of_day": {
+              "schema": "firelane.time-of-day.v1",
+              "revision": "illustrative-day-cycle-v1",
+              "period": "day",
+              "source_kind": "SIMULATION",
+              "is_measured": false,
+              "basis": "ILLUSTRATIVE_PRESET_NOT_ASTRONOMICAL",
+              "sun": {
+                "azimuth_deg": 145,
+                "elevation_deg": 62,
+                "color": 16773599,
+                "intensity": 3.15
+              },
+              "sky": {
+                "background_color": 15134193,
+                "color": 15331839,
+                "ground_color": 11905428,
+                "intensity": 1.25,
+                "weather_tint_scale": 1
+              },
+              "exposure": 1,
+              "streetlights_enabled": false,
+              "shadow": {
+                "map_size": 2048,
+                "half_extent_m": 70,
+                "bias": -0.0002,
+                "normal_bias": 0.025,
+                "radius": 2,
+                "enabled": true,
+                "focus_m": [
+                  -94.19921875,
+                  569.638671875
+                ],
+                "sun_position_world_m": [
+                  47.01007317864554,
+                  463.0177176952212,
+                  -367.97090307363965
+                ],
+                "camera": {
+                  "left": -70,
+                  "right": 70,
+                  "bottom": -70,
+                  "top": 182.2,
+                  "near": 0.5,
+                  "far": 856.6
+                }
+              },
+              "weather": {
+                "mode": "clear",
+                "strength": 0
+              },
+              "atmosphere": {
+                "background_color": 15134193,
+                "fog_color": null,
+                "fog_density_per_m": 0,
+                "sun_intensity": 3.15,
+                "sky_intensity": 1.25,
+                "exposure": 1
+              },
+              "weather_coupling": "TIME_BASELINE_THEN_WEATHER"
+            },
+            "streetlights": {
+              "schema": "firelane.gis-streetlights.v1",
+              "revision": "gis-lightpoles-v1",
+              "source_kind": "GIS_POSITION_WITH_SIMULATED_LIGHTS",
+              "position_status": "GIS_SOURCE_NO_SNAP",
+              "is_measured": false,
+              "period": "day",
+              "enabled": false,
+              "source": {
+                "path": "web/data/lightpoles.geojson",
+                "sha256": "9293409249ba470cb0f2366125bc696b08b8da735b96bae0c3596a8d6c8c2fe3",
+                "count": 1143
+              },
+              "frame": {
+                "metric_crs": "EPSG:5186",
+                "origin": [
+                  193319.86059711163,
+                  283487.9611762134
+                ],
+                "units": "m",
+                "ground_axes": [
+                  "east",
+                  "north"
+                ]
+              },
+              "rendered_count": 1143,
+              "outside_count": 0,
+              "active_ids": [],
+              "parameters": {
+                "height_m": 6,
+                "arm_length_m": 0.8,
+                "pole_radius_m": 0.07,
+                "light_intensity_cd": 900,
+                "light_distance_m": 32,
+                "light_angle_rad": 1.0471975511965976,
+                "light_penumbra": 0.8,
+                "light_decay": 2,
+                "max_active_lights": 8,
+                "selection_radius_m": 100,
+                "cast_shadow": false,
+                "orientation_basis": "NEAREST_GIS_ROAD_DISPLAY_CENTERLINE"
+              }
+            }
+          },
+          "roadside_walls": null
+        },
+        "GCTV93-2": {
+          "sidecar": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\original\\GCTV93\\GCTV93-2_0004.json",
+          "sidecar_sha256": "e83825a1f3878534b9238d52d9479b09acb0b747fbed20dea47a75f2124ddd24",
+          "appearance_revision": "weathered-road-v3-gis-surface-manholes-trial-v1",
+          "lighting": {
+            "time_of_day": {
+              "schema": "firelane.time-of-day.v1",
+              "revision": "illustrative-day-cycle-v1",
+              "period": "day",
+              "source_kind": "SIMULATION",
+              "is_measured": false,
+              "basis": "ILLUSTRATIVE_PRESET_NOT_ASTRONOMICAL",
+              "sun": {
+                "azimuth_deg": 145,
+                "elevation_deg": 62,
+                "color": 16773599,
+                "intensity": 3.15
+              },
+              "sky": {
+                "background_color": 15134193,
+                "color": 15331839,
+                "ground_color": 11905428,
+                "intensity": 1.25,
+                "weather_tint_scale": 1
+              },
+              "exposure": 1,
+              "streetlights_enabled": false,
+              "shadow": {
+                "map_size": 2048,
+                "half_extent_m": 70,
+                "bias": -0.0002,
+                "normal_bias": 0.025,
+                "radius": 2,
+                "enabled": true,
+                "focus_m": [
+                  935.224609375,
+                  403.798828125
+                ],
+                "sun_position_world_m": [
+                  1076.4339013036456,
+                  463.0177176952212,
+                  -202.13105932363962
+                ],
+                "camera": {
+                  "left": -70,
+                  "right": 70,
+                  "bottom": -70,
+                  "top": 182.2,
+                  "near": 0.5,
+                  "far": 856.6
+                }
+              },
+              "weather": {
+                "mode": "clear",
+                "strength": 0
+              },
+              "atmosphere": {
+                "background_color": 15134193,
+                "fog_color": null,
+                "fog_density_per_m": 0,
+                "sun_intensity": 3.15,
+                "sky_intensity": 1.25,
+                "exposure": 1
+              },
+              "weather_coupling": "TIME_BASELINE_THEN_WEATHER"
+            },
+            "streetlights": {
+              "schema": "firelane.gis-streetlights.v1",
+              "revision": "gis-lightpoles-v1",
+              "source_kind": "GIS_POSITION_WITH_SIMULATED_LIGHTS",
+              "position_status": "GIS_SOURCE_NO_SNAP",
+              "is_measured": false,
+              "period": "day",
+              "enabled": false,
+              "source": {
+                "path": "web/data/lightpoles.geojson",
+                "sha256": "9293409249ba470cb0f2366125bc696b08b8da735b96bae0c3596a8d6c8c2fe3",
+                "count": 1143
+              },
+              "frame": {
+                "metric_crs": "EPSG:5186",
+                "origin": [
+                  193319.86059711163,
+                  283487.9611762134
+                ],
+                "units": "m",
+                "ground_axes": [
+                  "east",
+                  "north"
+                ]
+              },
+              "rendered_count": 1143,
+              "outside_count": 0,
+              "active_ids": [],
+              "parameters": {
+                "height_m": 6,
+                "arm_length_m": 0.8,
+                "pole_radius_m": 0.07,
+                "light_intensity_cd": 900,
+                "light_distance_m": 32,
+                "light_angle_rad": 1.0471975511965976,
+                "light_penumbra": 0.8,
+                "light_decay": 2,
+                "max_active_lights": 8,
+                "selection_radius_m": 100,
+                "cast_shadow": false,
+                "orientation_basis": "NEAREST_GIS_ROAD_DISPLAY_CENTERLINE"
+              }
+            }
+          },
+          "roadside_walls": null
+        }
+      },
+      "no-shadows-no-walls": {
+        "GCTV3-1": {
+          "sidecar": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-no-walls\\original\\GCTV3\\GCTV3-1_0008.json",
+          "sidecar_sha256": "1eb838e1761f3faecdbd021dc96d89c8d75c21d4cc589e095a6f91757e31d4bd",
+          "appearance_revision": "weathered-road-v3-gis-surface-manholes-trial-v1",
+          "lighting": {
+            "time_of_day": {
+              "schema": "firelane.time-of-day.v1",
+              "revision": "illustrative-day-cycle-v1",
+              "period": "day",
+              "source_kind": "SIMULATION",
+              "is_measured": false,
+              "basis": "ILLUSTRATIVE_PRESET_NOT_ASTRONOMICAL",
+              "sun": {
+                "azimuth_deg": 145,
+                "elevation_deg": 62,
+                "color": 16773599,
+                "intensity": 3.15
+              },
+              "sky": {
+                "background_color": 15134193,
+                "color": 15331839,
+                "ground_color": 11905428,
+                "intensity": 1.25,
+                "weather_tint_scale": 1
+              },
+              "exposure": 1,
+              "streetlights_enabled": false,
+              "shadow": {
+                "map_size": 2048,
+                "half_extent_m": 70,
+                "bias": -0.0002,
+                "normal_bias": 0.025,
+                "radius": 2,
+                "requested_enabled": false,
+                "enabled": false,
+                "focus_m": [
+                  0.41015625,
+                  11.89453125
+                ],
+                "sun_position_world_m": [
+                  141.61944817864554,
+                  463.0177176952212,
+                  189.77323755136038
+                ],
+                "camera": {
+                  "left": -70,
+                  "right": 70,
+                  "bottom": -70,
+                  "top": 182.2,
+                  "near": 0.5,
+                  "far": 856.6
+                }
+              },
+              "weather": {
+                "mode": "clear",
+                "strength": 0
+              },
+              "atmosphere": {
+                "background_color": 15134193,
+                "fog_color": null,
+                "fog_density_per_m": 0,
+                "sun_intensity": 3.15,
+                "sky_intensity": 1.25,
+                "exposure": 1
+              },
+              "weather_coupling": "TIME_BASELINE_THEN_WEATHER"
+            },
+            "streetlights": {
+              "schema": "firelane.gis-streetlights.v1",
+              "revision": "gis-lightpoles-v1",
+              "source_kind": "GIS_POSITION_WITH_SIMULATED_LIGHTS",
+              "position_status": "GIS_SOURCE_NO_SNAP",
+              "is_measured": false,
+              "period": "day",
+              "enabled": false,
+              "source": {
+                "path": "web/data/lightpoles.geojson",
+                "sha256": "9293409249ba470cb0f2366125bc696b08b8da735b96bae0c3596a8d6c8c2fe3",
+                "count": 1143
+              },
+              "frame": {
+                "metric_crs": "EPSG:5186",
+                "origin": [
+                  193319.86059711163,
+                  283487.9611762134
+                ],
+                "units": "m",
+                "ground_axes": [
+                  "east",
+                  "north"
+                ]
+              },
+              "rendered_count": 1143,
+              "outside_count": 0,
+              "active_ids": [],
+              "parameters": {
+                "height_m": 6,
+                "arm_length_m": 0.8,
+                "pole_radius_m": 0.07,
+                "light_intensity_cd": 900,
+                "light_distance_m": 32,
+                "light_angle_rad": 1.0471975511965976,
+                "light_penumbra": 0.8,
+                "light_decay": 2,
+                "max_active_lights": 8,
+                "selection_radius_m": 100,
+                "cast_shadow": false,
+                "orientation_basis": "NEAREST_GIS_ROAD_DISPLAY_CENTERLINE"
+              }
+            }
+          },
+          "roadside_walls": null
+        },
+        "GCTV2-1": {
+          "sidecar": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-no-walls\\original\\GCTV2\\GCTV2-1_0005.json",
+          "sidecar_sha256": "e8a89f5178f5aa59b1e320deee924fea8f97faf8c60f57a4313bdd3baa7c1bdf",
+          "appearance_revision": "weathered-road-v3-gis-surface-manholes-trial-v1",
+          "lighting": {
+            "time_of_day": {
+              "schema": "firelane.time-of-day.v1",
+              "revision": "illustrative-day-cycle-v1",
+              "period": "day",
+              "source_kind": "SIMULATION",
+              "is_measured": false,
+              "basis": "ILLUSTRATIVE_PRESET_NOT_ASTRONOMICAL",
+              "sun": {
+                "azimuth_deg": 145,
+                "elevation_deg": 62,
+                "color": 16773599,
+                "intensity": 3.15
+              },
+              "sky": {
+                "background_color": 15134193,
+                "color": 15331839,
+                "ground_color": 11905428,
+                "intensity": 1.25,
+                "weather_tint_scale": 1
+              },
+              "exposure": 1,
+              "streetlights_enabled": false,
+              "shadow": {
+                "map_size": 2048,
+                "half_extent_m": 70,
+                "bias": -0.0002,
+                "normal_bias": 0.025,
+                "radius": 2,
+                "requested_enabled": false,
+                "enabled": false,
+                "focus_m": [
+                  -12.919921875,
+                  -31.171875
+                ],
+                "sun_position_world_m": [
+                  128.28937005364554,
+                  463.0177176952212,
+                  232.83964380136038
+                ],
+                "camera": {
+                  "left": -70,
+                  "right": 70,
+                  "bottom": -70,
+                  "top": 182.2,
+                  "near": 0.5,
+                  "far": 856.6
+                }
+              },
+              "weather": {
+                "mode": "clear",
+                "strength": 0
+              },
+              "atmosphere": {
+                "background_color": 15134193,
+                "fog_color": null,
+                "fog_density_per_m": 0,
+                "sun_intensity": 3.15,
+                "sky_intensity": 1.25,
+                "exposure": 1
+              },
+              "weather_coupling": "TIME_BASELINE_THEN_WEATHER"
+            },
+            "streetlights": {
+              "schema": "firelane.gis-streetlights.v1",
+              "revision": "gis-lightpoles-v1",
+              "source_kind": "GIS_POSITION_WITH_SIMULATED_LIGHTS",
+              "position_status": "GIS_SOURCE_NO_SNAP",
+              "is_measured": false,
+              "period": "day",
+              "enabled": false,
+              "source": {
+                "path": "web/data/lightpoles.geojson",
+                "sha256": "9293409249ba470cb0f2366125bc696b08b8da735b96bae0c3596a8d6c8c2fe3",
+                "count": 1143
+              },
+              "frame": {
+                "metric_crs": "EPSG:5186",
+                "origin": [
+                  193319.86059711163,
+                  283487.9611762134
+                ],
+                "units": "m",
+                "ground_axes": [
+                  "east",
+                  "north"
+                ]
+              },
+              "rendered_count": 1143,
+              "outside_count": 0,
+              "active_ids": [],
+              "parameters": {
+                "height_m": 6,
+                "arm_length_m": 0.8,
+                "pole_radius_m": 0.07,
+                "light_intensity_cd": 900,
+                "light_distance_m": 32,
+                "light_angle_rad": 1.0471975511965976,
+                "light_penumbra": 0.8,
+                "light_decay": 2,
+                "max_active_lights": 8,
+                "selection_radius_m": 100,
+                "cast_shadow": false,
+                "orientation_basis": "NEAREST_GIS_ROAD_DISPLAY_CENTERLINE"
+              }
+            }
+          },
+          "roadside_walls": null
+        },
+        "GCTV100-2": {
+          "sidecar": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-no-walls\\original\\GCTV100\\GCTV100-2_0005.json",
+          "sidecar_sha256": "34b5df7b266a540ed33a6b5011b58a1a9f9694597f9a8c921176b7e5ed561528",
+          "appearance_revision": "weathered-road-v3-gis-surface-manholes-trial-v1",
+          "lighting": {
+            "time_of_day": {
+              "schema": "firelane.time-of-day.v1",
+              "revision": "illustrative-day-cycle-v1",
+              "period": "day",
+              "source_kind": "SIMULATION",
+              "is_measured": false,
+              "basis": "ILLUSTRATIVE_PRESET_NOT_ASTRONOMICAL",
+              "sun": {
+                "azimuth_deg": 145,
+                "elevation_deg": 62,
+                "color": 16773599,
+                "intensity": 3.15
+              },
+              "sky": {
+                "background_color": 15134193,
+                "color": 15331839,
+                "ground_color": 11905428,
+                "intensity": 1.25,
+                "weather_tint_scale": 1
+              },
+              "exposure": 1,
+              "streetlights_enabled": false,
+              "shadow": {
+                "map_size": 2048,
+                "half_extent_m": 70,
+                "bias": -0.0002,
+                "normal_bias": 0.025,
+                "radius": 2,
+                "requested_enabled": false,
+                "enabled": false,
+                "focus_m": [
+                  1049.521484375,
+                  220.390625
+                ],
+                "sun_position_world_m": [
+                  1190.7307763036456,
+                  463.0177176952212,
+                  -18.72285619863962
+                ],
+                "camera": {
+                  "left": -70,
+                  "right": 70,
+                  "bottom": -70,
+                  "top": 182.2,
+                  "near": 0.5,
+                  "far": 856.6
+                }
+              },
+              "weather": {
+                "mode": "clear",
+                "strength": 0
+              },
+              "atmosphere": {
+                "background_color": 15134193,
+                "fog_color": null,
+                "fog_density_per_m": 0,
+                "sun_intensity": 3.15,
+                "sky_intensity": 1.25,
+                "exposure": 1
+              },
+              "weather_coupling": "TIME_BASELINE_THEN_WEATHER"
+            },
+            "streetlights": {
+              "schema": "firelane.gis-streetlights.v1",
+              "revision": "gis-lightpoles-v1",
+              "source_kind": "GIS_POSITION_WITH_SIMULATED_LIGHTS",
+              "position_status": "GIS_SOURCE_NO_SNAP",
+              "is_measured": false,
+              "period": "day",
+              "enabled": false,
+              "source": {
+                "path": "web/data/lightpoles.geojson",
+                "sha256": "9293409249ba470cb0f2366125bc696b08b8da735b96bae0c3596a8d6c8c2fe3",
+                "count": 1143
+              },
+              "frame": {
+                "metric_crs": "EPSG:5186",
+                "origin": [
+                  193319.86059711163,
+                  283487.9611762134
+                ],
+                "units": "m",
+                "ground_axes": [
+                  "east",
+                  "north"
+                ]
+              },
+              "rendered_count": 1143,
+              "outside_count": 0,
+              "active_ids": [],
+              "parameters": {
+                "height_m": 6,
+                "arm_length_m": 0.8,
+                "pole_radius_m": 0.07,
+                "light_intensity_cd": 900,
+                "light_distance_m": 32,
+                "light_angle_rad": 1.0471975511965976,
+                "light_penumbra": 0.8,
+                "light_decay": 2,
+                "max_active_lights": 8,
+                "selection_radius_m": 100,
+                "cast_shadow": false,
+                "orientation_basis": "NEAREST_GIS_ROAD_DISPLAY_CENTERLINE"
+              }
+            }
+          },
+          "roadside_walls": null
+        },
+        "GCTV59-2": {
+          "sidecar": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-no-walls\\original\\GCTV59\\GCTV59-2_0005.json",
+          "sidecar_sha256": "8c9f959462234ca1f23e0abeb23224e1ee08d5d4f9e409a0533499ec108df799",
+          "appearance_revision": "weathered-road-v3-gis-surface-manholes-trial-v1",
+          "lighting": {
+            "time_of_day": {
+              "schema": "firelane.time-of-day.v1",
+              "revision": "illustrative-day-cycle-v1",
+              "period": "day",
+              "source_kind": "SIMULATION",
+              "is_measured": false,
+              "basis": "ILLUSTRATIVE_PRESET_NOT_ASTRONOMICAL",
+              "sun": {
+                "azimuth_deg": 145,
+                "elevation_deg": 62,
+                "color": 16773599,
+                "intensity": 3.15
+              },
+              "sky": {
+                "background_color": 15134193,
+                "color": 15331839,
+                "ground_color": 11905428,
+                "intensity": 1.25,
+                "weather_tint_scale": 1
+              },
+              "exposure": 1,
+              "streetlights_enabled": false,
+              "shadow": {
+                "map_size": 2048,
+                "half_extent_m": 70,
+                "bias": -0.0002,
+                "normal_bias": 0.025,
+                "radius": 2,
+                "requested_enabled": false,
+                "enabled": false,
+                "focus_m": [
+                  -94.19921875,
+                  569.638671875
+                ],
+                "sun_position_world_m": [
+                  47.01007317864554,
+                  463.0177176952212,
+                  -367.97090307363965
+                ],
+                "camera": {
+                  "left": -70,
+                  "right": 70,
+                  "bottom": -70,
+                  "top": 182.2,
+                  "near": 0.5,
+                  "far": 856.6
+                }
+              },
+              "weather": {
+                "mode": "clear",
+                "strength": 0
+              },
+              "atmosphere": {
+                "background_color": 15134193,
+                "fog_color": null,
+                "fog_density_per_m": 0,
+                "sun_intensity": 3.15,
+                "sky_intensity": 1.25,
+                "exposure": 1
+              },
+              "weather_coupling": "TIME_BASELINE_THEN_WEATHER"
+            },
+            "streetlights": {
+              "schema": "firelane.gis-streetlights.v1",
+              "revision": "gis-lightpoles-v1",
+              "source_kind": "GIS_POSITION_WITH_SIMULATED_LIGHTS",
+              "position_status": "GIS_SOURCE_NO_SNAP",
+              "is_measured": false,
+              "period": "day",
+              "enabled": false,
+              "source": {
+                "path": "web/data/lightpoles.geojson",
+                "sha256": "9293409249ba470cb0f2366125bc696b08b8da735b96bae0c3596a8d6c8c2fe3",
+                "count": 1143
+              },
+              "frame": {
+                "metric_crs": "EPSG:5186",
+                "origin": [
+                  193319.86059711163,
+                  283487.9611762134
+                ],
+                "units": "m",
+                "ground_axes": [
+                  "east",
+                  "north"
+                ]
+              },
+              "rendered_count": 1143,
+              "outside_count": 0,
+              "active_ids": [],
+              "parameters": {
+                "height_m": 6,
+                "arm_length_m": 0.8,
+                "pole_radius_m": 0.07,
+                "light_intensity_cd": 900,
+                "light_distance_m": 32,
+                "light_angle_rad": 1.0471975511965976,
+                "light_penumbra": 0.8,
+                "light_decay": 2,
+                "max_active_lights": 8,
+                "selection_radius_m": 100,
+                "cast_shadow": false,
+                "orientation_basis": "NEAREST_GIS_ROAD_DISPLAY_CENTERLINE"
+              }
+            }
+          },
+          "roadside_walls": null
+        },
+        "GCTV93-2": {
+          "sidecar": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-no-walls\\original\\GCTV93\\GCTV93-2_0005.json",
+          "sidecar_sha256": "36e79c1d163e1c3fdc2d9b3f061ef046678459da0c6a5e19a359cc78467f27f8",
+          "appearance_revision": "weathered-road-v3-gis-surface-manholes-trial-v1",
+          "lighting": {
+            "time_of_day": {
+              "schema": "firelane.time-of-day.v1",
+              "revision": "illustrative-day-cycle-v1",
+              "period": "day",
+              "source_kind": "SIMULATION",
+              "is_measured": false,
+              "basis": "ILLUSTRATIVE_PRESET_NOT_ASTRONOMICAL",
+              "sun": {
+                "azimuth_deg": 145,
+                "elevation_deg": 62,
+                "color": 16773599,
+                "intensity": 3.15
+              },
+              "sky": {
+                "background_color": 15134193,
+                "color": 15331839,
+                "ground_color": 11905428,
+                "intensity": 1.25,
+                "weather_tint_scale": 1
+              },
+              "exposure": 1,
+              "streetlights_enabled": false,
+              "shadow": {
+                "map_size": 2048,
+                "half_extent_m": 70,
+                "bias": -0.0002,
+                "normal_bias": 0.025,
+                "radius": 2,
+                "requested_enabled": false,
+                "enabled": false,
+                "focus_m": [
+                  935.224609375,
+                  403.798828125
+                ],
+                "sun_position_world_m": [
+                  1076.4339013036456,
+                  463.0177176952212,
+                  -202.13105932363962
+                ],
+                "camera": {
+                  "left": -70,
+                  "right": 70,
+                  "bottom": -70,
+                  "top": 182.2,
+                  "near": 0.5,
+                  "far": 856.6
+                }
+              },
+              "weather": {
+                "mode": "clear",
+                "strength": 0
+              },
+              "atmosphere": {
+                "background_color": 15134193,
+                "fog_color": null,
+                "fog_density_per_m": 0,
+                "sun_intensity": 3.15,
+                "sky_intensity": 1.25,
+                "exposure": 1
+              },
+              "weather_coupling": "TIME_BASELINE_THEN_WEATHER"
+            },
+            "streetlights": {
+              "schema": "firelane.gis-streetlights.v1",
+              "revision": "gis-lightpoles-v1",
+              "source_kind": "GIS_POSITION_WITH_SIMULATED_LIGHTS",
+              "position_status": "GIS_SOURCE_NO_SNAP",
+              "is_measured": false,
+              "period": "day",
+              "enabled": false,
+              "source": {
+                "path": "web/data/lightpoles.geojson",
+                "sha256": "9293409249ba470cb0f2366125bc696b08b8da735b96bae0c3596a8d6c8c2fe3",
+                "count": 1143
+              },
+              "frame": {
+                "metric_crs": "EPSG:5186",
+                "origin": [
+                  193319.86059711163,
+                  283487.9611762134
+                ],
+                "units": "m",
+                "ground_axes": [
+                  "east",
+                  "north"
+                ]
+              },
+              "rendered_count": 1143,
+              "outside_count": 0,
+              "active_ids": [],
+              "parameters": {
+                "height_m": 6,
+                "arm_length_m": 0.8,
+                "pole_radius_m": 0.07,
+                "light_intensity_cd": 900,
+                "light_distance_m": 32,
+                "light_angle_rad": 1.0471975511965976,
+                "light_penumbra": 0.8,
+                "light_decay": 2,
+                "max_active_lights": 8,
+                "selection_radius_m": 100,
+                "cast_shadow": false,
+                "orientation_basis": "NEAREST_GIS_ROAD_DISPLAY_CENTERLINE"
+              }
+            }
+          },
+          "roadside_walls": null
+        }
+      },
+      "no-shadows-white-walls": {
+        "GCTV3-1": {
+          "sidecar": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-white-walls\\original\\GCTV3\\GCTV3-1_0009.json",
+          "sidecar_sha256": "bcf8465e1804e18380e2c7bac689281e1adca1233a0b69ce4ef23e4dd5e1608f",
+          "appearance_revision": "weathered-road-v3-gis-surface-manholes-trial-v1",
+          "lighting": {
+            "time_of_day": {
+              "schema": "firelane.time-of-day.v1",
+              "revision": "illustrative-day-cycle-v1",
+              "period": "day",
+              "source_kind": "SIMULATION",
+              "is_measured": false,
+              "basis": "ILLUSTRATIVE_PRESET_NOT_ASTRONOMICAL",
+              "sun": {
+                "azimuth_deg": 145,
+                "elevation_deg": 62,
+                "color": 16773599,
+                "intensity": 3.15
+              },
+              "sky": {
+                "background_color": 15134193,
+                "color": 15331839,
+                "ground_color": 11905428,
+                "intensity": 1.25,
+                "weather_tint_scale": 1
+              },
+              "exposure": 1,
+              "streetlights_enabled": false,
+              "shadow": {
+                "map_size": 2048,
+                "half_extent_m": 70,
+                "bias": -0.0002,
+                "normal_bias": 0.025,
+                "radius": 2,
+                "requested_enabled": false,
+                "enabled": false,
+                "focus_m": [
+                  0.41015625,
+                  11.89453125
+                ],
+                "sun_position_world_m": [
+                  141.61944817864554,
+                  463.0177176952212,
+                  189.77323755136038
+                ],
+                "camera": {
+                  "left": -70,
+                  "right": 70,
+                  "bottom": -70,
+                  "top": 182.2,
+                  "near": 0.5,
+                  "far": 856.6
+                }
+              },
+              "weather": {
+                "mode": "clear",
+                "strength": 0
+              },
+              "atmosphere": {
+                "background_color": 15134193,
+                "fog_color": null,
+                "fog_density_per_m": 0,
+                "sun_intensity": 3.15,
+                "sky_intensity": 1.25,
+                "exposure": 1
+              },
+              "weather_coupling": "TIME_BASELINE_THEN_WEATHER"
+            },
+            "streetlights": {
+              "schema": "firelane.gis-streetlights.v1",
+              "revision": "gis-lightpoles-v1",
+              "source_kind": "GIS_POSITION_WITH_SIMULATED_LIGHTS",
+              "position_status": "GIS_SOURCE_NO_SNAP",
+              "is_measured": false,
+              "period": "day",
+              "enabled": false,
+              "source": {
+                "path": "web/data/lightpoles.geojson",
+                "sha256": "9293409249ba470cb0f2366125bc696b08b8da735b96bae0c3596a8d6c8c2fe3",
+                "count": 1143
+              },
+              "frame": {
+                "metric_crs": "EPSG:5186",
+                "origin": [
+                  193319.86059711163,
+                  283487.9611762134
+                ],
+                "units": "m",
+                "ground_axes": [
+                  "east",
+                  "north"
+                ]
+              },
+              "rendered_count": 1143,
+              "outside_count": 0,
+              "active_ids": [],
+              "parameters": {
+                "height_m": 6,
+                "arm_length_m": 0.8,
+                "pole_radius_m": 0.07,
+                "light_intensity_cd": 900,
+                "light_distance_m": 32,
+                "light_angle_rad": 1.0471975511965976,
+                "light_penumbra": 0.8,
+                "light_decay": 2,
+                "max_active_lights": 8,
+                "selection_radius_m": 100,
+                "cast_shadow": false,
+                "orientation_basis": "NEAREST_GIS_ROAD_DISPLAY_CENTERLINE"
+              }
+            }
+          },
+          "roadside_walls": {
+            "revision": "roadside-walls-v5-white-matte",
+            "road_width_lt_m": 6,
+            "road_width_basis": "GIS_DERIVED_MIN_WIDTH",
+            "height_m": 10,
+            "color": "#ffffff",
+            "surface": {
+              "revision": "matte-white-v1",
+              "color": "#ffffff",
+              "pattern": "UNIFORM_NO_TEXTURE",
+              "roughness": 1,
+              "metalness": 0,
+              "color_map": false,
+              "bump_map": false,
+              "basis": "USER_REQUESTED_DISPLAY_NOT_SURVEYED"
+            },
+            "thickness_m": 0,
+            "geometry": "DOUBLE_SIDED_VERTICAL_SURFACE",
+            "basis": "USER_REQUESTED_VIRTUAL_WALL_NOT_SURVEYED"
+          }
+        },
+        "GCTV2-1": {
+          "sidecar": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-white-walls\\original\\GCTV2\\GCTV2-1_0006.json",
+          "sidecar_sha256": "ec32de286a55b3ec8624b2c9e5d77da8f1d385952faeb51d77479e1d3d18e471",
+          "appearance_revision": "weathered-road-v3-gis-surface-manholes-trial-v1",
+          "lighting": {
+            "time_of_day": {
+              "schema": "firelane.time-of-day.v1",
+              "revision": "illustrative-day-cycle-v1",
+              "period": "day",
+              "source_kind": "SIMULATION",
+              "is_measured": false,
+              "basis": "ILLUSTRATIVE_PRESET_NOT_ASTRONOMICAL",
+              "sun": {
+                "azimuth_deg": 145,
+                "elevation_deg": 62,
+                "color": 16773599,
+                "intensity": 3.15
+              },
+              "sky": {
+                "background_color": 15134193,
+                "color": 15331839,
+                "ground_color": 11905428,
+                "intensity": 1.25,
+                "weather_tint_scale": 1
+              },
+              "exposure": 1,
+              "streetlights_enabled": false,
+              "shadow": {
+                "map_size": 2048,
+                "half_extent_m": 70,
+                "bias": -0.0002,
+                "normal_bias": 0.025,
+                "radius": 2,
+                "requested_enabled": false,
+                "enabled": false,
+                "focus_m": [
+                  -12.919921875,
+                  -31.171875
+                ],
+                "sun_position_world_m": [
+                  128.28937005364554,
+                  463.0177176952212,
+                  232.83964380136038
+                ],
+                "camera": {
+                  "left": -70,
+                  "right": 70,
+                  "bottom": -70,
+                  "top": 182.2,
+                  "near": 0.5,
+                  "far": 856.6
+                }
+              },
+              "weather": {
+                "mode": "clear",
+                "strength": 0
+              },
+              "atmosphere": {
+                "background_color": 15134193,
+                "fog_color": null,
+                "fog_density_per_m": 0,
+                "sun_intensity": 3.15,
+                "sky_intensity": 1.25,
+                "exposure": 1
+              },
+              "weather_coupling": "TIME_BASELINE_THEN_WEATHER"
+            },
+            "streetlights": {
+              "schema": "firelane.gis-streetlights.v1",
+              "revision": "gis-lightpoles-v1",
+              "source_kind": "GIS_POSITION_WITH_SIMULATED_LIGHTS",
+              "position_status": "GIS_SOURCE_NO_SNAP",
+              "is_measured": false,
+              "period": "day",
+              "enabled": false,
+              "source": {
+                "path": "web/data/lightpoles.geojson",
+                "sha256": "9293409249ba470cb0f2366125bc696b08b8da735b96bae0c3596a8d6c8c2fe3",
+                "count": 1143
+              },
+              "frame": {
+                "metric_crs": "EPSG:5186",
+                "origin": [
+                  193319.86059711163,
+                  283487.9611762134
+                ],
+                "units": "m",
+                "ground_axes": [
+                  "east",
+                  "north"
+                ]
+              },
+              "rendered_count": 1143,
+              "outside_count": 0,
+              "active_ids": [],
+              "parameters": {
+                "height_m": 6,
+                "arm_length_m": 0.8,
+                "pole_radius_m": 0.07,
+                "light_intensity_cd": 900,
+                "light_distance_m": 32,
+                "light_angle_rad": 1.0471975511965976,
+                "light_penumbra": 0.8,
+                "light_decay": 2,
+                "max_active_lights": 8,
+                "selection_radius_m": 100,
+                "cast_shadow": false,
+                "orientation_basis": "NEAREST_GIS_ROAD_DISPLAY_CENTERLINE"
+              }
+            }
+          },
+          "roadside_walls": {
+            "revision": "roadside-walls-v5-white-matte",
+            "road_width_lt_m": 6,
+            "road_width_basis": "GIS_DERIVED_MIN_WIDTH",
+            "height_m": 10,
+            "color": "#ffffff",
+            "surface": {
+              "revision": "matte-white-v1",
+              "color": "#ffffff",
+              "pattern": "UNIFORM_NO_TEXTURE",
+              "roughness": 1,
+              "metalness": 0,
+              "color_map": false,
+              "bump_map": false,
+              "basis": "USER_REQUESTED_DISPLAY_NOT_SURVEYED"
+            },
+            "thickness_m": 0,
+            "geometry": "DOUBLE_SIDED_VERTICAL_SURFACE",
+            "basis": "USER_REQUESTED_VIRTUAL_WALL_NOT_SURVEYED"
+          }
+        },
+        "GCTV100-2": {
+          "sidecar": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-white-walls\\original\\GCTV100\\GCTV100-2_0006.json",
+          "sidecar_sha256": "28ba41ff4baec2dbb6cec79cc3dcc78bca2161d6f6c448546c42ee4267f5ab8d",
+          "appearance_revision": "weathered-road-v3-gis-surface-manholes-trial-v1",
+          "lighting": {
+            "time_of_day": {
+              "schema": "firelane.time-of-day.v1",
+              "revision": "illustrative-day-cycle-v1",
+              "period": "day",
+              "source_kind": "SIMULATION",
+              "is_measured": false,
+              "basis": "ILLUSTRATIVE_PRESET_NOT_ASTRONOMICAL",
+              "sun": {
+                "azimuth_deg": 145,
+                "elevation_deg": 62,
+                "color": 16773599,
+                "intensity": 3.15
+              },
+              "sky": {
+                "background_color": 15134193,
+                "color": 15331839,
+                "ground_color": 11905428,
+                "intensity": 1.25,
+                "weather_tint_scale": 1
+              },
+              "exposure": 1,
+              "streetlights_enabled": false,
+              "shadow": {
+                "map_size": 2048,
+                "half_extent_m": 70,
+                "bias": -0.0002,
+                "normal_bias": 0.025,
+                "radius": 2,
+                "requested_enabled": false,
+                "enabled": false,
+                "focus_m": [
+                  1049.521484375,
+                  220.390625
+                ],
+                "sun_position_world_m": [
+                  1190.7307763036456,
+                  463.0177176952212,
+                  -18.72285619863962
+                ],
+                "camera": {
+                  "left": -70,
+                  "right": 70,
+                  "bottom": -70,
+                  "top": 182.2,
+                  "near": 0.5,
+                  "far": 856.6
+                }
+              },
+              "weather": {
+                "mode": "clear",
+                "strength": 0
+              },
+              "atmosphere": {
+                "background_color": 15134193,
+                "fog_color": null,
+                "fog_density_per_m": 0,
+                "sun_intensity": 3.15,
+                "sky_intensity": 1.25,
+                "exposure": 1
+              },
+              "weather_coupling": "TIME_BASELINE_THEN_WEATHER"
+            },
+            "streetlights": {
+              "schema": "firelane.gis-streetlights.v1",
+              "revision": "gis-lightpoles-v1",
+              "source_kind": "GIS_POSITION_WITH_SIMULATED_LIGHTS",
+              "position_status": "GIS_SOURCE_NO_SNAP",
+              "is_measured": false,
+              "period": "day",
+              "enabled": false,
+              "source": {
+                "path": "web/data/lightpoles.geojson",
+                "sha256": "9293409249ba470cb0f2366125bc696b08b8da735b96bae0c3596a8d6c8c2fe3",
+                "count": 1143
+              },
+              "frame": {
+                "metric_crs": "EPSG:5186",
+                "origin": [
+                  193319.86059711163,
+                  283487.9611762134
+                ],
+                "units": "m",
+                "ground_axes": [
+                  "east",
+                  "north"
+                ]
+              },
+              "rendered_count": 1143,
+              "outside_count": 0,
+              "active_ids": [],
+              "parameters": {
+                "height_m": 6,
+                "arm_length_m": 0.8,
+                "pole_radius_m": 0.07,
+                "light_intensity_cd": 900,
+                "light_distance_m": 32,
+                "light_angle_rad": 1.0471975511965976,
+                "light_penumbra": 0.8,
+                "light_decay": 2,
+                "max_active_lights": 8,
+                "selection_radius_m": 100,
+                "cast_shadow": false,
+                "orientation_basis": "NEAREST_GIS_ROAD_DISPLAY_CENTERLINE"
+              }
+            }
+          },
+          "roadside_walls": {
+            "revision": "roadside-walls-v5-white-matte",
+            "road_width_lt_m": 6,
+            "road_width_basis": "GIS_DERIVED_MIN_WIDTH",
+            "height_m": 10,
+            "color": "#ffffff",
+            "surface": {
+              "revision": "matte-white-v1",
+              "color": "#ffffff",
+              "pattern": "UNIFORM_NO_TEXTURE",
+              "roughness": 1,
+              "metalness": 0,
+              "color_map": false,
+              "bump_map": false,
+              "basis": "USER_REQUESTED_DISPLAY_NOT_SURVEYED"
+            },
+            "thickness_m": 0,
+            "geometry": "DOUBLE_SIDED_VERTICAL_SURFACE",
+            "basis": "USER_REQUESTED_VIRTUAL_WALL_NOT_SURVEYED"
+          }
+        },
+        "GCTV59-2": {
+          "sidecar": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-white-walls\\original\\GCTV59\\GCTV59-2_0006.json",
+          "sidecar_sha256": "c91d54e456acdf932142554ca0b0619c6d60c859a1ae876cf89f4acfc13851c5",
+          "appearance_revision": "weathered-road-v3-gis-surface-manholes-trial-v1",
+          "lighting": {
+            "time_of_day": {
+              "schema": "firelane.time-of-day.v1",
+              "revision": "illustrative-day-cycle-v1",
+              "period": "day",
+              "source_kind": "SIMULATION",
+              "is_measured": false,
+              "basis": "ILLUSTRATIVE_PRESET_NOT_ASTRONOMICAL",
+              "sun": {
+                "azimuth_deg": 145,
+                "elevation_deg": 62,
+                "color": 16773599,
+                "intensity": 3.15
+              },
+              "sky": {
+                "background_color": 15134193,
+                "color": 15331839,
+                "ground_color": 11905428,
+                "intensity": 1.25,
+                "weather_tint_scale": 1
+              },
+              "exposure": 1,
+              "streetlights_enabled": false,
+              "shadow": {
+                "map_size": 2048,
+                "half_extent_m": 70,
+                "bias": -0.0002,
+                "normal_bias": 0.025,
+                "radius": 2,
+                "requested_enabled": false,
+                "enabled": false,
+                "focus_m": [
+                  -94.19921875,
+                  569.638671875
+                ],
+                "sun_position_world_m": [
+                  47.01007317864554,
+                  463.0177176952212,
+                  -367.97090307363965
+                ],
+                "camera": {
+                  "left": -70,
+                  "right": 70,
+                  "bottom": -70,
+                  "top": 182.2,
+                  "near": 0.5,
+                  "far": 856.6
+                }
+              },
+              "weather": {
+                "mode": "clear",
+                "strength": 0
+              },
+              "atmosphere": {
+                "background_color": 15134193,
+                "fog_color": null,
+                "fog_density_per_m": 0,
+                "sun_intensity": 3.15,
+                "sky_intensity": 1.25,
+                "exposure": 1
+              },
+              "weather_coupling": "TIME_BASELINE_THEN_WEATHER"
+            },
+            "streetlights": {
+              "schema": "firelane.gis-streetlights.v1",
+              "revision": "gis-lightpoles-v1",
+              "source_kind": "GIS_POSITION_WITH_SIMULATED_LIGHTS",
+              "position_status": "GIS_SOURCE_NO_SNAP",
+              "is_measured": false,
+              "period": "day",
+              "enabled": false,
+              "source": {
+                "path": "web/data/lightpoles.geojson",
+                "sha256": "9293409249ba470cb0f2366125bc696b08b8da735b96bae0c3596a8d6c8c2fe3",
+                "count": 1143
+              },
+              "frame": {
+                "metric_crs": "EPSG:5186",
+                "origin": [
+                  193319.86059711163,
+                  283487.9611762134
+                ],
+                "units": "m",
+                "ground_axes": [
+                  "east",
+                  "north"
+                ]
+              },
+              "rendered_count": 1143,
+              "outside_count": 0,
+              "active_ids": [],
+              "parameters": {
+                "height_m": 6,
+                "arm_length_m": 0.8,
+                "pole_radius_m": 0.07,
+                "light_intensity_cd": 900,
+                "light_distance_m": 32,
+                "light_angle_rad": 1.0471975511965976,
+                "light_penumbra": 0.8,
+                "light_decay": 2,
+                "max_active_lights": 8,
+                "selection_radius_m": 100,
+                "cast_shadow": false,
+                "orientation_basis": "NEAREST_GIS_ROAD_DISPLAY_CENTERLINE"
+              }
+            }
+          },
+          "roadside_walls": {
+            "revision": "roadside-walls-v5-white-matte",
+            "road_width_lt_m": 6,
+            "road_width_basis": "GIS_DERIVED_MIN_WIDTH",
+            "height_m": 10,
+            "color": "#ffffff",
+            "surface": {
+              "revision": "matte-white-v1",
+              "color": "#ffffff",
+              "pattern": "UNIFORM_NO_TEXTURE",
+              "roughness": 1,
+              "metalness": 0,
+              "color_map": false,
+              "bump_map": false,
+              "basis": "USER_REQUESTED_DISPLAY_NOT_SURVEYED"
+            },
+            "thickness_m": 0,
+            "geometry": "DOUBLE_SIDED_VERTICAL_SURFACE",
+            "basis": "USER_REQUESTED_VIRTUAL_WALL_NOT_SURVEYED"
+          }
+        },
+        "GCTV93-2": {
+          "sidecar": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-white-walls\\original\\GCTV93\\GCTV93-2_0006.json",
+          "sidecar_sha256": "6b7a297ea5664d0cce922b44cc9f8bf25e3946e909077f33a59907313719c783",
+          "appearance_revision": "weathered-road-v3-gis-surface-manholes-trial-v1",
+          "lighting": {
+            "time_of_day": {
+              "schema": "firelane.time-of-day.v1",
+              "revision": "illustrative-day-cycle-v1",
+              "period": "day",
+              "source_kind": "SIMULATION",
+              "is_measured": false,
+              "basis": "ILLUSTRATIVE_PRESET_NOT_ASTRONOMICAL",
+              "sun": {
+                "azimuth_deg": 145,
+                "elevation_deg": 62,
+                "color": 16773599,
+                "intensity": 3.15
+              },
+              "sky": {
+                "background_color": 15134193,
+                "color": 15331839,
+                "ground_color": 11905428,
+                "intensity": 1.25,
+                "weather_tint_scale": 1
+              },
+              "exposure": 1,
+              "streetlights_enabled": false,
+              "shadow": {
+                "map_size": 2048,
+                "half_extent_m": 70,
+                "bias": -0.0002,
+                "normal_bias": 0.025,
+                "radius": 2,
+                "requested_enabled": false,
+                "enabled": false,
+                "focus_m": [
+                  935.224609375,
+                  403.798828125
+                ],
+                "sun_position_world_m": [
+                  1076.4339013036456,
+                  463.0177176952212,
+                  -202.13105932363962
+                ],
+                "camera": {
+                  "left": -70,
+                  "right": 70,
+                  "bottom": -70,
+                  "top": 182.2,
+                  "near": 0.5,
+                  "far": 856.6
+                }
+              },
+              "weather": {
+                "mode": "clear",
+                "strength": 0
+              },
+              "atmosphere": {
+                "background_color": 15134193,
+                "fog_color": null,
+                "fog_density_per_m": 0,
+                "sun_intensity": 3.15,
+                "sky_intensity": 1.25,
+                "exposure": 1
+              },
+              "weather_coupling": "TIME_BASELINE_THEN_WEATHER"
+            },
+            "streetlights": {
+              "schema": "firelane.gis-streetlights.v1",
+              "revision": "gis-lightpoles-v1",
+              "source_kind": "GIS_POSITION_WITH_SIMULATED_LIGHTS",
+              "position_status": "GIS_SOURCE_NO_SNAP",
+              "is_measured": false,
+              "period": "day",
+              "enabled": false,
+              "source": {
+                "path": "web/data/lightpoles.geojson",
+                "sha256": "9293409249ba470cb0f2366125bc696b08b8da735b96bae0c3596a8d6c8c2fe3",
+                "count": 1143
+              },
+              "frame": {
+                "metric_crs": "EPSG:5186",
+                "origin": [
+                  193319.86059711163,
+                  283487.9611762134
+                ],
+                "units": "m",
+                "ground_axes": [
+                  "east",
+                  "north"
+                ]
+              },
+              "rendered_count": 1143,
+              "outside_count": 0,
+              "active_ids": [],
+              "parameters": {
+                "height_m": 6,
+                "arm_length_m": 0.8,
+                "pole_radius_m": 0.07,
+                "light_intensity_cd": 900,
+                "light_distance_m": 32,
+                "light_angle_rad": 1.0471975511965976,
+                "light_penumbra": 0.8,
+                "light_decay": 2,
+                "max_active_lights": 8,
+                "selection_radius_m": 100,
+                "cast_shadow": false,
+                "orientation_basis": "NEAREST_GIS_ROAD_DISPLAY_CENTERLINE"
+              }
+            }
+          },
+          "roadside_walls": {
+            "revision": "roadside-walls-v5-white-matte",
+            "road_width_lt_m": 6,
+            "road_width_basis": "GIS_DERIVED_MIN_WIDTH",
+            "height_m": 10,
+            "color": "#ffffff",
+            "surface": {
+              "revision": "matte-white-v1",
+              "color": "#ffffff",
+              "pattern": "UNIFORM_NO_TEXTURE",
+              "roughness": 1,
+              "metalness": 0,
+              "color_map": false,
+              "bump_map": false,
+              "basis": "USER_REQUESTED_DISPLAY_NOT_SURVEYED"
+            },
+            "thickness_m": 0,
+            "geometry": "DOUBLE_SIDED_VERTICAL_SURFACE",
+            "basis": "USER_REQUESTED_VIRTUAL_WALL_NOT_SURVEYED"
+          }
+        }
+      }
+    }
+  },
+  "figures": [
+    {
+      "file": "shadow-on-no-walls-abc-table.png",
+      "sha256": "7ad059f51dd5fcf8b858f300409d28c6daac4164d9d5b2af4f601c5636bf858b"
+    },
+    {
+      "file": "no-shadows-no-walls-abc-table.png",
+      "sha256": "822d9786ac013feeb89bd9e45d83621275f4077557537ab8b7532ad1c0b68675"
+    },
+    {
+      "file": "no-shadows-white-walls-abc-table.png",
+      "sha256": "e78d014c699ee6038e69fe0efd985000c6d47cc5a2e294e106e871ef0a6d588f"
+    },
+    {
+      "file": "GCTV3-1-original-three-conditions.png",
+      "sha256": "5dd80a8a65a6dcc128d8d4faffb11a300e3d7e7e424e8c75da81b3b4c27a1f37"
+    },
+    {
+      "file": "GCTV2-1-original-three-conditions.png",
+      "sha256": "58b621b32054d81f0c534cad00cd2eae7eeb7c96e8ff3187f9ec8010e342c0c7"
+    },
+    {
+      "file": "GCTV100-2-original-three-conditions.png",
+      "sha256": "1a517faadda42e498ee1722934d20615ead0fc6aa3d399ee632f2b63fb1a30d3"
+    },
+    {
+      "file": "GCTV59-2-original-three-conditions.png",
+      "sha256": "887fdd97c7c4cfaf4315a68f185b73e0f1a01ff5380b36ba5c1fb9dc4ab05c5c"
+    },
+    {
+      "file": "GCTV93-2-original-three-conditions.png",
+      "sha256": "f722d8ae8e156ed9e1df01a5189362e3c6d888fcb838c05a3f1d5e0c1ec41f46"
+    },
+    {
+      "file": "all-original-three-conditions.png",
+      "sha256": "dd9f5160b9064d91e351016d779ddc2c78c71d7588a981b5cd723347594cb46a"
+    },
+    {
+      "file": "all-A-errors-three-conditions.png",
+      "sha256": "c0fa9b3ab8736deeacf8f6969a81ce9e288ceec559e7f827ac02e4e07001ed83"
+    },
+    {
+      "file": "all-B-errors-three-conditions.png",
+      "sha256": "23cb533cb15cbfa586a9c8346cb66ff61d3675e00a46c3edec9c5215fde77887"
+    },
+    {
+      "file": "all-C-errors-three-conditions.png",
+      "sha256": "c64edc322016b7a15612fd27e2d643f078647a009e71676ed3481d3408e6333f"
+    },
+    {
+      "file": "GCTV3-1-original-and-A-errors.png",
+      "sha256": "fa4ad643cdbd158a94a43a4f6510c0f0b7f09b485fad60180812232809ac7275"
+    },
+    {
+      "file": "wall-ground-truth-occlusion.png",
+      "sha256": "05af1ca6c23b9ad3ab23bcc0a4b2ca9114c1535396706ef9706824768a53fe09"
+    }
+  ]
+}

@@ -1,0 +1,139 @@
+{
+  "files": [
+    {
+      "file": "attempt-01\\GCTV1-1_0001-cli.log",
+      "bytes": 411,
+      "sha256": "7eb1c91770f811abd128889944010dddba874617c48b6acb440f1f4e009f5bb6"
+    },
+    {
+      "file": "attempt-01\\GCTV1-1_0001-labels.png",
+      "bytes": 3172,
+      "sha256": "1b6cc856ee4753c6806d1968918d7c4738516c93900a30fd39ec1fe4ec6b6f62"
+    },
+    {
+      "file": "attempt-01\\GCTV1-1_0001-predicted-road.png",
+      "bytes": 3535,
+      "sha256": "238ffb6e9cfcc59d80f6471a3ccd256db1ba64a2ab68e0425460cbfbd9607c0f"
+    },
+    {
+      "file": "attempt-01\\GCTV1-1_0001-segmentation.json",
+      "bytes": 9778,
+      "sha256": "79fe3f0a4a5b5f77501170367be5d673873150d89001028e314e4a0f36cbffb4"
+    },
+    {
+      "file": "attempt-01\\GCTV3-1_0001-cli.log",
+      "bytes": 410,
+      "sha256": "655cf6c465848f53c739be364a8d00c16e1a5271cde4d7ed2e9a5f90f1d4ee1a"
+    },
+    {
+      "file": "attempt-01\\GCTV3-1_0001-labels.png",
+      "bytes": 3800,
+      "sha256": "49d0e5f11dd3c12bee80ba7ce07dcae8b46fd1784f8b8acff12ba50334dfde4a"
+    },
+    {
+      "file": "attempt-01\\GCTV3-1_0001-predicted-road.png",
+      "bytes": 3738,
+      "sha256": "15da3b0b0fa95ea60915d6c6a0277948933fb0a25ff26220b23b0f596c7b66f2"
+    },
+    {
+      "file": "attempt-01\\GCTV3-1_0001-segmentation.json",
+      "bytes": 12850,
+      "sha256": "5b22c495af878c8f8e2979199b03c9daf4cb7530913f5b8156f2535367a9786a"
+    },
+    {
+      "file": "attempt-01\\GCTV4-3_0001-cli.log",
+      "bytes": 411,
+      "sha256": "078ea09e24f974ec71137b191047806e756302aaf2dbfc8bb40837e2604d6b91"
+    },
+    {
+      "file": "attempt-01\\GCTV4-3_0001-labels.png",
+      "bytes": 4505,
+      "sha256": "a7f4ff0e5fed60e2ae02ec01feed35a5b41e86578eee4194e76996b1930e2cb6"
+    },
+    {
+      "file": "attempt-01\\GCTV4-3_0001-predicted-road.png",
+      "bytes": 3638,
+      "sha256": "3ceb89dde0f4304921fc29e1dae4da24d15c95d75385ee83ffda315ce4386fce"
+    },
+    {
+      "file": "attempt-01\\GCTV4-3_0001-segmentation.json",
+      "bytes": 15876,
+      "sha256": "d6a549e44491ad9a3454915bff1ccc33fd23e523aa2bbdaed079f3f43624bf6e"
+    },
+    {
+      "file": "attempt-01\\results.json",
+      "bytes": 3465,
+      "sha256": "d20c9abb39e3911b6e01aeb95a05e940608509f92186cd2e5886c3cbc8e704e8"
+    },
+    {
+      "file": "comparison-summary.json",
+      "bytes": 1699,
+      "sha256": "7455e920205d2241b25909bc579e1dbc8d4d69c374760224d1b2239a16dbd9a5"
+    },
+    {
+      "file": "input-validation.json",
+      "bytes": 48090,
+      "sha256": "7fc1ae18a97a385fa6bb45685be0437b6d4ffa1ca26d5241d59a8d5058146065"
+    },
+    {
+      "file": "inputs.md",
+      "bytes": 1518,
+      "sha256": "11978c02fd9f114d055fdaacf6a56ccdb12025cc1fbbb97e8ee2ddba54327ea3"
+    },
+    {
+      "file": "original\\GCTV1\\GCTV1-1_0001.json",
+      "bytes": 15803,
+      "sha256": "dd3909e01c094dc299ad6d54c73350ed7b5394790ddb851eaa5728faa3ded0d4"
+    },
+    {
+      "file": "original\\GCTV1\\GCTV1-1_0001.png",
+      "bytes": 3863331,
+      "sha256": "34016ad36905a9807d47a4ea7c00c8ed41fd43907ce2d0f649231e794d365739"
+    },
+    {
+      "file": "original\\GCTV1\\GCTV1-1_0001_road_mask.png",
+      "bytes": 6841,
+      "sha256": "74334ed887c97aec5d2e65e422b13e3284d9ae822a8de283325b28949925575a"
+    },
+    {
+      "file": "original\\GCTV3\\GCTV3-1_0001.json",
+      "bytes": 15804,
+      "sha256": "794f0968af809c607458670b138e2b9b79e705f9cada297af5e06aa792cca791"
+    },
+    {
+      "file": "original\\GCTV3\\GCTV3-1_0001.png",
+      "bytes": 3968178,
+      "sha256": "35f2eb61cf91e2e546261541fd5b836cf4c38f4507ececf7e3e3ba8fca105b75"
+    },
+    {
+      "file": "original\\GCTV3\\GCTV3-1_0001_road_mask.png",
+      "bytes": 7202,
+      "sha256": "681af51d9d6d3bf158a2aef8225bc328953f785e5c4ec6c23ce33d592b84b114"
+    },
+    {
+      "file": "original\\GCTV4\\GCTV4-3_0001.json",
+      "bytes": 15798,
+      "sha256": "2a15f1a34a5d85abdf40d64d7ad5449e83cc08ffe5e1d81098402ed265e33543"
+    },
+    {
+      "file": "original\\GCTV4\\GCTV4-3_0001.png",
+      "bytes": 3035399,
+      "sha256": "724c531aa5eab718b5ff220cb495fdd3d85903fc2f1582ded99379b2cc87cf5e"
+    },
+    {
+      "file": "original\\GCTV4\\GCTV4-3_0001_road_mask.png",
+      "bytes": 8004,
+      "sha256": "9611be63759530e49867eedcd48941af6358ea4d7821f5a72937e3f0ff28731e"
+    },
+    {
+      "file": "results.json",
+      "bytes": 3465,
+      "sha256": "d20c9abb39e3911b6e01aeb95a05e940608509f92186cd2e5886c3cbc8e704e8"
+    },
+    {
+      "file": "road-diagnosis.png",
+      "bytes": 1375828,
+      "sha256": "d1fbe80c1d1c087cfff3842024dbb57bb3d5f4141e4846a35b576a07e0379f42"
+    }
+  ]
+}

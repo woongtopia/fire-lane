@@ -1,0 +1,128 @@
+{
+  "status": "passed",
+  "scope": "Original GIS capture-panel + virtual-cameras and 3D scenario-library UI; real HTTP/PostgreSQL/local PNG; not full map or 3D renderer",
+  "api_mocked": false,
+  "existing_data_used": false,
+  "source_sha256": {
+    "scene3d/integrated/scenario-api.js": "6925c516c8ec50a319b836f1ee6f56744d0f3b77c0669011fc4e59610069a9c6",
+    "scene3d/integrated/scenario-library.js": "cafd81575acf4fca2d26c894868c9f1871a569b67a843357d1940947f3427792",
+    "scene3d/integrated/scenario-session.js": "39a2cd4ad4bd55f743a195ed99cd2dedd8c9efabe38d8f5d513776f8c5698d1c",
+    "web/js/api-client.js": "2ff35cf645cd2ac13d29c9623773e0b74b7cfdf6e25ae356190cd181da282bce",
+    "web/js/ui/capture-panel.js": "5a37f11fcff4fb584ac2d9e584cf19fe6b7d87c30b1cf28781b4178bac3ab745",
+    "web/js/ui/virtual-cameras.js": "03618798c0c019e079fc0a9ef6a39756c85b173a7b8e53933afbe42f538507d1",
+    "web/js/ui/destination-capture.js": "7751205953e0305d3fb5ccade68309264c5d70e8796a388f0cc7123f37923c22",
+    "web/js/ui/capture-results.js": "0ca1deab5803ca13d6dc6f58fc1d5652787ca86df1e7b6c3161a52b7181a7b8e"
+  },
+  "checks": [
+    "실제 HTTP 시나리오2개 저장·전용DB2행·실제PNG2개·실제GIS catalog200",
+    "선택한1개만 DB/PNG에서삭제·다른1개보존·삭제기록1개·GIS실제새로고침목록일치"
+  ],
+  "browser": {
+    "status": "passed",
+    "scope": "Original GIS scenario selection UI and 3D library in focused two-tab fixtures",
+    "api_mocked": false,
+    "checks": [
+      "원형 GIS datalist에 실제 API 저장본2개표시·보존할시나리오선택·카메라조회성공",
+      "3D삭제확인취소 DELETE0건·GIS실제새로고침후두목록유지",
+      "실제3D삭제200→원형GIS시나리오·카메라새로고침→삭제ID제외·다른ID와선택유지",
+      "API응답모의0·실제DELETE1건·예상밖브라우저/HTTP오류0"
+    ],
+    "page_errors": [],
+    "console_errors": [],
+    "http_failures": [],
+    "network_failures": [],
+    "deletions": [
+      {
+        "path": "/api/v1/scenarios/scenario-b831bf641cbe4283bf11b86610a28a3f",
+        "key": "bb079375-a029-4f4f-bfe9-9d4560c7fd2a",
+        "dataset": "simulation"
+      }
+    ],
+    "requests": [
+      {
+        "page": "library",
+        "method": "GET",
+        "path": "/api/v1/scenarios"
+      },
+      {
+        "page": "library",
+        "method": "GET",
+        "path": "/api/v1/scenarios/scenario-2aaac00592a14030ac7786fdf13ca757/thumbnail"
+      },
+      {
+        "page": "library",
+        "method": "GET",
+        "path": "/api/v1/scenarios/scenario-b831bf641cbe4283bf11b86610a28a3f/thumbnail"
+      },
+      {
+        "page": "gis",
+        "method": "GET",
+        "path": "/api/v1/catalog"
+      },
+      {
+        "page": "gis",
+        "method": "GET",
+        "path": "/api/v1/scenarios"
+      },
+      {
+        "page": "gis",
+        "method": "GET",
+        "path": "/api/v1/scenarios/scenario-2aaac00592a14030ac7786fdf13ca757/virtual-cameras"
+      },
+      {
+        "page": "gis",
+        "method": "GET",
+        "path": "/api/v1/scenarios"
+      },
+      {
+        "page": "gis",
+        "method": "GET",
+        "path": "/api/v1/scenarios/scenario-2aaac00592a14030ac7786fdf13ca757/virtual-cameras"
+      },
+      {
+        "page": "library",
+        "method": "DELETE",
+        "path": "/api/v1/scenarios/scenario-b831bf641cbe4283bf11b86610a28a3f"
+      },
+      {
+        "page": "gis",
+        "method": "GET",
+        "path": "/api/v1/scenarios"
+      },
+      {
+        "page": "gis",
+        "method": "GET",
+        "path": "/api/v1/scenarios/scenario-2aaac00592a14030ac7786fdf13ca757/virtual-cameras"
+      }
+    ],
+    "screenshots": [
+      "01-library-two.png",
+      "02-gis-two.png",
+      "03-library-one.png",
+      "04-gis-refreshed-one.png"
+    ],
+    "browser": "157.0.8103.40",
+    "before": [
+      "scenario-2aaac00592a14030ac7786fdf13ca757",
+      "scenario-b831bf641cbe4283bf11b86610a28a3f"
+    ],
+    "after": [
+      "scenario-2aaac00592a14030ac7786fdf13ca757"
+    ],
+    "deleted": {
+      "scenario_id": "scenario-b831bf641cbe4283bf11b86610a28a3f",
+      "name": "시나리오 1",
+      "deleted_at": "2026-11-12T06:18:09.108630Z",
+      "deleted": {
+        "analysis_results": 0,
+        "analysis_jobs": 0,
+        "photos": 0,
+        "virtual_cameras": 0,
+        "objects": 1
+      },
+      "changed_roads": []
+    }
+  },
+  "source_unchanged": true,
+  "server_stopped": true
+}

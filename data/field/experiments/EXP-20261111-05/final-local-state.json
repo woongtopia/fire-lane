@@ -1,0 +1,42 @@
+{
+  "checked_at": "2026-11-11T04:49:22.807687+00:00",
+  "server_kept_running": true,
+  "url": "http://127.0.0.1:8050/scene3d/integrated/",
+  "http_checks": [
+    {
+      "url": "http://127.0.0.1:8050/scene3d/integrated/",
+      "status": 200,
+      "matches_local_source": true,
+      "sha256": "addf6638e19b716b4f0f4900fd7fc18b19658f572b20f6bc29a15d6489e57dbb"
+    },
+    {
+      "url": "http://127.0.0.1:8050/scene3d/vehicles/playground/main.js",
+      "status": 200,
+      "matches_local_source": true,
+      "sha256": "7687bd44e6f2b7af7bc26b85798649e5c7ad70a19ab4aa90f0e63573a03bb70b"
+    },
+    {
+      "url": "http://127.0.0.1:8050/scene3d/gis/daylight.js",
+      "status": 200,
+      "matches_local_source": true,
+      "sha256": "0c2b78b59c30863a44f463fcc58b30166595d98a5efdc61fb6c46de90b5db7d7"
+    },
+    {
+      "url": "http://127.0.0.1:8050/scene3d/gis/surface-materials.js",
+      "status": 200,
+      "matches_local_source": true,
+      "sha256": "58e5dfab75c7294da8bad0691b65f3d899a4a896b181f1671f467890dfdb4bb6"
+    }
+  ],
+  "candidate_ground_and_tests_restored_to_head": {
+    "scene3d/gis/daylight.js": true,
+    "scene3d/gis/surface-materials.js": true,
+    "scene3d/gis/daylight.test.mjs": true,
+    "scene3d/gis/surface-materials.test.mjs": true
+  },
+  "local_walls": false,
+  "original_ground_matches_baseline_snapshot": true,
+  "git_branch": "part/3d",
+  "base_commit": "d3eb752e0b25dc33f40789a6091df8a85f7e1b1c",
+  "remote_writes": false
+}

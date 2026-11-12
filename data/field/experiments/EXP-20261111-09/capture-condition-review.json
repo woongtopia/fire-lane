@@ -1,0 +1,3007 @@
+{
+  "schema": "firelane.capture-condition-review.v1",
+  "reviewed_at": "2026-11-11T06:48:33.222563+00:00",
+  "status": "PASS",
+  "source_mutation_by_reviewer": false,
+  "review_scope": "Read-only independent checks of capture scripts, condition snapshots, 40 original capture pairs, and three-file exact restoration. Only this review artifact was written.",
+  "script_sha256": {
+    "set-capture-condition.py": "b96d28bd78e8338384d0fddf8a01854f1d32651b3a221fd0771e8bb9e0a3114c",
+    "capture.cjs": "9c59ed303abb7062c544d5016cfaeb44071156d5a57ba75ebd25a30425ab615d"
+  },
+  "new_conditions": [
+    "shadow-on-white-walls",
+    "no-shadows-no-walls-no-manholes",
+    "no-shadows-white-walls-no-manholes",
+    "shadow-on-white-walls-no-manholes"
+  ],
+  "new_capture_count": 20,
+  "reused_capture_count": 20,
+  "check_count": 256,
+  "failed_checks": [],
+  "checks": [
+    {
+      "check": "BACKUP_AND_EXACT_BYTE_RESTORE",
+      "passed": true,
+      "path": "scene3d/vehicles/playground/main.js",
+      "baseline_sha256": "a9514c0ce24e1e254ca6fee8e8da02522ec20fcaba98e36dc079eeab75d501ba",
+      "current_sha256": "a9514c0ce24e1e254ca6fee8e8da02522ec20fcaba98e36dc079eeab75d501ba"
+    },
+    {
+      "check": "BACKUP_AND_EXACT_BYTE_RESTORE",
+      "passed": true,
+      "path": "scene3d/vehicles/playground/view.js",
+      "baseline_sha256": "2621fb260e85fe50cbc30985c854fa0c4ed9fe6642464971a44a68a2ba45616a",
+      "current_sha256": "2621fb260e85fe50cbc30985c854fa0c4ed9fe6642464971a44a68a2ba45616a"
+    },
+    {
+      "check": "BACKUP_AND_EXACT_BYTE_RESTORE",
+      "passed": true,
+      "path": "scene3d/gis/surface-materials.js",
+      "baseline_sha256": "8d3e8a70ff9e1244ccf22b379d1f349f1381a3d6ce518b59f94b1d9ce5e32fc5",
+      "current_sha256": "8d3e8a70ff9e1244ccf22b379d1f349f1381a3d6ce518b59f94b1d9ce5e32fc5"
+    },
+    {
+      "check": "RESTORE_STATE_RECORDED",
+      "passed": true
+    },
+    {
+      "check": "CAPTURE_EXPECTED_FACTORS",
+      "passed": true,
+      "condition": "shadow-on-no-walls",
+      "camera": "GCTV100-2",
+      "requested_enabled_field_present": false
+    },
+    {
+      "check": "RGB_AND_GT_IDENTITY",
+      "passed": true,
+      "condition": "shadow-on-no-walls",
+      "camera": "GCTV100-2"
+    },
+    {
+      "check": "VISIBLE_ROAD_V2_MASK",
+      "passed": true,
+      "condition": "shadow-on-no-walls",
+      "camera": "GCTV100-2"
+    },
+    {
+      "check": "CAPTURE_EXPECTED_FACTORS",
+      "passed": true,
+      "condition": "shadow-on-no-walls",
+      "camera": "GCTV2-1",
+      "requested_enabled_field_present": false
+    },
+    {
+      "check": "RGB_AND_GT_IDENTITY",
+      "passed": true,
+      "condition": "shadow-on-no-walls",
+      "camera": "GCTV2-1"
+    },
+    {
+      "check": "VISIBLE_ROAD_V2_MASK",
+      "passed": true,
+      "condition": "shadow-on-no-walls",
+      "camera": "GCTV2-1"
+    },
+    {
+      "check": "CAPTURE_EXPECTED_FACTORS",
+      "passed": true,
+      "condition": "shadow-on-no-walls",
+      "camera": "GCTV3-1",
+      "requested_enabled_field_present": false
+    },
+    {
+      "check": "RGB_AND_GT_IDENTITY",
+      "passed": true,
+      "condition": "shadow-on-no-walls",
+      "camera": "GCTV3-1"
+    },
+    {
+      "check": "VISIBLE_ROAD_V2_MASK",
+      "passed": true,
+      "condition": "shadow-on-no-walls",
+      "camera": "GCTV3-1"
+    },
+    {
+      "check": "CAPTURE_EXPECTED_FACTORS",
+      "passed": true,
+      "condition": "shadow-on-no-walls",
+      "camera": "GCTV59-2",
+      "requested_enabled_field_present": false
+    },
+    {
+      "check": "RGB_AND_GT_IDENTITY",
+      "passed": true,
+      "condition": "shadow-on-no-walls",
+      "camera": "GCTV59-2"
+    },
+    {
+      "check": "VISIBLE_ROAD_V2_MASK",
+      "passed": true,
+      "condition": "shadow-on-no-walls",
+      "camera": "GCTV59-2"
+    },
+    {
+      "check": "CAPTURE_EXPECTED_FACTORS",
+      "passed": true,
+      "condition": "shadow-on-no-walls",
+      "camera": "GCTV93-2",
+      "requested_enabled_field_present": false
+    },
+    {
+      "check": "RGB_AND_GT_IDENTITY",
+      "passed": true,
+      "condition": "shadow-on-no-walls",
+      "camera": "GCTV93-2"
+    },
+    {
+      "check": "VISIBLE_ROAD_V2_MASK",
+      "passed": true,
+      "condition": "shadow-on-no-walls",
+      "camera": "GCTV93-2"
+    },
+    {
+      "check": "FIVE_EXPECTED_CAMERAS",
+      "passed": true,
+      "condition": "shadow-on-no-walls"
+    },
+    {
+      "check": "CAPTURE_EXPECTED_FACTORS",
+      "passed": true,
+      "condition": "no-shadows-no-walls",
+      "camera": "GCTV100-2",
+      "requested_enabled_field_present": true
+    },
+    {
+      "check": "RGB_AND_GT_IDENTITY",
+      "passed": true,
+      "condition": "no-shadows-no-walls",
+      "camera": "GCTV100-2"
+    },
+    {
+      "check": "VISIBLE_ROAD_V2_MASK",
+      "passed": true,
+      "condition": "no-shadows-no-walls",
+      "camera": "GCTV100-2"
+    },
+    {
+      "check": "CAPTURE_EXPECTED_FACTORS",
+      "passed": true,
+      "condition": "no-shadows-no-walls",
+      "camera": "GCTV2-1",
+      "requested_enabled_field_present": true
+    },
+    {
+      "check": "RGB_AND_GT_IDENTITY",
+      "passed": true,
+      "condition": "no-shadows-no-walls",
+      "camera": "GCTV2-1"
+    },
+    {
+      "check": "VISIBLE_ROAD_V2_MASK",
+      "passed": true,
+      "condition": "no-shadows-no-walls",
+      "camera": "GCTV2-1"
+    },
+    {
+      "check": "CAPTURE_EXPECTED_FACTORS",
+      "passed": true,
+      "condition": "no-shadows-no-walls",
+      "camera": "GCTV3-1",
+      "requested_enabled_field_present": true
+    },
+    {
+      "check": "RGB_AND_GT_IDENTITY",
+      "passed": true,
+      "condition": "no-shadows-no-walls",
+      "camera": "GCTV3-1"
+    },
+    {
+      "check": "VISIBLE_ROAD_V2_MASK",
+      "passed": true,
+      "condition": "no-shadows-no-walls",
+      "camera": "GCTV3-1"
+    },
+    {
+      "check": "CAPTURE_EXPECTED_FACTORS",
+      "passed": true,
+      "condition": "no-shadows-no-walls",
+      "camera": "GCTV59-2",
+      "requested_enabled_field_present": true
+    },
+    {
+      "check": "RGB_AND_GT_IDENTITY",
+      "passed": true,
+      "condition": "no-shadows-no-walls",
+      "camera": "GCTV59-2"
+    },
+    {
+      "check": "VISIBLE_ROAD_V2_MASK",
+      "passed": true,
+      "condition": "no-shadows-no-walls",
+      "camera": "GCTV59-2"
+    },
+    {
+      "check": "CAPTURE_EXPECTED_FACTORS",
+      "passed": true,
+      "condition": "no-shadows-no-walls",
+      "camera": "GCTV93-2",
+      "requested_enabled_field_present": true
+    },
+    {
+      "check": "RGB_AND_GT_IDENTITY",
+      "passed": true,
+      "condition": "no-shadows-no-walls",
+      "camera": "GCTV93-2"
+    },
+    {
+      "check": "VISIBLE_ROAD_V2_MASK",
+      "passed": true,
+      "condition": "no-shadows-no-walls",
+      "camera": "GCTV93-2"
+    },
+    {
+      "check": "FIVE_EXPECTED_CAMERAS",
+      "passed": true,
+      "condition": "no-shadows-no-walls"
+    },
+    {
+      "check": "CAPTURE_EXPECTED_FACTORS",
+      "passed": true,
+      "condition": "no-shadows-white-walls",
+      "camera": "GCTV100-2",
+      "requested_enabled_field_present": true
+    },
+    {
+      "check": "RGB_AND_GT_IDENTITY",
+      "passed": true,
+      "condition": "no-shadows-white-walls",
+      "camera": "GCTV100-2"
+    },
+    {
+      "check": "VISIBLE_ROAD_V2_MASK",
+      "passed": true,
+      "condition": "no-shadows-white-walls",
+      "camera": "GCTV100-2"
+    },
+    {
+      "check": "CAPTURE_EXPECTED_FACTORS",
+      "passed": true,
+      "condition": "no-shadows-white-walls",
+      "camera": "GCTV2-1",
+      "requested_enabled_field_present": true
+    },
+    {
+      "check": "RGB_AND_GT_IDENTITY",
+      "passed": true,
+      "condition": "no-shadows-white-walls",
+      "camera": "GCTV2-1"
+    },
+    {
+      "check": "VISIBLE_ROAD_V2_MASK",
+      "passed": true,
+      "condition": "no-shadows-white-walls",
+      "camera": "GCTV2-1"
+    },
+    {
+      "check": "CAPTURE_EXPECTED_FACTORS",
+      "passed": true,
+      "condition": "no-shadows-white-walls",
+      "camera": "GCTV3-1",
+      "requested_enabled_field_present": true
+    },
+    {
+      "check": "RGB_AND_GT_IDENTITY",
+      "passed": true,
+      "condition": "no-shadows-white-walls",
+      "camera": "GCTV3-1"
+    },
+    {
+      "check": "VISIBLE_ROAD_V2_MASK",
+      "passed": true,
+      "condition": "no-shadows-white-walls",
+      "camera": "GCTV3-1"
+    },
+    {
+      "check": "CAPTURE_EXPECTED_FACTORS",
+      "passed": true,
+      "condition": "no-shadows-white-walls",
+      "camera": "GCTV59-2",
+      "requested_enabled_field_present": true
+    },
+    {
+      "check": "RGB_AND_GT_IDENTITY",
+      "passed": true,
+      "condition": "no-shadows-white-walls",
+      "camera": "GCTV59-2"
+    },
+    {
+      "check": "VISIBLE_ROAD_V2_MASK",
+      "passed": true,
+      "condition": "no-shadows-white-walls",
+      "camera": "GCTV59-2"
+    },
+    {
+      "check": "CAPTURE_EXPECTED_FACTORS",
+      "passed": true,
+      "condition": "no-shadows-white-walls",
+      "camera": "GCTV93-2",
+      "requested_enabled_field_present": true
+    },
+    {
+      "check": "RGB_AND_GT_IDENTITY",
+      "passed": true,
+      "condition": "no-shadows-white-walls",
+      "camera": "GCTV93-2"
+    },
+    {
+      "check": "VISIBLE_ROAD_V2_MASK",
+      "passed": true,
+      "condition": "no-shadows-white-walls",
+      "camera": "GCTV93-2"
+    },
+    {
+      "check": "FIVE_EXPECTED_CAMERAS",
+      "passed": true,
+      "condition": "no-shadows-white-walls"
+    },
+    {
+      "check": "CAPTURE_EXPECTED_FACTORS",
+      "passed": true,
+      "condition": "shadow-on-no-walls-no-manholes",
+      "camera": "GCTV100-2",
+      "requested_enabled_field_present": false
+    },
+    {
+      "check": "RGB_AND_GT_IDENTITY",
+      "passed": true,
+      "condition": "shadow-on-no-walls-no-manholes",
+      "camera": "GCTV100-2"
+    },
+    {
+      "check": "VISIBLE_ROAD_V2_MASK",
+      "passed": true,
+      "condition": "shadow-on-no-walls-no-manholes",
+      "camera": "GCTV100-2"
+    },
+    {
+      "check": "CAPTURE_EXPECTED_FACTORS",
+      "passed": true,
+      "condition": "shadow-on-no-walls-no-manholes",
+      "camera": "GCTV2-1",
+      "requested_enabled_field_present": false
+    },
+    {
+      "check": "RGB_AND_GT_IDENTITY",
+      "passed": true,
+      "condition": "shadow-on-no-walls-no-manholes",
+      "camera": "GCTV2-1"
+    },
+    {
+      "check": "VISIBLE_ROAD_V2_MASK",
+      "passed": true,
+      "condition": "shadow-on-no-walls-no-manholes",
+      "camera": "GCTV2-1"
+    },
+    {
+      "check": "CAPTURE_EXPECTED_FACTORS",
+      "passed": true,
+      "condition": "shadow-on-no-walls-no-manholes",
+      "camera": "GCTV3-1",
+      "requested_enabled_field_present": false
+    },
+    {
+      "check": "RGB_AND_GT_IDENTITY",
+      "passed": true,
+      "condition": "shadow-on-no-walls-no-manholes",
+      "camera": "GCTV3-1"
+    },
+    {
+      "check": "VISIBLE_ROAD_V2_MASK",
+      "passed": true,
+      "condition": "shadow-on-no-walls-no-manholes",
+      "camera": "GCTV3-1"
+    },
+    {
+      "check": "CAPTURE_EXPECTED_FACTORS",
+      "passed": true,
+      "condition": "shadow-on-no-walls-no-manholes",
+      "camera": "GCTV59-2",
+      "requested_enabled_field_present": false
+    },
+    {
+      "check": "RGB_AND_GT_IDENTITY",
+      "passed": true,
+      "condition": "shadow-on-no-walls-no-manholes",
+      "camera": "GCTV59-2"
+    },
+    {
+      "check": "VISIBLE_ROAD_V2_MASK",
+      "passed": true,
+      "condition": "shadow-on-no-walls-no-manholes",
+      "camera": "GCTV59-2"
+    },
+    {
+      "check": "CAPTURE_EXPECTED_FACTORS",
+      "passed": true,
+      "condition": "shadow-on-no-walls-no-manholes",
+      "camera": "GCTV93-2",
+      "requested_enabled_field_present": false
+    },
+    {
+      "check": "RGB_AND_GT_IDENTITY",
+      "passed": true,
+      "condition": "shadow-on-no-walls-no-manholes",
+      "camera": "GCTV93-2"
+    },
+    {
+      "check": "VISIBLE_ROAD_V2_MASK",
+      "passed": true,
+      "condition": "shadow-on-no-walls-no-manholes",
+      "camera": "GCTV93-2"
+    },
+    {
+      "check": "FIVE_EXPECTED_CAMERAS",
+      "passed": true,
+      "condition": "shadow-on-no-walls-no-manholes"
+    },
+    {
+      "check": "NEW_CONDITION_CAPTURE_COMPLETION",
+      "passed": true,
+      "condition": "shadow-on-white-walls"
+    },
+    {
+      "check": "NO_BROWSER_PAGEERROR",
+      "passed": true,
+      "condition": "shadow-on-white-walls"
+    },
+    {
+      "check": "CAPTURE_SOURCE_ALLOWED_CHANGES_ONLY",
+      "passed": true,
+      "condition": "shadow-on-white-walls",
+      "path": "scene3d/vehicles/playground/main.js"
+    },
+    {
+      "check": "CAPTURE_SOURCE_ALLOWED_CHANGES_ONLY",
+      "passed": true,
+      "condition": "shadow-on-white-walls",
+      "path": "scene3d/vehicles/playground/view.js"
+    },
+    {
+      "check": "CAPTURE_SOURCE_ALLOWED_CHANGES_ONLY",
+      "passed": true,
+      "condition": "shadow-on-white-walls",
+      "path": "scene3d/gis/daylight.js"
+    },
+    {
+      "check": "CAPTURE_SOURCE_ALLOWED_CHANGES_ONLY",
+      "passed": true,
+      "condition": "shadow-on-white-walls",
+      "path": "scene3d/gis/surface-materials.js"
+    },
+    {
+      "check": "CAPTURE_SOURCE_ALLOWED_CHANGES_ONLY",
+      "passed": true,
+      "condition": "shadow-on-white-walls",
+      "path": "scene3d/gis/road-manholes.js"
+    },
+    {
+      "check": "CAPTURE_SOURCE_ALLOWED_CHANGES_ONLY",
+      "passed": true,
+      "condition": "shadow-on-white-walls",
+      "path": "scene3d/gis/roadside-walls.js"
+    },
+    {
+      "check": "CAPTURE_SOURCE_ALLOWED_CHANGES_ONLY",
+      "passed": true,
+      "condition": "shadow-on-white-walls",
+      "path": "scene3d/lighting/time-of-day.js"
+    },
+    {
+      "check": "CAPTURE_SOURCE_ALLOWED_CHANGES_ONLY",
+      "passed": true,
+      "condition": "shadow-on-white-walls",
+      "path": "scene3d/lighting/capture-contract.js"
+    },
+    {
+      "check": "CAPTURE_SOURCE_ALLOWED_CHANGES_ONLY",
+      "passed": true,
+      "condition": "shadow-on-white-walls",
+      "path": "scene3d/cctv/capture-frame.js"
+    },
+    {
+      "check": "SCENARIO_EXPORT_PRESENT",
+      "passed": true,
+      "condition": "shadow-on-white-walls"
+    },
+    {
+      "check": "CAPTURE_EXPECTED_FACTORS",
+      "passed": true,
+      "condition": "shadow-on-white-walls",
+      "camera": "GCTV100-2",
+      "requested_enabled_field_present": true
+    },
+    {
+      "check": "RGB_AND_GT_IDENTITY",
+      "passed": true,
+      "condition": "shadow-on-white-walls",
+      "camera": "GCTV100-2"
+    },
+    {
+      "check": "VISIBLE_ROAD_V2_MASK",
+      "passed": true,
+      "condition": "shadow-on-white-walls",
+      "camera": "GCTV100-2"
+    },
+    {
+      "check": "CAPTURE_EXPECTED_FACTORS",
+      "passed": true,
+      "condition": "shadow-on-white-walls",
+      "camera": "GCTV2-1",
+      "requested_enabled_field_present": true
+    },
+    {
+      "check": "RGB_AND_GT_IDENTITY",
+      "passed": true,
+      "condition": "shadow-on-white-walls",
+      "camera": "GCTV2-1"
+    },
+    {
+      "check": "VISIBLE_ROAD_V2_MASK",
+      "passed": true,
+      "condition": "shadow-on-white-walls",
+      "camera": "GCTV2-1"
+    },
+    {
+      "check": "CAPTURE_EXPECTED_FACTORS",
+      "passed": true,
+      "condition": "shadow-on-white-walls",
+      "camera": "GCTV3-1",
+      "requested_enabled_field_present": true
+    },
+    {
+      "check": "RGB_AND_GT_IDENTITY",
+      "passed": true,
+      "condition": "shadow-on-white-walls",
+      "camera": "GCTV3-1"
+    },
+    {
+      "check": "VISIBLE_ROAD_V2_MASK",
+      "passed": true,
+      "condition": "shadow-on-white-walls",
+      "camera": "GCTV3-1"
+    },
+    {
+      "check": "CAPTURE_EXPECTED_FACTORS",
+      "passed": true,
+      "condition": "shadow-on-white-walls",
+      "camera": "GCTV59-2",
+      "requested_enabled_field_present": true
+    },
+    {
+      "check": "RGB_AND_GT_IDENTITY",
+      "passed": true,
+      "condition": "shadow-on-white-walls",
+      "camera": "GCTV59-2"
+    },
+    {
+      "check": "VISIBLE_ROAD_V2_MASK",
+      "passed": true,
+      "condition": "shadow-on-white-walls",
+      "camera": "GCTV59-2"
+    },
+    {
+      "check": "CAPTURE_EXPECTED_FACTORS",
+      "passed": true,
+      "condition": "shadow-on-white-walls",
+      "camera": "GCTV93-2",
+      "requested_enabled_field_present": true
+    },
+    {
+      "check": "RGB_AND_GT_IDENTITY",
+      "passed": true,
+      "condition": "shadow-on-white-walls",
+      "camera": "GCTV93-2"
+    },
+    {
+      "check": "VISIBLE_ROAD_V2_MASK",
+      "passed": true,
+      "condition": "shadow-on-white-walls",
+      "camera": "GCTV93-2"
+    },
+    {
+      "check": "FIVE_EXPECTED_CAMERAS",
+      "passed": true,
+      "condition": "shadow-on-white-walls"
+    },
+    {
+      "check": "NEW_CONDITION_CAPTURE_COMPLETION",
+      "passed": true,
+      "condition": "no-shadows-no-walls-no-manholes"
+    },
+    {
+      "check": "NO_BROWSER_PAGEERROR",
+      "passed": true,
+      "condition": "no-shadows-no-walls-no-manholes"
+    },
+    {
+      "check": "CAPTURE_SOURCE_ALLOWED_CHANGES_ONLY",
+      "passed": true,
+      "condition": "no-shadows-no-walls-no-manholes",
+      "path": "scene3d/vehicles/playground/main.js"
+    },
+    {
+      "check": "CAPTURE_SOURCE_ALLOWED_CHANGES_ONLY",
+      "passed": true,
+      "condition": "no-shadows-no-walls-no-manholes",
+      "path": "scene3d/vehicles/playground/view.js"
+    },
+    {
+      "check": "CAPTURE_SOURCE_ALLOWED_CHANGES_ONLY",
+      "passed": true,
+      "condition": "no-shadows-no-walls-no-manholes",
+      "path": "scene3d/gis/daylight.js"
+    },
+    {
+      "check": "CAPTURE_SOURCE_ALLOWED_CHANGES_ONLY",
+      "passed": true,
+      "condition": "no-shadows-no-walls-no-manholes",
+      "path": "scene3d/gis/surface-materials.js"
+    },
+    {
+      "check": "CAPTURE_SOURCE_ALLOWED_CHANGES_ONLY",
+      "passed": true,
+      "condition": "no-shadows-no-walls-no-manholes",
+      "path": "scene3d/gis/road-manholes.js"
+    },
+    {
+      "check": "CAPTURE_SOURCE_ALLOWED_CHANGES_ONLY",
+      "passed": true,
+      "condition": "no-shadows-no-walls-no-manholes",
+      "path": "scene3d/gis/roadside-walls.js"
+    },
+    {
+      "check": "CAPTURE_SOURCE_ALLOWED_CHANGES_ONLY",
+      "passed": true,
+      "condition": "no-shadows-no-walls-no-manholes",
+      "path": "scene3d/lighting/time-of-day.js"
+    },
+    {
+      "check": "CAPTURE_SOURCE_ALLOWED_CHANGES_ONLY",
+      "passed": true,
+      "condition": "no-shadows-no-walls-no-manholes",
+      "path": "scene3d/lighting/capture-contract.js"
+    },
+    {
+      "check": "CAPTURE_SOURCE_ALLOWED_CHANGES_ONLY",
+      "passed": true,
+      "condition": "no-shadows-no-walls-no-manholes",
+      "path": "scene3d/cctv/capture-frame.js"
+    },
+    {
+      "check": "SCENARIO_EXPORT_PRESENT",
+      "passed": true,
+      "condition": "no-shadows-no-walls-no-manholes"
+    },
+    {
+      "check": "CAPTURE_EXPECTED_FACTORS",
+      "passed": true,
+      "condition": "no-shadows-no-walls-no-manholes",
+      "camera": "GCTV100-2",
+      "requested_enabled_field_present": true
+    },
+    {
+      "check": "RGB_AND_GT_IDENTITY",
+      "passed": true,
+      "condition": "no-shadows-no-walls-no-manholes",
+      "camera": "GCTV100-2"
+    },
+    {
+      "check": "VISIBLE_ROAD_V2_MASK",
+      "passed": true,
+      "condition": "no-shadows-no-walls-no-manholes",
+      "camera": "GCTV100-2"
+    },
+    {
+      "check": "CAPTURE_EXPECTED_FACTORS",
+      "passed": true,
+      "condition": "no-shadows-no-walls-no-manholes",
+      "camera": "GCTV2-1",
+      "requested_enabled_field_present": true
+    },
+    {
+      "check": "RGB_AND_GT_IDENTITY",
+      "passed": true,
+      "condition": "no-shadows-no-walls-no-manholes",
+      "camera": "GCTV2-1"
+    },
+    {
+      "check": "VISIBLE_ROAD_V2_MASK",
+      "passed": true,
+      "condition": "no-shadows-no-walls-no-manholes",
+      "camera": "GCTV2-1"
+    },
+    {
+      "check": "CAPTURE_EXPECTED_FACTORS",
+      "passed": true,
+      "condition": "no-shadows-no-walls-no-manholes",
+      "camera": "GCTV3-1",
+      "requested_enabled_field_present": true
+    },
+    {
+      "check": "RGB_AND_GT_IDENTITY",
+      "passed": true,
+      "condition": "no-shadows-no-walls-no-manholes",
+      "camera": "GCTV3-1"
+    },
+    {
+      "check": "VISIBLE_ROAD_V2_MASK",
+      "passed": true,
+      "condition": "no-shadows-no-walls-no-manholes",
+      "camera": "GCTV3-1"
+    },
+    {
+      "check": "CAPTURE_EXPECTED_FACTORS",
+      "passed": true,
+      "condition": "no-shadows-no-walls-no-manholes",
+      "camera": "GCTV59-2",
+      "requested_enabled_field_present": true
+    },
+    {
+      "check": "RGB_AND_GT_IDENTITY",
+      "passed": true,
+      "condition": "no-shadows-no-walls-no-manholes",
+      "camera": "GCTV59-2"
+    },
+    {
+      "check": "VISIBLE_ROAD_V2_MASK",
+      "passed": true,
+      "condition": "no-shadows-no-walls-no-manholes",
+      "camera": "GCTV59-2"
+    },
+    {
+      "check": "CAPTURE_EXPECTED_FACTORS",
+      "passed": true,
+      "condition": "no-shadows-no-walls-no-manholes",
+      "camera": "GCTV93-2",
+      "requested_enabled_field_present": true
+    },
+    {
+      "check": "RGB_AND_GT_IDENTITY",
+      "passed": true,
+      "condition": "no-shadows-no-walls-no-manholes",
+      "camera": "GCTV93-2"
+    },
+    {
+      "check": "VISIBLE_ROAD_V2_MASK",
+      "passed": true,
+      "condition": "no-shadows-no-walls-no-manholes",
+      "camera": "GCTV93-2"
+    },
+    {
+      "check": "FIVE_EXPECTED_CAMERAS",
+      "passed": true,
+      "condition": "no-shadows-no-walls-no-manholes"
+    },
+    {
+      "check": "NEW_CONDITION_CAPTURE_COMPLETION",
+      "passed": true,
+      "condition": "no-shadows-white-walls-no-manholes"
+    },
+    {
+      "check": "NO_BROWSER_PAGEERROR",
+      "passed": true,
+      "condition": "no-shadows-white-walls-no-manholes"
+    },
+    {
+      "check": "CAPTURE_SOURCE_ALLOWED_CHANGES_ONLY",
+      "passed": true,
+      "condition": "no-shadows-white-walls-no-manholes",
+      "path": "scene3d/vehicles/playground/main.js"
+    },
+    {
+      "check": "CAPTURE_SOURCE_ALLOWED_CHANGES_ONLY",
+      "passed": true,
+      "condition": "no-shadows-white-walls-no-manholes",
+      "path": "scene3d/vehicles/playground/view.js"
+    },
+    {
+      "check": "CAPTURE_SOURCE_ALLOWED_CHANGES_ONLY",
+      "passed": true,
+      "condition": "no-shadows-white-walls-no-manholes",
+      "path": "scene3d/gis/daylight.js"
+    },
+    {
+      "check": "CAPTURE_SOURCE_ALLOWED_CHANGES_ONLY",
+      "passed": true,
+      "condition": "no-shadows-white-walls-no-manholes",
+      "path": "scene3d/gis/surface-materials.js"
+    },
+    {
+      "check": "CAPTURE_SOURCE_ALLOWED_CHANGES_ONLY",
+      "passed": true,
+      "condition": "no-shadows-white-walls-no-manholes",
+      "path": "scene3d/gis/road-manholes.js"
+    },
+    {
+      "check": "CAPTURE_SOURCE_ALLOWED_CHANGES_ONLY",
+      "passed": true,
+      "condition": "no-shadows-white-walls-no-manholes",
+      "path": "scene3d/gis/roadside-walls.js"
+    },
+    {
+      "check": "CAPTURE_SOURCE_ALLOWED_CHANGES_ONLY",
+      "passed": true,
+      "condition": "no-shadows-white-walls-no-manholes",
+      "path": "scene3d/lighting/time-of-day.js"
+    },
+    {
+      "check": "CAPTURE_SOURCE_ALLOWED_CHANGES_ONLY",
+      "passed": true,
+      "condition": "no-shadows-white-walls-no-manholes",
+      "path": "scene3d/lighting/capture-contract.js"
+    },
+    {
+      "check": "CAPTURE_SOURCE_ALLOWED_CHANGES_ONLY",
+      "passed": true,
+      "condition": "no-shadows-white-walls-no-manholes",
+      "path": "scene3d/cctv/capture-frame.js"
+    },
+    {
+      "check": "SCENARIO_EXPORT_PRESENT",
+      "passed": true,
+      "condition": "no-shadows-white-walls-no-manholes"
+    },
+    {
+      "check": "CAPTURE_EXPECTED_FACTORS",
+      "passed": true,
+      "condition": "no-shadows-white-walls-no-manholes",
+      "camera": "GCTV100-2",
+      "requested_enabled_field_present": true
+    },
+    {
+      "check": "RGB_AND_GT_IDENTITY",
+      "passed": true,
+      "condition": "no-shadows-white-walls-no-manholes",
+      "camera": "GCTV100-2"
+    },
+    {
+      "check": "VISIBLE_ROAD_V2_MASK",
+      "passed": true,
+      "condition": "no-shadows-white-walls-no-manholes",
+      "camera": "GCTV100-2"
+    },
+    {
+      "check": "CAPTURE_EXPECTED_FACTORS",
+      "passed": true,
+      "condition": "no-shadows-white-walls-no-manholes",
+      "camera": "GCTV2-1",
+      "requested_enabled_field_present": true
+    },
+    {
+      "check": "RGB_AND_GT_IDENTITY",
+      "passed": true,
+      "condition": "no-shadows-white-walls-no-manholes",
+      "camera": "GCTV2-1"
+    },
+    {
+      "check": "VISIBLE_ROAD_V2_MASK",
+      "passed": true,
+      "condition": "no-shadows-white-walls-no-manholes",
+      "camera": "GCTV2-1"
+    },
+    {
+      "check": "CAPTURE_EXPECTED_FACTORS",
+      "passed": true,
+      "condition": "no-shadows-white-walls-no-manholes",
+      "camera": "GCTV3-1",
+      "requested_enabled_field_present": true
+    },
+    {
+      "check": "RGB_AND_GT_IDENTITY",
+      "passed": true,
+      "condition": "no-shadows-white-walls-no-manholes",
+      "camera": "GCTV3-1"
+    },
+    {
+      "check": "VISIBLE_ROAD_V2_MASK",
+      "passed": true,
+      "condition": "no-shadows-white-walls-no-manholes",
+      "camera": "GCTV3-1"
+    },
+    {
+      "check": "CAPTURE_EXPECTED_FACTORS",
+      "passed": true,
+      "condition": "no-shadows-white-walls-no-manholes",
+      "camera": "GCTV59-2",
+      "requested_enabled_field_present": true
+    },
+    {
+      "check": "RGB_AND_GT_IDENTITY",
+      "passed": true,
+      "condition": "no-shadows-white-walls-no-manholes",
+      "camera": "GCTV59-2"
+    },
+    {
+      "check": "VISIBLE_ROAD_V2_MASK",
+      "passed": true,
+      "condition": "no-shadows-white-walls-no-manholes",
+      "camera": "GCTV59-2"
+    },
+    {
+      "check": "CAPTURE_EXPECTED_FACTORS",
+      "passed": true,
+      "condition": "no-shadows-white-walls-no-manholes",
+      "camera": "GCTV93-2",
+      "requested_enabled_field_present": true
+    },
+    {
+      "check": "RGB_AND_GT_IDENTITY",
+      "passed": true,
+      "condition": "no-shadows-white-walls-no-manholes",
+      "camera": "GCTV93-2"
+    },
+    {
+      "check": "VISIBLE_ROAD_V2_MASK",
+      "passed": true,
+      "condition": "no-shadows-white-walls-no-manholes",
+      "camera": "GCTV93-2"
+    },
+    {
+      "check": "FIVE_EXPECTED_CAMERAS",
+      "passed": true,
+      "condition": "no-shadows-white-walls-no-manholes"
+    },
+    {
+      "check": "NEW_CONDITION_CAPTURE_COMPLETION",
+      "passed": true,
+      "condition": "shadow-on-white-walls-no-manholes"
+    },
+    {
+      "check": "NO_BROWSER_PAGEERROR",
+      "passed": true,
+      "condition": "shadow-on-white-walls-no-manholes"
+    },
+    {
+      "check": "CAPTURE_SOURCE_ALLOWED_CHANGES_ONLY",
+      "passed": true,
+      "condition": "shadow-on-white-walls-no-manholes",
+      "path": "scene3d/vehicles/playground/main.js"
+    },
+    {
+      "check": "CAPTURE_SOURCE_ALLOWED_CHANGES_ONLY",
+      "passed": true,
+      "condition": "shadow-on-white-walls-no-manholes",
+      "path": "scene3d/vehicles/playground/view.js"
+    },
+    {
+      "check": "CAPTURE_SOURCE_ALLOWED_CHANGES_ONLY",
+      "passed": true,
+      "condition": "shadow-on-white-walls-no-manholes",
+      "path": "scene3d/gis/daylight.js"
+    },
+    {
+      "check": "CAPTURE_SOURCE_ALLOWED_CHANGES_ONLY",
+      "passed": true,
+      "condition": "shadow-on-white-walls-no-manholes",
+      "path": "scene3d/gis/surface-materials.js"
+    },
+    {
+      "check": "CAPTURE_SOURCE_ALLOWED_CHANGES_ONLY",
+      "passed": true,
+      "condition": "shadow-on-white-walls-no-manholes",
+      "path": "scene3d/gis/road-manholes.js"
+    },
+    {
+      "check": "CAPTURE_SOURCE_ALLOWED_CHANGES_ONLY",
+      "passed": true,
+      "condition": "shadow-on-white-walls-no-manholes",
+      "path": "scene3d/gis/roadside-walls.js"
+    },
+    {
+      "check": "CAPTURE_SOURCE_ALLOWED_CHANGES_ONLY",
+      "passed": true,
+      "condition": "shadow-on-white-walls-no-manholes",
+      "path": "scene3d/lighting/time-of-day.js"
+    },
+    {
+      "check": "CAPTURE_SOURCE_ALLOWED_CHANGES_ONLY",
+      "passed": true,
+      "condition": "shadow-on-white-walls-no-manholes",
+      "path": "scene3d/lighting/capture-contract.js"
+    },
+    {
+      "check": "CAPTURE_SOURCE_ALLOWED_CHANGES_ONLY",
+      "passed": true,
+      "condition": "shadow-on-white-walls-no-manholes",
+      "path": "scene3d/cctv/capture-frame.js"
+    },
+    {
+      "check": "SCENARIO_EXPORT_PRESENT",
+      "passed": true,
+      "condition": "shadow-on-white-walls-no-manholes"
+    },
+    {
+      "check": "CAPTURE_EXPECTED_FACTORS",
+      "passed": true,
+      "condition": "shadow-on-white-walls-no-manholes",
+      "camera": "GCTV100-2",
+      "requested_enabled_field_present": true
+    },
+    {
+      "check": "RGB_AND_GT_IDENTITY",
+      "passed": true,
+      "condition": "shadow-on-white-walls-no-manholes",
+      "camera": "GCTV100-2"
+    },
+    {
+      "check": "VISIBLE_ROAD_V2_MASK",
+      "passed": true,
+      "condition": "shadow-on-white-walls-no-manholes",
+      "camera": "GCTV100-2"
+    },
+    {
+      "check": "CAPTURE_EXPECTED_FACTORS",
+      "passed": true,
+      "condition": "shadow-on-white-walls-no-manholes",
+      "camera": "GCTV2-1",
+      "requested_enabled_field_present": true
+    },
+    {
+      "check": "RGB_AND_GT_IDENTITY",
+      "passed": true,
+      "condition": "shadow-on-white-walls-no-manholes",
+      "camera": "GCTV2-1"
+    },
+    {
+      "check": "VISIBLE_ROAD_V2_MASK",
+      "passed": true,
+      "condition": "shadow-on-white-walls-no-manholes",
+      "camera": "GCTV2-1"
+    },
+    {
+      "check": "CAPTURE_EXPECTED_FACTORS",
+      "passed": true,
+      "condition": "shadow-on-white-walls-no-manholes",
+      "camera": "GCTV3-1",
+      "requested_enabled_field_present": true
+    },
+    {
+      "check": "RGB_AND_GT_IDENTITY",
+      "passed": true,
+      "condition": "shadow-on-white-walls-no-manholes",
+      "camera": "GCTV3-1"
+    },
+    {
+      "check": "VISIBLE_ROAD_V2_MASK",
+      "passed": true,
+      "condition": "shadow-on-white-walls-no-manholes",
+      "camera": "GCTV3-1"
+    },
+    {
+      "check": "CAPTURE_EXPECTED_FACTORS",
+      "passed": true,
+      "condition": "shadow-on-white-walls-no-manholes",
+      "camera": "GCTV59-2",
+      "requested_enabled_field_present": true
+    },
+    {
+      "check": "RGB_AND_GT_IDENTITY",
+      "passed": true,
+      "condition": "shadow-on-white-walls-no-manholes",
+      "camera": "GCTV59-2"
+    },
+    {
+      "check": "VISIBLE_ROAD_V2_MASK",
+      "passed": true,
+      "condition": "shadow-on-white-walls-no-manholes",
+      "camera": "GCTV59-2"
+    },
+    {
+      "check": "CAPTURE_EXPECTED_FACTORS",
+      "passed": true,
+      "condition": "shadow-on-white-walls-no-manholes",
+      "camera": "GCTV93-2",
+      "requested_enabled_field_present": true
+    },
+    {
+      "check": "RGB_AND_GT_IDENTITY",
+      "passed": true,
+      "condition": "shadow-on-white-walls-no-manholes",
+      "camera": "GCTV93-2"
+    },
+    {
+      "check": "VISIBLE_ROAD_V2_MASK",
+      "passed": true,
+      "condition": "shadow-on-white-walls-no-manholes",
+      "camera": "GCTV93-2"
+    },
+    {
+      "check": "FIVE_EXPECTED_CAMERAS",
+      "passed": true,
+      "condition": "shadow-on-white-walls-no-manholes"
+    },
+    {
+      "check": "UNRELATED_CAPTURE_METADATA_UNCHANGED",
+      "passed": true,
+      "condition": "no-shadows-no-walls",
+      "camera": "GCTV59-2",
+      "differing_groups": []
+    },
+    {
+      "check": "UNRELATED_CAPTURE_METADATA_UNCHANGED",
+      "passed": true,
+      "condition": "no-shadows-no-walls",
+      "camera": "GCTV100-2",
+      "differing_groups": []
+    },
+    {
+      "check": "UNRELATED_CAPTURE_METADATA_UNCHANGED",
+      "passed": true,
+      "condition": "no-shadows-no-walls",
+      "camera": "GCTV2-1",
+      "differing_groups": []
+    },
+    {
+      "check": "UNRELATED_CAPTURE_METADATA_UNCHANGED",
+      "passed": true,
+      "condition": "no-shadows-no-walls",
+      "camera": "GCTV3-1",
+      "differing_groups": []
+    },
+    {
+      "check": "UNRELATED_CAPTURE_METADATA_UNCHANGED",
+      "passed": true,
+      "condition": "no-shadows-no-walls",
+      "camera": "GCTV93-2",
+      "differing_groups": []
+    },
+    {
+      "check": "UNRELATED_CAPTURE_METADATA_UNCHANGED",
+      "passed": true,
+      "condition": "no-shadows-white-walls",
+      "camera": "GCTV59-2",
+      "differing_groups": []
+    },
+    {
+      "check": "UNRELATED_CAPTURE_METADATA_UNCHANGED",
+      "passed": true,
+      "condition": "no-shadows-white-walls",
+      "camera": "GCTV100-2",
+      "differing_groups": []
+    },
+    {
+      "check": "UNRELATED_CAPTURE_METADATA_UNCHANGED",
+      "passed": true,
+      "condition": "no-shadows-white-walls",
+      "camera": "GCTV2-1",
+      "differing_groups": []
+    },
+    {
+      "check": "UNRELATED_CAPTURE_METADATA_UNCHANGED",
+      "passed": true,
+      "condition": "no-shadows-white-walls",
+      "camera": "GCTV3-1",
+      "differing_groups": []
+    },
+    {
+      "check": "UNRELATED_CAPTURE_METADATA_UNCHANGED",
+      "passed": true,
+      "condition": "no-shadows-white-walls",
+      "camera": "GCTV93-2",
+      "differing_groups": []
+    },
+    {
+      "check": "UNRELATED_CAPTURE_METADATA_UNCHANGED",
+      "passed": true,
+      "condition": "shadow-on-no-walls-no-manholes",
+      "camera": "GCTV59-2",
+      "differing_groups": []
+    },
+    {
+      "check": "UNRELATED_CAPTURE_METADATA_UNCHANGED",
+      "passed": true,
+      "condition": "shadow-on-no-walls-no-manholes",
+      "camera": "GCTV100-2",
+      "differing_groups": []
+    },
+    {
+      "check": "UNRELATED_CAPTURE_METADATA_UNCHANGED",
+      "passed": true,
+      "condition": "shadow-on-no-walls-no-manholes",
+      "camera": "GCTV2-1",
+      "differing_groups": []
+    },
+    {
+      "check": "UNRELATED_CAPTURE_METADATA_UNCHANGED",
+      "passed": true,
+      "condition": "shadow-on-no-walls-no-manholes",
+      "camera": "GCTV3-1",
+      "differing_groups": []
+    },
+    {
+      "check": "UNRELATED_CAPTURE_METADATA_UNCHANGED",
+      "passed": true,
+      "condition": "shadow-on-no-walls-no-manholes",
+      "camera": "GCTV93-2",
+      "differing_groups": []
+    },
+    {
+      "check": "UNRELATED_CAPTURE_METADATA_UNCHANGED",
+      "passed": true,
+      "condition": "shadow-on-white-walls",
+      "camera": "GCTV59-2",
+      "differing_groups": []
+    },
+    {
+      "check": "UNRELATED_CAPTURE_METADATA_UNCHANGED",
+      "passed": true,
+      "condition": "shadow-on-white-walls",
+      "camera": "GCTV100-2",
+      "differing_groups": []
+    },
+    {
+      "check": "UNRELATED_CAPTURE_METADATA_UNCHANGED",
+      "passed": true,
+      "condition": "shadow-on-white-walls",
+      "camera": "GCTV2-1",
+      "differing_groups": []
+    },
+    {
+      "check": "UNRELATED_CAPTURE_METADATA_UNCHANGED",
+      "passed": true,
+      "condition": "shadow-on-white-walls",
+      "camera": "GCTV3-1",
+      "differing_groups": []
+    },
+    {
+      "check": "UNRELATED_CAPTURE_METADATA_UNCHANGED",
+      "passed": true,
+      "condition": "shadow-on-white-walls",
+      "camera": "GCTV93-2",
+      "differing_groups": []
+    },
+    {
+      "check": "UNRELATED_CAPTURE_METADATA_UNCHANGED",
+      "passed": true,
+      "condition": "no-shadows-no-walls-no-manholes",
+      "camera": "GCTV59-2",
+      "differing_groups": []
+    },
+    {
+      "check": "UNRELATED_CAPTURE_METADATA_UNCHANGED",
+      "passed": true,
+      "condition": "no-shadows-no-walls-no-manholes",
+      "camera": "GCTV100-2",
+      "differing_groups": []
+    },
+    {
+      "check": "UNRELATED_CAPTURE_METADATA_UNCHANGED",
+      "passed": true,
+      "condition": "no-shadows-no-walls-no-manholes",
+      "camera": "GCTV2-1",
+      "differing_groups": []
+    },
+    {
+      "check": "UNRELATED_CAPTURE_METADATA_UNCHANGED",
+      "passed": true,
+      "condition": "no-shadows-no-walls-no-manholes",
+      "camera": "GCTV3-1",
+      "differing_groups": []
+    },
+    {
+      "check": "UNRELATED_CAPTURE_METADATA_UNCHANGED",
+      "passed": true,
+      "condition": "no-shadows-no-walls-no-manholes",
+      "camera": "GCTV93-2",
+      "differing_groups": []
+    },
+    {
+      "check": "UNRELATED_CAPTURE_METADATA_UNCHANGED",
+      "passed": true,
+      "condition": "no-shadows-white-walls-no-manholes",
+      "camera": "GCTV59-2",
+      "differing_groups": []
+    },
+    {
+      "check": "UNRELATED_CAPTURE_METADATA_UNCHANGED",
+      "passed": true,
+      "condition": "no-shadows-white-walls-no-manholes",
+      "camera": "GCTV100-2",
+      "differing_groups": []
+    },
+    {
+      "check": "UNRELATED_CAPTURE_METADATA_UNCHANGED",
+      "passed": true,
+      "condition": "no-shadows-white-walls-no-manholes",
+      "camera": "GCTV2-1",
+      "differing_groups": []
+    },
+    {
+      "check": "UNRELATED_CAPTURE_METADATA_UNCHANGED",
+      "passed": true,
+      "condition": "no-shadows-white-walls-no-manholes",
+      "camera": "GCTV3-1",
+      "differing_groups": []
+    },
+    {
+      "check": "UNRELATED_CAPTURE_METADATA_UNCHANGED",
+      "passed": true,
+      "condition": "no-shadows-white-walls-no-manholes",
+      "camera": "GCTV93-2",
+      "differing_groups": []
+    },
+    {
+      "check": "UNRELATED_CAPTURE_METADATA_UNCHANGED",
+      "passed": true,
+      "condition": "shadow-on-white-walls-no-manholes",
+      "camera": "GCTV59-2",
+      "differing_groups": []
+    },
+    {
+      "check": "UNRELATED_CAPTURE_METADATA_UNCHANGED",
+      "passed": true,
+      "condition": "shadow-on-white-walls-no-manholes",
+      "camera": "GCTV100-2",
+      "differing_groups": []
+    },
+    {
+      "check": "UNRELATED_CAPTURE_METADATA_UNCHANGED",
+      "passed": true,
+      "condition": "shadow-on-white-walls-no-manholes",
+      "camera": "GCTV2-1",
+      "differing_groups": []
+    },
+    {
+      "check": "UNRELATED_CAPTURE_METADATA_UNCHANGED",
+      "passed": true,
+      "condition": "shadow-on-white-walls-no-manholes",
+      "camera": "GCTV3-1",
+      "differing_groups": []
+    },
+    {
+      "check": "UNRELATED_CAPTURE_METADATA_UNCHANGED",
+      "passed": true,
+      "condition": "shadow-on-white-walls-no-manholes",
+      "camera": "GCTV93-2",
+      "differing_groups": []
+    },
+    {
+      "check": "SHADOW_OR_MANHOLE_DOES_NOT_CHANGE_GT",
+      "passed": true,
+      "factor": "shadows",
+      "condition_a": "shadow-on-no-walls",
+      "condition_b": "no-shadows-no-walls",
+      "camera": "GCTV100-2"
+    },
+    {
+      "check": "SHADOW_OR_MANHOLE_DOES_NOT_CHANGE_GT",
+      "passed": true,
+      "factor": "shadows",
+      "condition_a": "shadow-on-no-walls",
+      "condition_b": "no-shadows-no-walls",
+      "camera": "GCTV2-1"
+    },
+    {
+      "check": "SHADOW_OR_MANHOLE_DOES_NOT_CHANGE_GT",
+      "passed": true,
+      "factor": "shadows",
+      "condition_a": "shadow-on-no-walls",
+      "condition_b": "no-shadows-no-walls",
+      "camera": "GCTV3-1"
+    },
+    {
+      "check": "SHADOW_OR_MANHOLE_DOES_NOT_CHANGE_GT",
+      "passed": true,
+      "factor": "shadows",
+      "condition_a": "shadow-on-no-walls",
+      "condition_b": "no-shadows-no-walls",
+      "camera": "GCTV59-2"
+    },
+    {
+      "check": "SHADOW_OR_MANHOLE_DOES_NOT_CHANGE_GT",
+      "passed": true,
+      "factor": "shadows",
+      "condition_a": "shadow-on-no-walls",
+      "condition_b": "no-shadows-no-walls",
+      "camera": "GCTV93-2"
+    },
+    {
+      "check": "SHADOW_OR_MANHOLE_DOES_NOT_CHANGE_GT",
+      "passed": true,
+      "factor": "shadows",
+      "condition_a": "no-shadows-white-walls",
+      "condition_b": "shadow-on-white-walls",
+      "camera": "GCTV100-2"
+    },
+    {
+      "check": "SHADOW_OR_MANHOLE_DOES_NOT_CHANGE_GT",
+      "passed": true,
+      "factor": "shadows",
+      "condition_a": "no-shadows-white-walls",
+      "condition_b": "shadow-on-white-walls",
+      "camera": "GCTV2-1"
+    },
+    {
+      "check": "SHADOW_OR_MANHOLE_DOES_NOT_CHANGE_GT",
+      "passed": true,
+      "factor": "shadows",
+      "condition_a": "no-shadows-white-walls",
+      "condition_b": "shadow-on-white-walls",
+      "camera": "GCTV3-1"
+    },
+    {
+      "check": "SHADOW_OR_MANHOLE_DOES_NOT_CHANGE_GT",
+      "passed": true,
+      "factor": "shadows",
+      "condition_a": "no-shadows-white-walls",
+      "condition_b": "shadow-on-white-walls",
+      "camera": "GCTV59-2"
+    },
+    {
+      "check": "SHADOW_OR_MANHOLE_DOES_NOT_CHANGE_GT",
+      "passed": true,
+      "factor": "shadows",
+      "condition_a": "no-shadows-white-walls",
+      "condition_b": "shadow-on-white-walls",
+      "camera": "GCTV93-2"
+    },
+    {
+      "check": "SHADOW_OR_MANHOLE_DOES_NOT_CHANGE_GT",
+      "passed": true,
+      "factor": "shadows",
+      "condition_a": "shadow-on-no-walls-no-manholes",
+      "condition_b": "no-shadows-no-walls-no-manholes",
+      "camera": "GCTV100-2"
+    },
+    {
+      "check": "SHADOW_OR_MANHOLE_DOES_NOT_CHANGE_GT",
+      "passed": true,
+      "factor": "shadows",
+      "condition_a": "shadow-on-no-walls-no-manholes",
+      "condition_b": "no-shadows-no-walls-no-manholes",
+      "camera": "GCTV2-1"
+    },
+    {
+      "check": "SHADOW_OR_MANHOLE_DOES_NOT_CHANGE_GT",
+      "passed": true,
+      "factor": "shadows",
+      "condition_a": "shadow-on-no-walls-no-manholes",
+      "condition_b": "no-shadows-no-walls-no-manholes",
+      "camera": "GCTV3-1"
+    },
+    {
+      "check": "SHADOW_OR_MANHOLE_DOES_NOT_CHANGE_GT",
+      "passed": true,
+      "factor": "shadows",
+      "condition_a": "shadow-on-no-walls-no-manholes",
+      "condition_b": "no-shadows-no-walls-no-manholes",
+      "camera": "GCTV59-2"
+    },
+    {
+      "check": "SHADOW_OR_MANHOLE_DOES_NOT_CHANGE_GT",
+      "passed": true,
+      "factor": "shadows",
+      "condition_a": "shadow-on-no-walls-no-manholes",
+      "condition_b": "no-shadows-no-walls-no-manholes",
+      "camera": "GCTV93-2"
+    },
+    {
+      "check": "SHADOW_OR_MANHOLE_DOES_NOT_CHANGE_GT",
+      "passed": true,
+      "factor": "shadows",
+      "condition_a": "no-shadows-white-walls-no-manholes",
+      "condition_b": "shadow-on-white-walls-no-manholes",
+      "camera": "GCTV100-2"
+    },
+    {
+      "check": "SHADOW_OR_MANHOLE_DOES_NOT_CHANGE_GT",
+      "passed": true,
+      "factor": "shadows",
+      "condition_a": "no-shadows-white-walls-no-manholes",
+      "condition_b": "shadow-on-white-walls-no-manholes",
+      "camera": "GCTV2-1"
+    },
+    {
+      "check": "SHADOW_OR_MANHOLE_DOES_NOT_CHANGE_GT",
+      "passed": true,
+      "factor": "shadows",
+      "condition_a": "no-shadows-white-walls-no-manholes",
+      "condition_b": "shadow-on-white-walls-no-manholes",
+      "camera": "GCTV3-1"
+    },
+    {
+      "check": "SHADOW_OR_MANHOLE_DOES_NOT_CHANGE_GT",
+      "passed": true,
+      "factor": "shadows",
+      "condition_a": "no-shadows-white-walls-no-manholes",
+      "condition_b": "shadow-on-white-walls-no-manholes",
+      "camera": "GCTV59-2"
+    },
+    {
+      "check": "SHADOW_OR_MANHOLE_DOES_NOT_CHANGE_GT",
+      "passed": true,
+      "factor": "shadows",
+      "condition_a": "no-shadows-white-walls-no-manholes",
+      "condition_b": "shadow-on-white-walls-no-manholes",
+      "camera": "GCTV93-2"
+    },
+    {
+      "check": "SHADOW_OR_MANHOLE_DOES_NOT_CHANGE_GT",
+      "passed": true,
+      "factor": "manholes",
+      "condition_a": "shadow-on-no-walls",
+      "condition_b": "shadow-on-no-walls-no-manholes",
+      "camera": "GCTV100-2"
+    },
+    {
+      "check": "SHADOW_OR_MANHOLE_DOES_NOT_CHANGE_GT",
+      "passed": true,
+      "factor": "manholes",
+      "condition_a": "shadow-on-no-walls",
+      "condition_b": "shadow-on-no-walls-no-manholes",
+      "camera": "GCTV2-1"
+    },
+    {
+      "check": "SHADOW_OR_MANHOLE_DOES_NOT_CHANGE_GT",
+      "passed": true,
+      "factor": "manholes",
+      "condition_a": "shadow-on-no-walls",
+      "condition_b": "shadow-on-no-walls-no-manholes",
+      "camera": "GCTV3-1"
+    },
+    {
+      "check": "SHADOW_OR_MANHOLE_DOES_NOT_CHANGE_GT",
+      "passed": true,
+      "factor": "manholes",
+      "condition_a": "shadow-on-no-walls",
+      "condition_b": "shadow-on-no-walls-no-manholes",
+      "camera": "GCTV59-2"
+    },
+    {
+      "check": "SHADOW_OR_MANHOLE_DOES_NOT_CHANGE_GT",
+      "passed": true,
+      "factor": "manholes",
+      "condition_a": "shadow-on-no-walls",
+      "condition_b": "shadow-on-no-walls-no-manholes",
+      "camera": "GCTV93-2"
+    },
+    {
+      "check": "SHADOW_OR_MANHOLE_DOES_NOT_CHANGE_GT",
+      "passed": true,
+      "factor": "manholes",
+      "condition_a": "no-shadows-no-walls",
+      "condition_b": "no-shadows-no-walls-no-manholes",
+      "camera": "GCTV100-2"
+    },
+    {
+      "check": "SHADOW_OR_MANHOLE_DOES_NOT_CHANGE_GT",
+      "passed": true,
+      "factor": "manholes",
+      "condition_a": "no-shadows-no-walls",
+      "condition_b": "no-shadows-no-walls-no-manholes",
+      "camera": "GCTV2-1"
+    },
+    {
+      "check": "SHADOW_OR_MANHOLE_DOES_NOT_CHANGE_GT",
+      "passed": true,
+      "factor": "manholes",
+      "condition_a": "no-shadows-no-walls",
+      "condition_b": "no-shadows-no-walls-no-manholes",
+      "camera": "GCTV3-1"
+    },
+    {
+      "check": "SHADOW_OR_MANHOLE_DOES_NOT_CHANGE_GT",
+      "passed": true,
+      "factor": "manholes",
+      "condition_a": "no-shadows-no-walls",
+      "condition_b": "no-shadows-no-walls-no-manholes",
+      "camera": "GCTV59-2"
+    },
+    {
+      "check": "SHADOW_OR_MANHOLE_DOES_NOT_CHANGE_GT",
+      "passed": true,
+      "factor": "manholes",
+      "condition_a": "no-shadows-no-walls",
+      "condition_b": "no-shadows-no-walls-no-manholes",
+      "camera": "GCTV93-2"
+    },
+    {
+      "check": "SHADOW_OR_MANHOLE_DOES_NOT_CHANGE_GT",
+      "passed": true,
+      "factor": "manholes",
+      "condition_a": "no-shadows-white-walls",
+      "condition_b": "no-shadows-white-walls-no-manholes",
+      "camera": "GCTV100-2"
+    },
+    {
+      "check": "SHADOW_OR_MANHOLE_DOES_NOT_CHANGE_GT",
+      "passed": true,
+      "factor": "manholes",
+      "condition_a": "no-shadows-white-walls",
+      "condition_b": "no-shadows-white-walls-no-manholes",
+      "camera": "GCTV2-1"
+    },
+    {
+      "check": "SHADOW_OR_MANHOLE_DOES_NOT_CHANGE_GT",
+      "passed": true,
+      "factor": "manholes",
+      "condition_a": "no-shadows-white-walls",
+      "condition_b": "no-shadows-white-walls-no-manholes",
+      "camera": "GCTV3-1"
+    },
+    {
+      "check": "SHADOW_OR_MANHOLE_DOES_NOT_CHANGE_GT",
+      "passed": true,
+      "factor": "manholes",
+      "condition_a": "no-shadows-white-walls",
+      "condition_b": "no-shadows-white-walls-no-manholes",
+      "camera": "GCTV59-2"
+    },
+    {
+      "check": "SHADOW_OR_MANHOLE_DOES_NOT_CHANGE_GT",
+      "passed": true,
+      "factor": "manholes",
+      "condition_a": "no-shadows-white-walls",
+      "condition_b": "no-shadows-white-walls-no-manholes",
+      "camera": "GCTV93-2"
+    },
+    {
+      "check": "SHADOW_OR_MANHOLE_DOES_NOT_CHANGE_GT",
+      "passed": true,
+      "factor": "manholes",
+      "condition_a": "shadow-on-white-walls",
+      "condition_b": "shadow-on-white-walls-no-manholes",
+      "camera": "GCTV100-2"
+    },
+    {
+      "check": "SHADOW_OR_MANHOLE_DOES_NOT_CHANGE_GT",
+      "passed": true,
+      "factor": "manholes",
+      "condition_a": "shadow-on-white-walls",
+      "condition_b": "shadow-on-white-walls-no-manholes",
+      "camera": "GCTV2-1"
+    },
+    {
+      "check": "SHADOW_OR_MANHOLE_DOES_NOT_CHANGE_GT",
+      "passed": true,
+      "factor": "manholes",
+      "condition_a": "shadow-on-white-walls",
+      "condition_b": "shadow-on-white-walls-no-manholes",
+      "camera": "GCTV3-1"
+    },
+    {
+      "check": "SHADOW_OR_MANHOLE_DOES_NOT_CHANGE_GT",
+      "passed": true,
+      "factor": "manholes",
+      "condition_a": "shadow-on-white-walls",
+      "condition_b": "shadow-on-white-walls-no-manholes",
+      "camera": "GCTV59-2"
+    },
+    {
+      "check": "SHADOW_OR_MANHOLE_DOES_NOT_CHANGE_GT",
+      "passed": true,
+      "factor": "manholes",
+      "condition_a": "shadow-on-white-walls",
+      "condition_b": "shadow-on-white-walls-no-manholes",
+      "camera": "GCTV93-2"
+    },
+    {
+      "check": "FOUR_NEW_CONDITIONS_TWENTY_CAPTURES",
+      "passed": true
+    }
+  ],
+  "source_changes": [
+    {
+      "condition": "shadow-on-white-walls",
+      "path": "scene3d/vehicles/playground/main.js",
+      "sha256": "8f595d9328ff2bc7112eeac7639c7823c17738c0de4121e0b907053ef5245209",
+      "changed_lines": [
+        "-    // 로컬 도로 인식 시험: 투영그림자 OFF · 가상 흰색벽 ON. 정식 반영 전 검증 중.",
+        "+    // EXP09 촬영 조건: shadow-on-white-walls. 촬영 후 기존 로컬 상태 복원.",
+        "-    timeOfDay:integrated,shadowsEnabled:false,streetlightData:integrated ? decode(integratedAssets[8]) : null,",
+        "+    timeOfDay:integrated,shadowsEnabled:true,streetlightData:integrated ? decode(integratedAssets[8]) : null,"
+      ]
+    },
+    {
+      "condition": "shadow-on-white-walls",
+      "path": "scene3d/vehicles/playground/view.js",
+      "sha256": "2621fb260e85fe50cbc30985c854fa0c4ed9fe6642464971a44a68a2ba45616a",
+      "changed_lines": []
+    },
+    {
+      "condition": "shadow-on-white-walls",
+      "path": "scene3d/gis/surface-materials.js",
+      "sha256": "8d3e8a70ff9e1244ccf22b379d1f349f1381a3d6ce518b59f94b1d9ce5e32fc5",
+      "changed_lines": []
+    },
+    {
+      "condition": "no-shadows-no-walls-no-manholes",
+      "path": "scene3d/vehicles/playground/main.js",
+      "sha256": "83bfe888177cbfe61793ce09ab39ff393607147f945ead2d4da829f325cf4b62",
+      "changed_lines": [
+        "-    // 로컬 도로 인식 시험: 투영그림자 OFF · 가상 흰색벽 ON. 정식 반영 전 검증 중.",
+        "-    roadsideWalls:integrated,",
+        "+    // EXP09 촬영 조건: no-shadows-no-walls-no-manholes. 촬영 후 기존 로컬 상태 복원.",
+        "+    roadsideWalls:false,"
+      ]
+    },
+    {
+      "condition": "no-shadows-no-walls-no-manholes",
+      "path": "scene3d/vehicles/playground/view.js",
+      "sha256": "e097ecd54f8c85841df8de6e553ecbda9975fdd9ffc0c98edc2ade07dc5cce2f",
+      "changed_lines": [
+        "-      manholeLayer = createRoadManholes(THREE, gis.group, site.roads);",
+        "+      manholeLayer = null; // EXP09: no manhole display in this capture condition."
+      ]
+    },
+    {
+      "condition": "no-shadows-no-walls-no-manholes",
+      "path": "scene3d/gis/surface-materials.js",
+      "sha256": "58e5dfab75c7294da8bad0691b65f3d899a4a896b181f1671f467890dfdb4bb6",
+      "changed_lines": [
+        "-export const SURFACE_APPEARANCE_REVISION = \"weathered-road-v3-gis-surface-manholes-trial-v1\";",
+        "+export const SURFACE_APPEARANCE_REVISION = \"weathered-road-v3-gis-surface\";"
+      ]
+    },
+    {
+      "condition": "no-shadows-white-walls-no-manholes",
+      "path": "scene3d/vehicles/playground/main.js",
+      "sha256": "2f35e4a4ae93dd2caf6b85b7c52c2a1aaeab2b0e8fced5782cf20613055fd754",
+      "changed_lines": [
+        "-    // 로컬 도로 인식 시험: 투영그림자 OFF · 가상 흰색벽 ON. 정식 반영 전 검증 중.",
+        "+    // EXP09 촬영 조건: no-shadows-white-walls-no-manholes. 촬영 후 기존 로컬 상태 복원."
+      ]
+    },
+    {
+      "condition": "no-shadows-white-walls-no-manholes",
+      "path": "scene3d/vehicles/playground/view.js",
+      "sha256": "e097ecd54f8c85841df8de6e553ecbda9975fdd9ffc0c98edc2ade07dc5cce2f",
+      "changed_lines": [
+        "-      manholeLayer = createRoadManholes(THREE, gis.group, site.roads);",
+        "+      manholeLayer = null; // EXP09: no manhole display in this capture condition."
+      ]
+    },
+    {
+      "condition": "no-shadows-white-walls-no-manholes",
+      "path": "scene3d/gis/surface-materials.js",
+      "sha256": "58e5dfab75c7294da8bad0691b65f3d899a4a896b181f1671f467890dfdb4bb6",
+      "changed_lines": [
+        "-export const SURFACE_APPEARANCE_REVISION = \"weathered-road-v3-gis-surface-manholes-trial-v1\";",
+        "+export const SURFACE_APPEARANCE_REVISION = \"weathered-road-v3-gis-surface\";"
+      ]
+    },
+    {
+      "condition": "shadow-on-white-walls-no-manholes",
+      "path": "scene3d/vehicles/playground/main.js",
+      "sha256": "b0a698431d2b731f4a0806a5348debb0feabc2c04046bd6a77ef6890676863ac",
+      "changed_lines": [
+        "-    // 로컬 도로 인식 시험: 투영그림자 OFF · 가상 흰색벽 ON. 정식 반영 전 검증 중.",
+        "+    // EXP09 촬영 조건: shadow-on-white-walls-no-manholes. 촬영 후 기존 로컬 상태 복원.",
+        "-    timeOfDay:integrated,shadowsEnabled:false,streetlightData:integrated ? decode(integratedAssets[8]) : null,",
+        "+    timeOfDay:integrated,shadowsEnabled:true,streetlightData:integrated ? decode(integratedAssets[8]) : null,"
+      ]
+    },
+    {
+      "condition": "shadow-on-white-walls-no-manholes",
+      "path": "scene3d/vehicles/playground/view.js",
+      "sha256": "e097ecd54f8c85841df8de6e553ecbda9975fdd9ffc0c98edc2ade07dc5cce2f",
+      "changed_lines": [
+        "-      manholeLayer = createRoadManholes(THREE, gis.group, site.roads);",
+        "+      manholeLayer = null; // EXP09: no manhole display in this capture condition."
+      ]
+    },
+    {
+      "condition": "shadow-on-white-walls-no-manholes",
+      "path": "scene3d/gis/surface-materials.js",
+      "sha256": "58e5dfab75c7294da8bad0691b65f3d899a4a896b181f1671f467890dfdb4bb6",
+      "changed_lines": [
+        "-export const SURFACE_APPEARANCE_REVISION = \"weathered-road-v3-gis-surface-manholes-trial-v1\";",
+        "+export const SURFACE_APPEARANCE_REVISION = \"weathered-road-v3-gis-surface\";"
+      ]
+    }
+  ],
+  "browser_runs": [
+    {
+      "condition": "shadow-on-white-walls",
+      "status": "PASSED",
+      "browser": "157.0.8103.40",
+      "runner": "Playwright1.56.1 headless Chrome",
+      "case_count": 5,
+      "events": [
+        {
+          "kind": "error",
+          "text": "Failed to load resource: the server responded with a status of 404 (Not served by the scene3d dev server)"
+        },
+        {
+          "kind": "warning",
+          "text": "THREE.WebGLShadowMap: PCFSoftShadowMap has been removed. Using PCFShadowMap instead."
+        },
+        {
+          "kind": "warning",
+          "text": "THREE.WebGLShadowMap: PCFSoftShadowMap has been removed. Using PCFShadowMap instead."
+        },
+        {
+          "kind": "http",
+          "url": "http://127.0.0.1:8050/scene3d/deployment.json",
+          "status": 404
+        },
+        {
+          "kind": "error",
+          "text": "Failed to load resource: the server responded with a status of 404 (File not found)"
+        }
+      ]
+    },
+    {
+      "condition": "no-shadows-no-walls-no-manholes",
+      "status": "PASSED",
+      "browser": "157.0.8103.40",
+      "runner": "Playwright1.56.1 headless Chrome",
+      "case_count": 5,
+      "events": [
+        {
+          "kind": "error",
+          "text": "Failed to load resource: the server responded with a status of 404 (Not served by the scene3d dev server)"
+        },
+        {
+          "kind": "http",
+          "url": "http://127.0.0.1:8050/scene3d/deployment.json",
+          "status": 404
+        },
+        {
+          "kind": "error",
+          "text": "Failed to load resource: the server responded with a status of 404 (File not found)"
+        }
+      ]
+    },
+    {
+      "condition": "no-shadows-white-walls-no-manholes",
+      "status": "PASSED",
+      "browser": "157.0.8103.40",
+      "runner": "Playwright1.56.1 headless Chrome",
+      "case_count": 5,
+      "events": [
+        {
+          "kind": "error",
+          "text": "Failed to load resource: the server responded with a status of 404 (Not served by the scene3d dev server)"
+        },
+        {
+          "kind": "http",
+          "url": "http://127.0.0.1:8050/scene3d/deployment.json",
+          "status": 404
+        },
+        {
+          "kind": "error",
+          "text": "Failed to load resource: the server responded with a status of 404 (File not found)"
+        }
+      ]
+    },
+    {
+      "condition": "shadow-on-white-walls-no-manholes",
+      "status": "PASSED",
+      "browser": "157.0.8103.40",
+      "runner": "Playwright1.56.1 headless Chrome",
+      "case_count": 5,
+      "events": [
+        {
+          "kind": "error",
+          "text": "Failed to load resource: the server responded with a status of 404 (Not served by the scene3d dev server)"
+        },
+        {
+          "kind": "warning",
+          "text": "THREE.WebGLShadowMap: PCFSoftShadowMap has been removed. Using PCFShadowMap instead."
+        },
+        {
+          "kind": "warning",
+          "text": "THREE.WebGLShadowMap: PCFSoftShadowMap has been removed. Using PCFShadowMap instead."
+        },
+        {
+          "kind": "http",
+          "url": "http://127.0.0.1:8050/scene3d/deployment.json",
+          "status": 404
+        },
+        {
+          "kind": "error",
+          "text": "Failed to load resource: the server responded with a status of 404 (File not found)"
+        }
+      ]
+    }
+  ],
+  "captures": [
+    {
+      "condition": "shadow-on-no-walls",
+      "camera": "GCTV100-2",
+      "is_new": false,
+      "sidecar": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\original\\GCTV100\\GCTV100-2_0004.json",
+      "image_sha256": "fdc9c55a8f1d8b5686d8113e970ddee80f396fd151694b35537d222f926eeab9",
+      "road_mask_sha256": "ced106a82eeb58f8a6aa9ff15dce299bda459c509cea8b79a3b8eeba581db2d9",
+      "road_mask_pixel_sha256": "47344fc5ebd7571bce792b145132efeb4427d2567961a298920a6dac6494b7a1",
+      "road_pixels": 620270,
+      "appearance_revision": "weathered-road-v3-gis-surface-manholes-trial-v1",
+      "wall_revision": null,
+      "shadow_requested_enabled_recorded": null,
+      "shadow_requested_enabled_interpreted": true,
+      "shadow_enabled": true
+    },
+    {
+      "condition": "shadow-on-no-walls",
+      "camera": "GCTV2-1",
+      "is_new": false,
+      "sidecar": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\original\\GCTV2\\GCTV2-1_0004.json",
+      "image_sha256": "e9ce775ca8173e18a259e882b86d59961e92f78b44641dfbd06790c97433456d",
+      "road_mask_sha256": "c2bc19de905ddce767fb709daaebc2a405a6d675539ea53980023d0bb5610c2d",
+      "road_mask_pixel_sha256": "30a76c7716beb37b501f2f6e62d31ec9a42dd2a5611a5c5652f0243c48720922",
+      "road_pixels": 968560,
+      "appearance_revision": "weathered-road-v3-gis-surface-manholes-trial-v1",
+      "wall_revision": null,
+      "shadow_requested_enabled_recorded": null,
+      "shadow_requested_enabled_interpreted": true,
+      "shadow_enabled": true
+    },
+    {
+      "condition": "shadow-on-no-walls",
+      "camera": "GCTV3-1",
+      "is_new": false,
+      "sidecar": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\original\\GCTV3\\GCTV3-1_0004.json",
+      "image_sha256": "d95d6dc439d297e7ee9aa2fd94cd0dab58a3ce628bcdf5b968a39e5f2a49b55a",
+      "road_mask_sha256": "b130a591628e4d1537b530ebc76fc9d4f4dc18d3ae3c26c8829449685ee39150",
+      "road_mask_pixel_sha256": "fb167b29130cc9c0dcbfea2102ba0ccf248391b94b8ce438b50b55637996f08a",
+      "road_pixels": 625031,
+      "appearance_revision": "weathered-road-v3-gis-surface-manholes-trial-v1",
+      "wall_revision": null,
+      "shadow_requested_enabled_recorded": null,
+      "shadow_requested_enabled_interpreted": true,
+      "shadow_enabled": true
+    },
+    {
+      "condition": "shadow-on-no-walls",
+      "camera": "GCTV59-2",
+      "is_new": false,
+      "sidecar": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\original\\GCTV59\\GCTV59-2_0004.json",
+      "image_sha256": "a67e6c977f003b8c459154ca10727c8e532173441ce00b6e31f95d437ccba522",
+      "road_mask_sha256": "119998b51caf3260d68fff696ec12668c892d19cb8fe2d6a63c94e998c19addf",
+      "road_mask_pixel_sha256": "966ba3d71cd06b7da141dd96820a40ba9daa835900c2ac0d9de54e62094852c6",
+      "road_pixels": 964179,
+      "appearance_revision": "weathered-road-v3-gis-surface-manholes-trial-v1",
+      "wall_revision": null,
+      "shadow_requested_enabled_recorded": null,
+      "shadow_requested_enabled_interpreted": true,
+      "shadow_enabled": true
+    },
+    {
+      "condition": "shadow-on-no-walls",
+      "camera": "GCTV93-2",
+      "is_new": false,
+      "sidecar": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\original\\GCTV93\\GCTV93-2_0004.json",
+      "image_sha256": "bc9cba2369c9d0c90a9249b4b18ec0c6a7aaa575c20319fd814f7950ae5b7803",
+      "road_mask_sha256": "c9c53fbf8109ac1f606f37ab70c8d95bce806742a1e918ad4e7a04848d6410ff",
+      "road_mask_pixel_sha256": "d7eea808763838db6765727df536923c7218fd3849c9b0c337650c55fb9845d9",
+      "road_pixels": 736625,
+      "appearance_revision": "weathered-road-v3-gis-surface-manholes-trial-v1",
+      "wall_revision": null,
+      "shadow_requested_enabled_recorded": null,
+      "shadow_requested_enabled_interpreted": true,
+      "shadow_enabled": true
+    },
+    {
+      "condition": "no-shadows-no-walls",
+      "camera": "GCTV100-2",
+      "is_new": false,
+      "sidecar": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-no-walls\\original\\GCTV100\\GCTV100-2_0005.json",
+      "image_sha256": "841090be1cf03e1b12bddef55f0750508ceca0e432a2db3e37501b4c9a780b0a",
+      "road_mask_sha256": "ced106a82eeb58f8a6aa9ff15dce299bda459c509cea8b79a3b8eeba581db2d9",
+      "road_mask_pixel_sha256": "47344fc5ebd7571bce792b145132efeb4427d2567961a298920a6dac6494b7a1",
+      "road_pixels": 620270,
+      "appearance_revision": "weathered-road-v3-gis-surface-manholes-trial-v1",
+      "wall_revision": null,
+      "shadow_requested_enabled_recorded": false,
+      "shadow_requested_enabled_interpreted": false,
+      "shadow_enabled": false
+    },
+    {
+      "condition": "no-shadows-no-walls",
+      "camera": "GCTV2-1",
+      "is_new": false,
+      "sidecar": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-no-walls\\original\\GCTV2\\GCTV2-1_0005.json",
+      "image_sha256": "cab9fc195a39db20d6997427d7d9749acf85fdf75ad3a3f2f717ae3a5d9866f4",
+      "road_mask_sha256": "c2bc19de905ddce767fb709daaebc2a405a6d675539ea53980023d0bb5610c2d",
+      "road_mask_pixel_sha256": "30a76c7716beb37b501f2f6e62d31ec9a42dd2a5611a5c5652f0243c48720922",
+      "road_pixels": 968560,
+      "appearance_revision": "weathered-road-v3-gis-surface-manholes-trial-v1",
+      "wall_revision": null,
+      "shadow_requested_enabled_recorded": false,
+      "shadow_requested_enabled_interpreted": false,
+      "shadow_enabled": false
+    },
+    {
+      "condition": "no-shadows-no-walls",
+      "camera": "GCTV3-1",
+      "is_new": false,
+      "sidecar": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-no-walls\\original\\GCTV3\\GCTV3-1_0008.json",
+      "image_sha256": "7ab1f17c1cb0b3deadbada866ce3be20215c366743239d7684b51d471af4bbac",
+      "road_mask_sha256": "b130a591628e4d1537b530ebc76fc9d4f4dc18d3ae3c26c8829449685ee39150",
+      "road_mask_pixel_sha256": "fb167b29130cc9c0dcbfea2102ba0ccf248391b94b8ce438b50b55637996f08a",
+      "road_pixels": 625031,
+      "appearance_revision": "weathered-road-v3-gis-surface-manholes-trial-v1",
+      "wall_revision": null,
+      "shadow_requested_enabled_recorded": false,
+      "shadow_requested_enabled_interpreted": false,
+      "shadow_enabled": false
+    },
+    {
+      "condition": "no-shadows-no-walls",
+      "camera": "GCTV59-2",
+      "is_new": false,
+      "sidecar": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-no-walls\\original\\GCTV59\\GCTV59-2_0005.json",
+      "image_sha256": "944f554e9940d1906574f1e8a16044315524a33776257df7531da5a9439e0344",
+      "road_mask_sha256": "119998b51caf3260d68fff696ec12668c892d19cb8fe2d6a63c94e998c19addf",
+      "road_mask_pixel_sha256": "966ba3d71cd06b7da141dd96820a40ba9daa835900c2ac0d9de54e62094852c6",
+      "road_pixels": 964179,
+      "appearance_revision": "weathered-road-v3-gis-surface-manholes-trial-v1",
+      "wall_revision": null,
+      "shadow_requested_enabled_recorded": false,
+      "shadow_requested_enabled_interpreted": false,
+      "shadow_enabled": false
+    },
+    {
+      "condition": "no-shadows-no-walls",
+      "camera": "GCTV93-2",
+      "is_new": false,
+      "sidecar": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-no-walls\\original\\GCTV93\\GCTV93-2_0005.json",
+      "image_sha256": "208d9867c16ce5075c945eb7475920bc30babfc7eb183c38b1935e75c217d45c",
+      "road_mask_sha256": "c9c53fbf8109ac1f606f37ab70c8d95bce806742a1e918ad4e7a04848d6410ff",
+      "road_mask_pixel_sha256": "d7eea808763838db6765727df536923c7218fd3849c9b0c337650c55fb9845d9",
+      "road_pixels": 736625,
+      "appearance_revision": "weathered-road-v3-gis-surface-manholes-trial-v1",
+      "wall_revision": null,
+      "shadow_requested_enabled_recorded": false,
+      "shadow_requested_enabled_interpreted": false,
+      "shadow_enabled": false
+    },
+    {
+      "condition": "no-shadows-white-walls",
+      "camera": "GCTV100-2",
+      "is_new": false,
+      "sidecar": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-white-walls\\original\\GCTV100\\GCTV100-2_0006.json",
+      "image_sha256": "8ea73e2d18074fdfe288f25ca70cdb4cd70f0ed5a0cf2f0fa950952b47e999ed",
+      "road_mask_sha256": "a0346f6fa020682d4d162d5536481c8be861a3abe047759affb66daf7fe5dd2b",
+      "road_mask_pixel_sha256": "25675b34a89e830cdd49e8bd5410697708c8c71c07335a29a0e6365e01d6ef72",
+      "road_pixels": 538493,
+      "appearance_revision": "weathered-road-v3-gis-surface-manholes-trial-v1",
+      "wall_revision": "roadside-walls-v5-white-matte",
+      "shadow_requested_enabled_recorded": false,
+      "shadow_requested_enabled_interpreted": false,
+      "shadow_enabled": false
+    },
+    {
+      "condition": "no-shadows-white-walls",
+      "camera": "GCTV2-1",
+      "is_new": false,
+      "sidecar": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-white-walls\\original\\GCTV2\\GCTV2-1_0006.json",
+      "image_sha256": "d6fc371815d90739617a2cf4c460b583904c391b5ab97d4d48a65e3d612772e0",
+      "road_mask_sha256": "fc80d95c19fdf071d42dac857df5b47ef3b78fc01d38880c2076cc2db83a30ff",
+      "road_mask_pixel_sha256": "02ac5d50ea0b65f4ef5178fc360236892db102c56f37c3f7e69f0965d33df373",
+      "road_pixels": 909240,
+      "appearance_revision": "weathered-road-v3-gis-surface-manholes-trial-v1",
+      "wall_revision": "roadside-walls-v5-white-matte",
+      "shadow_requested_enabled_recorded": false,
+      "shadow_requested_enabled_interpreted": false,
+      "shadow_enabled": false
+    },
+    {
+      "condition": "no-shadows-white-walls",
+      "camera": "GCTV3-1",
+      "is_new": false,
+      "sidecar": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-white-walls\\original\\GCTV3\\GCTV3-1_0009.json",
+      "image_sha256": "2eb4aca35097dbef705abc609be8e6f5925d1da72d29b106901c2cebe2062b2e",
+      "road_mask_sha256": "681af51d9d6d3bf158a2aef8225bc328953f785e5c4ec6c23ce33d592b84b114",
+      "road_mask_pixel_sha256": "68c92b656eaa7563c90fca581962bb2959c61ccba0396c45f45bc6e5c0dea7a2",
+      "road_pixels": 624709,
+      "appearance_revision": "weathered-road-v3-gis-surface-manholes-trial-v1",
+      "wall_revision": "roadside-walls-v5-white-matte",
+      "shadow_requested_enabled_recorded": false,
+      "shadow_requested_enabled_interpreted": false,
+      "shadow_enabled": false
+    },
+    {
+      "condition": "no-shadows-white-walls",
+      "camera": "GCTV59-2",
+      "is_new": false,
+      "sidecar": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-white-walls\\original\\GCTV59\\GCTV59-2_0006.json",
+      "image_sha256": "3f5ca392e17e5c742d6b6cb87ebf03535132965d242c9fcdf11999a499112a8a",
+      "road_mask_sha256": "1f9c916b7f9d4698655e9438d5cd6efcb4dacad05cc5959b0cdd0396fc8d98bb",
+      "road_mask_pixel_sha256": "1ada5f037bfa74100f35932749179874b6ff8a250284dd07f2b00c596a09c67c",
+      "road_pixels": 960412,
+      "appearance_revision": "weathered-road-v3-gis-surface-manholes-trial-v1",
+      "wall_revision": "roadside-walls-v5-white-matte",
+      "shadow_requested_enabled_recorded": false,
+      "shadow_requested_enabled_interpreted": false,
+      "shadow_enabled": false
+    },
+    {
+      "condition": "no-shadows-white-walls",
+      "camera": "GCTV93-2",
+      "is_new": false,
+      "sidecar": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-08\\no-shadows-white-walls\\original\\GCTV93\\GCTV93-2_0006.json",
+      "image_sha256": "da06af73cae3ba1e0860548e1774651ce38b2ce484a58b16fbb5a8517b854b32",
+      "road_mask_sha256": "7243217d7b62106ee53413754230d6d385fc66507dbc2e941d07e2acd55c9909",
+      "road_mask_pixel_sha256": "1fff9d2033d49f07d287d33e7f373a1ee110ecb49aef44748f961af31267be3a",
+      "road_pixels": 620941,
+      "appearance_revision": "weathered-road-v3-gis-surface-manholes-trial-v1",
+      "wall_revision": "roadside-walls-v5-white-matte",
+      "shadow_requested_enabled_recorded": false,
+      "shadow_requested_enabled_interpreted": false,
+      "shadow_enabled": false
+    },
+    {
+      "condition": "shadow-on-no-walls-no-manholes",
+      "camera": "GCTV100-2",
+      "is_new": false,
+      "sidecar": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\baseline\\original\\GCTV100\\GCTV100-2_0003.json",
+      "image_sha256": "479284db133390afe949438308ce417b483860634f44d5c257c219a47c229657",
+      "road_mask_sha256": "ced106a82eeb58f8a6aa9ff15dce299bda459c509cea8b79a3b8eeba581db2d9",
+      "road_mask_pixel_sha256": "47344fc5ebd7571bce792b145132efeb4427d2567961a298920a6dac6494b7a1",
+      "road_pixels": 620270,
+      "appearance_revision": "weathered-road-v3-gis-surface",
+      "wall_revision": null,
+      "shadow_requested_enabled_recorded": null,
+      "shadow_requested_enabled_interpreted": true,
+      "shadow_enabled": true
+    },
+    {
+      "condition": "shadow-on-no-walls-no-manholes",
+      "camera": "GCTV2-1",
+      "is_new": false,
+      "sidecar": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\baseline\\original\\GCTV2\\GCTV2-1_0003.json",
+      "image_sha256": "d8f4ea99473aad10254178908a5cb37d5f51fd44597cc3608e955e14ceaf7268",
+      "road_mask_sha256": "c2bc19de905ddce767fb709daaebc2a405a6d675539ea53980023d0bb5610c2d",
+      "road_mask_pixel_sha256": "30a76c7716beb37b501f2f6e62d31ec9a42dd2a5611a5c5652f0243c48720922",
+      "road_pixels": 968560,
+      "appearance_revision": "weathered-road-v3-gis-surface",
+      "wall_revision": null,
+      "shadow_requested_enabled_recorded": null,
+      "shadow_requested_enabled_interpreted": true,
+      "shadow_enabled": true
+    },
+    {
+      "condition": "shadow-on-no-walls-no-manholes",
+      "camera": "GCTV3-1",
+      "is_new": false,
+      "sidecar": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\baseline\\original\\GCTV3\\GCTV3-1_0003.json",
+      "image_sha256": "681c5ec23088fe2371a2f31d6b5774c07427f52059926dd7845d0c183ce73c3b",
+      "road_mask_sha256": "b130a591628e4d1537b530ebc76fc9d4f4dc18d3ae3c26c8829449685ee39150",
+      "road_mask_pixel_sha256": "fb167b29130cc9c0dcbfea2102ba0ccf248391b94b8ce438b50b55637996f08a",
+      "road_pixels": 625031,
+      "appearance_revision": "weathered-road-v3-gis-surface",
+      "wall_revision": null,
+      "shadow_requested_enabled_recorded": null,
+      "shadow_requested_enabled_interpreted": true,
+      "shadow_enabled": true
+    },
+    {
+      "condition": "shadow-on-no-walls-no-manholes",
+      "camera": "GCTV59-2",
+      "is_new": false,
+      "sidecar": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\baseline\\original\\GCTV59\\GCTV59-2_0003.json",
+      "image_sha256": "007149f6a822c2e8ed01ff6d3ff30f1448e15bf38ffee3248d84b7fd616359f6",
+      "road_mask_sha256": "119998b51caf3260d68fff696ec12668c892d19cb8fe2d6a63c94e998c19addf",
+      "road_mask_pixel_sha256": "966ba3d71cd06b7da141dd96820a40ba9daa835900c2ac0d9de54e62094852c6",
+      "road_pixels": 964179,
+      "appearance_revision": "weathered-road-v3-gis-surface",
+      "wall_revision": null,
+      "shadow_requested_enabled_recorded": null,
+      "shadow_requested_enabled_interpreted": true,
+      "shadow_enabled": true
+    },
+    {
+      "condition": "shadow-on-no-walls-no-manholes",
+      "camera": "GCTV93-2",
+      "is_new": false,
+      "sidecar": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\baseline\\original\\GCTV93\\GCTV93-2_0003.json",
+      "image_sha256": "cbaf7f9c79c9f56b12d5f8e22aa4be1f6ae51f18f9fafe0089f8631262db4c95",
+      "road_mask_sha256": "c9c53fbf8109ac1f606f37ab70c8d95bce806742a1e918ad4e7a04848d6410ff",
+      "road_mask_pixel_sha256": "d7eea808763838db6765727df536923c7218fd3849c9b0c337650c55fb9845d9",
+      "road_pixels": 736625,
+      "appearance_revision": "weathered-road-v3-gis-surface",
+      "wall_revision": null,
+      "shadow_requested_enabled_recorded": null,
+      "shadow_requested_enabled_interpreted": true,
+      "shadow_enabled": true
+    },
+    {
+      "condition": "shadow-on-white-walls",
+      "camera": "GCTV100-2",
+      "is_new": true,
+      "sidecar": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-09\\shadow-on-white-walls\\original\\GCTV100\\GCTV100-2_0007.json",
+      "image_sha256": "2c8e767b83a43f8504ea1e80d345cc63858add7130622efa70b3e179df15b21b",
+      "road_mask_sha256": "a0346f6fa020682d4d162d5536481c8be861a3abe047759affb66daf7fe5dd2b",
+      "road_mask_pixel_sha256": "25675b34a89e830cdd49e8bd5410697708c8c71c07335a29a0e6365e01d6ef72",
+      "road_pixels": 538493,
+      "appearance_revision": "weathered-road-v3-gis-surface-manholes-trial-v1",
+      "wall_revision": "roadside-walls-v5-white-matte",
+      "shadow_requested_enabled_recorded": true,
+      "shadow_requested_enabled_interpreted": true,
+      "shadow_enabled": true
+    },
+    {
+      "condition": "shadow-on-white-walls",
+      "camera": "GCTV2-1",
+      "is_new": true,
+      "sidecar": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-09\\shadow-on-white-walls\\original\\GCTV2\\GCTV2-1_0007.json",
+      "image_sha256": "1f3358d6ed8bd7af2365cfd9a91ded015f5a2a90ca19609e4e503355d3a0899f",
+      "road_mask_sha256": "fc80d95c19fdf071d42dac857df5b47ef3b78fc01d38880c2076cc2db83a30ff",
+      "road_mask_pixel_sha256": "02ac5d50ea0b65f4ef5178fc360236892db102c56f37c3f7e69f0965d33df373",
+      "road_pixels": 909240,
+      "appearance_revision": "weathered-road-v3-gis-surface-manholes-trial-v1",
+      "wall_revision": "roadside-walls-v5-white-matte",
+      "shadow_requested_enabled_recorded": true,
+      "shadow_requested_enabled_interpreted": true,
+      "shadow_enabled": true
+    },
+    {
+      "condition": "shadow-on-white-walls",
+      "camera": "GCTV3-1",
+      "is_new": true,
+      "sidecar": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-09\\shadow-on-white-walls\\original\\GCTV3\\GCTV3-1_0010.json",
+      "image_sha256": "2f6685b6ba58c67bf045e1a3896b84a0931032859cf618d758735ae94dbbe000",
+      "road_mask_sha256": "681af51d9d6d3bf158a2aef8225bc328953f785e5c4ec6c23ce33d592b84b114",
+      "road_mask_pixel_sha256": "68c92b656eaa7563c90fca581962bb2959c61ccba0396c45f45bc6e5c0dea7a2",
+      "road_pixels": 624709,
+      "appearance_revision": "weathered-road-v3-gis-surface-manholes-trial-v1",
+      "wall_revision": "roadside-walls-v5-white-matte",
+      "shadow_requested_enabled_recorded": true,
+      "shadow_requested_enabled_interpreted": true,
+      "shadow_enabled": true
+    },
+    {
+      "condition": "shadow-on-white-walls",
+      "camera": "GCTV59-2",
+      "is_new": true,
+      "sidecar": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-09\\shadow-on-white-walls\\original\\GCTV59\\GCTV59-2_0007.json",
+      "image_sha256": "e32e94f08d89cf2b891a7a185b9f429219753127abde1a07d49a2dbaed56a50c",
+      "road_mask_sha256": "1f9c916b7f9d4698655e9438d5cd6efcb4dacad05cc5959b0cdd0396fc8d98bb",
+      "road_mask_pixel_sha256": "1ada5f037bfa74100f35932749179874b6ff8a250284dd07f2b00c596a09c67c",
+      "road_pixels": 960412,
+      "appearance_revision": "weathered-road-v3-gis-surface-manholes-trial-v1",
+      "wall_revision": "roadside-walls-v5-white-matte",
+      "shadow_requested_enabled_recorded": true,
+      "shadow_requested_enabled_interpreted": true,
+      "shadow_enabled": true
+    },
+    {
+      "condition": "shadow-on-white-walls",
+      "camera": "GCTV93-2",
+      "is_new": true,
+      "sidecar": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-09\\shadow-on-white-walls\\original\\GCTV93\\GCTV93-2_0007.json",
+      "image_sha256": "058a16124943a9b61990295b03f546b74fb3cec6cc09bf6b5d2f5dc9549ff5d2",
+      "road_mask_sha256": "7243217d7b62106ee53413754230d6d385fc66507dbc2e941d07e2acd55c9909",
+      "road_mask_pixel_sha256": "1fff9d2033d49f07d287d33e7f373a1ee110ecb49aef44748f961af31267be3a",
+      "road_pixels": 620941,
+      "appearance_revision": "weathered-road-v3-gis-surface-manholes-trial-v1",
+      "wall_revision": "roadside-walls-v5-white-matte",
+      "shadow_requested_enabled_recorded": true,
+      "shadow_requested_enabled_interpreted": true,
+      "shadow_enabled": true
+    },
+    {
+      "condition": "no-shadows-no-walls-no-manholes",
+      "camera": "GCTV100-2",
+      "is_new": true,
+      "sidecar": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-09\\no-shadows-no-walls-no-manholes\\original\\GCTV100\\GCTV100-2_0008.json",
+      "image_sha256": "fa7baf665bd976f379fc0605d9af8e237897a89c03a8712a38d9b2528fb30b3e",
+      "road_mask_sha256": "ced106a82eeb58f8a6aa9ff15dce299bda459c509cea8b79a3b8eeba581db2d9",
+      "road_mask_pixel_sha256": "47344fc5ebd7571bce792b145132efeb4427d2567961a298920a6dac6494b7a1",
+      "road_pixels": 620270,
+      "appearance_revision": "weathered-road-v3-gis-surface",
+      "wall_revision": null,
+      "shadow_requested_enabled_recorded": false,
+      "shadow_requested_enabled_interpreted": false,
+      "shadow_enabled": false
+    },
+    {
+      "condition": "no-shadows-no-walls-no-manholes",
+      "camera": "GCTV2-1",
+      "is_new": true,
+      "sidecar": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-09\\no-shadows-no-walls-no-manholes\\original\\GCTV2\\GCTV2-1_0008.json",
+      "image_sha256": "69f99325a62fe3f09e53d75f5668147c26c039d9fffe7a3f0624718039cbc6d5",
+      "road_mask_sha256": "c2bc19de905ddce767fb709daaebc2a405a6d675539ea53980023d0bb5610c2d",
+      "road_mask_pixel_sha256": "30a76c7716beb37b501f2f6e62d31ec9a42dd2a5611a5c5652f0243c48720922",
+      "road_pixels": 968560,
+      "appearance_revision": "weathered-road-v3-gis-surface",
+      "wall_revision": null,
+      "shadow_requested_enabled_recorded": false,
+      "shadow_requested_enabled_interpreted": false,
+      "shadow_enabled": false
+    },
+    {
+      "condition": "no-shadows-no-walls-no-manholes",
+      "camera": "GCTV3-1",
+      "is_new": true,
+      "sidecar": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-09\\no-shadows-no-walls-no-manholes\\original\\GCTV3\\GCTV3-1_0011.json",
+      "image_sha256": "114d1a39b2f83b4bf8fa5f9cf0e9d1fba6ab71895ecea6d23c6920a19747e758",
+      "road_mask_sha256": "b130a591628e4d1537b530ebc76fc9d4f4dc18d3ae3c26c8829449685ee39150",
+      "road_mask_pixel_sha256": "fb167b29130cc9c0dcbfea2102ba0ccf248391b94b8ce438b50b55637996f08a",
+      "road_pixels": 625031,
+      "appearance_revision": "weathered-road-v3-gis-surface",
+      "wall_revision": null,
+      "shadow_requested_enabled_recorded": false,
+      "shadow_requested_enabled_interpreted": false,
+      "shadow_enabled": false
+    },
+    {
+      "condition": "no-shadows-no-walls-no-manholes",
+      "camera": "GCTV59-2",
+      "is_new": true,
+      "sidecar": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-09\\no-shadows-no-walls-no-manholes\\original\\GCTV59\\GCTV59-2_0008.json",
+      "image_sha256": "05fb62d529819cd6eb046ec69faf1ae6dad858ea59ea441c1c3252fca28d4867",
+      "road_mask_sha256": "119998b51caf3260d68fff696ec12668c892d19cb8fe2d6a63c94e998c19addf",
+      "road_mask_pixel_sha256": "966ba3d71cd06b7da141dd96820a40ba9daa835900c2ac0d9de54e62094852c6",
+      "road_pixels": 964179,
+      "appearance_revision": "weathered-road-v3-gis-surface",
+      "wall_revision": null,
+      "shadow_requested_enabled_recorded": false,
+      "shadow_requested_enabled_interpreted": false,
+      "shadow_enabled": false
+    },
+    {
+      "condition": "no-shadows-no-walls-no-manholes",
+      "camera": "GCTV93-2",
+      "is_new": true,
+      "sidecar": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-09\\no-shadows-no-walls-no-manholes\\original\\GCTV93\\GCTV93-2_0008.json",
+      "image_sha256": "e7c16f78867a3130710d9b54f709372ff45a5dcfd194b5af5282df4f34f05567",
+      "road_mask_sha256": "c9c53fbf8109ac1f606f37ab70c8d95bce806742a1e918ad4e7a04848d6410ff",
+      "road_mask_pixel_sha256": "d7eea808763838db6765727df536923c7218fd3849c9b0c337650c55fb9845d9",
+      "road_pixels": 736625,
+      "appearance_revision": "weathered-road-v3-gis-surface",
+      "wall_revision": null,
+      "shadow_requested_enabled_recorded": false,
+      "shadow_requested_enabled_interpreted": false,
+      "shadow_enabled": false
+    },
+    {
+      "condition": "no-shadows-white-walls-no-manholes",
+      "camera": "GCTV100-2",
+      "is_new": true,
+      "sidecar": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-09\\no-shadows-white-walls-no-manholes\\original\\GCTV100\\GCTV100-2_0009.json",
+      "image_sha256": "9fc5b173771603e3adeef4ea7daa87ee5223c084532ae272276c08fca79f4010",
+      "road_mask_sha256": "a0346f6fa020682d4d162d5536481c8be861a3abe047759affb66daf7fe5dd2b",
+      "road_mask_pixel_sha256": "25675b34a89e830cdd49e8bd5410697708c8c71c07335a29a0e6365e01d6ef72",
+      "road_pixels": 538493,
+      "appearance_revision": "weathered-road-v3-gis-surface",
+      "wall_revision": "roadside-walls-v5-white-matte",
+      "shadow_requested_enabled_recorded": false,
+      "shadow_requested_enabled_interpreted": false,
+      "shadow_enabled": false
+    },
+    {
+      "condition": "no-shadows-white-walls-no-manholes",
+      "camera": "GCTV2-1",
+      "is_new": true,
+      "sidecar": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-09\\no-shadows-white-walls-no-manholes\\original\\GCTV2\\GCTV2-1_0009.json",
+      "image_sha256": "93745a1afe7f159f44aad9ef6d78b919ea94571cd10f0fec2e024677e45b1bbe",
+      "road_mask_sha256": "fc80d95c19fdf071d42dac857df5b47ef3b78fc01d38880c2076cc2db83a30ff",
+      "road_mask_pixel_sha256": "02ac5d50ea0b65f4ef5178fc360236892db102c56f37c3f7e69f0965d33df373",
+      "road_pixels": 909240,
+      "appearance_revision": "weathered-road-v3-gis-surface",
+      "wall_revision": "roadside-walls-v5-white-matte",
+      "shadow_requested_enabled_recorded": false,
+      "shadow_requested_enabled_interpreted": false,
+      "shadow_enabled": false
+    },
+    {
+      "condition": "no-shadows-white-walls-no-manholes",
+      "camera": "GCTV3-1",
+      "is_new": true,
+      "sidecar": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-09\\no-shadows-white-walls-no-manholes\\original\\GCTV3\\GCTV3-1_0012.json",
+      "image_sha256": "645af12a07aaac34a0529c518840949084b2675f48e797010b23eeff5ca6daa6",
+      "road_mask_sha256": "681af51d9d6d3bf158a2aef8225bc328953f785e5c4ec6c23ce33d592b84b114",
+      "road_mask_pixel_sha256": "68c92b656eaa7563c90fca581962bb2959c61ccba0396c45f45bc6e5c0dea7a2",
+      "road_pixels": 624709,
+      "appearance_revision": "weathered-road-v3-gis-surface",
+      "wall_revision": "roadside-walls-v5-white-matte",
+      "shadow_requested_enabled_recorded": false,
+      "shadow_requested_enabled_interpreted": false,
+      "shadow_enabled": false
+    },
+    {
+      "condition": "no-shadows-white-walls-no-manholes",
+      "camera": "GCTV59-2",
+      "is_new": true,
+      "sidecar": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-09\\no-shadows-white-walls-no-manholes\\original\\GCTV59\\GCTV59-2_0009.json",
+      "image_sha256": "e15a7571916601080362beedcff2a218ed9749ff0dbd94bd2ea37803b35861eb",
+      "road_mask_sha256": "1f9c916b7f9d4698655e9438d5cd6efcb4dacad05cc5959b0cdd0396fc8d98bb",
+      "road_mask_pixel_sha256": "1ada5f037bfa74100f35932749179874b6ff8a250284dd07f2b00c596a09c67c",
+      "road_pixels": 960412,
+      "appearance_revision": "weathered-road-v3-gis-surface",
+      "wall_revision": "roadside-walls-v5-white-matte",
+      "shadow_requested_enabled_recorded": false,
+      "shadow_requested_enabled_interpreted": false,
+      "shadow_enabled": false
+    },
+    {
+      "condition": "no-shadows-white-walls-no-manholes",
+      "camera": "GCTV93-2",
+      "is_new": true,
+      "sidecar": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-09\\no-shadows-white-walls-no-manholes\\original\\GCTV93\\GCTV93-2_0009.json",
+      "image_sha256": "b73a80519842dcafa5646d04207823aaa8b7915e262bb697c281b07a26cc6ce5",
+      "road_mask_sha256": "7243217d7b62106ee53413754230d6d385fc66507dbc2e941d07e2acd55c9909",
+      "road_mask_pixel_sha256": "1fff9d2033d49f07d287d33e7f373a1ee110ecb49aef44748f961af31267be3a",
+      "road_pixels": 620941,
+      "appearance_revision": "weathered-road-v3-gis-surface",
+      "wall_revision": "roadside-walls-v5-white-matte",
+      "shadow_requested_enabled_recorded": false,
+      "shadow_requested_enabled_interpreted": false,
+      "shadow_enabled": false
+    },
+    {
+      "condition": "shadow-on-white-walls-no-manholes",
+      "camera": "GCTV100-2",
+      "is_new": true,
+      "sidecar": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-09\\shadow-on-white-walls-no-manholes\\original\\GCTV100\\GCTV100-2_0010.json",
+      "image_sha256": "dcfc0c2f4fe4b12653095832725c5946797b2201403d03227bfe3906d0bbfd0f",
+      "road_mask_sha256": "a0346f6fa020682d4d162d5536481c8be861a3abe047759affb66daf7fe5dd2b",
+      "road_mask_pixel_sha256": "25675b34a89e830cdd49e8bd5410697708c8c71c07335a29a0e6365e01d6ef72",
+      "road_pixels": 538493,
+      "appearance_revision": "weathered-road-v3-gis-surface",
+      "wall_revision": "roadside-walls-v5-white-matte",
+      "shadow_requested_enabled_recorded": true,
+      "shadow_requested_enabled_interpreted": true,
+      "shadow_enabled": true
+    },
+    {
+      "condition": "shadow-on-white-walls-no-manholes",
+      "camera": "GCTV2-1",
+      "is_new": true,
+      "sidecar": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-09\\shadow-on-white-walls-no-manholes\\original\\GCTV2\\GCTV2-1_0010.json",
+      "image_sha256": "92ca626607ca963fc386a65c56a4fad169d6c4541d31bd8ed727211945e03055",
+      "road_mask_sha256": "fc80d95c19fdf071d42dac857df5b47ef3b78fc01d38880c2076cc2db83a30ff",
+      "road_mask_pixel_sha256": "02ac5d50ea0b65f4ef5178fc360236892db102c56f37c3f7e69f0965d33df373",
+      "road_pixels": 909240,
+      "appearance_revision": "weathered-road-v3-gis-surface",
+      "wall_revision": "roadside-walls-v5-white-matte",
+      "shadow_requested_enabled_recorded": true,
+      "shadow_requested_enabled_interpreted": true,
+      "shadow_enabled": true
+    },
+    {
+      "condition": "shadow-on-white-walls-no-manholes",
+      "camera": "GCTV3-1",
+      "is_new": true,
+      "sidecar": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-09\\shadow-on-white-walls-no-manholes\\original\\GCTV3\\GCTV3-1_0013.json",
+      "image_sha256": "f36eb836303f56799e3fc9aa33cb89b607ecb9c9dbc48dda06684081a9e0c94a",
+      "road_mask_sha256": "681af51d9d6d3bf158a2aef8225bc328953f785e5c4ec6c23ce33d592b84b114",
+      "road_mask_pixel_sha256": "68c92b656eaa7563c90fca581962bb2959c61ccba0396c45f45bc6e5c0dea7a2",
+      "road_pixels": 624709,
+      "appearance_revision": "weathered-road-v3-gis-surface",
+      "wall_revision": "roadside-walls-v5-white-matte",
+      "shadow_requested_enabled_recorded": true,
+      "shadow_requested_enabled_interpreted": true,
+      "shadow_enabled": true
+    },
+    {
+      "condition": "shadow-on-white-walls-no-manholes",
+      "camera": "GCTV59-2",
+      "is_new": true,
+      "sidecar": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-09\\shadow-on-white-walls-no-manholes\\original\\GCTV59\\GCTV59-2_0010.json",
+      "image_sha256": "2f4699adc492032cf8c5b66d464cb6c6b89df3ce941e506d941e32a7a2459832",
+      "road_mask_sha256": "1f9c916b7f9d4698655e9438d5cd6efcb4dacad05cc5959b0cdd0396fc8d98bb",
+      "road_mask_pixel_sha256": "1ada5f037bfa74100f35932749179874b6ff8a250284dd07f2b00c596a09c67c",
+      "road_pixels": 960412,
+      "appearance_revision": "weathered-road-v3-gis-surface",
+      "wall_revision": "roadside-walls-v5-white-matte",
+      "shadow_requested_enabled_recorded": true,
+      "shadow_requested_enabled_interpreted": true,
+      "shadow_enabled": true
+    },
+    {
+      "condition": "shadow-on-white-walls-no-manholes",
+      "camera": "GCTV93-2",
+      "is_new": true,
+      "sidecar": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-09\\shadow-on-white-walls-no-manholes\\original\\GCTV93\\GCTV93-2_0010.json",
+      "image_sha256": "b5506208e5a41bc17ec36f638a1cc91192cf843a0aecb11e55f1b9a6afc39e2e",
+      "road_mask_sha256": "7243217d7b62106ee53413754230d6d385fc66507dbc2e941d07e2acd55c9909",
+      "road_mask_pixel_sha256": "1fff9d2033d49f07d287d33e7f373a1ee110ecb49aef44748f961af31267be3a",
+      "road_pixels": 620941,
+      "appearance_revision": "weathered-road-v3-gis-surface",
+      "wall_revision": "roadside-walls-v5-white-matte",
+      "shadow_requested_enabled_recorded": true,
+      "shadow_requested_enabled_interpreted": true,
+      "shadow_enabled": true
+    }
+  ],
+  "one_factor_ground_truth_comparisons": [
+    {
+      "factor": "shadows",
+      "condition_a": "shadow-on-no-walls",
+      "condition_b": "no-shadows-no-walls",
+      "camera": "GCTV100-2",
+      "gt_changed_pixels": 0,
+      "gt_identical": true
+    },
+    {
+      "factor": "shadows",
+      "condition_a": "shadow-on-no-walls",
+      "condition_b": "no-shadows-no-walls",
+      "camera": "GCTV2-1",
+      "gt_changed_pixels": 0,
+      "gt_identical": true
+    },
+    {
+      "factor": "shadows",
+      "condition_a": "shadow-on-no-walls",
+      "condition_b": "no-shadows-no-walls",
+      "camera": "GCTV3-1",
+      "gt_changed_pixels": 0,
+      "gt_identical": true
+    },
+    {
+      "factor": "shadows",
+      "condition_a": "shadow-on-no-walls",
+      "condition_b": "no-shadows-no-walls",
+      "camera": "GCTV59-2",
+      "gt_changed_pixels": 0,
+      "gt_identical": true
+    },
+    {
+      "factor": "shadows",
+      "condition_a": "shadow-on-no-walls",
+      "condition_b": "no-shadows-no-walls",
+      "camera": "GCTV93-2",
+      "gt_changed_pixels": 0,
+      "gt_identical": true
+    },
+    {
+      "factor": "shadows",
+      "condition_a": "no-shadows-white-walls",
+      "condition_b": "shadow-on-white-walls",
+      "camera": "GCTV100-2",
+      "gt_changed_pixels": 0,
+      "gt_identical": true
+    },
+    {
+      "factor": "shadows",
+      "condition_a": "no-shadows-white-walls",
+      "condition_b": "shadow-on-white-walls",
+      "camera": "GCTV2-1",
+      "gt_changed_pixels": 0,
+      "gt_identical": true
+    },
+    {
+      "factor": "shadows",
+      "condition_a": "no-shadows-white-walls",
+      "condition_b": "shadow-on-white-walls",
+      "camera": "GCTV3-1",
+      "gt_changed_pixels": 0,
+      "gt_identical": true
+    },
+    {
+      "factor": "shadows",
+      "condition_a": "no-shadows-white-walls",
+      "condition_b": "shadow-on-white-walls",
+      "camera": "GCTV59-2",
+      "gt_changed_pixels": 0,
+      "gt_identical": true
+    },
+    {
+      "factor": "shadows",
+      "condition_a": "no-shadows-white-walls",
+      "condition_b": "shadow-on-white-walls",
+      "camera": "GCTV93-2",
+      "gt_changed_pixels": 0,
+      "gt_identical": true
+    },
+    {
+      "factor": "shadows",
+      "condition_a": "shadow-on-no-walls-no-manholes",
+      "condition_b": "no-shadows-no-walls-no-manholes",
+      "camera": "GCTV100-2",
+      "gt_changed_pixels": 0,
+      "gt_identical": true
+    },
+    {
+      "factor": "shadows",
+      "condition_a": "shadow-on-no-walls-no-manholes",
+      "condition_b": "no-shadows-no-walls-no-manholes",
+      "camera": "GCTV2-1",
+      "gt_changed_pixels": 0,
+      "gt_identical": true
+    },
+    {
+      "factor": "shadows",
+      "condition_a": "shadow-on-no-walls-no-manholes",
+      "condition_b": "no-shadows-no-walls-no-manholes",
+      "camera": "GCTV3-1",
+      "gt_changed_pixels": 0,
+      "gt_identical": true
+    },
+    {
+      "factor": "shadows",
+      "condition_a": "shadow-on-no-walls-no-manholes",
+      "condition_b": "no-shadows-no-walls-no-manholes",
+      "camera": "GCTV59-2",
+      "gt_changed_pixels": 0,
+      "gt_identical": true
+    },
+    {
+      "factor": "shadows",
+      "condition_a": "shadow-on-no-walls-no-manholes",
+      "condition_b": "no-shadows-no-walls-no-manholes",
+      "camera": "GCTV93-2",
+      "gt_changed_pixels": 0,
+      "gt_identical": true
+    },
+    {
+      "factor": "shadows",
+      "condition_a": "no-shadows-white-walls-no-manholes",
+      "condition_b": "shadow-on-white-walls-no-manholes",
+      "camera": "GCTV100-2",
+      "gt_changed_pixels": 0,
+      "gt_identical": true
+    },
+    {
+      "factor": "shadows",
+      "condition_a": "no-shadows-white-walls-no-manholes",
+      "condition_b": "shadow-on-white-walls-no-manholes",
+      "camera": "GCTV2-1",
+      "gt_changed_pixels": 0,
+      "gt_identical": true
+    },
+    {
+      "factor": "shadows",
+      "condition_a": "no-shadows-white-walls-no-manholes",
+      "condition_b": "shadow-on-white-walls-no-manholes",
+      "camera": "GCTV3-1",
+      "gt_changed_pixels": 0,
+      "gt_identical": true
+    },
+    {
+      "factor": "shadows",
+      "condition_a": "no-shadows-white-walls-no-manholes",
+      "condition_b": "shadow-on-white-walls-no-manholes",
+      "camera": "GCTV59-2",
+      "gt_changed_pixels": 0,
+      "gt_identical": true
+    },
+    {
+      "factor": "shadows",
+      "condition_a": "no-shadows-white-walls-no-manholes",
+      "condition_b": "shadow-on-white-walls-no-manholes",
+      "camera": "GCTV93-2",
+      "gt_changed_pixels": 0,
+      "gt_identical": true
+    },
+    {
+      "factor": "walls",
+      "condition_a": "shadow-on-no-walls",
+      "condition_b": "shadow-on-white-walls",
+      "camera": "GCTV100-2",
+      "gt_changed_pixels": 81777,
+      "gt_identical": false
+    },
+    {
+      "factor": "walls",
+      "condition_a": "shadow-on-no-walls",
+      "condition_b": "shadow-on-white-walls",
+      "camera": "GCTV2-1",
+      "gt_changed_pixels": 59320,
+      "gt_identical": false
+    },
+    {
+      "factor": "walls",
+      "condition_a": "shadow-on-no-walls",
+      "condition_b": "shadow-on-white-walls",
+      "camera": "GCTV3-1",
+      "gt_changed_pixels": 322,
+      "gt_identical": false
+    },
+    {
+      "factor": "walls",
+      "condition_a": "shadow-on-no-walls",
+      "condition_b": "shadow-on-white-walls",
+      "camera": "GCTV59-2",
+      "gt_changed_pixels": 3767,
+      "gt_identical": false
+    },
+    {
+      "factor": "walls",
+      "condition_a": "shadow-on-no-walls",
+      "condition_b": "shadow-on-white-walls",
+      "camera": "GCTV93-2",
+      "gt_changed_pixels": 115684,
+      "gt_identical": false
+    },
+    {
+      "factor": "walls",
+      "condition_a": "no-shadows-no-walls",
+      "condition_b": "no-shadows-white-walls",
+      "camera": "GCTV100-2",
+      "gt_changed_pixels": 81777,
+      "gt_identical": false
+    },
+    {
+      "factor": "walls",
+      "condition_a": "no-shadows-no-walls",
+      "condition_b": "no-shadows-white-walls",
+      "camera": "GCTV2-1",
+      "gt_changed_pixels": 59320,
+      "gt_identical": false
+    },
+    {
+      "factor": "walls",
+      "condition_a": "no-shadows-no-walls",
+      "condition_b": "no-shadows-white-walls",
+      "camera": "GCTV3-1",
+      "gt_changed_pixels": 322,
+      "gt_identical": false
+    },
+    {
+      "factor": "walls",
+      "condition_a": "no-shadows-no-walls",
+      "condition_b": "no-shadows-white-walls",
+      "camera": "GCTV59-2",
+      "gt_changed_pixels": 3767,
+      "gt_identical": false
+    },
+    {
+      "factor": "walls",
+      "condition_a": "no-shadows-no-walls",
+      "condition_b": "no-shadows-white-walls",
+      "camera": "GCTV93-2",
+      "gt_changed_pixels": 115684,
+      "gt_identical": false
+    },
+    {
+      "factor": "walls",
+      "condition_a": "shadow-on-no-walls-no-manholes",
+      "condition_b": "shadow-on-white-walls-no-manholes",
+      "camera": "GCTV100-2",
+      "gt_changed_pixels": 81777,
+      "gt_identical": false
+    },
+    {
+      "factor": "walls",
+      "condition_a": "shadow-on-no-walls-no-manholes",
+      "condition_b": "shadow-on-white-walls-no-manholes",
+      "camera": "GCTV2-1",
+      "gt_changed_pixels": 59320,
+      "gt_identical": false
+    },
+    {
+      "factor": "walls",
+      "condition_a": "shadow-on-no-walls-no-manholes",
+      "condition_b": "shadow-on-white-walls-no-manholes",
+      "camera": "GCTV3-1",
+      "gt_changed_pixels": 322,
+      "gt_identical": false
+    },
+    {
+      "factor": "walls",
+      "condition_a": "shadow-on-no-walls-no-manholes",
+      "condition_b": "shadow-on-white-walls-no-manholes",
+      "camera": "GCTV59-2",
+      "gt_changed_pixels": 3767,
+      "gt_identical": false
+    },
+    {
+      "factor": "walls",
+      "condition_a": "shadow-on-no-walls-no-manholes",
+      "condition_b": "shadow-on-white-walls-no-manholes",
+      "camera": "GCTV93-2",
+      "gt_changed_pixels": 115684,
+      "gt_identical": false
+    },
+    {
+      "factor": "walls",
+      "condition_a": "no-shadows-no-walls-no-manholes",
+      "condition_b": "no-shadows-white-walls-no-manholes",
+      "camera": "GCTV100-2",
+      "gt_changed_pixels": 81777,
+      "gt_identical": false
+    },
+    {
+      "factor": "walls",
+      "condition_a": "no-shadows-no-walls-no-manholes",
+      "condition_b": "no-shadows-white-walls-no-manholes",
+      "camera": "GCTV2-1",
+      "gt_changed_pixels": 59320,
+      "gt_identical": false
+    },
+    {
+      "factor": "walls",
+      "condition_a": "no-shadows-no-walls-no-manholes",
+      "condition_b": "no-shadows-white-walls-no-manholes",
+      "camera": "GCTV3-1",
+      "gt_changed_pixels": 322,
+      "gt_identical": false
+    },
+    {
+      "factor": "walls",
+      "condition_a": "no-shadows-no-walls-no-manholes",
+      "condition_b": "no-shadows-white-walls-no-manholes",
+      "camera": "GCTV59-2",
+      "gt_changed_pixels": 3767,
+      "gt_identical": false
+    },
+    {
+      "factor": "walls",
+      "condition_a": "no-shadows-no-walls-no-manholes",
+      "condition_b": "no-shadows-white-walls-no-manholes",
+      "camera": "GCTV93-2",
+      "gt_changed_pixels": 115684,
+      "gt_identical": false
+    },
+    {
+      "factor": "manholes",
+      "condition_a": "shadow-on-no-walls",
+      "condition_b": "shadow-on-no-walls-no-manholes",
+      "camera": "GCTV100-2",
+      "gt_changed_pixels": 0,
+      "gt_identical": true
+    },
+    {
+      "factor": "manholes",
+      "condition_a": "shadow-on-no-walls",
+      "condition_b": "shadow-on-no-walls-no-manholes",
+      "camera": "GCTV2-1",
+      "gt_changed_pixels": 0,
+      "gt_identical": true
+    },
+    {
+      "factor": "manholes",
+      "condition_a": "shadow-on-no-walls",
+      "condition_b": "shadow-on-no-walls-no-manholes",
+      "camera": "GCTV3-1",
+      "gt_changed_pixels": 0,
+      "gt_identical": true
+    },
+    {
+      "factor": "manholes",
+      "condition_a": "shadow-on-no-walls",
+      "condition_b": "shadow-on-no-walls-no-manholes",
+      "camera": "GCTV59-2",
+      "gt_changed_pixels": 0,
+      "gt_identical": true
+    },
+    {
+      "factor": "manholes",
+      "condition_a": "shadow-on-no-walls",
+      "condition_b": "shadow-on-no-walls-no-manholes",
+      "camera": "GCTV93-2",
+      "gt_changed_pixels": 0,
+      "gt_identical": true
+    },
+    {
+      "factor": "manholes",
+      "condition_a": "no-shadows-no-walls",
+      "condition_b": "no-shadows-no-walls-no-manholes",
+      "camera": "GCTV100-2",
+      "gt_changed_pixels": 0,
+      "gt_identical": true
+    },
+    {
+      "factor": "manholes",
+      "condition_a": "no-shadows-no-walls",
+      "condition_b": "no-shadows-no-walls-no-manholes",
+      "camera": "GCTV2-1",
+      "gt_changed_pixels": 0,
+      "gt_identical": true
+    },
+    {
+      "factor": "manholes",
+      "condition_a": "no-shadows-no-walls",
+      "condition_b": "no-shadows-no-walls-no-manholes",
+      "camera": "GCTV3-1",
+      "gt_changed_pixels": 0,
+      "gt_identical": true
+    },
+    {
+      "factor": "manholes",
+      "condition_a": "no-shadows-no-walls",
+      "condition_b": "no-shadows-no-walls-no-manholes",
+      "camera": "GCTV59-2",
+      "gt_changed_pixels": 0,
+      "gt_identical": true
+    },
+    {
+      "factor": "manholes",
+      "condition_a": "no-shadows-no-walls",
+      "condition_b": "no-shadows-no-walls-no-manholes",
+      "camera": "GCTV93-2",
+      "gt_changed_pixels": 0,
+      "gt_identical": true
+    },
+    {
+      "factor": "manholes",
+      "condition_a": "no-shadows-white-walls",
+      "condition_b": "no-shadows-white-walls-no-manholes",
+      "camera": "GCTV100-2",
+      "gt_changed_pixels": 0,
+      "gt_identical": true
+    },
+    {
+      "factor": "manholes",
+      "condition_a": "no-shadows-white-walls",
+      "condition_b": "no-shadows-white-walls-no-manholes",
+      "camera": "GCTV2-1",
+      "gt_changed_pixels": 0,
+      "gt_identical": true
+    },
+    {
+      "factor": "manholes",
+      "condition_a": "no-shadows-white-walls",
+      "condition_b": "no-shadows-white-walls-no-manholes",
+      "camera": "GCTV3-1",
+      "gt_changed_pixels": 0,
+      "gt_identical": true
+    },
+    {
+      "factor": "manholes",
+      "condition_a": "no-shadows-white-walls",
+      "condition_b": "no-shadows-white-walls-no-manholes",
+      "camera": "GCTV59-2",
+      "gt_changed_pixels": 0,
+      "gt_identical": true
+    },
+    {
+      "factor": "manholes",
+      "condition_a": "no-shadows-white-walls",
+      "condition_b": "no-shadows-white-walls-no-manholes",
+      "camera": "GCTV93-2",
+      "gt_changed_pixels": 0,
+      "gt_identical": true
+    },
+    {
+      "factor": "manholes",
+      "condition_a": "shadow-on-white-walls",
+      "condition_b": "shadow-on-white-walls-no-manholes",
+      "camera": "GCTV100-2",
+      "gt_changed_pixels": 0,
+      "gt_identical": true
+    },
+    {
+      "factor": "manholes",
+      "condition_a": "shadow-on-white-walls",
+      "condition_b": "shadow-on-white-walls-no-manholes",
+      "camera": "GCTV2-1",
+      "gt_changed_pixels": 0,
+      "gt_identical": true
+    },
+    {
+      "factor": "manholes",
+      "condition_a": "shadow-on-white-walls",
+      "condition_b": "shadow-on-white-walls-no-manholes",
+      "camera": "GCTV3-1",
+      "gt_changed_pixels": 0,
+      "gt_identical": true
+    },
+    {
+      "factor": "manholes",
+      "condition_a": "shadow-on-white-walls",
+      "condition_b": "shadow-on-white-walls-no-manholes",
+      "camera": "GCTV59-2",
+      "gt_changed_pixels": 0,
+      "gt_identical": true
+    },
+    {
+      "factor": "manholes",
+      "condition_a": "shadow-on-white-walls",
+      "condition_b": "shadow-on-white-walls-no-manholes",
+      "camera": "GCTV93-2",
+      "gt_changed_pixels": 0,
+      "gt_identical": true
+    }
+  ],
+  "review_conclusions": {
+    "javascript_side_effects": "No severe side effect identified: manholeLayer null remains compatible with optional setVisible/dispose calls; each condition uses a new browser context; no camera/road geometry edit in allowed diffs.",
+    "allowed_changes": [
+      "main.js wall visibility and requested shadow boolean",
+      "view.js manhole layer creation omitted for no-manholes conditions",
+      "surface-materials.js appearance revision returned to pre-manhole baseline only for no-manholes",
+      "main.js temporary explanatory comment identifying current capture condition"
+    ],
+    "geometry": "Original GIS road surface, placement input, camera, weather, lighting sun/sky pose/intensity and GT semantics remain unchanged. Only walls intentionally change physical occlusion and visible-road ground truth. Manhole overlays preserve underlying road GT.",
+    "legacy_no_manholes_revision": "weathered-road-v3-gis-surface intentionally matches EXP06 baseline; it does not revert other source files or alter the road texture algorithm.",
+    "product_documentation": "README already documents restored local state white walls ON / shadows OFF / manholes ON. Temporary factorial capture switches are evidence-only and need no product README behavior change after exact restoration. EXP09 inputs/results should record the experiment.",
+    "gpu_limit": "Actual Chrome/WebGL capture completed; runner does not record WebGL renderer/device identity, so hardware GPU acceleration is not independently established.",
+    "browser_nonfatal_events": "deployment.json 404 and another resource 404 remain recorded; shadow-ON runs also record PCFSoftShadowMap fallback to PCFShadowMap. No pageerror was reported. Do not describe console/network as error-free."
+  }
+}

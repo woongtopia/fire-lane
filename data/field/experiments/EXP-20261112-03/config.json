@@ -1,0 +1,191 @@
+{
+  "experiment_id": "EXP-20261112-03",
+  "snapshot_repo": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-facade-20261112-dev",
+  "snapshot_commit": "1c20c7f729f8445886e8a31bc1c7029dc57492e1",
+  "registered_at": "2026-11-12T05:18:53.516304+00:00",
+  "original_repo": "C:\\Users\\aica_\\fire-lane",
+  "python": "C:\\Users\\aica_\\AppData\\Local\\FireLane\\photo-ai-venv\\Scripts\\python.exe",
+  "server_python": "C:\\Users\\aica_\\fire-lane\\.venv\\Scripts\\python.exe",
+  "model_dir": "C:\\Users\\aica_\\AppData\\Local\\FireLane\\models\\segformer-b2-cityscapes",
+  "phases": [
+    {
+      "id": "brick",
+      "port": 8060,
+      "walls": true,
+      "expected_roadside_walls": {
+        "revision": "roadside-walls-v4",
+        "road_width_lt_m": 6,
+        "road_width_basis": "GIS_DERIVED_MIN_WIDTH",
+        "height_m": 10,
+        "color": "#a6523d",
+        "surface": {
+          "revision": "red-brick-v1",
+          "color": "#a6523d",
+          "tile_m": [
+            0.96,
+            0.28
+          ],
+          "brick_pitch_m": [
+            0.24,
+            0.07
+          ],
+          "mortar_width_m": 0.01,
+          "bump_scale_m": 0.003,
+          "roughness": 0.97
+        },
+        "thickness_m": 0,
+        "geometry": "DOUBLE_SIDED_VERTICAL_SURFACE",
+        "basis": "USER_REQUESTED_VIRTUAL_WALL_NOT_SURVEYED"
+      }
+    },
+    {
+      "id": "no-walls",
+      "port": 8061,
+      "walls": false,
+      "expected_roadside_walls": null
+    },
+    {
+      "id": "facade",
+      "port": 8062,
+      "walls": true,
+      "expected_roadside_walls": {
+        "revision": "roadside-walls-facade-trial-v1",
+        "road_width_lt_m": 6,
+        "road_width_basis": "GIS_DERIVED_MIN_WIDTH",
+        "height_m": 10,
+        "color": "#cec7b4",
+        "surface": {
+          "revision": "cream-window-facade-v1",
+          "color": "#cec7b4",
+          "palette": "cream-render",
+          "pattern_source": "scene3d/gis/surface-materials.js:facadePixel/WALL_PALETTES[0]",
+          "tile_m": [
+            2.7,
+            3.3
+          ],
+          "texture_pixels": [
+            256,
+            256
+          ],
+          "pattern": "OPAQUE_DARK_WINDOWS_CROSS_FRAMES_FLOOR_BANDS_AND_SILLS",
+          "roughness": 0.94,
+          "metalness": 0,
+          "opacity": 1,
+          "geometry_changed": false,
+          "basis": "EXISTING_GENERIC_BUILDING_PATTERN_NOT_SURVEYED"
+        },
+        "thickness_m": 0,
+        "geometry": "DOUBLE_SIDED_VERTICAL_SURFACE",
+        "basis": "USER_REQUESTED_VIRTUAL_WALL_NOT_SURVEYED"
+      },
+      "overrides": [
+        {
+          "url_path": "/scene3d/gis/roadside-walls.js",
+          "source_path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-03\\overrides\\scene3d\\gis\\roadside-walls.js",
+          "sha256": "9f68e79968bd4e4605148cafcc89860b1e9bbb36474edb2742f6851dd59a413f"
+        },
+        {
+          "url_path": "/scene3d/gis/surface-materials.js",
+          "source_path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-03\\overrides\\scene3d\\gis\\surface-materials.js",
+          "sha256": "8e5fdc38e031546bc5114f66698f3ada6a66971d897b17f3e0f3cf6e6a5e9c05"
+        }
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "gctv": 3,
+      "direction": 1,
+      "camera": "GCTV3-1"
+    },
+    {
+      "gctv": 4,
+      "direction": 4,
+      "camera": "GCTV4-4"
+    },
+    {
+      "gctv": 2,
+      "direction": 1,
+      "camera": "GCTV2-1"
+    },
+    {
+      "gctv": 100,
+      "direction": 2,
+      "camera": "GCTV100-2"
+    },
+    {
+      "gctv": 59,
+      "direction": 2,
+      "camera": "GCTV59-2"
+    },
+    {
+      "gctv": 93,
+      "direction": 2,
+      "camera": "GCTV93-2"
+    }
+  ],
+  "planned_captures": 18,
+  "planned_inferences": 18,
+  "input_size": [
+    512,
+    512
+  ],
+  "output_size": [
+    1024,
+    576
+  ],
+  "threads": 4,
+  "crop": false,
+  "extra_training": false,
+  "capture_root": "C:/Users/aica_/AppData/Local/Temp/firelane-facade-20261112-captures",
+  "source_sha256": {
+    "tools/serve.py": "f2eb4e60e1729912b7b73bdec46ce38ed4c1962a2df24937dcd3186d48433eb1",
+    "tools/segment_photo.py": "cbe497efc56b4e5ec1596aa0219e2216bdf71532b9d92ee42b176ef9b7674928",
+    "tools/compare_scene3d_captures.py": "3ab28c68d0d6dbc195b351608d0fe4726c9f0297ff28d46b041e7abce8e8c382",
+    "tools/estimate_photo_width.mjs": "3b4ddba5e6fa59d533fca8f1b544331def0a1b1f159f1a624b90c6d669b61901",
+    "tools/prepare_scene3d.py": "4132e5873e4e396bc6885a4590b58abb76d384aad2d922ca6b709d892754a679",
+    "web/js/segmentation-preview.js": "dcf9f2a1c149744ee1aeff805f6a2824a4ab004cc146beb7748c63fa6a7c0055",
+    "web/js/road-minimum.js": "fba3ded5b2704be8913e3bda5263b6f4cee0fd46f5386716724d57614a9b21e2",
+    "web/js/road-roi.js": "98ac0d1120a85a637e5e5b77339f10bcec26c42de76191c4b34e47d99fdb4762",
+    "web/js/segmentation-line.js": "4e3434a9494b07164ec752f1886122e68b354dfe00edf2c620076ab0d3bb0720",
+    "scene3d/vehicles/playground/main.js": "5d590112c2124b1f9d4a9417f8c9a4949e2593dd4ee147387417ff8681b300a5",
+    "scene3d/vehicles/playground/view.js": "61aaeebb9b0494d1deac38e6b91edefa20d27c98e937fdb390cf974309c320e1",
+    "scene3d/gis/roadside-walls.js": "eb9c8568a23fdf3c21e5babab2a15ff6654e9cc03d81ddcb35409c3f358c7129",
+    "scene3d/gis/roadview-materials.js": "9a64200e0b29d89c69da17b51d6dfcb260800929ec68aa7bb951f4ffdc7f60be",
+    "scene3d/gis/surface-materials.js": "58e5dfab75c7294da8bad0691b65f3d899a4a896b181f1671f467890dfdb4bb6",
+    "scene3d/lighting/time-of-day.js": "3cbb7ab4214d0cf070ae3c84b17ba2f9c9e7fab78475defd4b471e806c87044f",
+    "scene3d/lighting/capture-contract.js": "b69bc95b6bbda7d4ccc2197cce15286152da92afe4be91be933ff690be0fc69a",
+    "scene3d/cctv/capture-frame.js": "1aa84a9a47472bf28ba7964d4351d480f769c5afd280b310cd2dfbc20111b25d",
+    "scene3d/gis/daylight.js": "0c2b78b59c30863a44f463fcc58b30166595d98a5efdc61fb6c46de90b5db7d7",
+    "scene3d/cctv/capture-client.js": "6d093000dc04c29c53d909ecc956d0a8c3cd4179ff4d5e7213e5d9ee16b9c114"
+  },
+  "expectation": {
+    "GCTV3-1": {
+      "precision_min": 0.45,
+      "unadjusted_width_min_m": 4.5
+    },
+    "GCTV4-4": {
+      "historical_precision": 0.759,
+      "historical_width_m": 11.53,
+      "issue_reference_precision": 0.75,
+      "issue_reference_width_m": 11.5,
+      "numeric_tolerance": null
+    }
+  },
+  "historical_original_photos_available": false,
+  "historical_geometry_equivalence_verified": false,
+  "primary_scope": "Fresh 6-camera brick / no-walls / building-facade wall comparison. Synthetic tuning diagnosis, not independent validation or KPI.",
+  "allowed_scene_difference": "metadata.scene.roadside_walls; associated scene fingerprint; geometry unchanged for brick versus facade.",
+  "primary_width_metric": "width_m before any 0.3m deduction; use exact GIS source reference width",
+  "remote_writes": false,
+  "config_frozen_at": "2026-11-12T05:26:21.954818+00:00",
+  "design_sha256": "258050b285dfdf034a866c9264a509592657033898f1ebcf1442a0cd79b32b1a",
+  "plan_sha256": "414644c92876e1c89af4a5a05fc1115097befc6ba7c55e54a265cb204ed741f7",
+  "expectations": [
+    "Facade improves mean road IoU and precision versus brick; report all cameras and recall changes, not just winners. No new arbitrary quality threshold.",
+    "Report whether facade improves upon no-walls too; no assumed win.",
+    "GCTV3-1 precision >= 0.45 and raw width >= 4.5m. GCTV4-4 compare to brick and 11.5m historical level; tolerance undefined, no invented PASS.",
+    "Brick/facade same wall geometry and GT exactly; all conditions same scene/camera/lighting except wall appearance/presence metadata.",
+    "Original model/width tools and weights; no ROI/width threshold tuning. Keep all failures."
+  ]
+}

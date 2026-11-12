@@ -1,0 +1,35 @@
+{
+  "scope": "Read-only comparison; no product code changes during EXP07",
+  "checked_sources": [
+    {
+      "path": "scene3d/integrated/index.html",
+      "sha256": "addf6638e19b716b4f0f4900fd7fc18b19658f572b20f6bc29a15d6489e57dbb",
+      "unchanged_from_EXP06": true
+    },
+    {
+      "path": "scene3d/vehicles/playground/main.js",
+      "sha256": "ebc4ab3dcf84c4daea78af3150144df06ace22f6ab43ffd528352a3a39d34ce4",
+      "unchanged_from_EXP06": true
+    },
+    {
+      "path": "scene3d/vehicles/playground/view.js",
+      "sha256": "eb4d53045bfe8302a3bf71606ffa0788dcec5e57803be174c24bb5e42e5018e9",
+      "unchanged_from_EXP06": true
+    },
+    {
+      "path": "scene3d/gis/road-manholes.js",
+      "sha256": "1ece9dee9c2ff1789631486c81617e03d08f141e8247c5e91435fc939389276a",
+      "unchanged_from_EXP06": true
+    },
+    {
+      "path": "scene3d/gis/surface-materials.js",
+      "sha256": "8d3e8a70ff9e1244ccf22b379d1f349f1381a3d6ce518b59f94b1d9ce5e32fc5",
+      "unchanged_from_EXP06": true
+    },
+    {
+      "path": "scene3d/cctv/capture-frame.js",
+      "sha256": "4415d78ee35475399c205cedcd50767ea9e0255f13e8621f6462b5ea38668303",
+      "unchanged_from_EXP06": true
+    }
+  ]
+}

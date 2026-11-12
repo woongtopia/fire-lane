@@ -1,0 +1,509 @@
+{
+  "experiment_id": "EXP-20261111-11",
+  "status": "PASS_FAILURE_RECORD_AUDIT",
+  "exit_code": 0,
+  "created_at": "2026-11-11T08:07:38.600608+00:00",
+  "experiment_execution_status": "FAILED",
+  "scope": "Independent audit of an interrupted experiment; PASS only means the preserved failure records and 29 baseline predictions are consistent, not that EXP11 or the 30-baseline gate succeeded.",
+  "total_checks": 1229,
+  "check_counts": {
+    "denominator": 37,
+    "payload": 145,
+    "RLE": 174,
+    "baseline": 58,
+    "evidence": 377,
+    "metric": 203,
+    "failure": 8,
+    "integrity": 227
+  },
+  "planned_slots": 180,
+  "actual_forward_calls": 29,
+  "successful_baseline_predictions": 29,
+  "failed_before_forward": 1,
+  "not_run_variants": 150,
+  "baseline_gate_status": "FAILED",
+  "independent_baseline_max_different_label_pixels": 0,
+  "independent_baseline_max_different_road_pixels": 0,
+  "failed_run_index": 26,
+  "failed_case_id": "shadow-off_GCTV59-2_crop810",
+  "observed_failure": "PermissionError WinError 5 at os.replace(results.json.tmp, results.json), before engine.infer/model forward.",
+  "concurrent_reader_attribution": "Parent reported reading results.json with Get-Content at this time. This is consistent with Windows replace sharing contention; the traceback alone does not identify the process holding the handle.",
+  "source_model_runtime_unchanged": true,
+  "verified_current_fingerprint_count": 210,
+  "product_files_unchanged": 12,
+  "reviewed_artifacts": {
+    "attempt-01/results.json": {
+      "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-11\\attempt-01\\results.json",
+      "sha256": "f1851a0836bc8ab9849f8ce252d7d58b7313b0fef007dd7de241da49f04d8083"
+    },
+    "attempt-01/events.log": {
+      "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-11\\attempt-01\\events.log",
+      "sha256": "7921afe049927e569b8dd9d99c0c439551a56b5a7588e0cd378a957e0cd1f097"
+    },
+    "attempt-01/run-026/traceback.log": {
+      "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-11\\attempt-01\\run-026\\traceback.log",
+      "sha256": "8af6c23cb00757f20c03366581fac9624d885e0c282fc2b877e0c841004d708f"
+    },
+    "runner-console.log": {
+      "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-11\\runner-console.log",
+      "sha256": "bfc80cbbd34b1492010529ffcd1919f56d1831ba3d929a3354cd4db6acb92873"
+    },
+    "runner.py": {
+      "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-11\\runner.py",
+      "sha256": "f602c288eec53570a55f6d97881a8bd6edcf63429ae3547f4a48ed74857f0b38"
+    },
+    "catalog.json": {
+      "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-11\\catalog.json",
+      "sha256": "d8fa75ba4abcfbdd0871886d5d5620f2d40eaa7917c1ed3fd58cf8b8f2965557"
+    },
+    "preexecution-review.json": {
+      "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-11\\preexecution-review.json",
+      "sha256": "1f302665f52e3619386bfe857ad35b5f1fa88609c4840cec203216f144029b7d"
+    }
+  },
+  "successful_rows": [
+    {
+      "run_index": 1,
+      "case_id": "shadow-on_GCTV3-1_full1080",
+      "different_label_pixels": 0,
+      "different_road_pixels": 0,
+      "independent_metrics": {
+        "true_positive": 177643,
+        "false_positive": 216780,
+        "false_negative": 186,
+        "true_negative": 195215,
+        "iou": 0.45017472992253094,
+        "precision": 0.4503870210408622,
+        "recall": 0.9989540513639508
+      }
+    },
+    {
+      "run_index": 2,
+      "case_id": "shadow-on_GCTV3-1_crop810",
+      "different_label_pixels": 0,
+      "different_road_pixels": 0,
+      "independent_metrics": {
+        "true_positive": 162049,
+        "false_positive": 150561,
+        "false_negative": 936,
+        "true_negative": 128822,
+        "iou": 0.5168268770770477,
+        "precision": 0.5183743322350532,
+        "recall": 0.9942571402276283
+      }
+    },
+    {
+      "run_index": 3,
+      "case_id": "shadow-on_GCTV3-1_crop540",
+      "different_label_pixels": 0,
+      "different_road_pixels": 0,
+      "independent_metrics": {
+        "true_positive": 123494,
+        "false_positive": 60180,
+        "false_negative": 4978,
+        "true_negative": 106260,
+        "iou": 0.6546127260776456,
+        "precision": 0.6723542798654137,
+        "recall": 0.9612522573012018
+      }
+    },
+    {
+      "run_index": 4,
+      "case_id": "shadow-on_GCTV2-1_full1080",
+      "different_label_pixels": 0,
+      "different_road_pixels": 0,
+      "independent_metrics": {
+        "true_positive": 269609,
+        "false_positive": 44978,
+        "false_negative": 5889,
+        "true_negative": 269348,
+        "iou": 0.841276725870268,
+        "precision": 0.8570252426196887,
+        "recall": 0.9786241642407567
+      }
+    },
+    {
+      "run_index": 5,
+      "case_id": "shadow-on_GCTV2-1_crop810",
+      "different_label_pixels": 0,
+      "different_road_pixels": 0,
+      "independent_metrics": {
+        "true_positive": 258454,
+        "false_positive": 18894,
+        "false_negative": 6073,
+        "true_negative": 158947,
+        "iou": 0.9119084330377777,
+        "precision": 0.9318761988548683,
+        "recall": 0.9770420410770924
+      }
+    },
+    {
+      "run_index": 6,
+      "case_id": "shadow-on_GCTV2-1_crop540",
+      "different_label_pixels": 0,
+      "different_road_pixels": 0,
+      "independent_metrics": {
+        "true_positive": 222714,
+        "false_positive": 2179,
+        "false_negative": 6064,
+        "true_negative": 63955,
+        "iou": 0.9643093736063423,
+        "precision": 0.9903109478729885,
+        "recall": 0.9734939548383149
+      }
+    },
+    {
+      "run_index": 7,
+      "case_id": "shadow-on_GCTV100-2_full1080",
+      "different_label_pixels": 0,
+      "different_road_pixels": 0,
+      "independent_metrics": {
+        "true_positive": 174596,
+        "false_positive": 134354,
+        "false_negative": 1813,
+        "true_negative": 279061,
+        "iou": 0.5618300762960842,
+        "precision": 0.5651270432108756,
+        "recall": 0.989722746571887
+      }
+    },
+    {
+      "run_index": 8,
+      "case_id": "shadow-on_GCTV100-2_crop810",
+      "different_label_pixels": 0,
+      "different_road_pixels": 0,
+      "independent_metrics": {
+        "true_positive": 165731,
+        "false_positive": 85868,
+        "false_negative": 2516,
+        "true_negative": 188253,
+        "iou": 0.6521889695610256,
+        "precision": 0.6587108851783989,
+        "recall": 0.9850457957645604
+      }
+    },
+    {
+      "run_index": 9,
+      "case_id": "shadow-on_GCTV100-2_crop540",
+      "different_label_pixels": 0,
+      "different_road_pixels": 0,
+      "independent_metrics": {
+        "true_positive": 128036,
+        "false_positive": 69895,
+        "false_negative": 4979,
+        "true_negative": 92002,
+        "iou": 0.6309989650584003,
+        "precision": 0.6468718896989355,
+        "recall": 0.9625681314137503
+      }
+    },
+    {
+      "run_index": 10,
+      "case_id": "shadow-on_GCTV59-2_full1080",
+      "different_label_pixels": 0,
+      "different_road_pixels": 0,
+      "independent_metrics": {
+        "true_positive": 251323,
+        "false_positive": 6981,
+        "false_negative": 22949,
+        "true_negative": 308571,
+        "iou": 0.8935833573330774,
+        "precision": 0.9729737054013875,
+        "recall": 0.9163275872126939
+      }
+    },
+    {
+      "run_index": 11,
+      "case_id": "shadow-on_GCTV59-2_crop810",
+      "different_label_pixels": 0,
+      "different_road_pixels": 0,
+      "independent_metrics": {
+        "true_positive": 174280,
+        "false_positive": 3358,
+        "false_negative": 67506,
+        "true_negative": 197224,
+        "iou": 0.7109290865776849,
+        "precision": 0.9810963870343057,
+        "recall": 0.7208026932907613
+      }
+    },
+    {
+      "run_index": 12,
+      "case_id": "shadow-on_GCTV59-2_crop540",
+      "different_label_pixels": 0,
+      "different_road_pixels": 0,
+      "independent_metrics": {
+        "true_positive": 170440,
+        "false_positive": 0,
+        "false_negative": 17245,
+        "true_negative": 107227,
+        "iou": 0.9081173242400831,
+        "precision": 1.0,
+        "recall": 0.9081173242400831
+      }
+    },
+    {
+      "run_index": 13,
+      "case_id": "shadow-on_GCTV93-2_full1080",
+      "different_label_pixels": 0,
+      "different_road_pixels": 0,
+      "independent_metrics": {
+        "true_positive": 199857,
+        "false_positive": 153816,
+        "false_negative": 9641,
+        "true_negative": 226510,
+        "iou": 0.5500944086933066,
+        "precision": 0.5650897863280487,
+        "recall": 0.9539804675939627
+      }
+    },
+    {
+      "run_index": 14,
+      "case_id": "shadow-on_GCTV93-2_crop810",
+      "different_label_pixels": 0,
+      "different_road_pixels": 0,
+      "independent_metrics": {
+        "true_positive": 175200,
+        "false_positive": 57364,
+        "false_negative": 14801,
+        "true_negative": 195003,
+        "iou": 0.7082651143047723,
+        "precision": 0.7533410158064017,
+        "recall": 0.9221004099978422
+      }
+    },
+    {
+      "run_index": 15,
+      "case_id": "shadow-on_GCTV93-2_crop540",
+      "different_label_pixels": 0,
+      "different_road_pixels": 0,
+      "independent_metrics": {
+        "true_positive": 129457,
+        "false_positive": 15411,
+        "false_negative": 24607,
+        "true_negative": 125437,
+        "iou": 0.7638707774007966,
+        "precision": 0.893620399260016,
+        "recall": 0.8402806625817842
+      }
+    },
+    {
+      "run_index": 16,
+      "case_id": "shadow-off_GCTV3-1_full1080",
+      "different_label_pixels": 0,
+      "different_road_pixels": 0,
+      "independent_metrics": {
+        "true_positive": 177180,
+        "false_positive": 160038,
+        "false_negative": 649,
+        "true_negative": 251957,
+        "iou": 0.5244075331417392,
+        "precision": 0.5254167926978986,
+        "recall": 0.996350426533355
+      }
+    },
+    {
+      "run_index": 17,
+      "case_id": "shadow-off_GCTV3-1_crop810",
+      "different_label_pixels": 0,
+      "different_road_pixels": 0,
+      "independent_metrics": {
+        "true_positive": 156855,
+        "false_positive": 135465,
+        "false_negative": 6130,
+        "true_negative": 143918,
+        "iou": 0.5255654213436086,
+        "precision": 0.5365866174055829,
+        "recall": 0.9623891769181213
+      }
+    },
+    {
+      "run_index": 18,
+      "case_id": "shadow-off_GCTV3-1_crop540",
+      "different_label_pixels": 0,
+      "different_road_pixels": 0,
+      "independent_metrics": {
+        "true_positive": 122113,
+        "false_positive": 80062,
+        "false_negative": 6359,
+        "true_negative": 86378,
+        "iou": 0.5855783709131365,
+        "precision": 0.6039965376530234,
+        "recall": 0.9505028333021981
+      }
+    },
+    {
+      "run_index": 19,
+      "case_id": "shadow-off_GCTV2-1_full1080",
+      "different_label_pixels": 0,
+      "different_road_pixels": 0,
+      "independent_metrics": {
+        "true_positive": 269840,
+        "false_positive": 33212,
+        "false_negative": 5658,
+        "true_negative": 281114,
+        "iou": 0.8740889507952447,
+        "precision": 0.8904082467695313,
+        "recall": 0.97946264582683
+      }
+    },
+    {
+      "run_index": 20,
+      "case_id": "shadow-off_GCTV2-1_crop810",
+      "different_label_pixels": 0,
+      "different_road_pixels": 0,
+      "independent_metrics": {
+        "true_positive": 259134,
+        "false_positive": 18972,
+        "false_negative": 5393,
+        "true_negative": 158869,
+        "iou": 0.9140561342368051,
+        "precision": 0.9317814070893832,
+        "recall": 0.9796126671379481
+      }
+    },
+    {
+      "run_index": 21,
+      "case_id": "shadow-off_GCTV2-1_crop540",
+      "different_label_pixels": 0,
+      "different_road_pixels": 0,
+      "independent_metrics": {
+        "true_positive": 223040,
+        "false_positive": 2944,
+        "false_negative": 5738,
+        "true_negative": 63190,
+        "iou": 0.9625326900337473,
+        "precision": 0.9869725290286038,
+        "recall": 0.9749189170287352
+      }
+    },
+    {
+      "run_index": 22,
+      "case_id": "shadow-off_GCTV100-2_full1080",
+      "different_label_pixels": 0,
+      "different_road_pixels": 0,
+      "independent_metrics": {
+        "true_positive": 175110,
+        "false_positive": 123914,
+        "false_negative": 1299,
+        "true_negative": 289501,
+        "iou": 0.5830722255704691,
+        "precision": 0.585605168815881,
+        "recall": 0.9926364301141098
+      }
+    },
+    {
+      "run_index": 23,
+      "case_id": "shadow-off_GCTV100-2_crop810",
+      "different_label_pixels": 0,
+      "different_road_pixels": 0,
+      "independent_metrics": {
+        "true_positive": 153910,
+        "false_positive": 77055,
+        "false_negative": 14337,
+        "true_negative": 197066,
+        "iou": 0.6274306772875884,
+        "precision": 0.6663780226441236,
+        "recall": 0.9147859991560028
+      }
+    },
+    {
+      "run_index": 24,
+      "case_id": "shadow-off_GCTV100-2_crop540",
+      "different_label_pixels": 0,
+      "different_road_pixels": 0,
+      "independent_metrics": {
+        "true_positive": 126042,
+        "false_positive": 71062,
+        "false_negative": 6973,
+        "true_negative": 90835,
+        "iou": 0.6176198199699133,
+        "precision": 0.6394695186297589,
+        "recall": 0.9475773409014021
+      }
+    },
+    {
+      "run_index": 25,
+      "case_id": "shadow-off_GCTV59-2_full1080",
+      "different_label_pixels": 0,
+      "different_road_pixels": 0,
+      "independent_metrics": {
+        "true_positive": 244290,
+        "false_positive": 14139,
+        "false_negative": 29982,
+        "true_negative": 301413,
+        "iou": 0.847020397973725,
+        "precision": 0.9452886479458574,
+        "recall": 0.8906851592579629
+      }
+    },
+    {
+      "run_index": 27,
+      "case_id": "shadow-off_GCTV59-2_crop540",
+      "different_label_pixels": 0,
+      "different_road_pixels": 0,
+      "independent_metrics": {
+        "true_positive": 170440,
+        "false_positive": 0,
+        "false_negative": 17245,
+        "true_negative": 107227,
+        "iou": 0.9081173242400831,
+        "precision": 1.0,
+        "recall": 0.9081173242400831
+      }
+    },
+    {
+      "run_index": 28,
+      "case_id": "shadow-off_GCTV93-2_full1080",
+      "different_label_pixels": 0,
+      "different_road_pixels": 0,
+      "independent_metrics": {
+        "true_positive": 169145,
+        "false_positive": 56962,
+        "false_negative": 40353,
+        "true_negative": 323364,
+        "iou": 0.6347857089244164,
+        "precision": 0.7480750264255419,
+        "recall": 0.8073824093786098
+      }
+    },
+    {
+      "run_index": 29,
+      "case_id": "shadow-off_GCTV93-2_crop810",
+      "different_label_pixels": 0,
+      "different_road_pixels": 0,
+      "independent_metrics": {
+        "true_positive": 149062,
+        "false_positive": 18277,
+        "false_negative": 40939,
+        "true_negative": 234090,
+        "iou": 0.7156876866495742,
+        "precision": 0.8907785991311051,
+        "recall": 0.7845327129857211
+      }
+    },
+    {
+      "run_index": 30,
+      "case_id": "shadow-off_GCTV93-2_crop540",
+      "different_label_pixels": 0,
+      "different_road_pixels": 0,
+      "independent_metrics": {
+        "true_positive": 128244,
+        "false_positive": 9630,
+        "false_negative": 25820,
+        "true_negative": 131218,
+        "iou": 0.7834373892751109,
+        "precision": 0.9301536185212586,
+        "recall": 0.8324073112472739
+      }
+    }
+  ],
+  "limitations": [
+    "No experimental variant inference completed; no size/aspect performance conclusion is available.",
+    "The missing 30th baseline result is not replaced by another run or old payload.",
+    "No successful execution or independent real-scene quality validation is claimed."
+  ],
+  "reviewer_modified_files": [
+    "failure-review.json"
+  ]
+}

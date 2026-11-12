@@ -1,0 +1,249 @@
+{
+  "experiment_id": "EXP-20261112-02",
+  "status": "PASS",
+  "started_at": "2026-11-12T01:50:33.457226+00:00",
+  "command": [
+    "C:\\Users\\aica_\\AppData\\Local\\FireLane\\photo-ai-venv\\Scripts\\python.exe",
+    "data\\field\\experiments\\EXP-20261112-02\\independent_review.py"
+  ],
+  "tolerance_absolute": 1e-12,
+  "scope": "Stored RGB/GT/RLE/source/metadata validation, independent boolean counts, original Node width tool recalculation; no model forward.",
+  "planned_metric_rows": 4,
+  "planned_width_results": 4,
+  "model_forwards_in_review": 0,
+  "rows": [
+    {
+      "id": "walls_GCTV3-1",
+      "metrics": {
+        "true_positive": 177694,
+        "false_positive": 275446,
+        "false_negative": 0,
+        "true_negative": 136684,
+        "iou": 0.39213929469920994,
+        "precision": 0.39213929469920994,
+        "recall": 1.0,
+        "predicted_road_fraction": 0.7682630750868056,
+        "ground_truth_road_fraction": 0.3012661404079861
+      },
+      "width_status": "estimated",
+      "width_m": 4.1287126952182,
+      "reference_width_m": 5.08,
+      "criteria": {
+        "status": "FAIL",
+        "passes": false,
+        "precision_min": 0.45,
+        "precision_passes": false,
+        "unadjusted_width_min_m": 4.5,
+        "width_passes": false
+      }
+    },
+    {
+      "id": "walls_GCTV4-4",
+      "metrics": {
+        "true_positive": 307355,
+        "false_positive": 97016,
+        "false_negative": 4124,
+        "true_negative": 181329,
+        "iou": 0.7524082302108961,
+        "precision": 0.7600817071451711,
+        "recall": 0.9867599420827728,
+        "predicted_road_fraction": 0.6855790879991319,
+        "ground_truth_road_fraction": 0.5280880398220487
+      },
+      "width_status": "estimated",
+      "width_m": 11.499031722753935,
+      "reference_width_m": 12.94,
+      "criteria": {
+        "status": "NOT_DECIDED",
+        "passes": null,
+        "reason": "Issue says maintain the 0.75 precision / 11.5 m level but defines no numerical tolerance.",
+        "numeric_tolerance": null,
+        "historical_reference": {
+          "historical_precision": 0.759,
+          "historical_width_m": 11.53,
+          "issue_reference_precision": 0.75,
+          "issue_reference_width_m": 11.5,
+          "numeric_tolerance": null
+        },
+        "delta_from_historical_precision": 0.0010817071451710847,
+        "delta_from_historical_width_m": -0.03096827724606399
+      }
+    },
+    {
+      "id": "no-walls_GCTV3-1",
+      "metrics": {
+        "true_positive": 177643,
+        "false_positive": 216779,
+        "false_negative": 186,
+        "true_negative": 195216,
+        "iou": 0.45017587073754206,
+        "precision": 0.45038816293208794,
+        "recall": 0.9989540513639508,
+        "predicted_road_fraction": 0.6687113444010416,
+        "ground_truth_road_fraction": 0.3014950222439236
+      },
+      "width_status": "estimated",
+      "width_m": 4.6104577907610045,
+      "reference_width_m": 5.08,
+      "criteria": {
+        "status": "PASS",
+        "passes": true,
+        "precision_min": 0.45,
+        "precision_passes": true,
+        "unadjusted_width_min_m": 4.5,
+        "width_passes": true
+      }
+    },
+    {
+      "id": "no-walls_GCTV4-4",
+      "metrics": {
+        "true_positive": 304493,
+        "false_positive": 62019,
+        "false_negative": 15608,
+        "true_negative": 207704,
+        "iou": 0.7968517743117345,
+        "precision": 0.8307858951412233,
+        "recall": 0.9512403897519845,
+        "predicted_road_fraction": 0.6213921440972222,
+        "ground_truth_road_fraction": 0.5427059597439237
+      },
+      "width_status": "estimated",
+      "width_m": 7.380424377791958,
+      "reference_width_m": 12.94,
+      "criteria": {
+        "status": "NOT_DECIDED",
+        "passes": null,
+        "reason": "Issue says maintain the 0.75 precision / 11.5 m level but defines no numerical tolerance.",
+        "numeric_tolerance": null,
+        "historical_reference": {
+          "historical_precision": 0.759,
+          "historical_width_m": 11.53,
+          "issue_reference_precision": 0.75,
+          "issue_reference_width_m": 11.5,
+          "numeric_tolerance": null
+        },
+        "delta_from_historical_precision": 0.07178589514122324,
+        "delta_from_historical_width_m": -4.149575622208041
+      }
+    }
+  ],
+  "pairs": {
+    "GCTV3-1": {
+      "metadata_match_except": [
+        "captured_at",
+        "scene.roadside_walls"
+      ],
+      "after_minus_before": {
+        "iou": 0.05803657603833212,
+        "precision": 0.058248868232878004,
+        "recall": -0.001045948636049232,
+        "width_m": 0.48174509554280487
+      },
+      "common_visible_road_pixels": 177694,
+      "common_visible_road_recall": {
+        "walls": 1.0,
+        "no-walls": 0.9994935113172082
+      },
+      "GT_pixels_added_after_walls_removed": 135,
+      "GT_pixels_removed_after_walls_removed": 0
+    },
+    "GCTV4-4": {
+      "metadata_match_except": [
+        "captured_at",
+        "scene.roadside_walls"
+      ],
+      "after_minus_before": {
+        "iou": 0.044443544100838395,
+        "precision": 0.07070418799605216,
+        "recall": -0.035519552330788295,
+        "width_m": -4.118607344961977
+      },
+      "common_visible_road_pixels": 311479,
+      "common_visible_road_recall": {
+        "walls": 0.9867599420827728,
+        "no-walls": 0.9728906282606532
+      },
+      "GT_pixels_added_after_walls_removed": 8622,
+      "GT_pixels_removed_after_walls_removed": 0
+    }
+  },
+  "width_commands": [
+    {
+      "case_id": "walls_GCTV3-1",
+      "argv": [
+        "node",
+        "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-issue440-20261112-dev\\tools\\estimate_photo_width.mjs"
+      ],
+      "stdin": "saved prediction + captured GIS reference_width_m",
+      "returncode": 0,
+      "stderr": ""
+    },
+    {
+      "case_id": "walls_GCTV4-4",
+      "argv": [
+        "node",
+        "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-issue440-20261112-dev\\tools\\estimate_photo_width.mjs"
+      ],
+      "stdin": "saved prediction + captured GIS reference_width_m",
+      "returncode": 0,
+      "stderr": ""
+    },
+    {
+      "case_id": "no-walls_GCTV3-1",
+      "argv": [
+        "node",
+        "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-issue440-20261112-dev\\tools\\estimate_photo_width.mjs"
+      ],
+      "stdin": "saved prediction + captured GIS reference_width_m",
+      "returncode": 0,
+      "stderr": ""
+    },
+    {
+      "case_id": "no-walls_GCTV4-4",
+      "argv": [
+        "node",
+        "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-issue440-20261112-dev\\tools\\estimate_photo_width.mjs"
+      ],
+      "stdin": "saved prediction + captured GIS reference_width_m",
+      "returncode": 0,
+      "stderr": ""
+    }
+  ],
+  "reviewed_artifacts": {
+    "runner_results": {
+      "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-02\\inference-attempt-01\\runner-results.json",
+      "sha256": "450c170380a96a421a4a11bff53d09294a52c261405d30f7104646187940553c",
+      "bytes": 94390
+    },
+    "comparison_summary": {
+      "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-02\\evaluation-attempt-01\\comparison-summary.json",
+      "sha256": "f193448f39011de92a346dbb21bfe1d4dc3b02d41d17ab7f835a65530a7f9c54",
+      "bytes": 93188
+    },
+    "config": {
+      "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-02\\config.json",
+      "sha256": "3b3f463e77000ac64960b4fcf9a0067289ccdbae025ec2c5bb962a34860ffd90",
+      "bytes": 3764
+    },
+    "runner_script": {
+      "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-02\\runner.py",
+      "sha256": "cba0a6f09d23888058697ce36b14fafca6520bed6faa35da0af6701fd6c03628",
+      "bytes": 16257
+    },
+    "evaluate_script": {
+      "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-02\\evaluator.py",
+      "sha256": "bf51b26579ba68e9bb3b605e22e58a3c55fe3d08855fceb04e78aed16badfa21",
+      "bytes": 15750
+    },
+    "independent_review_script": {
+      "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-02\\independent_review.py",
+      "sha256": "ac6df0ddcd905c1390344fb4339fc5b067c003b3f508b2b2dfc00baeb5ce474a",
+      "bytes": 17338
+    }
+  },
+  "exit_code": 0,
+  "metric_row_count": 4,
+  "width_result_count": 4,
+  "total_checks": 1906,
+  "finished_at": "2026-11-12T01:50:35.333698+00:00"
+}

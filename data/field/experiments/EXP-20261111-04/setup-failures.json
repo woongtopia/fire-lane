@@ -1,0 +1,6 @@
+{
+  "windows_ui_attempts": 2,
+  "error": "window id 262946 no longer belongs to Naver_Whale; current owner is Naver_Whale",
+  "bundled_playwright_import_error": "The requested module './index.js' does not provide an export named 'default'",
+  "fallback": "Headless development browser tests using separately installed Playwright1.56.1 and existing local Chrome; no Windows UI automation fallback"
+}

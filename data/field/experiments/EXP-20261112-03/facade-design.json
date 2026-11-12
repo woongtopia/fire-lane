@@ -1,0 +1,195 @@
+{
+  "schema": "firelane.facade-design-freeze.v1",
+  "experiment_id": "EXP-20261112-03",
+  "frozen_at": "2026-11-12T05:25:26.099Z",
+  "base_commit": "1c20c7f729f8445886e8a31bc1c7029dc57492e1",
+  "overrides": [
+    {
+      "url_path": "/scene3d/gis/roadside-walls.js",
+      "source_path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-03\\overrides\\scene3d\\gis\\roadside-walls.js",
+      "sha256": "9f68e79968bd4e4605148cafcc89860b1e9bbb36474edb2742f6851dd59a413f"
+    },
+    {
+      "url_path": "/scene3d/gis/surface-materials.js",
+      "source_path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-03\\overrides\\scene3d\\gis\\surface-materials.js",
+      "sha256": "8e5fdc38e031546bc5114f66698f3ada6a66971d897b17f3e0f3cf6e6a5e9c05"
+    }
+  ],
+  "expected_roadside_walls": {
+    "revision": "roadside-walls-facade-trial-v1",
+    "road_width_lt_m": 6,
+    "road_width_basis": "GIS_DERIVED_MIN_WIDTH",
+    "height_m": 10,
+    "color": "#cec7b4",
+    "surface": {
+      "revision": "cream-window-facade-v1",
+      "color": "#cec7b4",
+      "palette": "cream-render",
+      "pattern_source": "scene3d/gis/surface-materials.js:facadePixel/WALL_PALETTES[0]",
+      "tile_m": [
+        2.7,
+        3.3
+      ],
+      "texture_pixels": [
+        256,
+        256
+      ],
+      "pattern": "OPAQUE_DARK_WINDOWS_CROSS_FRAMES_FLOOR_BANDS_AND_SILLS",
+      "roughness": 0.94,
+      "metalness": 0,
+      "opacity": 1,
+      "geometry_changed": false,
+      "basis": "EXISTING_GENERIC_BUILDING_PATTERN_NOT_SURVEYED"
+    },
+    "thickness_m": 0,
+    "geometry": "DOUBLE_SIDED_VERTICAL_SURFACE",
+    "basis": "USER_REQUESTED_VIRTUAL_WALL_NOT_SURVEYED"
+  },
+  "selection": {
+    "roi_ids": [
+      "R1",
+      "R4"
+    ],
+    "palette_index": 0,
+    "palette_name": "cream-render",
+    "basis": "Visually similar existing facade; descriptive saved-label samples, not a unique best or causal color/window result",
+    "building_identity": "NOT_IDENTIFIED_FROM_PIXELS",
+    "evidence": [
+      {
+        "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-03\\reference\\roi-plan.json",
+        "sha256": "14aa3dc71fe226dca7a82d5d33f2ec189a3063bf137b45c196e5f6a11eaf092d",
+        "bytes": 4063
+      },
+      {
+        "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-03\\reference\\roi-results.json",
+        "sha256": "91c38e1dbff72029a9af64806cf93aa2790ceef8827d8fc44ffb11fae0588782",
+        "bytes": 26363
+      },
+      {
+        "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-03\\reference\\selection.md",
+        "sha256": "ece74759c527cae8cabf0b2341428aa11ce9d8e5fe4c2740681c9842989ce4de",
+        "bytes": 3938
+      }
+    ]
+  },
+  "reuse": {
+    "unmodified_functions": [
+      "facadePixel",
+      "surfaceTexture",
+      "createSurfaceMaterials",
+      "createRoadPaintMaterial"
+    ],
+    "new_export": "createRoadsideFacadeMaterial",
+    "original_source": [
+      {
+        "path": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-facade-20261112-dev\\scene3d\\gis\\surface-materials.js",
+        "sha256": "58e5dfab75c7294da8bad0691b65f3d899a4a896b181f1671f467890dfdb4bb6",
+        "bytes": 9734
+      },
+      {
+        "path": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-facade-20261112-dev\\scene3d\\gis\\roadside-walls.js",
+        "sha256": "eb9c8568a23fdf3c21e5babab2a15ff6654e9cc03d81ddcb35409c3f358c7129",
+        "bytes": 4686
+      },
+      {
+        "path": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-facade-20261112-dev\\scene3d\\view\\ground-frame.js",
+        "sha256": "d73b2278c9482df5939208315e67739c911b65b3daf087335a2618585c2fe216",
+        "bytes": 7113
+      }
+    ]
+  },
+  "appearance": {
+    "tile_m": [
+      2.7,
+      3.3
+    ],
+    "texture_pixels": [
+      256,
+      256
+    ],
+    "wall_base_rgb": [
+      206,
+      199,
+      180
+    ],
+    "frame_rgb": [
+      178,
+      176,
+      165
+    ],
+    "glass_base_rgb": [
+      60,
+      76,
+      79
+    ],
+    "window_outer_bounds_m": {
+      "u": [
+        0.64,
+        2.06
+      ],
+      "v": [
+        0.99,
+        2.67
+      ]
+    },
+    "window_glass_bounds_m": {
+      "u": [
+        0.71,
+        1.99
+      ],
+      "v": [
+        1.06,
+        2.6
+      ]
+    },
+    "floor_band_height_m": 0.09,
+    "dimensions_status": "EXISTING_ILLUSTRATIVE_PATTERN_NOT_SURVEYED",
+    "color_status": "EXISTING_PROCEDURAL_PALETTE_NOT_MEASURED",
+    "factor_scope": "Combined facade appearance (color, windows, bands, removal of brick bump); individual cue causality is not isolated",
+    "transparent": false,
+    "openings": false,
+    "new_geometry": false,
+    "external_images": false,
+    "generated_ai_images": false
+  },
+  "geometry": {
+    "same_positions_and_uv": true,
+    "height_m": 10,
+    "road_width_lt_m": 6,
+    "thickness_m": 0,
+    "castShadow": true,
+    "receiveShadow": false,
+    "draw_meshes": 1,
+    "geometry_count": 1,
+    "material_count": 1,
+    "texture_count": 1,
+    "mask_role": "gis_roadside_wall",
+    "actual_gpu_gt_identity": "PENDING_NEW_CAPTURES"
+  },
+  "tests": {
+    "status": "PASS",
+    "passed": 3,
+    "failed": 0,
+    "command": "node --test data/field/experiments/EXP-20261112-03/facade.test.mjs",
+    "test_script": {
+      "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-03\\facade.test.mjs",
+      "sha256": "a32a5e564b4b0f55c1fbf3e2f7596271a7391f72b441858562e77e62ff27db2d",
+      "bytes": 8382
+    },
+    "final_log": {
+      "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-03\\facade-tests-attempt-02.log",
+      "sha256": "c8eb64a6104086e2fc2bacb7d5e3dca6a4ba6a0e77fe3cb08871afd65c982845",
+      "bytes": 880
+    },
+    "preserved_failure": {
+      "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-03\\facade-tests-attempt-01.log",
+      "sha256": "a830e06da1aae791df0a36f4c4b8303340c8964e618e41e7a1425057edaa5b2a",
+      "bytes": 9348
+    },
+    "failure_reason": "Test compared different fixture constructor prototypes; corrected to exact Float32 bytes plus itemSize/count; override implementation unchanged."
+  },
+  "actual_model_forwards": 0,
+  "actual_browser_captures_by_author": 0,
+  "product_source_modified": false,
+  "remote_writes": false
+}

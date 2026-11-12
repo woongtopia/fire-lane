@@ -1,0 +1,391 @@
+{
+  "browser": "157.0.8103.40",
+  "runner": "Playwright1.56.1 headless Chrome",
+  "scope": "actual product DOM actions and local capture API, no response overrides",
+  "cases": [
+    {
+      "mode": "on",
+      "camera": "GCTV3-1",
+      "status": "SAVED",
+      "http_status": 201,
+      "saved": {
+        "filename": "GCTV3-1_0001.png",
+        "relative_path": "GCTV3/GCTV3-1_0001.png",
+        "metadata_filename": "GCTV3-1_0001.json",
+        "directory": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-validation-20261111\\local-dev-captures",
+        "image_sha256": "35f2eb61cf91e2e546261541fd5b836cf4c38f4507ececf7e3e3ba8fca105b75",
+        "width": 1920,
+        "height": 1080,
+        "road_mask": {
+          "width": 1920,
+          "height": 1080,
+          "encoding": "PNG_UINT8",
+          "label_space": "firelane.visible-road.binary.v2",
+          "labels": {
+            "nonroad": 0,
+            "road": 255
+          },
+          "visibility": "VISIBLE_ONLY",
+          "includes": [
+            "ROAD_MARKINGS",
+            "ROAD_SHADOWS"
+          ],
+          "excludes": [
+            "SIDEWALKS",
+            "VEHICLES",
+            "OBSTACLES",
+            "BUILDINGS",
+            "OCCLUDED_ROAD"
+          ],
+          "model_mapping": {
+            "dataset": "Cityscapes",
+            "road_train_id": 0,
+            "sidewalk_train_id": 1,
+            "sidewalk_included": false
+          },
+          "filename": "GCTV3-1_0001_road_mask.png",
+          "relative_path": "GCTV3/GCTV3-1_0001_road_mask.png",
+          "sha256": "681af51d9d6d3bf158a2aef8225bc328953f785e5c4ec6c23ce33d592b84b114",
+          "transport_sha256": "516433321166bab869ca62ae10cd41a1f052367e3bb3a42a4c649d618250065e",
+          "paired_image_sha256": "35f2eb61cf91e2e546261541fd5b836cf4c38f4507ececf7e3e3ba8fca105b75"
+        }
+      },
+      "capture_status": "저장 완료 · GCTV3-1_0001.png + GCTV3-1_0001_road_mask.png + 촬영 조건 JSON · C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-validation-20261111\\local-dev-captures"
+    },
+    {
+      "mode": "on",
+      "camera": "GCTV2-1",
+      "status": "SAVED",
+      "http_status": 201,
+      "saved": {
+        "filename": "GCTV2-1_0001.png",
+        "relative_path": "GCTV2/GCTV2-1_0001.png",
+        "metadata_filename": "GCTV2-1_0001.json",
+        "directory": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-validation-20261111\\local-dev-captures",
+        "image_sha256": "14407330b9e026544dfef2ef3cfa575708f1e9fdb521eb03ad5a3f53c1568b05",
+        "width": 1920,
+        "height": 1080,
+        "road_mask": {
+          "width": 1920,
+          "height": 1080,
+          "encoding": "PNG_UINT8",
+          "label_space": "firelane.visible-road.binary.v2",
+          "labels": {
+            "nonroad": 0,
+            "road": 255
+          },
+          "visibility": "VISIBLE_ONLY",
+          "includes": [
+            "ROAD_MARKINGS",
+            "ROAD_SHADOWS"
+          ],
+          "excludes": [
+            "SIDEWALKS",
+            "VEHICLES",
+            "OBSTACLES",
+            "BUILDINGS",
+            "OCCLUDED_ROAD"
+          ],
+          "model_mapping": {
+            "dataset": "Cityscapes",
+            "road_train_id": 0,
+            "sidewalk_train_id": 1,
+            "sidewalk_included": false
+          },
+          "filename": "GCTV2-1_0001_road_mask.png",
+          "relative_path": "GCTV2/GCTV2-1_0001_road_mask.png",
+          "sha256": "fc80d95c19fdf071d42dac857df5b47ef3b78fc01d38880c2076cc2db83a30ff",
+          "transport_sha256": "48807d2bd88277d890ca660f8bcbd50bde1b843c7056a2dc88d710301b580449",
+          "paired_image_sha256": "14407330b9e026544dfef2ef3cfa575708f1e9fdb521eb03ad5a3f53c1568b05"
+        }
+      },
+      "capture_status": "저장 완료 · GCTV2-1_0001.png + GCTV2-1_0001_road_mask.png + 촬영 조건 JSON · C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-validation-20261111\\local-dev-captures"
+    },
+    {
+      "mode": "on",
+      "camera": "GCTV100-2",
+      "status": "SAVED",
+      "http_status": 201,
+      "saved": {
+        "filename": "GCTV100-2_0001.png",
+        "relative_path": "GCTV100/GCTV100-2_0001.png",
+        "metadata_filename": "GCTV100-2_0001.json",
+        "directory": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-validation-20261111\\local-dev-captures",
+        "image_sha256": "477581d560edd31eb07db78b9f98b1f12a998f1e8445aafdca0be3519fb27f4e",
+        "width": 1920,
+        "height": 1080,
+        "road_mask": {
+          "width": 1920,
+          "height": 1080,
+          "encoding": "PNG_UINT8",
+          "label_space": "firelane.visible-road.binary.v2",
+          "labels": {
+            "nonroad": 0,
+            "road": 255
+          },
+          "visibility": "VISIBLE_ONLY",
+          "includes": [
+            "ROAD_MARKINGS",
+            "ROAD_SHADOWS"
+          ],
+          "excludes": [
+            "SIDEWALKS",
+            "VEHICLES",
+            "OBSTACLES",
+            "BUILDINGS",
+            "OCCLUDED_ROAD"
+          ],
+          "model_mapping": {
+            "dataset": "Cityscapes",
+            "road_train_id": 0,
+            "sidewalk_train_id": 1,
+            "sidewalk_included": false
+          },
+          "filename": "GCTV100-2_0001_road_mask.png",
+          "relative_path": "GCTV100/GCTV100-2_0001_road_mask.png",
+          "sha256": "a0346f6fa020682d4d162d5536481c8be861a3abe047759affb66daf7fe5dd2b",
+          "transport_sha256": "6e762b5518a34693d6b423bf7795ca19f8d23f4680b6127f48c8930fda77aec8",
+          "paired_image_sha256": "477581d560edd31eb07db78b9f98b1f12a998f1e8445aafdca0be3519fb27f4e"
+        }
+      },
+      "capture_status": "저장 완료 · GCTV100-2_0001.png + GCTV100-2_0001_road_mask.png + 촬영 조건 JSON · C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-validation-20261111\\local-dev-captures"
+    },
+    {
+      "mode": "off",
+      "camera": "GCTV3-1",
+      "status": "SAVED",
+      "http_status": 201,
+      "saved": {
+        "filename": "GCTV3-1_0002.png",
+        "relative_path": "GCTV3/GCTV3-1_0002.png",
+        "metadata_filename": "GCTV3-1_0002.json",
+        "directory": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-validation-20261111\\local-dev-captures",
+        "image_sha256": "681c5ec23088fe2371a2f31d6b5774c07427f52059926dd7845d0c183ce73c3b",
+        "width": 1920,
+        "height": 1080,
+        "road_mask": {
+          "width": 1920,
+          "height": 1080,
+          "encoding": "PNG_UINT8",
+          "label_space": "firelane.visible-road.binary.v2",
+          "labels": {
+            "nonroad": 0,
+            "road": 255
+          },
+          "visibility": "VISIBLE_ONLY",
+          "includes": [
+            "ROAD_MARKINGS",
+            "ROAD_SHADOWS"
+          ],
+          "excludes": [
+            "SIDEWALKS",
+            "VEHICLES",
+            "OBSTACLES",
+            "BUILDINGS",
+            "OCCLUDED_ROAD"
+          ],
+          "model_mapping": {
+            "dataset": "Cityscapes",
+            "road_train_id": 0,
+            "sidewalk_train_id": 1,
+            "sidewalk_included": false
+          },
+          "filename": "GCTV3-1_0002_road_mask.png",
+          "relative_path": "GCTV3/GCTV3-1_0002_road_mask.png",
+          "sha256": "b130a591628e4d1537b530ebc76fc9d4f4dc18d3ae3c26c8829449685ee39150",
+          "transport_sha256": "499f24197d3c0ead249125c60185848c3f88b8a0eef8e826f9bb9fa6a0cfb658",
+          "paired_image_sha256": "681c5ec23088fe2371a2f31d6b5774c07427f52059926dd7845d0c183ce73c3b"
+        }
+      },
+      "capture_status": "저장 완료 · GCTV3-1_0002.png + GCTV3-1_0002_road_mask.png + 촬영 조건 JSON · C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-validation-20261111\\local-dev-captures"
+    },
+    {
+      "mode": "off",
+      "camera": "GCTV2-1",
+      "status": "SAVED",
+      "http_status": 201,
+      "saved": {
+        "filename": "GCTV2-1_0002.png",
+        "relative_path": "GCTV2/GCTV2-1_0002.png",
+        "metadata_filename": "GCTV2-1_0002.json",
+        "directory": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-validation-20261111\\local-dev-captures",
+        "image_sha256": "d8f4ea99473aad10254178908a5cb37d5f51fd44597cc3608e955e14ceaf7268",
+        "width": 1920,
+        "height": 1080,
+        "road_mask": {
+          "width": 1920,
+          "height": 1080,
+          "encoding": "PNG_UINT8",
+          "label_space": "firelane.visible-road.binary.v2",
+          "labels": {
+            "nonroad": 0,
+            "road": 255
+          },
+          "visibility": "VISIBLE_ONLY",
+          "includes": [
+            "ROAD_MARKINGS",
+            "ROAD_SHADOWS"
+          ],
+          "excludes": [
+            "SIDEWALKS",
+            "VEHICLES",
+            "OBSTACLES",
+            "BUILDINGS",
+            "OCCLUDED_ROAD"
+          ],
+          "model_mapping": {
+            "dataset": "Cityscapes",
+            "road_train_id": 0,
+            "sidewalk_train_id": 1,
+            "sidewalk_included": false
+          },
+          "filename": "GCTV2-1_0002_road_mask.png",
+          "relative_path": "GCTV2/GCTV2-1_0002_road_mask.png",
+          "sha256": "c2bc19de905ddce767fb709daaebc2a405a6d675539ea53980023d0bb5610c2d",
+          "transport_sha256": "f0253da12e40885aa9c955e26531fbd7d4353499c73b4382df89ce7e275e793c",
+          "paired_image_sha256": "d8f4ea99473aad10254178908a5cb37d5f51fd44597cc3608e955e14ceaf7268"
+        }
+      },
+      "capture_status": "저장 완료 · GCTV2-1_0002.png + GCTV2-1_0002_road_mask.png + 촬영 조건 JSON · C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-validation-20261111\\local-dev-captures"
+    },
+    {
+      "mode": "off",
+      "camera": "GCTV100-2",
+      "status": "SAVED",
+      "http_status": 201,
+      "saved": {
+        "filename": "GCTV100-2_0002.png",
+        "relative_path": "GCTV100/GCTV100-2_0002.png",
+        "metadata_filename": "GCTV100-2_0002.json",
+        "directory": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-validation-20261111\\local-dev-captures",
+        "image_sha256": "479284db133390afe949438308ce417b483860634f44d5c257c219a47c229657",
+        "width": 1920,
+        "height": 1080,
+        "road_mask": {
+          "width": 1920,
+          "height": 1080,
+          "encoding": "PNG_UINT8",
+          "label_space": "firelane.visible-road.binary.v2",
+          "labels": {
+            "nonroad": 0,
+            "road": 255
+          },
+          "visibility": "VISIBLE_ONLY",
+          "includes": [
+            "ROAD_MARKINGS",
+            "ROAD_SHADOWS"
+          ],
+          "excludes": [
+            "SIDEWALKS",
+            "VEHICLES",
+            "OBSTACLES",
+            "BUILDINGS",
+            "OCCLUDED_ROAD"
+          ],
+          "model_mapping": {
+            "dataset": "Cityscapes",
+            "road_train_id": 0,
+            "sidewalk_train_id": 1,
+            "sidewalk_included": false
+          },
+          "filename": "GCTV100-2_0002_road_mask.png",
+          "relative_path": "GCTV100/GCTV100-2_0002_road_mask.png",
+          "sha256": "ced106a82eeb58f8a6aa9ff15dce299bda459c509cea8b79a3b8eeba581db2d9",
+          "transport_sha256": "e402b3e91bcf7f7cb404dea78d20169a109c200a76eccb6489b742e4b0a71199",
+          "paired_image_sha256": "479284db133390afe949438308ce417b483860634f44d5c257c219a47c229657"
+        }
+      },
+      "capture_status": "저장 완료 · GCTV100-2_0002.png + GCTV100-2_0002_road_mask.png + 촬영 조건 JSON · C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-validation-20261111\\local-dev-captures"
+    }
+  ],
+  "events": [
+    {
+      "mode": "on",
+      "kind": "error",
+      "text": "Failed to load resource: the server responded with a status of 404 (Not served by the scene3d dev server)"
+    },
+    {
+      "mode": "on",
+      "kind": "warning",
+      "text": "THREE.WebGLShadowMap: PCFSoftShadowMap has been removed. Using PCFShadowMap instead."
+    },
+    {
+      "mode": "on",
+      "kind": "warning",
+      "text": "THREE.WebGLShadowMap: PCFSoftShadowMap has been removed. Using PCFShadowMap instead."
+    },
+    {
+      "mode": "on",
+      "kind": "http",
+      "url": "http://127.0.0.1:8050/scene3d/deployment.json",
+      "status": 404
+    },
+    {
+      "mode": "on",
+      "kind": "error",
+      "text": "Failed to load resource: the server responded with a status of 404 (File not found)"
+    },
+    {
+      "mode": "on",
+      "kind": "error",
+      "text": "Failed to load resource: the server responded with a status of 404 (Not served by the scene3d dev server)"
+    },
+    {
+      "mode": "on",
+      "kind": "warning",
+      "text": "THREE.WebGLShadowMap: PCFSoftShadowMap has been removed. Using PCFShadowMap instead."
+    },
+    {
+      "mode": "on",
+      "kind": "warning",
+      "text": "THREE.WebGLShadowMap: PCFSoftShadowMap has been removed. Using PCFShadowMap instead."
+    },
+    {
+      "mode": "on",
+      "kind": "http",
+      "url": "http://127.0.0.1:8050/scene3d/deployment.json",
+      "status": 404
+    },
+    {
+      "mode": "on",
+      "kind": "error",
+      "text": "Failed to load resource: the server responded with a status of 404 (File not found)"
+    },
+    {
+      "mode": "on",
+      "kind": "scenario_export",
+      "file": "on-scenario.json"
+    },
+    {
+      "mode": "off",
+      "kind": "warning",
+      "text": "THREE.WebGLShadowMap: PCFSoftShadowMap has been removed. Using PCFShadowMap instead."
+    },
+    {
+      "mode": "off",
+      "kind": "warning",
+      "text": "THREE.WebGLShadowMap: PCFSoftShadowMap has been removed. Using PCFShadowMap instead."
+    },
+    {
+      "mode": "off",
+      "kind": "http",
+      "url": "http://127.0.0.1:8050/scene3d/deployment.json",
+      "status": 404
+    },
+    {
+      "mode": "off",
+      "kind": "error",
+      "text": "Failed to load resource: the server responded with a status of 404 (File not found)"
+    },
+    {
+      "mode": "off",
+      "kind": "scenario_export",
+      "file": "off-scenario.json"
+    }
+  ],
+  "harness_retry": {
+    "reason": "Scenario export button was in a closed details section; initial 3 ON captures preserved",
+    "change": "open .scenario-connection summary before export"
+  },
+  "status": "PASSED"
+}

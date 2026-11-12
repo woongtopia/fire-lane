@@ -1,0 +1,11 @@
+{
+  "checked_at": "2026-11-11T05:58:54.328870+00:00",
+  "server_url": "http://127.0.0.1:8050/scene3d/integrated/",
+  "http_status": 200,
+  "server_kept_running": true,
+  "product_sources_unchanged_from_EXP06": true,
+  "remote_writes": false,
+  "new_model_inferences": 5,
+  "reused_predictions": 15,
+  "evaluated_A_B_C_records": 30
+}

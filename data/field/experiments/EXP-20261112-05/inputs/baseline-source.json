@@ -1,0 +1,14 @@
+{
+  "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-05\\baseline\\scenario.json",
+  "sha256": "32b67a6daadebd2ba8f82debd3a4ccee181cb7a535292837ee58e23fc0ded9f4",
+  "scene_fingerprint": "1c67f7f273ea6e22e07ae5b937a10838bc30c712e05afeec8a6f0b61b8a554b3",
+  "preserved_fields": [
+    "environment",
+    "view",
+    "faults",
+    "virtual_cameras",
+    "selection",
+    "panels",
+    "saved_at"
+  ]
+}

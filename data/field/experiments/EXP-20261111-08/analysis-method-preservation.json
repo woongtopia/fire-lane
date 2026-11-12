@@ -1,0 +1,9 @@
+{
+  "segmentation_tool_sha256": "8d4042cb2fd8fcd97178e6889712bf7ab13a87e1232b0a5607bb0f6e09e68aeb",
+  "segmentation_tool_unchanged": true,
+  "metric_function_AST_unchanged": {
+    "decode_prediction": true,
+    "road_metrics": true
+  },
+  "comparison_change": "Only validate_time_lighting admits explicit requested_enabled=false; legacy default and invalid contradictions remain rejected"
+}

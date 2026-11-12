@@ -1,0 +1,626 @@
+{
+  "experiment": "EXP-20261112-07",
+  "execution": "completed",
+  "acceptance": "not_met: 4 directions fail width estimation per round and second round exceeds 15 seconds",
+  "rounds": [
+    {
+      "number": 1,
+      "request_to_terminal_ms": 78659,
+      "executor_elapsed_ms": 76185.90000003576,
+      "status_counts": {
+        "failed": 4,
+        "succeeded": 17
+      },
+      "publication_reasons": {
+        "observation_kept": 4,
+        "(null)": 15,
+        "superseded_input": 2
+      },
+      "sum_stage_ms_not_wall_clock": {
+        "capture_ms": 19359.8,
+        "registration_ms": 16306.7,
+        "analysis_ms": 224977.1
+      }
+    },
+    {
+      "number": 2,
+      "request_to_terminal_ms": 33057,
+      "executor_elapsed_ms": 31364.600000023842,
+      "status_counts": {
+        "failed": 4,
+        "succeeded": 17
+      },
+      "publication_reasons": {
+        "observation_kept": 3,
+        "same_frame": 14,
+        "superseded_input": 1,
+        "frame_unchanged": 2,
+        "observation_cleared": 1
+      },
+      "sum_stage_ms_not_wall_clock": {
+        "capture_ms": 12128.0,
+        "registration_ms": 15235.7,
+        "analysis_ms": 47843.8
+      }
+    }
+  ],
+  "fresh_photo_ids": 42,
+  "fresh_job_ids": 42,
+  "fresh_requested_vehicle_result_ids": 42,
+  "database_result_rows_all_two_vehicle_profiles": 84,
+  "export_api_database_reason_matches": 42,
+  "successful_items_reference_current_photo": true,
+  "successful_items_reference_distinct_results": true,
+  "png_files_sha256_match": true,
+  "manifests_exist": true,
+  "source_files_unchanged": true,
+  "page_errors": [],
+  "network_failures": [],
+  "http_failures": [],
+  "console_errors": [
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:63036/favicon.ico"
+    }
+  ],
+  "console_note": "Only browser default /favicon.ico 404; explicit optional asset rule. No application errors.",
+  "raw_check_note": "9 pass / 6 fail are predeclared all-success expectations. Two failures (42 item result IDs and all items succeeded) include legitimate width_unavailable items; successful-item identity checks above are the appropriate diagnostic of reuse identity preservation. Raw evidence is unchanged.",
+  "visual_review": {
+    "screenshots": [
+      "01-connected.png",
+      "03-round-2.png"
+    ],
+    "raw_png": "objects/simulation/photo/06a713fd2206c0db13521322728ebd8b",
+    "observation": "Directly viewed 1920x1080 road and buildings in the actual PNG, connected UI and 21 registered / 17 analyzed / 4 failed progress."
+  },
+  "items": [
+    {
+      "round": 1,
+      "direction_id": "gis-cctv-site-63:DM-193450-283667-JFYG:north",
+      "photo_id": "photo-7ad0cb906e0e417fa8b247ba9f07425f",
+      "job_id": "job-2c1c4e7355e24f318dc7f6df5cc56e80",
+      "analysis_result_id": "analysis-19826048f17f4f1eb5bd1df2f08c2a29",
+      "analysis_status": "failed",
+      "publication_reason_code": "observation_kept",
+      "failure_reason": "사진 가장자리에서 잘리지 않은 도로 경계 단서가 부족합니다. 전체 도로 영역을 직접 지정해 주세요."
+    },
+    {
+      "round": 1,
+      "direction_id": "gis-cctv-site-63:DM-193462-283645-JFYG:east",
+      "photo_id": "photo-257c3994b269465dbb8a84e4f6f1f50d",
+      "job_id": "job-ad2e64c50b614e58a58919ba2c58b871",
+      "analysis_result_id": "analysis-2f043a5a9cfc45679ce142298a5c46c7",
+      "analysis_status": "succeeded",
+      "publication_reason_code": null,
+      "failure_reason": null
+    },
+    {
+      "round": 1,
+      "direction_id": "gis-cctv-site-63:DM-193434-283634-JFYG:west",
+      "photo_id": "photo-1615fe474f4b47e4a46cf5682f93fade",
+      "job_id": "job-25e9f55e54624e7d8de3eb153d44e23f",
+      "analysis_result_id": "analysis-2409809f580d41f995257904ce3e1b71",
+      "analysis_status": "succeeded",
+      "publication_reason_code": null,
+      "failure_reason": null
+    },
+    {
+      "round": 1,
+      "direction_id": "gis-cctv-site-51:DM-193292-283547-YR44:north",
+      "photo_id": "photo-306dd44440c54a0fb988e23caa6a812a",
+      "job_id": "job-fc734a113b8c4b8bbe6951328a0c03b4",
+      "analysis_result_id": "analysis-7ec00f42332e4bf7a7da4e52c2c9d5f7",
+      "analysis_status": "succeeded",
+      "publication_reason_code": "superseded_input",
+      "failure_reason": null
+    },
+    {
+      "round": 1,
+      "direction_id": "gis-cctv-site-51:DM-193292-283547-YR44:south",
+      "photo_id": "photo-6d708db6586a450581dbddcbefba6de3",
+      "job_id": "job-107143f2fa6d49bfaa1af6a3e977bbd9",
+      "analysis_result_id": "analysis-448f678ea084406993785a9abd063ed0",
+      "analysis_status": "succeeded",
+      "publication_reason_code": null,
+      "failure_reason": null
+    },
+    {
+      "round": 1,
+      "direction_id": "gis-cctv-site-56:DM-193314-283654-JFYG:north",
+      "photo_id": "photo-ce6bbe8dd8694ca6b6d47d2a2806ca52",
+      "job_id": "job-7f76b406c6e648c7b148fc8b9b1b7886",
+      "analysis_result_id": "analysis-e6edd3b6d9134907b95908e4224625d1",
+      "analysis_status": "succeeded",
+      "publication_reason_code": null,
+      "failure_reason": null
+    },
+    {
+      "round": 1,
+      "direction_id": "gis-cctv-site-56:DM-193333-283645-JFYG:east",
+      "photo_id": "photo-f7b75a75ee2d455ba461633c52f6b59f",
+      "job_id": "job-e1422763c34547a491b8fc273947e94d",
+      "analysis_result_id": "analysis-3461786db2a84969afb7cd71a3c84aee",
+      "analysis_status": "succeeded",
+      "publication_reason_code": null,
+      "failure_reason": null
+    },
+    {
+      "round": 1,
+      "direction_id": "gis-cctv-site-56:DM-193325-283628-1GLE:south",
+      "photo_id": "photo-3c32f9912629497a869100a0ff6a989f",
+      "job_id": "job-89a4b1349aa3437cb2c93477162b9800",
+      "analysis_result_id": "analysis-2665df3963ca413a8be31c38468b9e53",
+      "analysis_status": "succeeded",
+      "publication_reason_code": null,
+      "failure_reason": null
+    },
+    {
+      "round": 1,
+      "direction_id": "gis-cctv-site-56:DM-193304-283639-JFYG:west",
+      "photo_id": "photo-0795278cf1064a11a12150954fc467a7",
+      "job_id": "job-b4b87c44d1c1438d9eb8148c5405a985",
+      "analysis_result_id": "analysis-f52043cc514342a6b1ed67fbd38587bf",
+      "analysis_status": "succeeded",
+      "publication_reason_code": null,
+      "failure_reason": null
+    },
+    {
+      "round": 1,
+      "direction_id": "gis-cctv-site-54:DM-193322-283550-1GLE:north",
+      "photo_id": "photo-bf255d018ca24889821776168de64796",
+      "job_id": "job-fdc7cb3e104b4fafad632c5b23d24eb3",
+      "analysis_result_id": "analysis-9e08268139ee43a4b0c2dc833aad2af8",
+      "analysis_status": "succeeded",
+      "publication_reason_code": null,
+      "failure_reason": null
+    },
+    {
+      "round": 1,
+      "direction_id": "gis-cctv-site-54:DM-193327-283490-U9HZ:east",
+      "photo_id": "photo-0c16084a235c42f6a36bc78dcfdc5578",
+      "job_id": "job-e7da7c0f69f74ae58980576bdd563e7c",
+      "analysis_result_id": "analysis-6d7f2fdca5784486b7ebf24daeda0c46",
+      "analysis_status": "failed",
+      "publication_reason_code": "observation_kept",
+      "failure_reason": "연결된 도로 픽셀이 부족합니다. 원본 사진에서 전체 도로 영역을 직접 지정해 주세요."
+    },
+    {
+      "round": 1,
+      "direction_id": "gis-cctv-site-54:DM-193315-283468-1GLE:south",
+      "photo_id": "photo-2b0317a11d53488d84bb2d0d4f968732",
+      "job_id": "job-ace67a59a9fc4282b4e143178a236ad4",
+      "analysis_result_id": "analysis-e8e4d27b0b484b58bc359cd01d5ac98c",
+      "analysis_status": "succeeded",
+      "publication_reason_code": null,
+      "failure_reason": null
+    },
+    {
+      "round": 1,
+      "direction_id": "gis-cctv-site-65:DM-193450-283667-JFYG:north",
+      "photo_id": "photo-c273c9ecf9754d89a69f817db9fb775c",
+      "job_id": "job-6d22c46176a9433fae45526c6e2ff498",
+      "analysis_result_id": "analysis-7430829e133941a3ad7509c991ecb349",
+      "analysis_status": "succeeded",
+      "publication_reason_code": "superseded_input",
+      "failure_reason": null
+    },
+    {
+      "round": 1,
+      "direction_id": "gis-cctv-site-65:DM-193450-283667-JFYG:south",
+      "photo_id": "photo-aca4dfee346d4244bab526da53528127",
+      "job_id": "job-a673d42b89254e79ab34a30ec611d03a",
+      "analysis_result_id": "analysis-55ccab477ca249d0a55580023c343064",
+      "analysis_status": "failed",
+      "publication_reason_code": "observation_kept",
+      "failure_reason": "연결된 도로 픽셀이 부족합니다. 원본 사진에서 전체 도로 영역을 직접 지정해 주세요."
+    },
+    {
+      "round": 1,
+      "direction_id": "gis-cctv-site-49:DM-193282-283751-367J:north",
+      "photo_id": "photo-48a83f637980452bb629830471c930ea",
+      "job_id": "job-0f41b6bd57214ac68ac05f8ad7e28a6a",
+      "analysis_result_id": "analysis-6688e12aa86d4a4c8b5408b624db4de3",
+      "analysis_status": "succeeded",
+      "publication_reason_code": null,
+      "failure_reason": null
+    },
+    {
+      "round": 1,
+      "direction_id": "gis-cctv-site-49:DM-193324-283715-367J:east",
+      "photo_id": "photo-d8e2c17852a84c7ead71574d17a43db5",
+      "job_id": "job-6cb34bb7d78b48b6b9895e62040a5d0c",
+      "analysis_result_id": "analysis-b1f81588193740efa4c889f407330682",
+      "analysis_status": "succeeded",
+      "publication_reason_code": null,
+      "failure_reason": null
+    },
+    {
+      "round": 1,
+      "direction_id": "gis-cctv-site-49:DM-193299-283699-JFYG:south",
+      "photo_id": "photo-bc35219cc2ca432c8d077731d1fea188",
+      "job_id": "job-ac699d75af66460fa025394ac3a65e94",
+      "analysis_result_id": "analysis-157e0820bb984378b893f4d4fc9cd9e1",
+      "analysis_status": "succeeded",
+      "publication_reason_code": null,
+      "failure_reason": null
+    },
+    {
+      "round": 1,
+      "direction_id": "gis-cctv-site-49:DM-193243-283727-367J:west",
+      "photo_id": "photo-06669f8cb1574b8abfa0562fdb22a662",
+      "job_id": "job-a90eb7d6ae544dd3ab265ef22a41f712",
+      "analysis_result_id": "analysis-b069328ffee94484b1937527a3e581f8",
+      "analysis_status": "failed",
+      "publication_reason_code": "observation_kept",
+      "failure_reason": "가까운 쪽 출발 통로가 불명확해 전체 영역의 최소 폭을 산출하지 않았습니다."
+    },
+    {
+      "round": 1,
+      "direction_id": "gis-cctv-site-58:DM-193345-283801-N84A:north",
+      "photo_id": "photo-f95fb5ce53004b99bad7974cf5af334a",
+      "job_id": "job-bc40db6dc85d43f09555b45352f340df",
+      "analysis_result_id": "analysis-24e441a28a2e44568d3165cabe74105a",
+      "analysis_status": "succeeded",
+      "publication_reason_code": null,
+      "failure_reason": null
+    },
+    {
+      "round": 1,
+      "direction_id": "gis-cctv-site-58:DM-193360-283767-N84A:east",
+      "photo_id": "photo-2574c8fc43544bc198e7de920ec2897a",
+      "job_id": "job-1c5dc589d00f481f9dda1a47ab2c13f6",
+      "analysis_result_id": "analysis-eccdabd479624cd8b0176a353c4c91a2",
+      "analysis_status": "succeeded",
+      "publication_reason_code": null,
+      "failure_reason": null
+    },
+    {
+      "round": 1,
+      "direction_id": "gis-cctv-site-58:DM-193306-283778-N84A:west",
+      "photo_id": "photo-2890115b3a24441384bc88cc447d9f54",
+      "job_id": "job-1cd916010f1e4f3f882ddda2cd0f36e9",
+      "analysis_result_id": "analysis-e1ce1f5103554608aa892ab7670000e0",
+      "analysis_status": "succeeded",
+      "publication_reason_code": null,
+      "failure_reason": null
+    },
+    {
+      "round": 2,
+      "direction_id": "gis-cctv-site-63:DM-193450-283667-JFYG:north",
+      "photo_id": "photo-a6eb51d5033644a9a2f84100cf03d5da",
+      "job_id": "job-e1857afc5ada46a58c89290fd4517262",
+      "analysis_result_id": "analysis-e105f1d509704c5eaa90d740fa7f747a",
+      "analysis_status": "failed",
+      "publication_reason_code": "observation_kept",
+      "failure_reason": "사진 가장자리에서 잘리지 않은 도로 경계 단서가 부족합니다. 전체 도로 영역을 직접 지정해 주세요."
+    },
+    {
+      "round": 2,
+      "direction_id": "gis-cctv-site-63:DM-193462-283645-JFYG:east",
+      "photo_id": "photo-3794e9336c8c4a4190e65ea117d65ac0",
+      "job_id": "job-b718a0fed4ac49cd82da544dce4f7be9",
+      "analysis_result_id": "analysis-39e41ef2478e4cb4926ced740dd4fc82",
+      "analysis_status": "succeeded",
+      "publication_reason_code": "same_frame",
+      "failure_reason": null
+    },
+    {
+      "round": 2,
+      "direction_id": "gis-cctv-site-63:DM-193434-283634-JFYG:west",
+      "photo_id": "photo-c91ebfaa1e654878b3b3f1e94f343269",
+      "job_id": "job-34696674017041799646cbbc3045e595",
+      "analysis_result_id": "analysis-d7d7244a957c48748ed85d2a210bfdc8",
+      "analysis_status": "succeeded",
+      "publication_reason_code": "same_frame",
+      "failure_reason": null
+    },
+    {
+      "round": 2,
+      "direction_id": "gis-cctv-site-51:DM-193292-283547-YR44:north",
+      "photo_id": "photo-e1b76d4bd8104acd8ebf8e16870ff232",
+      "job_id": "job-571c8ce28f6443679b345af5b75ca413",
+      "analysis_result_id": "analysis-c76e3ec635ae43e08e72c09ba88cb616",
+      "analysis_status": "succeeded",
+      "publication_reason_code": "superseded_input",
+      "failure_reason": null
+    },
+    {
+      "round": 2,
+      "direction_id": "gis-cctv-site-51:DM-193292-283547-YR44:south",
+      "photo_id": "photo-369d4aec6e7b4598b2159aff25e5bd2f",
+      "job_id": "job-774569aed42849d18236de3e34243b03",
+      "analysis_result_id": "analysis-8b0a9b9e098b4cb18844a991d95dc734",
+      "analysis_status": "succeeded",
+      "publication_reason_code": "frame_unchanged",
+      "failure_reason": null
+    },
+    {
+      "round": 2,
+      "direction_id": "gis-cctv-site-56:DM-193314-283654-JFYG:north",
+      "photo_id": "photo-4d056b340d754e32981c8a937f9de019",
+      "job_id": "job-302753083bbd40f8a131fddb7001331a",
+      "analysis_result_id": "analysis-f2e0016a58cb46be9e4bc07515cfb291",
+      "analysis_status": "succeeded",
+      "publication_reason_code": "same_frame",
+      "failure_reason": null
+    },
+    {
+      "round": 2,
+      "direction_id": "gis-cctv-site-56:DM-193333-283645-JFYG:east",
+      "photo_id": "photo-c04f12bb97ee4a9392e5ace9f9a288d7",
+      "job_id": "job-e3aa825de2ce440c8fa1a6e7a74344cc",
+      "analysis_result_id": "analysis-91b6c6d86fa346f083837eb5c20be67f",
+      "analysis_status": "succeeded",
+      "publication_reason_code": "same_frame",
+      "failure_reason": null
+    },
+    {
+      "round": 2,
+      "direction_id": "gis-cctv-site-56:DM-193325-283628-1GLE:south",
+      "photo_id": "photo-c4a6ac8aa7074f22bce5368f7ec84930",
+      "job_id": "job-2a075bc9d03c492ca3700579ad0ec8ad",
+      "analysis_result_id": "analysis-cfe00af763534b07a9242e9c40f7635c",
+      "analysis_status": "succeeded",
+      "publication_reason_code": "same_frame",
+      "failure_reason": null
+    },
+    {
+      "round": 2,
+      "direction_id": "gis-cctv-site-56:DM-193304-283639-JFYG:west",
+      "photo_id": "photo-a0bee24adddb48708d88db13870f38b6",
+      "job_id": "job-f689df2b4cb44796919184536de3f353",
+      "analysis_result_id": "analysis-2636f142261b4d3a94c9cb334e3c2be5",
+      "analysis_status": "succeeded",
+      "publication_reason_code": "same_frame",
+      "failure_reason": null
+    },
+    {
+      "round": 2,
+      "direction_id": "gis-cctv-site-54:DM-193322-283550-1GLE:north",
+      "photo_id": "photo-98b5d646277d4222b24d06e30d47c01f",
+      "job_id": "job-899d37bde2d9493c89ee3d10b64f8617",
+      "analysis_result_id": "analysis-72b21d4e610b4d02b37da07d9e143281",
+      "analysis_status": "succeeded",
+      "publication_reason_code": "same_frame",
+      "failure_reason": null
+    },
+    {
+      "round": 2,
+      "direction_id": "gis-cctv-site-54:DM-193327-283490-U9HZ:east",
+      "photo_id": "photo-d7511d97a9ae42cd8a699958b1baa2d3",
+      "job_id": "job-29307593b62a4bdcbf3569fbb0d13281",
+      "analysis_result_id": "analysis-cb2fbaf10ea548c5909ed8df6a94f655",
+      "analysis_status": "failed",
+      "publication_reason_code": "observation_kept",
+      "failure_reason": "연결된 도로 픽셀이 부족합니다. 원본 사진에서 전체 도로 영역을 직접 지정해 주세요."
+    },
+    {
+      "round": 2,
+      "direction_id": "gis-cctv-site-54:DM-193315-283468-1GLE:south",
+      "photo_id": "photo-b64fdca1a4c84d0ebbb457d869bb1a16",
+      "job_id": "job-38ce1a63cb6f44c5a2d4606c04e695f1",
+      "analysis_result_id": "analysis-4e7fe1c3b8e34317936a29ff26138beb",
+      "analysis_status": "succeeded",
+      "publication_reason_code": "same_frame",
+      "failure_reason": null
+    },
+    {
+      "round": 2,
+      "direction_id": "gis-cctv-site-65:DM-193450-283667-JFYG:north",
+      "photo_id": "photo-66b14def8bc44f10988db91fd7a8fb4f",
+      "job_id": "job-5ad70d06435545fd914748a084dc2743",
+      "analysis_result_id": "analysis-1dc65fb2584140b7949e2edebd9f0ae4",
+      "analysis_status": "succeeded",
+      "publication_reason_code": "frame_unchanged",
+      "failure_reason": null
+    },
+    {
+      "round": 2,
+      "direction_id": "gis-cctv-site-65:DM-193450-283667-JFYG:south",
+      "photo_id": "photo-35ff44a6d9874e588e07c6937928392a",
+      "job_id": "job-6fb27247a21e4e78a7df81b5f9926ac8",
+      "analysis_result_id": "analysis-5b2a591991bb4609a4ea71de2096d078",
+      "analysis_status": "failed",
+      "publication_reason_code": "observation_cleared",
+      "failure_reason": "연결된 도로 픽셀이 부족합니다. 원본 사진에서 전체 도로 영역을 직접 지정해 주세요."
+    },
+    {
+      "round": 2,
+      "direction_id": "gis-cctv-site-49:DM-193282-283751-367J:north",
+      "photo_id": "photo-59020c38d0fa4400af912c25eb3aea51",
+      "job_id": "job-99f85bb82fc148fa8f0772a869ed16b9",
+      "analysis_result_id": "analysis-9f1b73de16d04c338e78b8f6b174cb50",
+      "analysis_status": "succeeded",
+      "publication_reason_code": "same_frame",
+      "failure_reason": null
+    },
+    {
+      "round": 2,
+      "direction_id": "gis-cctv-site-49:DM-193324-283715-367J:east",
+      "photo_id": "photo-b48f2b055ca34d77845c5bbd28daef3a",
+      "job_id": "job-674ced597fe545669e3443fd949cdbb5",
+      "analysis_result_id": "analysis-87396803678e4f6197d523025d295765",
+      "analysis_status": "succeeded",
+      "publication_reason_code": "same_frame",
+      "failure_reason": null
+    },
+    {
+      "round": 2,
+      "direction_id": "gis-cctv-site-49:DM-193299-283699-JFYG:south",
+      "photo_id": "photo-241ce8742dbe4ce6a54e30043a11856f",
+      "job_id": "job-ec8eceb756e24a9c92b368a094a9f06c",
+      "analysis_result_id": "analysis-1524c048cb5e4f58b508337050783f05",
+      "analysis_status": "succeeded",
+      "publication_reason_code": "same_frame",
+      "failure_reason": null
+    },
+    {
+      "round": 2,
+      "direction_id": "gis-cctv-site-49:DM-193243-283727-367J:west",
+      "photo_id": "photo-b6b851f398a24bf887be9532329e7e87",
+      "job_id": "job-7784e0a47d3441a19fba0cbced913fc9",
+      "analysis_result_id": "analysis-0aeceefec87c41afa7e91c078cbaaca2",
+      "analysis_status": "failed",
+      "publication_reason_code": "observation_kept",
+      "failure_reason": "가까운 쪽 출발 통로가 불명확해 전체 영역의 최소 폭을 산출하지 않았습니다."
+    },
+    {
+      "round": 2,
+      "direction_id": "gis-cctv-site-58:DM-193345-283801-N84A:north",
+      "photo_id": "photo-354960d2f40a4bd59e7a4615d929bee6",
+      "job_id": "job-dfbb28dbc80b4691a1ac467b63a21b0d",
+      "analysis_result_id": "analysis-f361999cbee34650b8dd3dfc4d983562",
+      "analysis_status": "succeeded",
+      "publication_reason_code": "same_frame",
+      "failure_reason": null
+    },
+    {
+      "round": 2,
+      "direction_id": "gis-cctv-site-58:DM-193360-283767-N84A:east",
+      "photo_id": "photo-f52a3e2766f1492987d1ef2b40000110",
+      "job_id": "job-0e12560bc35d47a18b56c6df7e2a38b2",
+      "analysis_result_id": "analysis-808e2f9ac32b4796b141834bc68e87e7",
+      "analysis_status": "succeeded",
+      "publication_reason_code": "same_frame",
+      "failure_reason": null
+    },
+    {
+      "round": 2,
+      "direction_id": "gis-cctv-site-58:DM-193306-283778-N84A:west",
+      "photo_id": "photo-bfdc314129e54e87865bb2c43c83ce1a",
+      "job_id": "job-45bbdb578c7048da939b2d6cab28fcbb",
+      "analysis_result_id": "analysis-1bf7242703b54b5ba6b10d338390adb1",
+      "analysis_status": "succeeded",
+      "publication_reason_code": "same_frame",
+      "failure_reason": null
+    }
+  ],
+  "image_hash_comparison": [
+    {
+      "direction_id": "gis-cctv-site-63:DM-193450-283667-JFYG:north",
+      "equal_png_sha256": true,
+      "second_status": "failed",
+      "publication_reason_code": "observation_kept"
+    },
+    {
+      "direction_id": "gis-cctv-site-63:DM-193462-283645-JFYG:east",
+      "equal_png_sha256": true,
+      "second_status": "succeeded",
+      "publication_reason_code": "same_frame"
+    },
+    {
+      "direction_id": "gis-cctv-site-63:DM-193434-283634-JFYG:west",
+      "equal_png_sha256": true,
+      "second_status": "succeeded",
+      "publication_reason_code": "same_frame"
+    },
+    {
+      "direction_id": "gis-cctv-site-51:DM-193292-283547-YR44:north",
+      "equal_png_sha256": true,
+      "second_status": "succeeded",
+      "publication_reason_code": "superseded_input"
+    },
+    {
+      "direction_id": "gis-cctv-site-51:DM-193292-283547-YR44:south",
+      "equal_png_sha256": true,
+      "second_status": "succeeded",
+      "publication_reason_code": "frame_unchanged"
+    },
+    {
+      "direction_id": "gis-cctv-site-56:DM-193314-283654-JFYG:north",
+      "equal_png_sha256": true,
+      "second_status": "succeeded",
+      "publication_reason_code": "same_frame"
+    },
+    {
+      "direction_id": "gis-cctv-site-56:DM-193333-283645-JFYG:east",
+      "equal_png_sha256": true,
+      "second_status": "succeeded",
+      "publication_reason_code": "same_frame"
+    },
+    {
+      "direction_id": "gis-cctv-site-56:DM-193325-283628-1GLE:south",
+      "equal_png_sha256": true,
+      "second_status": "succeeded",
+      "publication_reason_code": "same_frame"
+    },
+    {
+      "direction_id": "gis-cctv-site-56:DM-193304-283639-JFYG:west",
+      "equal_png_sha256": true,
+      "second_status": "succeeded",
+      "publication_reason_code": "same_frame"
+    },
+    {
+      "direction_id": "gis-cctv-site-54:DM-193322-283550-1GLE:north",
+      "equal_png_sha256": true,
+      "second_status": "succeeded",
+      "publication_reason_code": "same_frame"
+    },
+    {
+      "direction_id": "gis-cctv-site-54:DM-193327-283490-U9HZ:east",
+      "equal_png_sha256": true,
+      "second_status": "failed",
+      "publication_reason_code": "observation_kept"
+    },
+    {
+      "direction_id": "gis-cctv-site-54:DM-193315-283468-1GLE:south",
+      "equal_png_sha256": true,
+      "second_status": "succeeded",
+      "publication_reason_code": "same_frame"
+    },
+    {
+      "direction_id": "gis-cctv-site-65:DM-193450-283667-JFYG:north",
+      "equal_png_sha256": true,
+      "second_status": "succeeded",
+      "publication_reason_code": "frame_unchanged"
+    },
+    {
+      "direction_id": "gis-cctv-site-65:DM-193450-283667-JFYG:south",
+      "equal_png_sha256": true,
+      "second_status": "failed",
+      "publication_reason_code": "observation_cleared"
+    },
+    {
+      "direction_id": "gis-cctv-site-49:DM-193282-283751-367J:north",
+      "equal_png_sha256": true,
+      "second_status": "succeeded",
+      "publication_reason_code": "same_frame"
+    },
+    {
+      "direction_id": "gis-cctv-site-49:DM-193324-283715-367J:east",
+      "equal_png_sha256": true,
+      "second_status": "succeeded",
+      "publication_reason_code": "same_frame"
+    },
+    {
+      "direction_id": "gis-cctv-site-49:DM-193299-283699-JFYG:south",
+      "equal_png_sha256": true,
+      "second_status": "succeeded",
+      "publication_reason_code": "same_frame"
+    },
+    {
+      "direction_id": "gis-cctv-site-49:DM-193243-283727-367J:west",
+      "equal_png_sha256": true,
+      "second_status": "failed",
+      "publication_reason_code": "observation_kept"
+    },
+    {
+      "direction_id": "gis-cctv-site-58:DM-193345-283801-N84A:north",
+      "equal_png_sha256": true,
+      "second_status": "succeeded",
+      "publication_reason_code": "same_frame"
+    },
+    {
+      "direction_id": "gis-cctv-site-58:DM-193360-283767-N84A:east",
+      "equal_png_sha256": true,
+      "second_status": "succeeded",
+      "publication_reason_code": "same_frame"
+    },
+    {
+      "direction_id": "gis-cctv-site-58:DM-193306-283778-N84A:west",
+      "equal_png_sha256": true,
+      "second_status": "succeeded",
+      "publication_reason_code": "same_frame"
+    }
+  ]
+}

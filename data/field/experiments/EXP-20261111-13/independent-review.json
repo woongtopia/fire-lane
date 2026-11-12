@@ -1,0 +1,161 @@
+{
+  "status": "PASS",
+  "exit_code": 0,
+  "created_at": "2026-11-12T00:25:51.138746+00:00",
+  "scope": "Independent saved-RLE/GT/repeat/timing-quantile/Pareto audit after inference ends. No model forward, product edit or evaluator import.",
+  "reviewer": "wall_experiment_design; independent of runner and evaluator authors",
+  "experiment_id": "EXP-20261111-13",
+  "reviewed_artifacts": {
+    "runner_results": {
+      "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-13\\attempt-01\\results.json",
+      "sha256": "06346fc1227b7e8ad7b9ed81f5bc777eec54a7843d0d065851b73373b8f13a44"
+    },
+    "comparison_summary": {
+      "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-13\\evaluation-attempt-01\\comparison-summary.json",
+      "sha256": "7dc3a4efaa8f28b810e8cb84e29513df3bc00f1105739a87613e367c1a87fc4a"
+    },
+    "catalog": {
+      "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-13\\catalog.json",
+      "sha256": "7b46d90e9263437ffde79ac606ee98fa97e8318d6ec6c738a6032a77434ca563"
+    },
+    "runner_script": {
+      "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-13\\runner.py",
+      "sha256": "a268939ee7b88ed7b01d343e4e0d56b0676d4b24ac8f0eac13b2b6e595d2b7da"
+    },
+    "evaluate_script": {
+      "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-13\\evaluator.py",
+      "sha256": "a24e495372112ae191278c351556121e6ed6ba1ed107cb293df2ea46d91150af"
+    },
+    "independent_review_script": {
+      "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-13\\independent_review.py",
+      "sha256": "213a989e80a2c43e481796d3b6bbe542554320958500bf5a49f485f9647c2510"
+    }
+  },
+  "prediction_payload_count": 155,
+  "measured_prediction_count": 150,
+  "warmup_prediction_count": 5,
+  "metric_row_count": 155,
+  "actual_total_forward_calls": 155,
+  "quality_photo_count": 10,
+  "quality_cell_count": 50,
+  "measured_existing_reference_comparisons": 120,
+  "warmup_existing_reference_comparisons": 4,
+  "first_measurement_self_comparisons": 50,
+  "subsequent_repeat_comparisons": 100,
+  "new896_subsequent_repeat_comparisons": 20,
+  "different_reference_label_pixels": 0,
+  "different_repeat_label_pixels": 0,
+  "different_repeat_road_pixels": 0,
+  "summary_review": {
+    "quality_cells": 50,
+    "quality_photos_per_setting": 10,
+    "timings_per_setting": 30,
+    "timing_groups": 20,
+    "statistic_bundles": 80,
+    "paired_photo_cells": 50,
+    "quality_gates": 4,
+    "pareto_frontier": [
+      "square-512",
+      "native-768",
+      "native-896",
+      "native-1024",
+      "square-1024"
+    ]
+  },
+  "preprocessing_samples": [
+    {
+      "variant_id": "square-512",
+      "case_id": "shadow-on_GCTV3-1_full1080",
+      "run_index": 1,
+      "actual_tensor_shape": [
+        1,
+        3,
+        512,
+        512
+      ],
+      "status": "PASS"
+    },
+    {
+      "variant_id": "native-768",
+      "case_id": "shadow-on_GCTV3-1_full1080",
+      "run_index": 2,
+      "actual_tensor_shape": [
+        1,
+        3,
+        432,
+        768
+      ],
+      "status": "PASS"
+    },
+    {
+      "variant_id": "native-896",
+      "case_id": "shadow-on_GCTV3-1_full1080",
+      "run_index": 3,
+      "actual_tensor_shape": [
+        1,
+        3,
+        504,
+        896
+      ],
+      "status": "PASS"
+    },
+    {
+      "variant_id": "native-1024",
+      "case_id": "shadow-on_GCTV3-1_full1080",
+      "run_index": 4,
+      "actual_tensor_shape": [
+        1,
+        3,
+        576,
+        1024
+      ],
+      "status": "PASS"
+    },
+    {
+      "variant_id": "square-1024",
+      "case_id": "shadow-on_GCTV3-1_full1080",
+      "run_index": 5,
+      "actual_tensor_shape": [
+        1,
+        3,
+        1024,
+        1024
+      ],
+      "status": "PASS"
+    }
+  ],
+  "current_numeric_settings": {
+    "torch_num_threads": 12,
+    "torch_num_interop_threads": 12,
+    "deterministic_algorithms_enabled": false,
+    "default_dtype": "torch.float32"
+  },
+  "product_files_unchanged": 12,
+  "observed_fingerprint_count": 173,
+  "limitations": [
+    "155 actual forwards comprise5warmups and150measurements; warmups never enter primary timing or quality.",
+    "Quality uses10condition photos from five existing synthetic views, not30independent photos per setting.",
+    "p95 is a linear quantile of30observed measurements, not a certified service tail-latency bound.",
+    "Two timed intervals include the existing resize RGB evidence copy and exclude hashes,GT,save,decode/model setup.",
+    "PASS verifies records, computation and reproducibility; it does not establish field accuracy or a product/KPI acceptance threshold."
+  ],
+  "total_checks": 22992,
+  "check_counts": {
+    "integrity": 222,
+    "denominators": 32,
+    "timing": 1551,
+    "inputs": 974,
+    "rle": 780,
+    "schedule": 1236,
+    "evidence": 5743,
+    "metrics": 4030,
+    "repeat": 1163,
+    "quality": 2336,
+    "timing_statistics": 1000,
+    "paired": 3425,
+    "selection": 426,
+    "processor_sample": 60,
+    "previous_reference": 14
+  },
+  "finished_at": "2026-11-12T00:26:03.649471+00:00"
+}

@@ -1,0 +1,14 @@
+{
+  "checked_at": "2026-11-11T06:28:49.458780+00:00",
+  "url": "http://127.0.0.1:8050/scene3d/integrated/",
+  "http_status": 200,
+  "served_source_matches_local": true,
+  "final_capture_sources_unchanged": true,
+  "white_wall_revision": "roadside-walls-v5-white-matte",
+  "wall_enabled": true,
+  "projected_shadows_enabled": false,
+  "manholes": true,
+  "formal_adoption": false,
+  "remote_writes": false,
+  "server_left_running": true
+}

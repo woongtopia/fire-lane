@@ -1,0 +1,22 @@
+{
+  "experiment_id": "EXP-20261112-04",
+  "registered_at": "2026-11-12T06:11:45.115081+00:00",
+  "scope": "#455 local browser GIS scenario listing after 3D library deletion; fresh isolated PostgreSQL and synthetic scenario records; no API response mocks; no AI/KPI; no team server data",
+  "head": "23de477ecbb1bf6b8c048da3895c1b4049e3c801",
+  "dev": "1c20c7f729f8445886e8a31bc1c7029dc57492e1",
+  "dirty_existing_455_work_preserved": true,
+  "source_sha256": {
+    "scene3d/integrated/scenario-api.js": "6925c516c8ec50a319b836f1ee6f56744d0f3b77c0669011fc4e59610069a9c6",
+    "scene3d/integrated/scenario-library.js": "cafd81575acf4fca2d26c894868c9f1871a569b67a843357d1940947f3427792",
+    "scene3d/integrated/scenario-session.js": "39a2cd4ad4bd55f743a195ed99cd2dedd8c9efabe38d8f5d513776f8c5698d1c"
+  },
+  "expectations": [
+    "Two newly created synthetic scenarios appear in the actual GIS scenario selection UI",
+    "Cancel deletion produces no DELETE and both remain",
+    "Confirm deletion removes only selected scenario in 3D and real API/DB",
+    "Press actual GIS scenario/camera refresh; deleted ID disappears, other ID remains",
+    "Use real product GIS module; full-map and focused module fixture scope must be explicitly distinguished",
+    "All unexpected browser/server errors are reported; fresh temporary services/data are cleaned; existing resources preserved"
+  ],
+  "planned_model_forwards": 0
+}

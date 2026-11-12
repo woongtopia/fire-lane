@@ -1,0 +1,280 @@
+{
+  "schema": "firelane.repeat-runner-review.v1",
+  "experiment_id": "EXP-20261111-10",
+  "reviewed_at_utc": "2026-11-11T07:30:12Z",
+  "status": "PASS_PREEXECUTION_REVIEW",
+  "scope": "Read-only source/method review and preparation-file verification. Reviewer did not run the model or modify source code. This file does not establish the outcome of 100 planned inferences.",
+  "reviewer_model_inference_runs": 0,
+  "code_changes_by_reviewer": [],
+  "reviewed_file_sha256": {
+    "data\\field\\experiments\\EXP-20261111-10\\repeat.py": "8148a1445cf27b4a589f338636aaf47f2c67bb6bc07049ff94263134b3e1ada7",
+    "data\\field\\experiments\\EXP-20261111-10\\catalog.json": "5ecf57e259fcc08bb71d87939cbc2c7435b8f3246b7a8498fbd13546b5c03ff9",
+    "data\\field\\experiments\\EXP-20261111-10\\inputs.md": "1b9af3bd3b62bec7889e61c6d7ded471856c8726c0175b0d4d922b365d0d3ada",
+    "data\\field\\experiments\\EXP-20261111-10\\product-before.json": "a61eb14a3f157110d6bac0abccb5b145eb8e919c2d15226ca9fb0b16ffa64bd8",
+    "tools\\serve.py": "d102e4c0cca8d54a06e1e952d4250c685a15ada233f7016e556605392be4f243",
+    "tools\\segment_photo.py": "8d4042cb2fd8fcd97178e6889712bf7ab13a87e1232b0a5607bb0f6e09e68aeb",
+    "tools\\compare_scene3d_captures.py": "7280eee1bfb00cd31c25f22b2eababe3047e230862dde84e3b882e5c9b38b370"
+  },
+  "preparation_verification": {
+    "catalog_conditions": [
+      {
+        "condition": "shadow-on",
+        "all_copies_identical": true,
+        "copy_checks": {
+          "image": true,
+          "ground_truth": true,
+          "baseline_prediction": true,
+          "original_result": true
+        },
+        "rgb_hash_matches_catalog": true,
+        "gt_hash_matches_catalog": true,
+        "baseline_source_matches": true,
+        "baseline_model_matches": true,
+        "rgb_size": [
+          1920,
+          810
+        ],
+        "rgb_mode": "RGB",
+        "gt_size": [
+          1920,
+          810
+        ],
+        "gt_mode": "L",
+        "gt_unique": [
+          0,
+          255
+        ]
+      },
+      {
+        "condition": "shadow-off",
+        "all_copies_identical": true,
+        "copy_checks": {
+          "image": true,
+          "ground_truth": true,
+          "baseline_prediction": true,
+          "original_result": true
+        },
+        "rgb_hash_matches_catalog": true,
+        "gt_hash_matches_catalog": true,
+        "baseline_source_matches": true,
+        "baseline_model_matches": true,
+        "rgb_size": [
+          1920,
+          810
+        ],
+        "rgb_mode": "RGB",
+        "gt_size": [
+          1920,
+          810
+        ],
+        "gt_mode": "L",
+        "gt_unique": [
+          0,
+          255
+        ]
+      }
+    ],
+    "source_hash_match": {
+      "scene3d/vehicles/playground/main.js": true,
+      "scene3d/vehicles/playground/view.js": true,
+      "scene3d/gis/daylight.js": true,
+      "scene3d/gis/surface-materials.js": true,
+      "scene3d/gis/road-manholes.js": true,
+      "scene3d/gis/roadside-walls.js": true,
+      "scene3d/lighting/time-of-day.js": true,
+      "scene3d/lighting/capture-contract.js": true,
+      "scene3d/cctv/capture-frame.js": true,
+      "tools/segment_photo.py": true,
+      "tools/compare_scene3d_captures.py": true,
+      "tools/serve.py": true
+    },
+    "model_directory_exists": true,
+    "python_exists": true,
+    "preprocessor_size": 512,
+    "planned_attempts": 100,
+    "restart_every": 10
+  },
+  "source_revision": {
+    "local_head": "d3eb752e0b25dc33f40789a6091df8a85f7e1b1c",
+    "origin_dev": "23de477ecbb1bf6b8c048da3895c1b4049e3c801",
+    "three_production_tools_changed_between_heads": false,
+    "checked_command": "git diff --name-only HEAD origin/dev -- tools/serve.py tools/segment_photo.py tools/compare_scene3d_captures.py",
+    "remote_merge_performed": false,
+    "note": "Existing local compare_scene3d_captures.py modifications are preserved and pinned by product-before.json; unmerged newer nav/API changes do not enter this experiment."
+  },
+  "method_review": [
+    {
+      "check": "ACTUAL_INFERENCE_ON_EACH_REQUEST",
+      "status": "PASS",
+      "evidence": [
+        "tools/serve.py:352 ReusableSegmentationWorker.request sends the RGB bytes in a new framed exchange",
+        "tools/segment_photo.py:269 _stream_request calls run_bytes for every frame",
+        "tools/segment_photo.py:223 run_bytes verifies model files and calls infer_labels",
+        "tools/segment_photo.py:120 infer_labels creates processor/model, calls .eval(), and runs forward under inference_mode"
+      ],
+      "conclusion": "Only imports/process runtime are reused. No prior prediction, photo result cache or previously loaded model object substitutes for a production request."
+    },
+    {
+      "check": "SYNTHETIC_TESTS_ISOLATED_FROM_PRODUCTION",
+      "status": "PASS",
+      "evidence": [
+        "EXP10/repeat.py:107 injectable worker_factory is used only by programmatic synthetic tests",
+        "EXP10/repeat.py:351 production CLI calls run_condition without a fake factory",
+        "EXP10/test_repeat.py uses EXP10_SYNTHETIC_TEST_ONLY and OS temporary directories"
+      ],
+      "conclusion": "Observed fakeworker regression logs are implementation tests, not any of the planned real-model results."
+    },
+    {
+      "check": "FIXED_RUN_NUMBERS_AND_GROUPS",
+      "status": "PASS",
+      "evidence": [
+        "EXP10/repeat.py:365 CLI enforces planned_runs=50 and restart_every=10",
+        "EXP10/repeat.py:243 loops fixed indices 1..50",
+        "worker_group=(index-1)//10+1; close_worker then new factory when group changes"
+      ],
+      "expected_groups": [
+        {
+          "group": 1,
+          "runs": [
+            1,
+            10
+          ]
+        },
+        {
+          "group": 2,
+          "runs": [
+            11,
+            20
+          ]
+        },
+        {
+          "group": 3,
+          "runs": [
+            21,
+            30
+          ]
+        },
+        {
+          "group": 4,
+          "runs": [
+            31,
+            40
+          ]
+        },
+        {
+          "group": 5,
+          "runs": [
+            41,
+            50
+          ]
+        }
+      ],
+      "conclusion": "Five scheduled groups per condition. An unexpected worker failure may cause an additional process spawn inside the same group; do not claim exactly five physical processes if failures occur."
+    },
+    {
+      "check": "FAILURE_AND_NOT_RUN_RETENTION",
+      "status": "PASS",
+      "evidence": [
+        "Per-index run-NNN/result.json is written before inference, and response/result/failure.log afterward",
+        "Ordinary failure remains FAILED; subsequent fixed index may continue without retry",
+        "Integrity mismatch or unsafe worker cleanup stops later requests",
+        "Remaining indices are explicitly NOT_RUN in the finalizer"
+      ],
+      "conclusion": "Planned=50 remains the status denominator. attempted_runs counts request submissions, not guaranteed successful forwards. FAILED/NOT_RUN must never become zero-change successes."
+    },
+    {
+      "check": "MODEL_INPUT_AND_CODE_INTEGRITY",
+      "status": "PASS",
+      "evidence": [
+        "EXP10/repeat.py:143 watched paths include original/copy RGB, GT, reference prediction/result, model config/preprocessor/weights, three production tools, runner, Python executable and catalog",
+        "EXP10/repeat.py:175 checkpoint compares hashes before and after each request",
+        "Initial checks validate source/copy equality, pinned weight checksum, baseline model/source contract and GT metrics",
+        "EXP10/repeat.py:271 explicitly raises IntegrityError on returned model/source mismatch before decode_prediction",
+        "Before/after package versions and file fingerprints are recorded"
+      ],
+      "conclusion": "GT and previous predictions are evaluation references only. RGB bytes and model directory are the only image/model inputs sent to the production worker."
+    },
+    {
+      "check": "NUMERIC_SETTINGS_PRESERVED",
+      "status": "PASS",
+      "evidence": [
+        "No seed, torch deterministic algorithm flag or thread-setting mutation in repeat.py",
+        "Offline/telemetry/UTF-8 environment only; inherited numeric environment is recorded",
+        "Model uses fixed weights, CPU, eval mode and 512x512 preprocessing"
+      ],
+      "conclusion": "This measures reproducibility under the existing local settings. It does not prove bit-identical logits, other machines or other model/runtime versions."
+    },
+    {
+      "check": "FULL_LABEL_AND_ROAD_HASHES_DISTINCT",
+      "status": "PASS",
+      "evidence": [
+        "labels_sha256 hashes C-order uint8 train IDs 0..18",
+        "road_sha256 hashes C-order uint8 0/1 where label==0",
+        "Saved road.png uses 0/255 solely for display",
+        "Pixel differences are separately counted for full labels and binary road"
+      ],
+      "conclusion": "Class changes among nonroad categories can change the full-label hash while leaving the road hash and road IoU unchanged. JSON/PNG file hashes are not substitutes for raw prediction-pixel identity."
+    },
+    {
+      "check": "FIRST_PREVIOUS_BASELINE_REFERENCES",
+      "status": "PASS_WITH_REPORTING_RULE",
+      "evidence": [
+        "First reference is first successfully evaluated run; previous reference is previous successful run",
+        "First-success vs_first self-difference is stored as 0; previous comparison is null",
+        "EXP09 baseline is preserved separately and evaluated against the same GT"
+      ],
+      "reporting_rule": "For N successful runs, meaningful first/previous comparisons each have N-1 pairs, excluding the first-success self-comparison; comparison with existing EXP09 has N results. First/last successful run indices must be explicit and derived from successful rows, not assumed 1 and 50. Failures remain in the planned/attempted counts."
+    },
+    {
+      "check": "METRIC_AND_TIME_SUMMARIES",
+      "status": "PASS_WITH_INTERPRETATION",
+      "evidence": [
+        "update_summary uses only EVALUATED rows for metric/time distributions and reports n",
+        "std uses ddof=0",
+        "metric_delta fields are raw fractional differences, not percentage points"
+      ],
+      "reporting_rule": "Multiply deltas by 100 when displaying %p. wall_seconds includes checkpoints/model loading/IO and cleanup scheduling; inference_seconds is the model forward/output computation timer from production code. Neither is independent image accuracy or project response-time KPI."
+    },
+    {
+      "check": "MAXIMUM_PARALLEL_CONDITIONS",
+      "status": "EXTERNAL_ORCHESTRATION_REQUIREMENT",
+      "runner_scope": "One CLI process handles one condition synchronously; each ReusableSegmentationWorker serializes requests.",
+      "requested_maximum": 2,
+      "global_limit_enforced_by_runner": false,
+      "conclusion": "Root orchestration must launch at most the two condition processes. The runner does not provide a machine-wide concurrency limit; no additional reviewer/model process was started."
+    }
+  ],
+  "resolved_findings": [
+    {
+      "id": "RETURNED_IDENTITY_FAILURE_CLASSIFICATION",
+      "initial_observation": "decode_prediction rejected a model/source mismatch before the later IntegrityError check, so the failure could continue to subsequent indices rather than marking them NOT_RUN.",
+      "resolution": "Author moved explicit payload model/source comparison before decode_prediction; latest reviewed runner SHA 8148a1445cf27b4a589f338636aaf47f2c67bb6bc07049ff94263134b3e1ada7 contains the fix at lines 271-272.",
+      "regression": "test_returned_wrong_model_stops_remaining_runs observed passing in repeat-tests-attempt-01.log"
+    }
+  ],
+  "open_execution_blockers": [],
+  "observed_test_logs": [
+    {
+      "path": "repeat-tests-attempt-01.log",
+      "status": "PASS",
+      "tests": 4,
+      "performed_by": "runner author; reviewer inspected existing log",
+      "scope": "Synthetic fixed indices/failure continuation/group restart, first successful reference/full label vs road distinction, input-integrity stop, returned-model mismatch stop"
+    },
+    {
+      "path": "repeat-tests-attempt-02.log",
+      "status": "PASS",
+      "tests": 1,
+      "performed_by": "runner author; reviewer inspected existing log",
+      "scope": "Three identical synthetic responses still cause three separate worker requests and finish EVALUATED"
+    }
+  ],
+  "remaining_actual_result_checks": [
+    "Actual run rows must reach a terminal status for every planned index in each condition.",
+    "Verify production run source hashes equal this reviewed version, and model/input fingerprints stay unchanged.",
+    "Verify group and process records; report failures and any extra process restarts.",
+    "Compute label/road change frequency and metric ranges from successful results with stated denominators.",
+    "First and last saved successful masks, existing EXP09 reference, original RGB and GT should remain available as visual evidence.",
+    "Exact hard-label reproducibility is separate from whether those stable labels correctly identify the road."
+  ]
+}

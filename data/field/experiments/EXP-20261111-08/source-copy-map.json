@@ -1,0 +1,677 @@
+[
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\browser-results.json",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/browser-results.json",
+    "sha256": "df4cf2a2bbaf988517dcd3c587543bd641e8cd545a88cb3e1dce4aabcf687d55"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\events.jsonl",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/crop-attempt-01/events.jsonl",
+    "sha256": "87b59b53e309e5bf746e25f892f52f1f41c7a2983333a56a7428769c21316187"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV100-2_0004\\bottom-half-rgb.png",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/crop-attempt-01/GCTV100-2_0004/bottom-half-rgb.png",
+    "sha256": "18350e47e0bdd42abb368ef136b2b4aa696a1d125bd98e0361848393cff06feb"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV100-2_0004\\bottom-half-road-mask.png",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/crop-attempt-01/GCTV100-2_0004/bottom-half-road-mask.png",
+    "sha256": "cd5ea9832b1b742e11747191fea8460174f78b9a20b1622de83879b35e584981"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV100-2_0004\\cli-stderr.log",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/crop-attempt-01/GCTV100-2_0004/cli-stderr.log",
+    "sha256": "12e63f819c40587318c0d6f79f68f249abf3de98da0f20af1585cd90562d7f05"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV100-2_0004\\cli-stdout.log",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/crop-attempt-01/GCTV100-2_0004/cli-stdout.log",
+    "sha256": "4be38996bd054b1b7aaf609d0d47d1ec4731dad72b00724230c4444128cd6e2c"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV100-2_0004\\command.json",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/crop-attempt-01/GCTV100-2_0004/command.json",
+    "sha256": "0ff33eec8abef73a68e4a055d2d04ba72210f4ea6654dd9ba2c48c30e088b020"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV100-2_0004\\crop-provenance.json",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/crop-attempt-01/GCTV100-2_0004/crop-provenance.json",
+    "sha256": "557823779b31fc0268e5104473bbce04722b25cc682e1007b40c599d33ba4a0f"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV100-2_0004\\labels.png",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/crop-attempt-01/GCTV100-2_0004/labels.png",
+    "sha256": "5c9836cf03626eae85de58a4919b1bb02427f5d92794b9e75ec2cf53a3c56d64"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV100-2_0004\\predicted-road.png",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/crop-attempt-01/GCTV100-2_0004/predicted-road.png",
+    "sha256": "8cd235546cba0688fa08f52d354c7ac2117cbd831cc4c5bd0c8fb5a8de0e86c6"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV100-2_0004\\result.json",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/crop-attempt-01/GCTV100-2_0004/result.json",
+    "sha256": "1436a693656e519c9090698c9ee11b9df6b7e348bd61d1ac8f02dd9b3e4f9202"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV100-2_0004\\segmentation.json",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/crop-attempt-01/GCTV100-2_0004/segmentation.json",
+    "sha256": "ebfe0549eb9081d711a592adfcc75d8037ce702e760f56b7fc741c539175f468"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV2-1_0004\\bottom-half-rgb.png",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/crop-attempt-01/GCTV2-1_0004/bottom-half-rgb.png",
+    "sha256": "2fef610b034377eff358f67df1c303bc385453140af036f75f96d393f27f099c"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV2-1_0004\\bottom-half-road-mask.png",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/crop-attempt-01/GCTV2-1_0004/bottom-half-road-mask.png",
+    "sha256": "21b3b134876df91ef09b1bad89f05097bc2b295c8c87b6f833f69a9f105882d9"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV2-1_0004\\cli-stderr.log",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/crop-attempt-01/GCTV2-1_0004/cli-stderr.log",
+    "sha256": "12e63f819c40587318c0d6f79f68f249abf3de98da0f20af1585cd90562d7f05"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV2-1_0004\\cli-stdout.log",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/crop-attempt-01/GCTV2-1_0004/cli-stdout.log",
+    "sha256": "b58c52d09464f4c59cfa02bc792ed6ae4fb68071b0a500ed8475e9870cd8193f"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV2-1_0004\\command.json",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/crop-attempt-01/GCTV2-1_0004/command.json",
+    "sha256": "8eaa6c033cf7c88fa913459ad5466c809c2ae6f892d6022db85d82ba14590585"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV2-1_0004\\crop-provenance.json",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/crop-attempt-01/GCTV2-1_0004/crop-provenance.json",
+    "sha256": "2bfd77bc7368c7b0f737b5a872f08e3f09bd2975a922e7058e72249a911d8c20"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV2-1_0004\\labels.png",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/crop-attempt-01/GCTV2-1_0004/labels.png",
+    "sha256": "4eb95e09d6ddd9737bc4950033dc51b11dbf137fc1629eca40f59b3fc098d6e7"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV2-1_0004\\predicted-road.png",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/crop-attempt-01/GCTV2-1_0004/predicted-road.png",
+    "sha256": "4bacec7a2661421e5a884f5203a42184f31a5d7f78fae45d58f8d8fe49db210e"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV2-1_0004\\result.json",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/crop-attempt-01/GCTV2-1_0004/result.json",
+    "sha256": "0b1fd0dc765404384cbaab55f62e26c063e57d4b65ce6004b09ff989a5f91dee"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV2-1_0004\\segmentation.json",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/crop-attempt-01/GCTV2-1_0004/segmentation.json",
+    "sha256": "af8ae9fe8c0398497abb2f58f480ab692b4fb4b91acfa9330be7f0b65c0cad68"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV3-1_0004\\bottom-half-rgb.png",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/crop-attempt-01/GCTV3-1_0004/bottom-half-rgb.png",
+    "sha256": "c32fd5c434e13f4ef87732ce7a86c2dc15270c7c5a0084db33d31af095654543"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV3-1_0004\\bottom-half-road-mask.png",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/crop-attempt-01/GCTV3-1_0004/bottom-half-road-mask.png",
+    "sha256": "97a960ca384e16280e2a63a34fed1f8279d360222d6ccd64fc3ac2a4cc833a8e"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV3-1_0004\\cli-stderr.log",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/crop-attempt-01/GCTV3-1_0004/cli-stderr.log",
+    "sha256": "12e63f819c40587318c0d6f79f68f249abf3de98da0f20af1585cd90562d7f05"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV3-1_0004\\cli-stdout.log",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/crop-attempt-01/GCTV3-1_0004/cli-stdout.log",
+    "sha256": "7f8a0694b0da934d68c9c6562be98d9e0c8342087d56bd38a9290520871e4654"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV3-1_0004\\command.json",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/crop-attempt-01/GCTV3-1_0004/command.json",
+    "sha256": "40b9dd8503f9eeb68ba9835231a6e534522b359b36082ae3b29bac80ab55220a"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV3-1_0004\\crop-provenance.json",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/crop-attempt-01/GCTV3-1_0004/crop-provenance.json",
+    "sha256": "4b204d28104a450a600c60e1bd142f7c4cae0d9483a1c50f746707132d74a899"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV3-1_0004\\labels.png",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/crop-attempt-01/GCTV3-1_0004/labels.png",
+    "sha256": "8cefb15fbc2f6549f6b1bc0893b233bdf6f42aaf8002ed95f594b24024fdad71"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV3-1_0004\\predicted-road.png",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/crop-attempt-01/GCTV3-1_0004/predicted-road.png",
+    "sha256": "c5cd9c85717b87d336b6456a2eb6efe2fe0fde39dc9d26cdd51dd326c79f0be7"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV3-1_0004\\result.json",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/crop-attempt-01/GCTV3-1_0004/result.json",
+    "sha256": "29abc29fc469e08b9a67183b4e0d49bd075a36a3c944c361972f576d55825721"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV3-1_0004\\segmentation.json",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/crop-attempt-01/GCTV3-1_0004/segmentation.json",
+    "sha256": "01230c9c38a08fefe97c0e4415b76efb8578f395fb5b4c583724c2baca483c5e"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV59-2_0004\\bottom-half-rgb.png",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/crop-attempt-01/GCTV59-2_0004/bottom-half-rgb.png",
+    "sha256": "561dbd61c00e3f24ea1ae710bd8a8eecc02a78855219660448b309fcad15ea22"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV59-2_0004\\bottom-half-road-mask.png",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/crop-attempt-01/GCTV59-2_0004/bottom-half-road-mask.png",
+    "sha256": "c76895cfcd3609141f1840e3a88d727a6c8c0dede30ea52b7575beecfa165b2f"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV59-2_0004\\cli-stderr.log",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/crop-attempt-01/GCTV59-2_0004/cli-stderr.log",
+    "sha256": "12e63f819c40587318c0d6f79f68f249abf3de98da0f20af1585cd90562d7f05"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV59-2_0004\\cli-stdout.log",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/crop-attempt-01/GCTV59-2_0004/cli-stdout.log",
+    "sha256": "02121c297a40198f3b8600beffff19a6afc992b9bab40f4d8cc5a07100fecc65"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV59-2_0004\\command.json",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/crop-attempt-01/GCTV59-2_0004/command.json",
+    "sha256": "d55d9d8ce041a6dcbf5d0002046458f6445f2e13bc9eb7648557e4cf3078c889"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV59-2_0004\\crop-provenance.json",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/crop-attempt-01/GCTV59-2_0004/crop-provenance.json",
+    "sha256": "4771689386a31dbd23f402a7bf17bcaa5eb7309c6790094eec455875b53cbb3d"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV59-2_0004\\labels.png",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/crop-attempt-01/GCTV59-2_0004/labels.png",
+    "sha256": "37a8e928549627bbe39bc5b809e37c2369ef10fee0b80109d4928720a4f01fc0"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV59-2_0004\\predicted-road.png",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/crop-attempt-01/GCTV59-2_0004/predicted-road.png",
+    "sha256": "7689faf7fee90f62f9e17db5f380fcae4e02eab57b57195e5b125a9f0bc146e4"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV59-2_0004\\result.json",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/crop-attempt-01/GCTV59-2_0004/result.json",
+    "sha256": "18600f491015ea17981283e7df0752bd7eff22706cd54232e4c17cd117f8817c"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV59-2_0004\\segmentation.json",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/crop-attempt-01/GCTV59-2_0004/segmentation.json",
+    "sha256": "d5177c5369e2f05f52376227e61c25268c4b27ceee87bdadb9d3a032770a8224"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV93-2_0004\\bottom-half-rgb.png",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/crop-attempt-01/GCTV93-2_0004/bottom-half-rgb.png",
+    "sha256": "7f0a7e9dca9634e3f8a25922448c4479d77d5a5014a14536a76cb532f8aedd6c"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV93-2_0004\\bottom-half-road-mask.png",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/crop-attempt-01/GCTV93-2_0004/bottom-half-road-mask.png",
+    "sha256": "dcd15722fef9da674cdc3c9a51791de53c2d9a4aedbb5f011578b5a9c5a06a44"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV93-2_0004\\cli-stderr.log",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/crop-attempt-01/GCTV93-2_0004/cli-stderr.log",
+    "sha256": "12e63f819c40587318c0d6f79f68f249abf3de98da0f20af1585cd90562d7f05"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV93-2_0004\\cli-stdout.log",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/crop-attempt-01/GCTV93-2_0004/cli-stdout.log",
+    "sha256": "7bb0342f851d6d7be1f48aff96bd185f3d53d51a71c39f39cf59570626348bdf"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV93-2_0004\\command.json",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/crop-attempt-01/GCTV93-2_0004/command.json",
+    "sha256": "fab1973fb35ca8037df0238708960dca7f4c700164bdaf53a704d46fe5364a11"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV93-2_0004\\crop-provenance.json",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/crop-attempt-01/GCTV93-2_0004/crop-provenance.json",
+    "sha256": "3b482528ad16d14ebe7efcdc9b2c7fef0f288ff768d3f3e0f711a5b57da32857"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV93-2_0004\\labels.png",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/crop-attempt-01/GCTV93-2_0004/labels.png",
+    "sha256": "c81a8e55335d795803330c2111248f1f6dc54b9de155e7197924890c24b24f52"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV93-2_0004\\predicted-road.png",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/crop-attempt-01/GCTV93-2_0004/predicted-road.png",
+    "sha256": "d6f623a42852f38b35100c10558a3994bb81ba2a1dbbbc77d8cab13ebb45d775"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV93-2_0004\\result.json",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/crop-attempt-01/GCTV93-2_0004/result.json",
+    "sha256": "2469728c45a0f88c8a82564886cfd781eaefa10454354767c0a73b390739aa47"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV93-2_0004\\segmentation.json",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/crop-attempt-01/GCTV93-2_0004/segmentation.json",
+    "sha256": "deb871360a01941188271218deed1fc8b07d985f2112ca33f8819f3c5ec8e544"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\results.json",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/crop-attempt-01/results.json",
+    "sha256": "2dfb527a6efabcfadd6b971aac53042da2179f62671b445c7ea60a7291aa7754"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\GCTV100-2-screen.png",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/GCTV100-2-screen.png",
+    "sha256": "8c72ea3f4fdc56370d6b3a72f7893ed5a66e9c8087e1db86e72eea53b0eb8ff7"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\GCTV2-1-screen.png",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/GCTV2-1-screen.png",
+    "sha256": "d3e19a57b6cc27372a4f2169a26bcbd47f2b497186a15b52cab1bb7c2a2ce640"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\GCTV3-1-screen.png",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/GCTV3-1-screen.png",
+    "sha256": "e00188740722470d5fdda1febb695c5cd0b4c3c829bf49e0a066e9f8a79bf6b4"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\GCTV59-2-screen.png",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/GCTV59-2-screen.png",
+    "sha256": "60aa2e43807c3248daabf3cd115baca25843618a2fcf2871be0c8e27ad1144a4"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\GCTV93-2-screen.png",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/GCTV93-2-screen.png",
+    "sha256": "c43739a35a5c38891e58e18d3ec78e006d15f5e655ad636895b1747527764129"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\local-change.patch",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/local-change.patch",
+    "sha256": "f927e99fb1420837edc9549e782f19e15428f8b2352dd6af60014fcc26147bf9"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\original\\GCTV100\\GCTV100-2_0004.json",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/original/GCTV100/GCTV100-2_0004.json",
+    "sha256": "ba1c5f9aef805530962346fb53e9aaa9de24c0e60572fbd1cf511d7f4275da0c"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\original\\GCTV100\\GCTV100-2_0004.png",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/original/GCTV100/GCTV100-2_0004.png",
+    "sha256": "fdc9c55a8f1d8b5686d8113e970ddee80f396fd151694b35537d222f926eeab9"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\original\\GCTV100\\GCTV100-2_0004_road_mask.png",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/original/GCTV100/GCTV100-2_0004_road_mask.png",
+    "sha256": "ced106a82eeb58f8a6aa9ff15dce299bda459c509cea8b79a3b8eeba581db2d9"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\original\\GCTV2\\GCTV2-1_0004.json",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/original/GCTV2/GCTV2-1_0004.json",
+    "sha256": "cb67c376d69027b187fd5f0d072786d56e43c98f8e3c04cd6c31e509cf3d1374"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\original\\GCTV2\\GCTV2-1_0004.png",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/original/GCTV2/GCTV2-1_0004.png",
+    "sha256": "e9ce775ca8173e18a259e882b86d59961e92f78b44641dfbd06790c97433456d"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\original\\GCTV2\\GCTV2-1_0004_road_mask.png",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/original/GCTV2/GCTV2-1_0004_road_mask.png",
+    "sha256": "c2bc19de905ddce767fb709daaebc2a405a6d675539ea53980023d0bb5610c2d"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\original\\GCTV3\\GCTV3-1_0004.json",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/original/GCTV3/GCTV3-1_0004.json",
+    "sha256": "16c9685acf11868245dcedd92fbe8b8c988bf1a9c0b4169701143457f9223330"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\original\\GCTV3\\GCTV3-1_0004.png",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/original/GCTV3/GCTV3-1_0004.png",
+    "sha256": "d95d6dc439d297e7ee9aa2fd94cd0dab58a3ce628bcdf5b968a39e5f2a49b55a"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\original\\GCTV3\\GCTV3-1_0004_road_mask.png",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/original/GCTV3/GCTV3-1_0004_road_mask.png",
+    "sha256": "b130a591628e4d1537b530ebc76fc9d4f4dc18d3ae3c26c8829449685ee39150"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\original\\GCTV59\\GCTV59-2_0004.json",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/original/GCTV59/GCTV59-2_0004.json",
+    "sha256": "b4f9c0831bdea916ed15fe66bb07aeb0a5e5b54458c7e691650ef363dc2c7e81"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\original\\GCTV59\\GCTV59-2_0004.png",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/original/GCTV59/GCTV59-2_0004.png",
+    "sha256": "a67e6c977f003b8c459154ca10727c8e532173441ce00b6e31f95d437ccba522"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\original\\GCTV59\\GCTV59-2_0004_road_mask.png",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/original/GCTV59/GCTV59-2_0004_road_mask.png",
+    "sha256": "119998b51caf3260d68fff696ec12668c892d19cb8fe2d6a63c94e998c19addf"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\original\\GCTV93\\GCTV93-2_0004.json",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/original/GCTV93/GCTV93-2_0004.json",
+    "sha256": "e83825a1f3878534b9238d52d9479b09acb0b747fbed20dea47a75f2124ddd24"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\original\\GCTV93\\GCTV93-2_0004.png",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/original/GCTV93/GCTV93-2_0004.png",
+    "sha256": "bc9cba2369c9d0c90a9249b4b18ec0c6a7aaa575c20319fd814f7950ae5b7803"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\original\\GCTV93\\GCTV93-2_0004_road_mask.png",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/original/GCTV93/GCTV93-2_0004_road_mask.png",
+    "sha256": "c9c53fbf8109ac1f606f37ab70c8d95bce806742a1e918ad4e7a04848d6410ff"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\scenario.json",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/scenario.json",
+    "sha256": "b1df5b1bb280933f88b1f197c54f24f45014ab0eb9804420e928c0e19a43cac4"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\source\\capture-frame.js",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/source/capture-frame.js",
+    "sha256": "4415d78ee35475399c205cedcd50767ea9e0255f13e8621f6462b5ea38668303"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\source\\capture-frame.test.mjs",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/source/capture-frame.test.mjs",
+    "sha256": "4e98c1a11bcb8ac21c313d773d8dafe1deaa046f411556e55e32df0fa04ec2fc"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\source\\daylight.js",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/source/daylight.js",
+    "sha256": "0c2b78b59c30863a44f463fcc58b30166595d98a5efdc61fb6c46de90b5db7d7"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\source\\main.js",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/source/main.js",
+    "sha256": "ebc4ab3dcf84c4daea78af3150144df06ace22f6ab43ffd528352a3a39d34ce4"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\source\\road-manholes.js",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/source/road-manholes.js",
+    "sha256": "1ece9dee9c2ff1789631486c81617e03d08f141e8247c5e91435fc939389276a"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\source\\road-manholes.test.mjs",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/source/road-manholes.test.mjs",
+    "sha256": "8c90f3faf56847403fc388b05e8d00b9e6ccae73bfde32b28410e024060d1f80"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\source\\surface-materials.js",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/source/surface-materials.js",
+    "sha256": "8d3e8a70ff9e1244ccf22b379d1f349f1381a3d6ce518b59f94b1d9ce5e32fc5"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\source\\surface-materials.test.mjs",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/source/surface-materials.test.mjs",
+    "sha256": "fd40bf1b63cc17abc157a1c958b9c020d12de640e7ce01b33fb26da60cfc970f"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\source\\view.js",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/source/view.js",
+    "sha256": "eb4d53045bfe8302a3bf71606ffa0788dcec5e57803be174c24bb5e42e5018e9"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\source\\view.test.mjs",
+    "archived_relative_to_experiment": "source-evidence/EXP06-manholes/source/view.test.mjs",
+    "sha256": "fa8dfd9729e92c5bf04379e52614d661cab5218d8a6ee8946e4452760a837926"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-07\\manholes-full\\attempt-01\\GCTV100-2_0004-cli.log",
+    "archived_relative_to_experiment": "source-evidence/EXP07-manholes-full/attempt-01/GCTV100-2_0004-cli.log",
+    "sha256": "333ba6a9d3ba8a7923636bb3440f7be3828f2eecee691c88dabbc7eeaa3f8591"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-07\\manholes-full\\attempt-01\\GCTV100-2_0004-command.json",
+    "archived_relative_to_experiment": "source-evidence/EXP07-manholes-full/attempt-01/GCTV100-2_0004-command.json",
+    "sha256": "c6d0f7f6ece3f3bef7e41e22c5346bac3a4ee26c9368d2dbbbd80d6c943aca78"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-07\\manholes-full\\attempt-01\\GCTV100-2_0004-labels.png",
+    "archived_relative_to_experiment": "source-evidence/EXP07-manholes-full/attempt-01/GCTV100-2_0004-labels.png",
+    "sha256": "5a56c9f75e02ebab9b7e62504f01544102834f6115339b0a3b133669c2779a59"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-07\\manholes-full\\attempt-01\\GCTV100-2_0004-predicted-road.png",
+    "archived_relative_to_experiment": "source-evidence/EXP07-manholes-full/attempt-01/GCTV100-2_0004-predicted-road.png",
+    "sha256": "031800b1185cb0a83efdd10bd6fb850be9fe48d0de9c365ce02f7e2f3bc90a0d"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-07\\manholes-full\\attempt-01\\GCTV100-2_0004-segmentation.json",
+    "archived_relative_to_experiment": "source-evidence/EXP07-manholes-full/attempt-01/GCTV100-2_0004-segmentation.json",
+    "sha256": "7f088d1977250df7f316a620245c71863e548acd10d952e3c08c697bbfd7e7af"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-07\\manholes-full\\attempt-01\\GCTV2-1_0004-cli.log",
+    "archived_relative_to_experiment": "source-evidence/EXP07-manholes-full/attempt-01/GCTV2-1_0004-cli.log",
+    "sha256": "bb075209b871d05bc7b0a389cc8084e4139a3000ebfa51930add0e258d6d04df"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-07\\manholes-full\\attempt-01\\GCTV2-1_0004-command.json",
+    "archived_relative_to_experiment": "source-evidence/EXP07-manholes-full/attempt-01/GCTV2-1_0004-command.json",
+    "sha256": "373e9e2b13be874022ff3821eb6d7132f2a6a5f99466e0d6bc019363ce7523b1"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-07\\manholes-full\\attempt-01\\GCTV2-1_0004-labels.png",
+    "archived_relative_to_experiment": "source-evidence/EXP07-manholes-full/attempt-01/GCTV2-1_0004-labels.png",
+    "sha256": "3b46ecf96ae4ddb3eb255114c5f86623eb6c53a9b612dee8ad09f9bddc995e43"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-07\\manholes-full\\attempt-01\\GCTV2-1_0004-predicted-road.png",
+    "archived_relative_to_experiment": "source-evidence/EXP07-manholes-full/attempt-01/GCTV2-1_0004-predicted-road.png",
+    "sha256": "2a752f3037fbde770da45a02ebce0c1fa4e71ace00c238fa89e7f78101f60ae9"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-07\\manholes-full\\attempt-01\\GCTV2-1_0004-segmentation.json",
+    "archived_relative_to_experiment": "source-evidence/EXP07-manholes-full/attempt-01/GCTV2-1_0004-segmentation.json",
+    "sha256": "80741b53d367b31a772fc6098a0746d314c520d4b015304236103572f18a50d9"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-07\\manholes-full\\attempt-01\\GCTV3-1_0004-cli.log",
+    "archived_relative_to_experiment": "source-evidence/EXP07-manholes-full/attempt-01/GCTV3-1_0004-cli.log",
+    "sha256": "06e6b34a06bb932627b317094f1b8bfce746262f22e22651af0cc035189223dc"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-07\\manholes-full\\attempt-01\\GCTV3-1_0004-command.json",
+    "archived_relative_to_experiment": "source-evidence/EXP07-manholes-full/attempt-01/GCTV3-1_0004-command.json",
+    "sha256": "673d11d02ce9c445081bf4c12bdccb2af24860faa177ff88efcc5450155c484f"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-07\\manholes-full\\attempt-01\\GCTV3-1_0004-labels.png",
+    "archived_relative_to_experiment": "source-evidence/EXP07-manholes-full/attempt-01/GCTV3-1_0004-labels.png",
+    "sha256": "856cb6aedd826634ca11ca0fca3520bd00d9c56df44ac21e93d9c980b0378d72"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-07\\manholes-full\\attempt-01\\GCTV3-1_0004-predicted-road.png",
+    "archived_relative_to_experiment": "source-evidence/EXP07-manholes-full/attempt-01/GCTV3-1_0004-predicted-road.png",
+    "sha256": "8861547331ab535840b4fe673c20fcec209c9896b31f9fe7d0c3870453a91b08"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-07\\manholes-full\\attempt-01\\GCTV3-1_0004-segmentation.json",
+    "archived_relative_to_experiment": "source-evidence/EXP07-manholes-full/attempt-01/GCTV3-1_0004-segmentation.json",
+    "sha256": "f58aa6c57a617ab80c09a7acf7fa03dcff70d7328ff12b7cebb04b4f939bcf39"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-07\\manholes-full\\attempt-01\\GCTV59-2_0004-cli.log",
+    "archived_relative_to_experiment": "source-evidence/EXP07-manholes-full/attempt-01/GCTV59-2_0004-cli.log",
+    "sha256": "f1faab409cd756372b79341851d4503388a76a0b5b347559ba0a923e8195ac9f"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-07\\manholes-full\\attempt-01\\GCTV59-2_0004-command.json",
+    "archived_relative_to_experiment": "source-evidence/EXP07-manholes-full/attempt-01/GCTV59-2_0004-command.json",
+    "sha256": "e0dce894fb55e89387db4ab67c3fdb6d45ed0f3e83937ff76a2af61f852665db"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-07\\manholes-full\\attempt-01\\GCTV59-2_0004-labels.png",
+    "archived_relative_to_experiment": "source-evidence/EXP07-manholes-full/attempt-01/GCTV59-2_0004-labels.png",
+    "sha256": "aa2246702c44c73d8cfc360d510dc601d5a111e146fb571ce9021b2618e1f5e7"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-07\\manholes-full\\attempt-01\\GCTV59-2_0004-predicted-road.png",
+    "archived_relative_to_experiment": "source-evidence/EXP07-manholes-full/attempt-01/GCTV59-2_0004-predicted-road.png",
+    "sha256": "09deceb1ca2486e74b7a407c0d457303d596fed9a8d7305730addd582904400d"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-07\\manholes-full\\attempt-01\\GCTV59-2_0004-segmentation.json",
+    "archived_relative_to_experiment": "source-evidence/EXP07-manholes-full/attempt-01/GCTV59-2_0004-segmentation.json",
+    "sha256": "79add6d5ee571424da1538fbe717bdf4aa8c1599f60020e5cdd52f54bd2b31b4"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-07\\manholes-full\\attempt-01\\GCTV93-2_0004-cli.log",
+    "archived_relative_to_experiment": "source-evidence/EXP07-manholes-full/attempt-01/GCTV93-2_0004-cli.log",
+    "sha256": "7cb0b5cbebf4bd731a687cd4e4a8034be4ce35ee191adee66c86225fb030c4c5"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-07\\manholes-full\\attempt-01\\GCTV93-2_0004-command.json",
+    "archived_relative_to_experiment": "source-evidence/EXP07-manholes-full/attempt-01/GCTV93-2_0004-command.json",
+    "sha256": "0ed9598891338b51640c86e3231c9b7e1d238f08dad2ff82ac7e1f519e6bf0a8"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-07\\manholes-full\\attempt-01\\GCTV93-2_0004-labels.png",
+    "archived_relative_to_experiment": "source-evidence/EXP07-manholes-full/attempt-01/GCTV93-2_0004-labels.png",
+    "sha256": "51f96826ebdf9647b5998651ec93b48d62d9e9068d93bb5dc87931d9e6ad7806"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-07\\manholes-full\\attempt-01\\GCTV93-2_0004-predicted-road.png",
+    "archived_relative_to_experiment": "source-evidence/EXP07-manholes-full/attempt-01/GCTV93-2_0004-predicted-road.png",
+    "sha256": "7197b536a9bb7589e07325296ca28055f6e21294b7a16934b295f2cac0cbdae3"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-07\\manholes-full\\attempt-01\\GCTV93-2_0004-segmentation.json",
+    "archived_relative_to_experiment": "source-evidence/EXP07-manholes-full/attempt-01/GCTV93-2_0004-segmentation.json",
+    "sha256": "7bf08d9481baaed2371af881265ef81f7be14cb53c7cfd52313ace5b77d65c4e"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-07\\manholes-full\\attempt-01\\results.json",
+    "archived_relative_to_experiment": "source-evidence/EXP07-manholes-full/attempt-01/results.json",
+    "sha256": "9369dea48d717f4dfdf73ac396ed411d6a3039763bf77b5e96597db4db994f15"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-07\\manholes-full\\input-validation.json",
+    "archived_relative_to_experiment": "source-evidence/EXP07-manholes-full/input-validation.json",
+    "sha256": "f754c4d75db978c04adb245102487e40f7c420b2223115a252f2357b93397447"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-07\\manholes-full\\results.json",
+    "archived_relative_to_experiment": "source-evidence/EXP07-manholes-full/results.json",
+    "sha256": "9369dea48d717f4dfdf73ac396ed411d6a3039763bf77b5e96597db4db994f15"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-07\\evaluate.py",
+    "archived_relative_to_experiment": "source-evidence/EXP07-evaluate.py",
+    "sha256": "5d3f9480c29fa335065bf0f18cd47d200672dec90dfd035474c5658eacc6948b"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\tools\\segment_photo.py",
+    "archived_relative_to_experiment": "final-source/tools/segment_photo.py",
+    "sha256": "8d4042cb2fd8fcd97178e6889712bf7ab13a87e1232b0a5607bb0f6e09e68aeb"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\tools\\compare_scene3d_captures.py",
+    "archived_relative_to_experiment": "final-source/tools/compare_scene3d_captures.py",
+    "sha256": "7280eee1bfb00cd31c25f22b2eababe3047e230862dde84e3b882e5c9b38b370"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\tests\\test_compare_scene3d_captures.py",
+    "archived_relative_to_experiment": "final-source/tests/test_compare_scene3d_captures.py",
+    "sha256": "cff342c0ff83e47eb9903077675eb8b12e828995505acb9abc895637c88dc846"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\scene3d\\cctv\\capture-client.test.mjs",
+    "archived_relative_to_experiment": "final-source/scene3d/cctv/capture-client.test.mjs",
+    "sha256": "9b3baab88b7d671706c13e91a310643815b3178fb25d78c150671ea2245ac190"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\scene3d\\cctv\\capture-frame.js",
+    "archived_relative_to_experiment": "final-source/scene3d/cctv/capture-frame.js",
+    "sha256": "4415d78ee35475399c205cedcd50767ea9e0255f13e8621f6462b5ea38668303"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\scene3d\\cctv\\capture-frame.test.mjs",
+    "archived_relative_to_experiment": "final-source/scene3d/cctv/capture-frame.test.mjs",
+    "sha256": "4e98c1a11bcb8ac21c313d773d8dafe1deaa046f411556e55e32df0fa04ec2fc"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\scene3d\\lighting\\capture-contract.js",
+    "archived_relative_to_experiment": "final-source/scene3d/lighting/capture-contract.js",
+    "sha256": "4132fb838c0b9c89f0afbb2dfe3c4f8f9a1e0bfe36fbd2620ea2220e0ed88d85"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\scene3d\\lighting\\time-of-day.js",
+    "archived_relative_to_experiment": "final-source/scene3d/lighting/time-of-day.js",
+    "sha256": "a12aea818fb0177bf75925cf8828607ae8380877880d5aa74c9ee87a82f6d951"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\scene3d\\lighting\\time-of-day.test.mjs",
+    "archived_relative_to_experiment": "final-source/scene3d/lighting/time-of-day.test.mjs",
+    "sha256": "bcd94d7bfa0753efe93f40188e5d8f99c6342936b552097d4966d0da2110c312"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\scene3d\\vehicles\\playground\\view.js",
+    "archived_relative_to_experiment": "final-source/scene3d/vehicles/playground/view.js",
+    "sha256": "2621fb260e85fe50cbc30985c854fa0c4ed9fe6642464971a44a68a2ba45616a"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\scene3d\\vehicles\\playground\\view.test.mjs",
+    "archived_relative_to_experiment": "final-source/scene3d/vehicles/playground/view.test.mjs",
+    "sha256": "2c991b4ec24a5e96697b63a3267b885d5ac20d716e69f1f313ac4166dc5f0ebd"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\scene3d\\vehicles\\playground\\main.js",
+    "archived_relative_to_experiment": "final-source/scene3d/vehicles/playground/main.js",
+    "sha256": "a9514c0ce24e1e254ca6fee8e8da02522ec20fcaba98e36dc079eeab75d501ba"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\scene3d\\gis\\road-manholes.js",
+    "archived_relative_to_experiment": "final-source/scene3d/gis/road-manholes.js",
+    "sha256": "1ece9dee9c2ff1789631486c81617e03d08f141e8247c5e91435fc939389276a"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\scene3d\\gis\\road-manholes.test.mjs",
+    "archived_relative_to_experiment": "final-source/scene3d/gis/road-manholes.test.mjs",
+    "sha256": "8c90f3faf56847403fc388b05e8d00b9e6ccae73bfde32b28410e024060d1f80"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\scene3d\\gis\\roadside-walls.js",
+    "archived_relative_to_experiment": "final-source/scene3d/gis/roadside-walls.js",
+    "sha256": "89a1006fe4d9709b265ea1e8966bd1ce999f487557518eacf769d44330e2b9be"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\scene3d\\gis\\roadside-walls.test.mjs",
+    "archived_relative_to_experiment": "final-source/scene3d/gis/roadside-walls.test.mjs",
+    "sha256": "9ae186c6f0890bd331def0b22392581489ae5a42a392aabcb932246a95672396"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\scene3d\\gis\\surface-materials.js",
+    "archived_relative_to_experiment": "final-source/scene3d/gis/surface-materials.js",
+    "sha256": "8d3e8a70ff9e1244ccf22b379d1f349f1381a3d6ce518b59f94b1d9ce5e32fc5"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\scene3d\\gis\\surface-materials.test.mjs",
+    "archived_relative_to_experiment": "final-source/scene3d/gis/surface-materials.test.mjs",
+    "sha256": "fd40bf1b63cc17abc157a1c958b9c020d12de640e7ce01b33fb26da60cfc970f"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\scene3d\\README.md",
+    "archived_relative_to_experiment": "final-source/scene3d/README.md",
+    "sha256": "87e5e403461ae1f4425e0bb0300a095a04b66616629fc7f7cdc94d0f46687560"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\docs\\DECISIONS.md",
+    "archived_relative_to_experiment": "final-source/docs/DECISIONS.md",
+    "sha256": "c32d21a0127227b4879f9997d710c1efcf2e48a53b390feb41c5b40179a9e507"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\docs\\PLAN.md",
+    "archived_relative_to_experiment": "final-source/docs/PLAN.md",
+    "sha256": "171e185610612ca84febff8587364e8493a2e1ab920db105d889df34a3de681c"
+  }
+]

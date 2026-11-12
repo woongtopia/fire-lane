@@ -1,0 +1,73 @@
+{
+  "method": "Saved native prediction labels on GT-road and prediction!=road; no new inference",
+  "classes": [
+    "road",
+    "sidewalk",
+    "building",
+    "wall",
+    "fence",
+    "pole",
+    "traffic light",
+    "traffic sign",
+    "vegetation",
+    "terrain",
+    "sky",
+    "person",
+    "rider",
+    "car",
+    "truck",
+    "bus",
+    "train",
+    "motorcycle",
+    "bicycle"
+  ],
+  "results": [
+    {
+      "camera": "GCTV3-1",
+      "missed_road_class_counts": {
+        "2": 4879
+      }
+    },
+    {
+      "camera": "GCTV4-4",
+      "missed_road_class_counts": {
+        "2": 7809,
+        "4": 220,
+        "5": 206
+      }
+    },
+    {
+      "camera": "GCTV2-1",
+      "missed_road_class_counts": {
+        "1": 4745,
+        "2": 2310,
+        "4": 395,
+        "7": 397,
+        "11": 337
+      }
+    },
+    {
+      "camera": "GCTV100-2",
+      "missed_road_class_counts": {
+        "1": 32,
+        "2": 18832
+      }
+    },
+    {
+      "camera": "GCTV59-2",
+      "missed_road_class_counts": {
+        "1": 19408,
+        "2": 1489,
+        "4": 2577,
+        "16": 3920
+      }
+    },
+    {
+      "camera": "GCTV93-2",
+      "missed_road_class_counts": {
+        "1": 4802,
+        "2": 64928
+      }
+    }
+  ]
+}

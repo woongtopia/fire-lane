@@ -1,0 +1,232 @@
+{
+  "experiment_id": "EXP-20261111-05",
+  "decision": "REJECTED_FOR_ADOPTION",
+  "basis": "Pre-registered all-five-view IoU/precision improvement and each recall decline <=1 percentage point",
+  "rows": [
+    {
+      "camera": "GCTV3-1",
+      "role": "tuning",
+      "baseline": {
+        "status": "EVALUATED",
+        "mask_width": 1024,
+        "mask_height": 576,
+        "true_positive": 177643,
+        "false_positive": 216780,
+        "false_negative": 186,
+        "true_negative": 195215,
+        "iou": 0.45017472992253094,
+        "precision": 0.4503870210408622,
+        "recall": 0.9989540513639508,
+        "predicted_road_fraction": 0.6687130398220487,
+        "ground_truth_road_fraction": 0.3014950222439236,
+        "undefined_metrics": []
+      },
+      "pavers": {
+        "status": "EVALUATED",
+        "mask_width": 1024,
+        "mask_height": 576,
+        "true_positive": 176951,
+        "false_positive": 146127,
+        "false_negative": 878,
+        "true_negative": 265868,
+        "iou": 0.546219239649829,
+        "precision": 0.5477036505116412,
+        "recall": 0.9950626725674665,
+        "predicted_road_fraction": 0.5477532280815972,
+        "ground_truth_road_fraction": 0.3014950222439236,
+        "undefined_metrics": []
+      },
+      "delta_percentage_points": {
+        "iou": 9.604450972729806,
+        "precision": 9.731662947077895,
+        "recall": -0.38913787964842683
+      },
+      "false_positive_reduction": 70653,
+      "false_negative_increase": 692,
+      "preregistered_per_view_gate_passed": true
+    },
+    {
+      "camera": "GCTV2-1",
+      "role": "tuning",
+      "baseline": {
+        "status": "EVALUATED",
+        "mask_width": 1024,
+        "mask_height": 576,
+        "true_positive": 269609,
+        "false_positive": 44978,
+        "false_negative": 5889,
+        "true_negative": 269348,
+        "iou": 0.841276725870268,
+        "precision": 0.8570252426196887,
+        "recall": 0.9786241642407567,
+        "predicted_road_fraction": 0.5333574083116319,
+        "ground_truth_road_fraction": 0.4670850965711806,
+        "undefined_metrics": []
+      },
+      "pavers": {
+        "status": "EVALUATED",
+        "mask_width": 1024,
+        "mask_height": 576,
+        "true_positive": 270190,
+        "false_positive": 41985,
+        "false_negative": 5308,
+        "true_negative": 272341,
+        "iou": 0.8510376933568097,
+        "precision": 0.8655081284535917,
+        "recall": 0.9807330724723955,
+        "predicted_road_fraction": 0.5292680528428819,
+        "ground_truth_road_fraction": 0.4670850965711806,
+        "undefined_metrics": []
+      },
+      "delta_percentage_points": {
+        "iou": 0.976096748654165,
+        "precision": 0.8482885833902998,
+        "recall": 0.21089082316387842
+      },
+      "false_positive_reduction": 2993,
+      "false_negative_increase": -581,
+      "preregistered_per_view_gate_passed": true
+    },
+    {
+      "camera": "GCTV100-2",
+      "role": "tuning",
+      "baseline": {
+        "status": "EVALUATED",
+        "mask_width": 1024,
+        "mask_height": 576,
+        "true_positive": 174596,
+        "false_positive": 134354,
+        "false_negative": 1813,
+        "true_negative": 279061,
+        "iou": 0.5618300762960842,
+        "precision": 0.5651270432108756,
+        "recall": 0.989722746571887,
+        "predicted_road_fraction": 0.5238003200954862,
+        "ground_truth_road_fraction": 0.2990875244140625,
+        "undefined_metrics": []
+      },
+      "pavers": {
+        "status": "EVALUATED",
+        "mask_width": 1024,
+        "mask_height": 576,
+        "true_positive": 170712,
+        "false_positive": 55053,
+        "false_negative": 5697,
+        "true_negative": 358362,
+        "iou": 0.7375379111906059,
+        "precision": 0.7561490930835161,
+        "recall": 0.9677057292995256,
+        "predicted_road_fraction": 0.3827667236328125,
+        "ground_truth_road_fraction": 0.2990875244140625,
+        "undefined_metrics": []
+      },
+      "delta_percentage_points": {
+        "iou": 17.570783489452168,
+        "precision": 19.10220498726405,
+        "recall": -2.2017017272361383
+      },
+      "false_positive_reduction": 79301,
+      "false_negative_increase": 3884,
+      "preregistered_per_view_gate_passed": false
+    },
+    {
+      "camera": "GCTV59-2",
+      "role": "additional-unseen-view",
+      "baseline": {
+        "status": "EVALUATED",
+        "mask_width": 1024,
+        "mask_height": 576,
+        "true_positive": 251323,
+        "false_positive": 6981,
+        "false_negative": 22949,
+        "true_negative": 308571,
+        "iou": 0.8935833573330774,
+        "precision": 0.9729737054013875,
+        "recall": 0.9163275872126939,
+        "predicted_road_fraction": 0.4379340277777778,
+        "ground_truth_road_fraction": 0.4650065104166667,
+        "undefined_metrics": []
+      },
+      "pavers": {
+        "status": "EVALUATED",
+        "mask_width": 1024,
+        "mask_height": 576,
+        "true_positive": 221686,
+        "false_positive": 2,
+        "false_negative": 52586,
+        "true_negative": 315550,
+        "iou": 0.8082647279727572,
+        "precision": 0.9999909783118617,
+        "recall": 0.8082706218644266,
+        "predicted_road_fraction": 0.3758544921875,
+        "ground_truth_road_fraction": 0.4650065104166667,
+        "undefined_metrics": []
+      },
+      "delta_percentage_points": {
+        "iou": -8.53186293603202,
+        "precision": 2.7017272910474177,
+        "recall": -10.805696534826737
+      },
+      "false_positive_reduction": 6979,
+      "false_negative_increase": 29637,
+      "preregistered_per_view_gate_passed": false
+    },
+    {
+      "camera": "GCTV93-2",
+      "role": "additional-unseen-view",
+      "baseline": {
+        "status": "EVALUATED",
+        "mask_width": 1024,
+        "mask_height": 576,
+        "true_positive": 199857,
+        "false_positive": 153816,
+        "false_negative": 9641,
+        "true_negative": 226510,
+        "iou": 0.5500944086933066,
+        "precision": 0.5650897863280487,
+        "recall": 0.9539804675939627,
+        "predicted_road_fraction": 0.5996246337890625,
+        "ground_truth_road_fraction": 0.3551873101128472,
+        "undefined_metrics": []
+      },
+      "pavers": {
+        "status": "EVALUATED",
+        "mask_width": 1024,
+        "mask_height": 576,
+        "true_positive": 188038,
+        "false_positive": 39395,
+        "false_negative": 21460,
+        "true_negative": 340931,
+        "iou": 0.7554973422314006,
+        "precision": 0.8267841518161393,
+        "recall": 0.8975646545551748,
+        "predicted_road_fraction": 0.3855946858723958,
+        "ground_truth_road_fraction": 0.3551873101128472,
+        "undefined_metrics": []
+      },
+      "delta_percentage_points": {
+        "iou": 20.540293353809403,
+        "precision": 26.169436548809056,
+        "recall": -5.641581303878795
+      },
+      "false_positive_reduction": 114421,
+      "false_negative_increase": 11819,
+      "preregistered_per_view_gate_passed": false
+    }
+  ],
+  "model_unchanged": true,
+  "ground_truth_identical_all_pairs": true,
+  "inference_runs": 10,
+  "code_tests": {
+    "passed": 141,
+    "failed": 0,
+    "skipped": 0
+  },
+  "remaining_live_change": "virtual roadside walls disabled locally; original ground restored",
+  "limits": [
+    "Synthetic diagnostic/tuning images only",
+    "Additional two viewpoints were fixed before AI results; not a field KPI evaluation",
+    "Input image appearance changed; model weights and training unchanged",
+    "Actual metric width and passability not evaluated"
+  ]
+}

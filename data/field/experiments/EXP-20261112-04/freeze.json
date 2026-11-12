@@ -1,0 +1,14 @@
+{
+  "frozen_at": "2026-11-12T06:14:16.015839+00:00",
+  "source_sha256": {
+    "scene3d/integrated/scenario-api.js": "6925c516c8ec50a319b836f1ee6f56744d0f3b77c0669011fc4e59610069a9c6",
+    "scene3d/integrated/scenario-library.js": "cafd81575acf4fca2d26c894868c9f1871a569b67a843357d1940947f3427792",
+    "scene3d/integrated/scenario-session.js": "39a2cd4ad4bd55f743a195ed99cd2dedd8c9efabe38d8f5d513776f8c5698d1c",
+    "web/js/api-client.js": "2ff35cf645cd2ac13d29c9623773e0b74b7cfdf6e25ae356190cd181da282bce",
+    "web/js/ui/capture-panel.js": "5a37f11fcff4fb584ac2d9e584cf19fe6b7d87c30b1cf28781b4178bac3ab745",
+    "web/js/ui/virtual-cameras.js": "03618798c0c019e079fc0a9ef6a39756c85b173a7b8e53933afbe42f538507d1",
+    "web/js/ui/destination-capture.js": "7751205953e0305d3fb5ccade68309264c5d70e8796a388f0cc7123f37923c22",
+    "web/js/ui/capture-results.js": "0ca1deab5803ca13d6dc6f58fc1d5652787ca86df1e7b6c3161a52b7181a7b8e"
+  },
+  "fixture_scope": "Original GIS capture-panel + virtual-cameras + api-client and original 3D scenario-library; display/capture callbacks not used are no-ops; no API response mocks; actual HTTP and PostgreSQL; no full map/3D renderer claim"
+}

@@ -1,0 +1,63 @@
+{
+  "experiment_id": "EXP-20261112-03",
+  "registered_at": "2026-11-12T05:18:53.516304+00:00",
+  "stage": "PREREGISTERED_BEFORE_REFERENCE_ROI_COUNTS_AND_NEW_CAPTURES",
+  "base_commit": "1c20c7f729f8445886e8a31bc1c7029dc57492e1",
+  "cameras": [
+    {
+      "gctv": 3,
+      "direction": 1
+    },
+    {
+      "gctv": 4,
+      "direction": 4
+    },
+    {
+      "gctv": 2,
+      "direction": 1
+    },
+    {
+      "gctv": 100,
+      "direction": 2
+    },
+    {
+      "gctv": 59,
+      "direction": 2
+    },
+    {
+      "gctv": 93,
+      "direction": 2
+    }
+  ],
+  "phases": [
+    "brick",
+    "no-walls",
+    "facade"
+  ],
+  "planned_captures": 18,
+  "planned_model_forwards": 18,
+  "model_input": [
+    512,
+    512
+  ],
+  "output": [
+    1024,
+    576
+  ],
+  "threads": 4,
+  "shadows": true,
+  "manholes": false,
+  "weather": "clear",
+  "time_of_day": "day",
+  "empty_road": true,
+  "scope": "Tuning diagnosis; not independent validation/KPI; no remote changes",
+  "reference_selection": "Inspect existing EXP-20261112-02 3-1/4-4 photographs and saved labels; mark multiple building-interior ROIs from RGB before reading their label counts, record all, select building-like facade by low road confusion/high building labels; this is descriptive patch evidence, not full building accuracy. Freeze selected design before new captures.",
+  "expectations": [
+    "Facade improves mean road IoU and precision versus brick; report all cameras and recall changes, not just winners. No new arbitrary quality threshold.",
+    "Report whether facade improves upon no-walls too; no assumed win.",
+    "GCTV3-1 precision >= 0.45 and raw width >= 4.5m. GCTV4-4 compare to brick and 11.5m historical level; tolerance undefined, no invented PASS.",
+    "Brick/facade same wall geometry and GT exactly; all conditions same scene/camera/lighting except wall appearance/presence metadata.",
+    "Original model/width tools and weights; no ROI/width threshold tuning. Keep all failures."
+  ],
+  "hypothesis": "Existing opaque buildings with visible windows are less likely to be labelled road; reuse their facade palette/window proportions on same roadside walls."
+}

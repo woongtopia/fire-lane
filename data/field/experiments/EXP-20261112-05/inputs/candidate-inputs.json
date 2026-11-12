@@ -1,0 +1,895 @@
+{
+  "schema": "firelane.issue346.input-preparation.v1",
+  "created_at": "2026-11-12T06:33:50.545Z",
+  "fixed_commit": "1c20c7f729f8445886e8a31bc1c7029dc57492e1",
+  "purpose": "3D 담당 재현 입력 준비, KPI/전체 이슈 완료 아님",
+  "sources": [
+    {
+      "path": "scene3d/gis/generated/site.json",
+      "sha256": "5895d4ed9ebb672b59b5daf830bae13025daf9cfeb572620bcde99dde371202b",
+      "bytes": 163463
+    },
+    {
+      "path": "scene3d/cctv/generated/cameras.json",
+      "sha256": "0c868343a64c6079ea42b54d365167d9881ebc7a105bb253cad1979c8e1a9512",
+      "bytes": 4297
+    },
+    {
+      "path": "scene3d/cctv/generated/camera-expansion.json",
+      "sha256": "c03ca2d469b7aba7fd2da99ad1ff02b421f5387c242b0103d725b8d99468dea8",
+      "bytes": 62576
+    },
+    {
+      "path": "scene3d/gis/generated/expansion.json",
+      "sha256": "4a7c0d5779106f268cf96ec0e0a78cb175003656fc8459e799646da14775ad83",
+      "bytes": 10791535
+    },
+    {
+      "path": "scene3d/vehicles/profile.json",
+      "sha256": "b0ec79e41a29c86825e95a3cc3f82052461e106edee8efab5222b053e1d185dc",
+      "bytes": 3169
+    },
+    {
+      "path": "scene3d/vehicles/generated/sportage-2020.glb",
+      "sha256": "92ed86f01e4085fac7b764f9412fbc2eab44a54ad04dcbe4103396dd3d991fa5",
+      "bytes": 478696
+    }
+  ],
+  "profile": {
+    "model_id": "sportage-2020-simplified-v1",
+    "name": "2020 스포티지 더 볼드 QL · 기본형",
+    "dimensions_m": {
+      "length": 4.485,
+      "body_width": 1.855,
+      "height": 1.635,
+      "mirror_width": 2.1
+    },
+    "source": {
+      "kind": "USER_DOCUMENT",
+      "file_name": "2020년_스포티지_기본형_차량크기_제원표.docx",
+      "sha256": "d0dc166629f9f77cfdfee61f5e7962b83b2a158884a766212be40b9e1396936e",
+      "document_date": "2026-09-18",
+      "claimed_reference": "기아 스포티지 카탈로그 2020년 7월판 제원표, PDF 12쪽",
+      "external_catalog_verified": false,
+      "dimension_status": "USER_DOCUMENT_VALUES",
+      "height_basis": "루프랙 제외",
+      "body_width_basis": "사이드미러 제외"
+    },
+    "frame": {
+      "units": "m",
+      "forward": "+X",
+      "up": "+Y",
+      "anchor": "bottom_center",
+      "status": "MODEL_PREVIEW_PROPOSAL"
+    },
+    "geometry_status": "SIMPLIFIED_MODEL",
+    "mirror_width_status": "PROVISIONAL_MODEL_VALUE",
+    "asset": "sportage-2020.glb",
+    "notes": [
+      "길이·차체폭·높이는 사용자 첨부 문서의 값이며 이번 작업에서 외부 카탈로그를 대조하지 않았습니다.",
+      "미러 포함 폭 2.100m는 모형 제작용 임시값이며 실제 차량 제원이 아닙니다.",
+      "QL 세대의 윤곽·램프·그릴을 참고한 절차형 외관이며 실제 설계도·스캔·특정 트림의 정확한 재현이 아닙니다.",
+      "축간거리·바퀴 지름·유리창·미러·휠 디자인·색상·부품 세부 치수는 외관 표현을 위한 모델값입니다.",
+      "앞 +X와 바닥 중심 원점은 기존 화면 좌표와 맞춘 제작 제안이며 공통 계약을 확정하지 않습니다.",
+      "통합 GIS 장면의 배치·편집·가상 CCTV 촬영에 쓰는 자산입니다. 외관 개선은 실제 통행·차량 간 충돌·AI 분석 정확도를 검증하지 않습니다."
+    ],
+    "appearance_revision": "ql-procedural-detail-v2",
+    "appearance_status": "PROCEDURAL_REFERENCE_APPROXIMATION",
+    "appearance_basis": {
+      "generation": "2020 스포티지 더 볼드 QL 참고",
+      "external_assets_used": false,
+      "exact_trim_verified": false,
+      "manufacturer_geometry_verified": false,
+      "assumptions": [
+        "루프·보닛 곡면과 창문 윤곽",
+        "높은 위치의 헤드램프와 중앙 그릴",
+        "램프 내부·휠 스포크·도어선·마감색",
+        "축간거리·바퀴·미러 형상"
+      ],
+      "references": [
+        {
+          "kind": "MANUFACTURER_APPEARANCE_REFERENCE",
+          "title": "Kia 2018 Sportage QL facelift press kit",
+          "url": "https://prod2-press.kia.com/ie/en/home/media-resouces/press-kits/products/2018/SportagePressKit.html",
+          "scope": "세대 외관 참고; 한국 기본형 세부 트림·치수 검증 아님"
+        },
+        {
+          "kind": "MANUFACTURER_APPEARANCE_REFERENCE",
+          "title": "Kia Sportage MY20 brochure",
+          "url": "https://www.kia.com/content/dam/kwcms/ge/ka/brochures/kia_sportage_my20_product_brochure__15096_88764.pdf",
+          "scope": "해외 MY20 외관 참고; 재질·사진 파일을 자산에 포함하지 않음"
+        }
+      ]
+    }
+  },
+  "targets": [
+    {
+      "key": "road56",
+      "road_id": "DM-193325-283628-1GLE",
+      "site_id": "gis-cctv-site-56",
+      "ratio": 0.5,
+      "heading_offset_deg": 90,
+      "direction_id": "gis-cctv-site-56:DM-193325-283628-1GLE:south",
+      "road": {
+        "id": "DM-193325-283628-1GLE",
+        "source_id": "DM-193325-283628-1GLE",
+        "source_id_field": "seg_uid",
+        "source_path": "data/processed/segments.geojson",
+        "seg_id": "DM00248",
+        "name": "백서로",
+        "points": [
+          [
+            4.625,
+            123.463
+          ],
+          [
+            5.376,
+            156.177
+          ]
+        ],
+        "selected": true,
+        "geometry_status": "whole_source_segment",
+        "source_properties": {
+          "seg_id": "DM00248",
+          "width_min_m": 6.77,
+          "width_max_m": null,
+          "verdict": "needs_cv",
+          "unknown_reason": null,
+          "cctv_dist_m": 2.3,
+          "cv_feasible": true,
+          "width_verified": false,
+          "midpoint_fallback": false,
+          "inherited": false,
+          "width_src": "ngii1k",
+          "width_disagree_m": 0.65,
+          "road_name": "백서로",
+          "road_side": "0",
+          "road_bt_m": 16,
+          "seg_label": "백서로 159-239",
+          "light_count": 16,
+          "in_emd": true,
+          "route_usage": 11,
+          "merged_n": 1,
+          "merge_why": null,
+          "cov_ngii1k": 0.917,
+          "cov_ngii": 0.917,
+          "cov_silpok": 0.917,
+          "n_sample": 11,
+          "n_try": 12,
+          "width_cov": 0.917,
+          "length_m": 32.7,
+          "run_length_m": 246.2,
+          "nfa_designated": true,
+          "seg_uid": "DM-193325-283628-1GLE",
+          "z": 21.3
+        },
+        "width_display": {
+          "status": "GIS_DERIVED_MIN_WIDTH",
+          "width_m": 6.77,
+          "source_field": "width_min_m",
+          "source": "ngii1k",
+          "field_verified": false,
+          "polygons": [
+            [
+              [
+                [
+                  1.992,
+                  156.255
+                ],
+                [
+                  8.761,
+                  156.099
+                ],
+                [
+                  8.01,
+                  123.385
+                ],
+                [
+                  1.241,
+                  123.541
+                ],
+                [
+                  1.992,
+                  156.255
+                ]
+              ]
+            ]
+          ],
+          "reason": "기존 GIS 구간 최소폭을 중심선 양쪽에 절반씩 적용한 등폭 표시다. 실제 연석 경계·최소폭 위치·교차로 형상은 미확인이다."
+        }
+      },
+      "forward_unit": [
+        0.02295048568773818,
+        0.9997366029143361
+      ],
+      "right_unit": [
+        0.9997366029143361,
+        -0.02295048568773818
+      ],
+      "center_m": [
+        5.000500000000001,
+        139.82
+      ],
+      "measurement_line_m": [
+        [
+          1.6164927703339957,
+          139.89768507151308
+        ],
+        [
+          8.38550670294121,
+          139.74229198404632
+        ]
+      ],
+      "geometric_road_width_m": 6.770797340894427,
+      "road_interval_m": [
+        -3.3848988021457576,
+        3.3858985387486698
+      ],
+      "obstacle_interval_m": [
+        [
+          -2.2425,
+          2.2425
+        ]
+      ],
+      "free_intervals_m": [
+        [
+          -3.3848988021457576,
+          -2.2425
+        ],
+        [
+          2.2425,
+          3.3858985387486698
+        ]
+      ],
+      "geometric_remaining_width_m": 1.1433985387486696,
+      "placement": {
+        "id": "trial-vehicle-1",
+        "label": "road56 SUV input",
+        "center_m": [
+          5.000500000000001,
+          139.82
+        ],
+        "heading_deg": 91.31508143258269,
+        "dimensions_m": {
+          "length": 4.485,
+          "width": 2.1,
+          "height": 1.635
+        },
+        "source_kind": "VEHICLE_TRIAL",
+        "value_status": "TEST",
+        "model_id": "sportage-2020-simplified-v1",
+        "size_basis": "WITH_MIRRORS",
+        "object_role": "obstruction",
+        "model_source": {
+          "kind": "USER_DOCUMENT",
+          "file_name": "2020년_스포티지_기본형_차량크기_제원표.docx",
+          "sha256": "d0dc166629f9f77cfdfee61f5e7962b83b2a158884a766212be40b9e1396936e",
+          "document_date": "2026-09-18",
+          "claimed_reference": "기아 스포티지 카탈로그 2020년 7월판 제원표, PDF 12쪽",
+          "external_catalog_verified": false,
+          "dimension_status": "USER_DOCUMENT_VALUES",
+          "height_basis": "루프랙 제외",
+          "body_width_basis": "사이드미러 제외"
+        }
+      },
+      "placement_footprint_m": [
+        [
+          7.218311322063275,
+          138.7188101027852
+        ],
+        [
+          2.734492657992477,
+          138.82174303109468
+        ],
+        [
+          2.7826886779367266,
+          140.9211898972148
+        ],
+        [
+          7.266507342007524,
+          140.8182569689053
+        ]
+      ],
+      "original_trial_placement_check": "PASSED",
+      "individual_target_containment_check": "PASSED",
+      "straight_segment_length_m": 32.72261904249108,
+      "footprint_longitudinal_stations_m": [
+        15.311309521245551,
+        15.311309521245532,
+        17.411309521245528,
+        17.41130952124555
+      ],
+      "camera": {
+        "site_id": "gis-cctv-site-56",
+        "cctv_site_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+        "gctv_number": 4,
+        "direction_number": 3,
+        "direction": {
+          "id": "gis-cctv-site-56:DM-193325-283628-1GLE:south",
+          "label": "남쪽 · 백서로",
+          "heading_deg": 181.31508143258267,
+          "position": [
+            5.277167153875186,
+            151.871783318073
+          ],
+          "source_road_ids": [
+            "DM-193325-283628-1GLE",
+            "DM-193322-283550-1GLE",
+            "DM-193315-283468-1GLE",
+            "DM-193289-283427-1GLE",
+            "DM-193262-283380-1GLE",
+            "DM-193231-283324-1GLE"
+          ],
+          "position_reason": "등록 위치를 포함하는 같은 표시 도로의 가장 가까운 중앙선에 맞춘 가상 시점입니다.",
+          "evidence": {
+            "branch_key": "b",
+            "entry_shift_m": 0,
+            "front_check_m": 35,
+            "front_clearance_m": 35,
+            "position_override": false,
+            "centerline_basis": "RENDERED_ROAD_CENTERLINE",
+            "target_position": [
+              4.802237857806546,
+              131.1835849271416
+            ],
+            "heading_basis": "도로 진행 방향 25m 앞 중심선 목표점(남은 길이가 짧으면 끝점)",
+            "visibility_status": "PLANAR_CENTER_RAY_ONLY_NOT_FIELD_VISIBILITY"
+          }
+        },
+        "optics": {
+          "height_m": 5,
+          "tilt_deg": 20,
+          "horizontal_fov_deg": 60,
+          "aspect_ratio": 1.7777777777777777,
+          "preview_depth_m": 180
+        }
+      },
+      "projection": [
+        {
+          "east_north_m": [
+            7.218311322063275,
+            138.7188101027852
+          ],
+          "height_m": 0,
+          "depth_m": 14.024733570249495,
+          "ndc": [
+            -0.27694814425655545,
+            -0.04749048717354918
+          ],
+          "inside_frustum": true
+        },
+        {
+          "east_north_m": [
+            7.218311322063275,
+            138.7188101027852
+          ],
+          "height_m": 1.635,
+          "depth_m": 13.465530635912026,
+          "ndc": [
+            -0.28844937797062453,
+            0.30186970478583014
+          ],
+          "inside_frustum": true
+        },
+        {
+          "east_north_m": [
+            2.734492657992477,
+            138.82174303109468
+          ],
+          "height_m": 0,
+          "depth_m": 14.024733570249515,
+          "ndc": [
+            0.2769481442565544,
+            -0.04749048717354755
+          ],
+          "inside_frustum": true
+        },
+        {
+          "east_north_m": [
+            2.734492657992477,
+            138.82174303109468
+          ],
+          "height_m": 1.635,
+          "depth_m": 13.465530635912046,
+          "ndc": [
+            0.2884493779706234,
+            0.30186970478583136
+          ],
+          "inside_frustum": true
+        },
+        {
+          "east_north_m": [
+            2.7826886779367266,
+            140.9211898972148
+          ],
+          "height_m": 0,
+          "depth_m": 12.051379066599107,
+          "ndc": [
+            0.32229705119293883,
+            -0.23878214585915739
+          ],
+          "inside_frustum": true
+        },
+        {
+          "east_north_m": [
+            2.7826886779367266,
+            140.9211898972148
+          ],
+          "height_m": 1.635,
+          "depth_m": 11.492176132261639,
+          "ndc": [
+            0.3379798474432897,
+            0.16125953972203158
+          ],
+          "inside_frustum": true
+        },
+        {
+          "east_north_m": [
+            7.266507342007524,
+            140.8182569689053
+          ],
+          "height_m": 0,
+          "depth_m": 12.051379066599088,
+          "ndc": [
+            -0.32229705119293994,
+            -0.23878214585915972
+          ],
+          "inside_frustum": true
+        },
+        {
+          "east_north_m": [
+            7.266507342007524,
+            140.8182569689053
+          ],
+          "height_m": 1.635,
+          "depth_m": 11.49217613226162,
+          "ndc": [
+            -0.3379798474432909,
+            0.16125953972202983
+          ],
+          "inside_frustum": true
+        }
+      ],
+      "visual_occlusion_check": "NOT_EXECUTED_REQUIRES_ACTUAL_CAPTURE"
+    },
+    {
+      "key": "road54",
+      "road_id": "DM-193327-283490-U9HZ",
+      "site_id": "gis-cctv-site-54",
+      "ratio": 0.7,
+      "heading_offset_deg": 0,
+      "direction_id": "gis-cctv-site-54:DM-193327-283490-U9HZ:east",
+      "road": {
+        "id": "DM-193327-283490-U9HZ",
+        "source_id": "DM-193327-283490-U9HZ",
+        "source_id_field": "seg_uid",
+        "source_path": "data/processed/segments.geojson",
+        "seg_id": "DM00247",
+        "name": "백서로224번길",
+        "points": [
+          [
+            0,
+            0
+          ],
+          [
+            15.122,
+            3.516
+          ]
+        ],
+        "selected": false,
+        "geometry_status": "whole_source_segment",
+        "source_properties": {
+          "seg_id": "DM00247",
+          "width_min_m": 4.29,
+          "width_max_m": 41.57,
+          "verdict": "needs_cv",
+          "unknown_reason": null,
+          "cctv_dist_m": 1.8,
+          "cv_feasible": true,
+          "width_verified": false,
+          "midpoint_fallback": false,
+          "inherited": false,
+          "width_src": "ngii1k",
+          "width_disagree_m": 0.74,
+          "road_name": "백서로224번길",
+          "road_side": "0",
+          "road_bt_m": 3,
+          "seg_label": "백서로224번길 1-223",
+          "light_count": 0,
+          "in_emd": true,
+          "route_usage": 12,
+          "merged_n": 1,
+          "merge_why": null,
+          "cov_ngii1k": 1,
+          "cov_ngii": 0,
+          "cov_silpok": 1,
+          "n_sample": 5,
+          "n_try": 5,
+          "width_cov": 1,
+          "length_m": 15.5,
+          "run_length_m": 246.2,
+          "nfa_designated": true,
+          "seg_uid": "DM-193327-283490-U9HZ",
+          "z": 20.7
+        },
+        "width_display": {
+          "status": "GIS_DERIVED_MIN_WIDTH",
+          "width_m": 4.29,
+          "source_field": "width_min_m",
+          "source": "ngii1k",
+          "field_verified": false,
+          "polygons": [
+            [
+              [
+                [
+                  14.637,
+                  5.605
+                ],
+                [
+                  15.608,
+                  1.427
+                ],
+                [
+                  0.486,
+                  -2.089
+                ],
+                [
+                  -0.485,
+                  2.089
+                ],
+                [
+                  14.637,
+                  5.605
+                ]
+              ]
+            ]
+          ],
+          "reason": "기존 GIS 구간 최소폭을 중심선 양쪽에 절반씩 적용한 등폭 표시다. 실제 연석 경계·최소폭 위치·교차로 형상은 미확인이다."
+        }
+      },
+      "forward_unit": [
+        0.9740186013619114,
+        0.22646802026110835
+      ],
+      "right_unit": [
+        0.22646802026110835,
+        -0.9740186013619114
+      ],
+      "center_m": [
+        10.5854,
+        2.4612
+      ],
+      "measurement_line_m": [
+        [
+          10.099725323939705,
+          4.550043131792885
+        ],
+        [
+          11.071125963824496,
+          0.37213628414276734
+        ]
+      ],
+      "geometric_road_width_m": 4.2893501641636025,
+      "road_interval_m": [
+        -2.144561848071671,
+        2.144788316091932
+      ],
+      "obstacle_interval_m": [
+        [
+          -1.05,
+          1.05
+        ]
+      ],
+      "free_intervals_m": [
+        [
+          -2.144561848071671,
+          -1.05
+        ],
+        [
+          1.05,
+          2.144788316091932
+        ]
+      ],
+      "geometric_remaining_width_m": 1.0947883160919318,
+      "placement": {
+        "id": "trial-vehicle-1",
+        "label": "road54 SUV input",
+        "center_m": [
+          10.5854,
+          2.4612
+        ],
+        "heading_deg": 76.91078194133313,
+        "dimensions_m": {
+          "length": 4.485,
+          "width": 2.1,
+          "height": 1.635
+        },
+        "source_kind": "VEHICLE_TRIAL",
+        "value_status": "TEST",
+        "model_id": "sportage-2020-simplified-v1",
+        "size_basis": "WITH_MIRRORS",
+        "object_role": "obstruction",
+        "model_source": {
+          "kind": "USER_DOCUMENT",
+          "file_name": "2020년_스포티지_기본형_차량크기_제원표.docx",
+          "sha256": "d0dc166629f9f77cfdfee61f5e7962b83b2a158884a766212be40b9e1396936e",
+          "document_date": "2026-09-18",
+          "claimed_reference": "기아 스포티지 카탈로그 2020년 7월판 제원표, PDF 12쪽",
+          "external_catalog_verified": false,
+          "dimension_status": "USER_DOCUMENT_VALUES",
+          "height_basis": "루프랙 제외",
+          "body_width_basis": "사이드미러 제외"
+        }
+      },
+      "placement_footprint_m": [
+        [
+          13.007428134828249,
+          1.9463350040055283
+        ],
+        [
+          8.638954707720078,
+          0.9306259331344573
+        ],
+        [
+          8.16337186517175,
+          2.9760649959944714
+        ],
+        [
+          12.531845292279922,
+          3.9917740668655424
+        ]
+      ],
+      "original_trial_placement_check": "PASSED",
+      "individual_target_containment_check": "PASSED",
+      "straight_segment_length_m": 15.525370849032884,
+      "footprint_longitudinal_stations_m": [
+        13.110259594323015,
+        8.625259594323019,
+        8.625259594323019,
+        13.110259594323017
+      ],
+      "camera": {
+        "site_id": "gis-cctv-site-54",
+        "cctv_site_id": "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8",
+        "gctv_number": 3,
+        "direction_number": 2,
+        "direction": {
+          "id": "gis-cctv-site-54:DM-193327-283490-U9HZ:east",
+          "label": "동쪽 · 백서로224번길",
+          "heading_deg": 72.9480392199506,
+          "position": [
+            -0.06436868848488257,
+            -1.8262903424381047
+          ],
+          "source_road_ids": [
+            "DM-193327-283490-U9HZ",
+            "DM-193351-283495-U9HZ",
+            "DM-193381-283502-U9HZ",
+            "DM-193412-283509-U9HZ"
+          ],
+          "position_reason": "등록 위치를 포함하는 같은 표시 도로의 가장 가까운 중앙선에 맞춘 가상 시점입니다.",
+          "evidence": {
+            "branch_key": "a",
+            "entry_shift_m": 0,
+            "front_check_m": 35,
+            "front_clearance_m": 35,
+            "position_override": false,
+            "centerline_basis": "RENDERED_ROAD_CENTERLINE",
+            "target_position": [
+              24.350336816556815,
+              5.662251883758722
+            ],
+            "heading_basis": "도로 진행 방향 25m 앞 중심선 목표점(남은 길이가 짧으면 끝점)",
+            "visibility_status": "PLANAR_CENTER_RAY_ONLY_NOT_FIELD_VISIBILITY"
+          }
+        },
+        "optics": {
+          "height_m": 5,
+          "tilt_deg": 20,
+          "horizontal_fov_deg": 60,
+          "aspect_ratio": 1.7777777777777777,
+          "preview_depth_m": 180
+        }
+      },
+      "projection": [
+        {
+          "east_north_m": [
+            13.007428134828249,
+            1.9463350040055283
+          ],
+          "height_m": 0,
+          "depth_m": 14.49314413200299,
+          "ndc": [
+            0.027054383850518553,
+            -0.009733986486833681
+          ],
+          "inside_frustum": true
+        },
+        {
+          "east_north_m": [
+            13.007428134828249,
+            1.9463350040055283
+          ],
+          "height_m": 1.635,
+          "depth_m": 13.933941197665524,
+          "ndc": [
+            0.028140142044936426,
+            0.32939719303638315
+          ],
+          "inside_frustum": true
+        },
+        {
+          "east_north_m": [
+            8.638954707720078,
+            0.9306259331344573
+          ],
+          "height_m": 0,
+          "depth_m": 10.288698808299149,
+          "ndc": [
+            -0.014068181972623476,
+            -0.47169777310463773
+          ],
+          "inside_frustum": true
+        },
+        {
+          "east_north_m": [
+            8.638954707720078,
+            0.9306259331344573
+          ],
+          "height_m": 1.635,
+          "depth_m": 9.72949587396168,
+          "ndc": [
+            -0.014876750961376356,
+            -0.012567879160995584
+          ],
+          "inside_frustum": true
+        },
+        {
+          "east_north_m": [
+            8.16337186517175,
+            2.9760649959944714
+          ],
+          "height_m": 0,
+          "depth_m": 10.425072958907727,
+          "ndc": [
+            -0.3619498801250312,
+            -0.4508665490430377
+          ],
+          "inside_frustum": true
+        },
+        {
+          "east_north_m": [
+            8.16337186517175,
+            2.9760649959944714
+          ],
+          "height_m": 1.635,
+          "depth_m": 9.86587002457026,
+          "ndc": [
+            -0.38246539822378384,
+            0.0030976000086122457
+          ],
+          "inside_frustum": true
+        },
+        {
+          "east_north_m": [
+            12.531845292279922,
+            3.9917740668655424
+          ],
+          "height_m": 0,
+          "depth_m": 14.629518282611569,
+          "ndc": [
+            -0.22123131285692801,
+            0.0008040988195601439
+          ],
+          "inside_frustum": true
+        },
+        {
+          "east_north_m": [
+            12.531845292279922,
+            3.9917740668655424
+          ],
+          "height_m": 1.635,
+          "depth_m": 14.070315348274102,
+          "ndc": [
+            -0.2300238094182861,
+            0.3370671266825031
+          ],
+          "inside_frustum": true
+        }
+      ],
+      "visual_occlusion_check": "NOT_EXECUTED_REQUIRES_ACTUAL_CAPTURE"
+    }
+  ],
+  "scenarios": [
+    {
+      "key": "normal",
+      "placements": [],
+      "purpose": "장애물 없는 입력 기준·빈 도로 진단, 폭 KPI 표본 아님"
+    },
+    {
+      "key": "road56-blocked",
+      "placements": [
+        {
+          "id": "trial-vehicle-1",
+          "label": "road56 SUV input",
+          "center_m": [
+            5.000500000000001,
+            139.82
+          ],
+          "heading_deg": 91.31508143258269,
+          "dimensions_m": {
+            "length": 4.485,
+            "width": 2.1,
+            "height": 1.635
+          },
+          "source_kind": "VEHICLE_TRIAL",
+          "value_status": "TEST",
+          "model_id": "sportage-2020-simplified-v1",
+          "size_basis": "WITH_MIRRORS",
+          "object_role": "obstruction",
+          "model_source": {
+            "kind": "USER_DOCUMENT",
+            "file_name": "2020년_스포티지_기본형_차량크기_제원표.docx",
+            "sha256": "d0dc166629f9f77cfdfee61f5e7962b83b2a158884a766212be40b9e1396936e",
+            "document_date": "2026-09-18",
+            "claimed_reference": "기아 스포티지 카탈로그 2020년 7월판 제원표, PDF 12쪽",
+            "external_catalog_verified": false,
+            "dimension_status": "USER_DOCUMENT_VALUES",
+            "height_basis": "루프랙 제외",
+            "body_width_basis": "사이드미러 제외"
+          }
+        }
+      ],
+      "purpose": "road56 가로 SUV 입력; 실제 AI 색·GIS 우회 미검증"
+    },
+    {
+      "key": "road54-blocked",
+      "placements": [
+        {
+          "id": "trial-vehicle-1",
+          "label": "road54 SUV input",
+          "center_m": [
+            10.5854,
+            2.4612
+          ],
+          "heading_deg": 76.91078194133313,
+          "dimensions_m": {
+            "length": 4.485,
+            "width": 2.1,
+            "height": 1.635
+          },
+          "source_kind": "VEHICLE_TRIAL",
+          "value_status": "TEST",
+          "model_id": "sportage-2020-simplified-v1",
+          "size_basis": "WITH_MIRRORS",
+          "object_role": "obstruction",
+          "model_source": {
+            "kind": "USER_DOCUMENT",
+            "file_name": "2020년_스포티지_기본형_차량크기_제원표.docx",
+            "sha256": "d0dc166629f9f77cfdfee61f5e7962b83b2a158884a766212be40b9e1396936e",
+            "document_date": "2026-09-18",
+            "claimed_reference": "기아 스포티지 카탈로그 2020년 7월판 제원표, PDF 12쪽",
+            "external_catalog_verified": false,
+            "dimension_status": "USER_DOCUMENT_VALUES",
+            "height_basis": "루프랙 제외",
+            "body_width_basis": "사이드미러 제외"
+          }
+        }
+      ],
+      "purpose": "road54 종단 평행 중앙 SUV 입력; 실제 AI 색·GIS 경로 없음 미검증"
+    }
+  ],
+  "expected_vehicle_widths_m": [
+    1.9,
+    2.5
+  ],
+  "expected_vehicle_width_basis": "CONNECT §5.1 team inputs; unchanged",
+  "measurement_basis": "3D 표시 도로 폴리곤 단면 − 저장 차량 치수 직사각형 점유구간; 큰 연속 빈틈. AI·GIS 상태·경로와 독립.",
+  "limitations": [
+    "현장 독립 실측 아님; GIS 기반 표시 기하와 같은 축척을 공유함",
+    "미러폭 포함 고정 모델의 직사각형 외곽 기준, 실제 세부 메시의 굴곡·높이별 틈을 측정한 것이 아님",
+    "카메라 절두체 검사에 건물·장애물 차폐는 포함되지 않음; 실제 원본 PNG로 확인 필요",
+    "정상/우회/진입불가 경로와 차량별 색은 GIS 검증 전 미확정",
+    "프레임·위치 선정에 사용한 자료이므로 독립 KPI 평가자료로 보고하지 않음"
+  ]
+}

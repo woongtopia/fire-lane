@@ -1,0 +1,11 @@
+{
+  "browser": "Windows Codex in-app browser; same session",
+  "captures_saved": 6,
+  "conditions": "day preset/clear/0 placements (sun elevation 62 degrees; simulated, not astronomical noon)",
+  "initial_failure": "walls tab initial dynamic import place-picker.js fetch failed; reloaded once; succeeded before any capture",
+  "javascript_error_logs_after_reload": [],
+  "warnings": "THREE PCFSoftShadowMap removed; PCFShadowMap fallback in both modes",
+  "curve_visibility": "GCTV2-1 left-bending road visible, GCTV100-2 right bend partly occluded by boundary wall; same directions saved in both modes",
+  "http_observations": "walls: deployment.json 404 and three capture POST 201; no-walls: deployment.json and favicon.ico 404 and three capture POST 201; see full HTTP logs",
+  "shutdown": "Both experiment servers stopped after capture; no other servers stopped"
+}

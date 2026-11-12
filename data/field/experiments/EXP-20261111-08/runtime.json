@@ -1,0 +1,52 @@
+{
+  "experiment_id": "EXP-20261111-08",
+  "checked_at": "2026-11-11T06:28:49.374875+00:00",
+  "python": "3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]",
+  "packages": {
+    "torch": "2.5.1+cpu",
+    "transformers": "4.57.3",
+    "Pillow": "13.0.0",
+    "numpy": "2.5.4",
+    "safetensors": "0.8.0",
+    "huggingface-hub": "0.36.2"
+  },
+  "model": {
+    "id": "nvidia/segformer-b2-finetuned-cityscapes-1024-1024",
+    "revision": "0c7deb3b8c00f93d13c5e2d69763810e2114df0d",
+    "weights_sha256": "9da37afadcec53d31c5f5c5c8a4eedd6b9d04f89bd1a31c7794c56599a97a550",
+    "input_width": 512,
+    "input_height": 512,
+    "device": "cpu",
+    "weights_provenance": "SFconvertbot conversion PR #3; not merged main"
+  },
+  "capture_size": [
+    1920,
+    1080
+  ],
+  "crop_box": [
+    0,
+    540,
+    1920,
+    1080
+  ],
+  "prediction_sizes": {
+    "full": [
+      1024,
+      576
+    ],
+    "crop": [
+      1024,
+      288
+    ]
+  },
+  "browser": "157.0.8103.40",
+  "browser_runner": "Playwright 1.56.1 headless local Chrome",
+  "new_inference_count": 20,
+  "reused_predictions": 10,
+  "evaluations": 45,
+  "FIRE_LANE_DATA": null,
+  "head": "d3eb752e0b25dc33f40789a6091df8a85f7e1b1c",
+  "origin_dev": "d3eb752e0b25dc33f40789a6091df8a85f7e1b1c",
+  "branch": "part/3d",
+  "remote_writes": false
+}

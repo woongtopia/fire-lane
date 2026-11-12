@@ -1,0 +1,111 @@
+{
+  "experiment_id": "EXP-20261111-11",
+  "status": "PASS_PREEXECUTION_REVIEW",
+  "created_at": "2026-11-11T08:02:01.278685+00:00",
+  "reviewer": "independent wall_experiment_design agent; not runner or input preparation author",
+  "scope": "Read-only source review and independent preserved-input/RLE audit. This is not a successful real-model inference result or quality pass.",
+  "blocking_findings": [],
+  "reviewed_artifacts_sha256": {
+    "runner.py": "f602c288eec53570a55f6d97881a8bd6edcf63429ae3547f4a48ed74857f0b38",
+    "test_runner.py": "012ebb0a0c4adaff1f991eb2735840397fb2564974b078404e4f0da7cff8708e",
+    "prepare_inputs.py": "6188c091a5119a339ea63b1ae935c94f7d8880d6010fb828495ca15457632538",
+    "catalog.json": "d8fa75ba4abcfbdd0871886d5d5620f2d40eaa7917c1ed3fd58cf8b8f2965557",
+    "inputs.md": "12b73c658b39b840c9f6d379c1bb275fca74ba2026be8d88e517fb8ef99c6869",
+    "runner-tests-attempt-01.log": "22df331fa40ac072ee3745702e9ed1061b7c9a8ba7f027cee09e0ee7ad49ebea",
+    "inputs/source-map.json": "f89956ba3088dca241a8dea07d81822f91fb042a2d9556287380b5913849a739",
+    "product-before.json": "a09390091a96bbe1e272dec6e8d7c2aa51c6fdcb3667d98341c06811af7cc016"
+  },
+  "reviewed_source_functions_one_based_lines": {
+    "runner.py": {
+      "input_size": 80,
+      "validate_catalog": 93,
+      "attach_resize_recorder": 123,
+      "update_counts": 199,
+      "run_experiment": 207
+    },
+    "prepare_inputs.py": {
+      "main": 34
+    }
+  },
+  "product_files_unchanged_vs_preregistration": {
+    "scene3d/vehicles/playground/main.js": true,
+    "scene3d/vehicles/playground/view.js": true,
+    "scene3d/gis/daylight.js": true,
+    "scene3d/gis/surface-materials.js": true,
+    "scene3d/gis/road-manholes.js": true,
+    "scene3d/gis/roadside-walls.js": true,
+    "scene3d/lighting/time-of-day.js": true,
+    "scene3d/lighting/capture-contract.js": true,
+    "scene3d/cctv/capture-frame.js": true,
+    "tools/segment_photo.py": true,
+    "tools/compare_scene3d_captures.py": true,
+    "tools/serve.py": true
+  },
+  "model_files_sha256": {
+    "config.json": "3bafe3a84c87270732bb383f6ef33801d1cd441907da8cedc2c8a4986276945d",
+    "preprocessor_config.json": "d96ab2cb112985c19d5ea32f1d1f2369104fc78b1379f5ce26e33ca8646202a7",
+    "model.safetensors": "9da37afadcec53d31c5f5c5c8a4eedd6b9d04f89bd1a31c7794c56599a97a550"
+  },
+  "input_independent_audit": {
+    "status": "PASS",
+    "check_count": 913,
+    "case_count": 30,
+    "source_copy_roles_per_case": 4,
+    "checks": [
+      "Original and copied RGB, GT, baseline prediction and sidecar match declared SHA.",
+      "RGB and GT are exact bottom-row slices; original dimensions 1920x1080 are preserved.",
+      "GT values are only 0/255 and nearest-resized crop grids match the corresponding full-grid rows.",
+      "30 baseline RLEs independently decoded with numpy.repeat; independent TP/FP/FN/TN agree.",
+      "180 requested dimensions match square or exact native-ratio formulas.",
+      "Five shadow pairs retain identical camera metadata and GT; wall metadata is null.",
+      "Legacy pre-manhole appearance revision and EXP09 source provenance agree with no-manhole selection."
+    ],
+    "source_map_sha256_when_audited": "f89956ba3088dca241a8dea07d81822f91fb042a2d9556287380b5913849a739",
+    "catalog_path_correction": "Initial sandbox LOCALAPPDATA model path was corrected before inference; final catalog SHA and actual pinned weight SHA verified. Original input copies/source-map were unchanged."
+  },
+  "inference_review": {
+    "one_cpu_eval_model": true,
+    "fresh_preprocessing_and_forward_every_slot": true,
+    "no_prediction_cache_or_mock_in_real_path": true,
+    "baseline_gate": "First 30 square-512 real forwards must have zero changed pixels across all 19 classes versus preserved production predictions before any of the other 150 may run.",
+    "output_math": "Production mask_size -> bilinear interpolate logits with align_corners=False -> argmax -> uint8; source crop output grid is independent of model tensor size.",
+    "gt_use": "Evaluation only through road_metrics; not passed to processor or model.",
+    "evidence": "Actual processor.resize return is copied read-only before normalize; tensor shape, normalized tensor SHA and actual RGB are retained.",
+    "failure_accounting": "Fixed 180 slots; generic failed forwards remain FAILED and later eligible requests continue. Integrity/baseline failures stop dependent requests as NOT_RUN; traces and slot numbers are preserved.",
+    "integrity": "Original/copy input paths, local model files, product inference/evaluation code, runner, interpreter, catalog and imported HF implementation files are fingerprinted; package/runtime settings before/after are observed without numeric setting changes.",
+    "payload": "Separate experimental schema records actual input width/height; production 512 model metadata is not falsely reused."
+  },
+  "synthetic_regression_log_review": {
+    "status": "PASS",
+    "test_count": 8,
+    "reported_seconds": 21.224,
+    "log": "runner-tests-attempt-01.log",
+    "tested": [
+      "18 shape combinations and invalid inputs",
+      "Actual resize observer leaves processor tensor unchanged",
+      "Synthetic-logit comparison against production preprocessing/interpolate/argmax",
+      "Baseline ordering and continued generic failure accounting",
+      "Nonroad class change fails full-label gate even with unchanged road mask",
+      "Failed baseline prevents dependent variants",
+      "Input mutation stops with integrity failure",
+      "Successful run denominators and single model reuse"
+    ],
+    "trained_model_forward_performed_by_tests": false,
+    "observed_warning": "Legacy feature_extractor_type/reduce_labels config names ignored by current processor; both production and trial explicitly pass do_reduce_labels=False. Warning was retained in the test log."
+  },
+  "review_recommendations_resolved": [
+    "Timing scopes now state preprocessing evidence-hash overhead and wall-time file/hash/evaluation overhead.",
+    "CPU thread/interop/deterministic/default dtype settings are observed without modifying them."
+  ],
+  "interpretation_limits": [
+    "Equal-width native versus square changes total pixels as well as aspect distortion; this is an input-policy comparison, not an isolated aspect-ratio effect.",
+    "No warmups; settings run in groups after the required baseline gate. Single-run CPU stage times are descriptive, include cold-shape/order effects, and are not end-to-end response KPI.",
+    "The 180 prediction slots reuse five previously tuned cameras across two shadow conditions and three crops; they are not 180 independent photographs.",
+    "Compare six settings within each fixed input area; common810 applies to full/810 and common540 to full/810/540. Own-area scores with different GT regions must remain separate.",
+    "Real 30-baseline gate, 180 inference execution, final metric/evidence audit and any quality improvement remain unverified at this preexecution review."
+  ],
+  "files_modified_by_reviewer": [
+    "preexecution-review.json"
+  ],
+  "product_or_remote_writes_by_reviewer": false
+}

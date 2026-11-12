@@ -1,0 +1,1042 @@
+{
+  "experiment_id": "EXP-20261111-07",
+  "status": "EVALUATED",
+  "new_inference_runs_by_evaluator": 0,
+  "methods": {
+    "A": "FULL_INPUT_FULL_EVALUATION",
+    "B": "FULL_INPUT_LOWER_HALF_EVALUATION",
+    "C": "LOWER_HALF_INPUT_LOWER_HALF_EVALUATION"
+  },
+  "primary_aggregate": "macro_unweighted_per_photo",
+  "valid_input_effect_comparison": "B_TO_C_SAME_LOWER_HALF_TRUTH",
+  "invalid_improvement_claim": "A_TO_C_DIFFERENT_EVALUATION_REGION",
+  "conditions": {
+    "baseline": {
+      "full_report": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-05\\baseline\\results.json",
+      "crop_report": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\baseline\\crop-attempt-01\\results.json",
+      "full_report_sha256": "678ca540d858e27898ea41815056c24cdbb4bdf209e29b5da504936f3c919836",
+      "crop_report_sha256": "72e0d177b73b3fe5106102b30bcf35d49a54dbd4755f74ad4eb8313e3932c8da",
+      "full_model": {
+        "id": "nvidia/segformer-b2-finetuned-cityscapes-1024-1024",
+        "revision": "0c7deb3b8c00f93d13c5e2d69763810e2114df0d",
+        "weights_sha256": "9da37afadcec53d31c5f5c5c8a4eedd6b9d04f89bd1a31c7794c56599a97a550",
+        "input_width": 512,
+        "input_height": 512,
+        "device": "cpu",
+        "weights_provenance": "SFconvertbot conversion PR #3; not merged main"
+      },
+      "rows": [
+        {
+          "camera": "GCTV3-1",
+          "A": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 576,
+            "true_positive": 177643,
+            "false_positive": 216780,
+            "false_negative": 186,
+            "true_negative": 195215,
+            "iou": 0.45017472992253094,
+            "precision": 0.4503870210408622,
+            "recall": 0.9989540513639508,
+            "predicted_road_fraction": 0.6687130398220487,
+            "ground_truth_road_fraction": 0.3014950222439236,
+            "undefined_metrics": []
+          },
+          "B": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 288,
+            "true_positive": 128472,
+            "false_positive": 107307,
+            "false_negative": 0,
+            "true_negative": 59133,
+            "iou": 0.5448831320855547,
+            "precision": 0.5448831320855547,
+            "recall": 1.0,
+            "predicted_road_fraction": 0.7994893391927084,
+            "ground_truth_road_fraction": 0.4356282552083333,
+            "undefined_metrics": []
+          },
+          "C": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 288,
+            "true_positive": 123494,
+            "false_positive": 60180,
+            "false_negative": 4978,
+            "true_negative": 106260,
+            "iou": 0.6546127260776456,
+            "precision": 0.6723542798654137,
+            "recall": 0.9612522573012018,
+            "predicted_road_fraction": 0.6228095160590278,
+            "ground_truth_road_fraction": 0.4356282552083333,
+            "undefined_metrics": []
+          },
+          "B_to_C_delta_percentage_points": {
+            "iou": 10.972959399209092,
+            "precision": 12.747114777985901,
+            "recall": -3.8747742698798215
+          },
+          "validation": {
+            "original_rgb_sha256": "681c5ec23088fe2371a2f31d6b5774c07427f52059926dd7845d0c183ce73c3b",
+            "original_gt_sha256": "b130a591628e4d1537b530ebc76fc9d4f4dc18d3ae3c26c8829449685ee39150",
+            "crop_rgb_sha256": "b5bee8e1c16154f4e25b3c8826811040b841735cdd4edcc482279aa38f1973f7",
+            "crop_gt_sha256": "97a960ca384e16280e2a63a34fed1f8279d360222d6ccd64fc3ac2a4cc833a8e",
+            "full_prediction_sha256": "dc123d8b14ef199ca545065982457ba9771c3e001423ce1538a28e8822fa79c3",
+            "crop_prediction_sha256": "2b5842008f074fa3da3372e44c65fae87bd096fd9eec55fdf4311549e27d40e5",
+            "source_identity_verified": true,
+            "model_identity_verified": true,
+            "B_C_ground_truth_pixels_identical": true,
+            "crop_box_original_xyxy": [
+              0,
+              540,
+              1920,
+              1080
+            ],
+            "B_box_in_full_prediction_xyxy": [
+              0,
+              288,
+              1024,
+              576
+            ]
+          },
+          "files": {
+            "original_rgb": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\baseline\\original\\GCTV3\\GCTV3-1_0003.png",
+            "original_gt": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\baseline\\original\\GCTV3\\GCTV3-1_0003_road_mask.png",
+            "cropped_rgb": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\baseline\\crop-attempt-01\\GCTV3-1_0003\\bottom-half-rgb.png",
+            "cropped_gt": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\baseline\\crop-attempt-01\\GCTV3-1_0003\\bottom-half-road-mask.png",
+            "full_prediction": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-05\\baseline\\attempt-01\\GCTV3-1_0001-segmentation.json",
+            "crop_prediction": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\baseline\\crop-attempt-01\\GCTV3-1_0003\\segmentation.json"
+          }
+        },
+        {
+          "camera": "GCTV2-1",
+          "A": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 576,
+            "true_positive": 269609,
+            "false_positive": 44978,
+            "false_negative": 5889,
+            "true_negative": 269348,
+            "iou": 0.841276725870268,
+            "precision": 0.8570252426196887,
+            "recall": 0.9786241642407567,
+            "predicted_road_fraction": 0.5333574083116319,
+            "ground_truth_road_fraction": 0.4670850965711806,
+            "undefined_metrics": []
+          },
+          "B": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 288,
+            "true_positive": 223937,
+            "false_positive": 15336,
+            "false_negative": 4841,
+            "true_negative": 50798,
+            "iou": 0.9173459940847309,
+            "precision": 0.935905848131632,
+            "recall": 0.9788397485772233,
+            "predicted_road_fraction": 0.8113369411892362,
+            "ground_truth_road_fraction": 0.7757500542534722,
+            "undefined_metrics": []
+          },
+          "C": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 288,
+            "true_positive": 222714,
+            "false_positive": 2179,
+            "false_negative": 6064,
+            "true_negative": 63955,
+            "iou": 0.9643093736063423,
+            "precision": 0.9903109478729885,
+            "recall": 0.9734939548383149,
+            "predicted_road_fraction": 0.7625766330295138,
+            "ground_truth_road_fraction": 0.7757500542534722,
+            "undefined_metrics": []
+          },
+          "B_to_C_delta_percentage_points": {
+            "iou": 4.696337952161134,
+            "precision": 5.440509974135644,
+            "recall": -0.5345793738908422
+          },
+          "validation": {
+            "original_rgb_sha256": "d8f4ea99473aad10254178908a5cb37d5f51fd44597cc3608e955e14ceaf7268",
+            "original_gt_sha256": "c2bc19de905ddce767fb709daaebc2a405a6d675539ea53980023d0bb5610c2d",
+            "crop_rgb_sha256": "2fef610b034377eff358f67df1c303bc385453140af036f75f96d393f27f099c",
+            "crop_gt_sha256": "21b3b134876df91ef09b1bad89f05097bc2b295c8c87b6f833f69a9f105882d9",
+            "full_prediction_sha256": "e8aae88fc3a3928acb927943bdf6c1a2fb0c388c0644139a16b040dc08d2e341",
+            "crop_prediction_sha256": "8c35a51cdb5a018b0545c35df7f2b17a2725aedc6163f6cb51907f6b0d53672f",
+            "source_identity_verified": true,
+            "model_identity_verified": true,
+            "B_C_ground_truth_pixels_identical": true,
+            "crop_box_original_xyxy": [
+              0,
+              540,
+              1920,
+              1080
+            ],
+            "B_box_in_full_prediction_xyxy": [
+              0,
+              288,
+              1024,
+              576
+            ]
+          },
+          "files": {
+            "original_rgb": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\baseline\\original\\GCTV2\\GCTV2-1_0003.png",
+            "original_gt": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\baseline\\original\\GCTV2\\GCTV2-1_0003_road_mask.png",
+            "cropped_rgb": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\baseline\\crop-attempt-01\\GCTV2-1_0003\\bottom-half-rgb.png",
+            "cropped_gt": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\baseline\\crop-attempt-01\\GCTV2-1_0003\\bottom-half-road-mask.png",
+            "full_prediction": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-05\\baseline\\attempt-01\\GCTV2-1_0001-segmentation.json",
+            "crop_prediction": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\baseline\\crop-attempt-01\\GCTV2-1_0003\\segmentation.json"
+          }
+        },
+        {
+          "camera": "GCTV100-2",
+          "A": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 576,
+            "true_positive": 174596,
+            "false_positive": 134354,
+            "false_negative": 1813,
+            "true_negative": 279061,
+            "iou": 0.5618300762960842,
+            "precision": 0.5651270432108756,
+            "recall": 0.989722746571887,
+            "predicted_road_fraction": 0.5238003200954862,
+            "ground_truth_road_fraction": 0.2990875244140625,
+            "undefined_metrics": []
+          },
+          "B": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 288,
+            "true_positive": 132276,
+            "false_positive": 107989,
+            "false_negative": 739,
+            "true_negative": 53908,
+            "iou": 0.5488539609301091,
+            "precision": 0.5505421097538135,
+            "recall": 0.9944442356125249,
+            "predicted_road_fraction": 0.8147006564670138,
+            "ground_truth_road_fraction": 0.4510328504774306,
+            "undefined_metrics": []
+          },
+          "C": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 288,
+            "true_positive": 128036,
+            "false_positive": 69895,
+            "false_negative": 4979,
+            "true_negative": 92002,
+            "iou": 0.6309989650584003,
+            "precision": 0.6468718896989355,
+            "recall": 0.9625681314137503,
+            "predicted_road_fraction": 0.6711527506510416,
+            "ground_truth_road_fraction": 0.4510328504774306,
+            "undefined_metrics": []
+          },
+          "B_to_C_delta_percentage_points": {
+            "iou": 8.214500412829118,
+            "precision": 9.632977994512204,
+            "recall": -3.1876104198774624
+          },
+          "validation": {
+            "original_rgb_sha256": "479284db133390afe949438308ce417b483860634f44d5c257c219a47c229657",
+            "original_gt_sha256": "ced106a82eeb58f8a6aa9ff15dce299bda459c509cea8b79a3b8eeba581db2d9",
+            "crop_rgb_sha256": "6dfe17fb673f1bee04868cdb0054975b1b72092ba4418f7df6728fa198cdfdcc",
+            "crop_gt_sha256": "cd5ea9832b1b742e11747191fea8460174f78b9a20b1622de83879b35e584981",
+            "full_prediction_sha256": "eae23f5ecb5b0c3eb5ef4ecd1d86804b34161fed7fc77949ec0d548631a220a4",
+            "crop_prediction_sha256": "aa84eae5f8b5e1207cb38820ad6429e67682490c1fafadc4e670736496d1bff9",
+            "source_identity_verified": true,
+            "model_identity_verified": true,
+            "B_C_ground_truth_pixels_identical": true,
+            "crop_box_original_xyxy": [
+              0,
+              540,
+              1920,
+              1080
+            ],
+            "B_box_in_full_prediction_xyxy": [
+              0,
+              288,
+              1024,
+              576
+            ]
+          },
+          "files": {
+            "original_rgb": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\baseline\\original\\GCTV100\\GCTV100-2_0003.png",
+            "original_gt": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\baseline\\original\\GCTV100\\GCTV100-2_0003_road_mask.png",
+            "cropped_rgb": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\baseline\\crop-attempt-01\\GCTV100-2_0003\\bottom-half-rgb.png",
+            "cropped_gt": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\baseline\\crop-attempt-01\\GCTV100-2_0003\\bottom-half-road-mask.png",
+            "full_prediction": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-05\\baseline\\attempt-01\\GCTV100-2_0001-segmentation.json",
+            "crop_prediction": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\baseline\\crop-attempt-01\\GCTV100-2_0003\\segmentation.json"
+          }
+        },
+        {
+          "camera": "GCTV59-2",
+          "A": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 576,
+            "true_positive": 251323,
+            "false_positive": 6981,
+            "false_negative": 22949,
+            "true_negative": 308571,
+            "iou": 0.8935833573330774,
+            "precision": 0.9729737054013875,
+            "recall": 0.9163275872126939,
+            "predicted_road_fraction": 0.4379340277777778,
+            "ground_truth_road_fraction": 0.4650065104166667,
+            "undefined_metrics": []
+          },
+          "B": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 288,
+            "true_positive": 185342,
+            "false_positive": 5758,
+            "false_negative": 2343,
+            "true_negative": 101469,
+            "iou": 0.9581220307790925,
+            "precision": 0.969869178440607,
+            "recall": 0.9875163172336627,
+            "predicted_road_fraction": 0.6479899088541666,
+            "ground_truth_road_fraction": 0.6364101833767362,
+            "undefined_metrics": []
+          },
+          "C": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 288,
+            "true_positive": 170440,
+            "false_positive": 0,
+            "false_negative": 17245,
+            "true_negative": 107227,
+            "iou": 0.9081173242400831,
+            "precision": 1.0,
+            "recall": 0.9081173242400831,
+            "predicted_road_fraction": 0.5779351128472222,
+            "ground_truth_road_fraction": 0.6364101833767362,
+            "undefined_metrics": []
+          },
+          "B_to_C_delta_percentage_points": {
+            "iou": -5.000470653900946,
+            "precision": 3.013082155939295,
+            "recall": -7.9398992993579665
+          },
+          "validation": {
+            "original_rgb_sha256": "007149f6a822c2e8ed01ff6d3ff30f1448e15bf38ffee3248d84b7fd616359f6",
+            "original_gt_sha256": "119998b51caf3260d68fff696ec12668c892d19cb8fe2d6a63c94e998c19addf",
+            "crop_rgb_sha256": "0ef69f251507a69cb7fd22c6ce26ae0a2f18ae9bd566332efc1ea9bd7582dc94",
+            "crop_gt_sha256": "c76895cfcd3609141f1840e3a88d727a6c8c0dede30ea52b7575beecfa165b2f",
+            "full_prediction_sha256": "c4d733ddd106bbfc931371b83f4b475d6bd2e545ded96d6c5d18a71dcfaa128b",
+            "crop_prediction_sha256": "06141853ac121053dfc779a1792ba29113c507ac89ea3fd53026f980063ccff5",
+            "source_identity_verified": true,
+            "model_identity_verified": true,
+            "B_C_ground_truth_pixels_identical": true,
+            "crop_box_original_xyxy": [
+              0,
+              540,
+              1920,
+              1080
+            ],
+            "B_box_in_full_prediction_xyxy": [
+              0,
+              288,
+              1024,
+              576
+            ]
+          },
+          "files": {
+            "original_rgb": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\baseline\\original\\GCTV59\\GCTV59-2_0003.png",
+            "original_gt": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\baseline\\original\\GCTV59\\GCTV59-2_0003_road_mask.png",
+            "cropped_rgb": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\baseline\\crop-attempt-01\\GCTV59-2_0003\\bottom-half-rgb.png",
+            "cropped_gt": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\baseline\\crop-attempt-01\\GCTV59-2_0003\\bottom-half-road-mask.png",
+            "full_prediction": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-05\\baseline\\attempt-01\\GCTV59-2_0001-segmentation.json",
+            "crop_prediction": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\baseline\\crop-attempt-01\\GCTV59-2_0003\\segmentation.json"
+          }
+        },
+        {
+          "camera": "GCTV93-2",
+          "A": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 576,
+            "true_positive": 199857,
+            "false_positive": 153816,
+            "false_negative": 9641,
+            "true_negative": 226510,
+            "iou": 0.5500944086933066,
+            "precision": 0.5650897863280487,
+            "recall": 0.9539804675939627,
+            "predicted_road_fraction": 0.5996246337890625,
+            "ground_truth_road_fraction": 0.3551873101128472,
+            "undefined_metrics": []
+          },
+          "B": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 288,
+            "true_positive": 154062,
+            "false_positive": 114788,
+            "false_negative": 2,
+            "true_negative": 26060,
+            "iou": 0.5730364661598203,
+            "precision": 0.5730407290310582,
+            "recall": 0.9999870183819711,
+            "predicted_road_fraction": 0.9116278754340278,
+            "ground_truth_road_fraction": 0.5224066840277778,
+            "undefined_metrics": []
+          },
+          "C": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 288,
+            "true_positive": 129457,
+            "false_positive": 15411,
+            "false_negative": 24607,
+            "true_negative": 125437,
+            "iou": 0.7638707774007966,
+            "precision": 0.893620399260016,
+            "recall": 0.8402806625817842,
+            "predicted_road_fraction": 0.4912245008680556,
+            "ground_truth_road_fraction": 0.5224066840277778,
+            "undefined_metrics": []
+          },
+          "B_to_C_delta_percentage_points": {
+            "iou": 19.08343112409763,
+            "precision": 32.05796702289578,
+            "recall": -15.970635580018689
+          },
+          "validation": {
+            "original_rgb_sha256": "cbaf7f9c79c9f56b12d5f8e22aa4be1f6ae51f18f9fafe0089f8631262db4c95",
+            "original_gt_sha256": "c9c53fbf8109ac1f606f37ab70c8d95bce806742a1e918ad4e7a04848d6410ff",
+            "crop_rgb_sha256": "7a7e74421085ba0160efb20d8c96a8e84c39225e5f4f7d9bf3473fc0f346c82b",
+            "crop_gt_sha256": "dcd15722fef9da674cdc3c9a51791de53c2d9a4aedbb5f011578b5a9c5a06a44",
+            "full_prediction_sha256": "169c1117c12245011e53beebe0b4199ce4ccf03408d45592eaf9bef400773cf8",
+            "crop_prediction_sha256": "5a766f09f4350bae3a6202d46d8064ddfc6943d8e554b7ad88ecacec37019bbd",
+            "source_identity_verified": true,
+            "model_identity_verified": true,
+            "B_C_ground_truth_pixels_identical": true,
+            "crop_box_original_xyxy": [
+              0,
+              540,
+              1920,
+              1080
+            ],
+            "B_box_in_full_prediction_xyxy": [
+              0,
+              288,
+              1024,
+              576
+            ]
+          },
+          "files": {
+            "original_rgb": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\baseline\\original\\GCTV93\\GCTV93-2_0003.png",
+            "original_gt": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\baseline\\original\\GCTV93\\GCTV93-2_0003_road_mask.png",
+            "cropped_rgb": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\baseline\\crop-attempt-01\\GCTV93-2_0003\\bottom-half-rgb.png",
+            "cropped_gt": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\baseline\\crop-attempt-01\\GCTV93-2_0003\\bottom-half-road-mask.png",
+            "full_prediction": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-05\\baseline\\attempt-01\\GCTV93-2_0001-segmentation.json",
+            "crop_prediction": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\baseline\\crop-attempt-01\\GCTV93-2_0003\\segmentation.json"
+          }
+        }
+      ],
+      "aggregates": {
+        "A": {
+          "macro": {
+            "iou": 0.6593918596230534,
+            "precision": 0.6821205597201726,
+            "recall": 0.9675218033966502,
+            "valid_photo_counts": {
+              "iou": 5,
+              "precision": 5,
+              "recall": 5
+            },
+            "photo_count": 5
+          },
+          "pooled": {
+            "true_positive": 1073028,
+            "false_positive": 556909,
+            "false_negative": 40478,
+            "true_negative": 1278705,
+            "pixels": 2949120,
+            "iou": 0.6423721051355501,
+            "precision": 0.6583248309597242,
+            "recall": 0.9636481527715163
+          }
+        },
+        "B": {
+          "macro": {
+            "iou": 0.7084483168078615,
+            "precision": 0.7148481994885332,
+            "recall": 0.9921574639610764,
+            "valid_photo_counts": {
+              "iou": 5,
+              "precision": 5,
+              "recall": 5
+            },
+            "photo_count": 5
+          },
+          "pooled": {
+            "true_positive": 824089,
+            "false_positive": 351178,
+            "false_negative": 7925,
+            "true_negative": 291368,
+            "pixels": 1474560,
+            "iou": 0.6964964266154605,
+            "precision": 0.7011930055042812,
+            "recall": 0.9904749198931748
+          }
+        },
+        "C": {
+          "macro": {
+            "iou": 0.7843818332766535,
+            "precision": 0.8406315033394709,
+            "recall": 0.9291424660750268,
+            "valid_photo_counts": {
+              "iou": 5,
+              "precision": 5,
+              "recall": 5
+            },
+            "photo_count": 5
+          },
+          "pooled": {
+            "true_positive": 774141,
+            "false_positive": 147665,
+            "false_negative": 57873,
+            "true_negative": 494881,
+            "pixels": 1474560,
+            "iou": 0.790198626284732,
+            "precision": 0.8398090270620934,
+            "recall": 0.9304422762116984
+          }
+        },
+        "B_to_C_macro_delta_percentage_points": {
+          "iou": 7.593351646879198,
+          "precision": 12.578330385093771,
+          "recall": -6.301499788604959
+        }
+      }
+    },
+    "manholes": {
+      "full_report": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-07\\manholes-full\\results.json",
+      "crop_report": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\results.json",
+      "full_report_sha256": "9369dea48d717f4dfdf73ac396ed411d6a3039763bf77b5e96597db4db994f15",
+      "crop_report_sha256": "2dfb527a6efabcfadd6b971aac53042da2179f62671b445c7ea60a7291aa7754",
+      "full_model": {
+        "id": "nvidia/segformer-b2-finetuned-cityscapes-1024-1024",
+        "revision": "0c7deb3b8c00f93d13c5e2d69763810e2114df0d",
+        "weights_sha256": "9da37afadcec53d31c5f5c5c8a4eedd6b9d04f89bd1a31c7794c56599a97a550",
+        "input_width": 512,
+        "input_height": 512,
+        "device": "cpu",
+        "weights_provenance": "SFconvertbot conversion PR #3; not merged main"
+      },
+      "rows": [
+        {
+          "camera": "GCTV3-1",
+          "A": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 576,
+            "true_positive": 177729,
+            "false_positive": 217981,
+            "false_negative": 100,
+            "true_negative": 194014,
+            "iou": 0.4490260478512418,
+            "precision": 0.4491395213666574,
+            "recall": 0.9994376620236295,
+            "predicted_road_fraction": 0.6708950466579862,
+            "ground_truth_road_fraction": 0.3014950222439236,
+            "undefined_metrics": []
+          },
+          "B": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 288,
+            "true_positive": 128472,
+            "false_positive": 108314,
+            "false_negative": 0,
+            "true_negative": 58126,
+            "iou": 0.542565861157332,
+            "precision": 0.542565861157332,
+            "recall": 1.0,
+            "predicted_road_fraction": 0.8029039171006944,
+            "ground_truth_road_fraction": 0.4356282552083333,
+            "undefined_metrics": []
+          },
+          "C": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 288,
+            "true_positive": 111223,
+            "false_positive": 63141,
+            "false_negative": 17249,
+            "true_negative": 103299,
+            "iou": 0.5804564408469154,
+            "precision": 0.637878231745085,
+            "recall": 0.8657372812752974,
+            "predicted_road_fraction": 0.5912407769097222,
+            "ground_truth_road_fraction": 0.4356282552083333,
+            "undefined_metrics": []
+          },
+          "B_to_C_delta_percentage_points": {
+            "iou": 3.7890579689583426,
+            "precision": 9.5312370587753,
+            "recall": -13.426271872470263
+          },
+          "validation": {
+            "original_rgb_sha256": "d95d6dc439d297e7ee9aa2fd94cd0dab58a3ce628bcdf5b968a39e5f2a49b55a",
+            "original_gt_sha256": "b130a591628e4d1537b530ebc76fc9d4f4dc18d3ae3c26c8829449685ee39150",
+            "crop_rgb_sha256": "c32fd5c434e13f4ef87732ce7a86c2dc15270c7c5a0084db33d31af095654543",
+            "crop_gt_sha256": "97a960ca384e16280e2a63a34fed1f8279d360222d6ccd64fc3ac2a4cc833a8e",
+            "full_prediction_sha256": "f58aa6c57a617ab80c09a7acf7fa03dcff70d7328ff12b7cebb04b4f939bcf39",
+            "crop_prediction_sha256": "01230c9c38a08fefe97c0e4415b76efb8578f395fb5b4c583724c2baca483c5e",
+            "source_identity_verified": true,
+            "model_identity_verified": true,
+            "B_C_ground_truth_pixels_identical": true,
+            "crop_box_original_xyxy": [
+              0,
+              540,
+              1920,
+              1080
+            ],
+            "B_box_in_full_prediction_xyxy": [
+              0,
+              288,
+              1024,
+              576
+            ]
+          },
+          "files": {
+            "original_rgb": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\original\\GCTV3\\GCTV3-1_0004.png",
+            "original_gt": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\original\\GCTV3\\GCTV3-1_0004_road_mask.png",
+            "cropped_rgb": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV3-1_0004\\bottom-half-rgb.png",
+            "cropped_gt": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV3-1_0004\\bottom-half-road-mask.png",
+            "full_prediction": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-07\\manholes-full\\attempt-01\\GCTV3-1_0004-segmentation.json",
+            "crop_prediction": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV3-1_0004\\segmentation.json"
+          }
+        },
+        {
+          "camera": "GCTV2-1",
+          "A": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 576,
+            "true_positive": 269595,
+            "false_positive": 44651,
+            "false_negative": 5903,
+            "true_negative": 269675,
+            "iou": 0.8420922757840881,
+            "precision": 0.8579106814406547,
+            "recall": 0.9785733471749342,
+            "predicted_road_fraction": 0.5327792697482638,
+            "ground_truth_road_fraction": 0.4670850965711806,
+            "undefined_metrics": []
+          },
+          "B": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 288,
+            "true_positive": 223945,
+            "false_positive": 15379,
+            "false_negative": 4833,
+            "true_negative": 50755,
+            "iou": 0.9172172004079342,
+            "precision": 0.9357398338653875,
+            "recall": 0.9788747169745342,
+            "predicted_road_fraction": 0.8115098741319444,
+            "ground_truth_road_fraction": 0.7757500542534722,
+            "undefined_metrics": []
+          },
+          "C": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 288,
+            "true_positive": 222714,
+            "false_positive": 2179,
+            "false_negative": 6064,
+            "true_negative": 63955,
+            "iou": 0.9643093736063423,
+            "precision": 0.9903109478729885,
+            "recall": 0.9734939548383149,
+            "predicted_road_fraction": 0.7625766330295138,
+            "ground_truth_road_fraction": 0.7757500542534722,
+            "undefined_metrics": []
+          },
+          "B_to_C_delta_percentage_points": {
+            "iou": 4.709217319840809,
+            "precision": 5.457111400760095,
+            "recall": -0.5380762136219297
+          },
+          "validation": {
+            "original_rgb_sha256": "e9ce775ca8173e18a259e882b86d59961e92f78b44641dfbd06790c97433456d",
+            "original_gt_sha256": "c2bc19de905ddce767fb709daaebc2a405a6d675539ea53980023d0bb5610c2d",
+            "crop_rgb_sha256": "2fef610b034377eff358f67df1c303bc385453140af036f75f96d393f27f099c",
+            "crop_gt_sha256": "21b3b134876df91ef09b1bad89f05097bc2b295c8c87b6f833f69a9f105882d9",
+            "full_prediction_sha256": "80741b53d367b31a772fc6098a0746d314c520d4b015304236103572f18a50d9",
+            "crop_prediction_sha256": "af8ae9fe8c0398497abb2f58f480ab692b4fb4b91acfa9330be7f0b65c0cad68",
+            "source_identity_verified": true,
+            "model_identity_verified": true,
+            "B_C_ground_truth_pixels_identical": true,
+            "crop_box_original_xyxy": [
+              0,
+              540,
+              1920,
+              1080
+            ],
+            "B_box_in_full_prediction_xyxy": [
+              0,
+              288,
+              1024,
+              576
+            ]
+          },
+          "files": {
+            "original_rgb": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\original\\GCTV2\\GCTV2-1_0004.png",
+            "original_gt": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\original\\GCTV2\\GCTV2-1_0004_road_mask.png",
+            "cropped_rgb": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV2-1_0004\\bottom-half-rgb.png",
+            "cropped_gt": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV2-1_0004\\bottom-half-road-mask.png",
+            "full_prediction": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-07\\manholes-full\\attempt-01\\GCTV2-1_0004-segmentation.json",
+            "crop_prediction": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV2-1_0004\\segmentation.json"
+          }
+        },
+        {
+          "camera": "GCTV100-2",
+          "A": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 576,
+            "true_positive": 174454,
+            "false_positive": 132724,
+            "false_negative": 1955,
+            "true_negative": 280691,
+            "iou": 0.5643331511032468,
+            "precision": 0.5679247862802674,
+            "recall": 0.9889177989785102,
+            "predicted_road_fraction": 0.5207960340711806,
+            "ground_truth_road_fraction": 0.2990875244140625,
+            "undefined_metrics": []
+          },
+          "B": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 288,
+            "true_positive": 132214,
+            "false_positive": 106826,
+            "false_negative": 801,
+            "true_negative": 55071,
+            "iou": 0.5512568743459209,
+            "precision": 0.5531040829986613,
+            "recall": 0.9939781227681088,
+            "predicted_road_fraction": 0.810546875,
+            "ground_truth_road_fraction": 0.4510328504774306,
+            "undefined_metrics": []
+          },
+          "C": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 288,
+            "true_positive": 127208,
+            "false_positive": 68990,
+            "false_negative": 5807,
+            "true_negative": 92907,
+            "iou": 0.6297269869557685,
+            "precision": 0.6483654267627601,
+            "recall": 0.9563432695560651,
+            "predicted_road_fraction": 0.6652764214409722,
+            "ground_truth_road_fraction": 0.4510328504774306,
+            "undefined_metrics": []
+          },
+          "B_to_C_delta_percentage_points": {
+            "iou": 7.847011260984759,
+            "precision": 9.526134376409878,
+            "recall": -3.763485321204374
+          },
+          "validation": {
+            "original_rgb_sha256": "fdc9c55a8f1d8b5686d8113e970ddee80f396fd151694b35537d222f926eeab9",
+            "original_gt_sha256": "ced106a82eeb58f8a6aa9ff15dce299bda459c509cea8b79a3b8eeba581db2d9",
+            "crop_rgb_sha256": "18350e47e0bdd42abb368ef136b2b4aa696a1d125bd98e0361848393cff06feb",
+            "crop_gt_sha256": "cd5ea9832b1b742e11747191fea8460174f78b9a20b1622de83879b35e584981",
+            "full_prediction_sha256": "7f088d1977250df7f316a620245c71863e548acd10d952e3c08c697bbfd7e7af",
+            "crop_prediction_sha256": "ebfe0549eb9081d711a592adfcc75d8037ce702e760f56b7fc741c539175f468",
+            "source_identity_verified": true,
+            "model_identity_verified": true,
+            "B_C_ground_truth_pixels_identical": true,
+            "crop_box_original_xyxy": [
+              0,
+              540,
+              1920,
+              1080
+            ],
+            "B_box_in_full_prediction_xyxy": [
+              0,
+              288,
+              1024,
+              576
+            ]
+          },
+          "files": {
+            "original_rgb": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\original\\GCTV100\\GCTV100-2_0004.png",
+            "original_gt": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\original\\GCTV100\\GCTV100-2_0004_road_mask.png",
+            "cropped_rgb": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV100-2_0004\\bottom-half-rgb.png",
+            "cropped_gt": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV100-2_0004\\bottom-half-road-mask.png",
+            "full_prediction": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-07\\manholes-full\\attempt-01\\GCTV100-2_0004-segmentation.json",
+            "crop_prediction": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV100-2_0004\\segmentation.json"
+          }
+        },
+        {
+          "camera": "GCTV59-2",
+          "A": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 576,
+            "true_positive": 251633,
+            "false_positive": 7593,
+            "false_negative": 22639,
+            "true_negative": 307959,
+            "iou": 0.892742979795292,
+            "precision": 0.9707089566632977,
+            "recall": 0.9174578520592697,
+            "predicted_road_fraction": 0.4394972059461806,
+            "ground_truth_road_fraction": 0.4650065104166667,
+            "undefined_metrics": []
+          },
+          "B": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 288,
+            "true_positive": 185328,
+            "false_positive": 6310,
+            "false_negative": 2357,
+            "true_negative": 100917,
+            "iou": 0.9553235908141963,
+            "precision": 0.9670733361859339,
+            "recall": 0.98744172416549,
+            "predicted_road_fraction": 0.6498141818576388,
+            "ground_truth_road_fraction": 0.6364101833767362,
+            "undefined_metrics": []
+          },
+          "C": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 288,
+            "true_positive": 168398,
+            "false_positive": 0,
+            "false_negative": 19287,
+            "true_negative": 107227,
+            "iou": 0.8972373924394598,
+            "precision": 1.0,
+            "recall": 0.8972373924394598,
+            "predicted_road_fraction": 0.5710110134548612,
+            "ground_truth_road_fraction": 0.6364101833767362,
+            "undefined_metrics": []
+          },
+          "B_to_C_delta_percentage_points": {
+            "iou": -5.80861983747365,
+            "precision": 3.292666381406606,
+            "recall": -9.020433172603026
+          },
+          "validation": {
+            "original_rgb_sha256": "a67e6c977f003b8c459154ca10727c8e532173441ce00b6e31f95d437ccba522",
+            "original_gt_sha256": "119998b51caf3260d68fff696ec12668c892d19cb8fe2d6a63c94e998c19addf",
+            "crop_rgb_sha256": "561dbd61c00e3f24ea1ae710bd8a8eecc02a78855219660448b309fcad15ea22",
+            "crop_gt_sha256": "c76895cfcd3609141f1840e3a88d727a6c8c0dede30ea52b7575beecfa165b2f",
+            "full_prediction_sha256": "79add6d5ee571424da1538fbe717bdf4aa8c1599f60020e5cdd52f54bd2b31b4",
+            "crop_prediction_sha256": "d5177c5369e2f05f52376227e61c25268c4b27ceee87bdadb9d3a032770a8224",
+            "source_identity_verified": true,
+            "model_identity_verified": true,
+            "B_C_ground_truth_pixels_identical": true,
+            "crop_box_original_xyxy": [
+              0,
+              540,
+              1920,
+              1080
+            ],
+            "B_box_in_full_prediction_xyxy": [
+              0,
+              288,
+              1024,
+              576
+            ]
+          },
+          "files": {
+            "original_rgb": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\original\\GCTV59\\GCTV59-2_0004.png",
+            "original_gt": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\original\\GCTV59\\GCTV59-2_0004_road_mask.png",
+            "cropped_rgb": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV59-2_0004\\bottom-half-rgb.png",
+            "cropped_gt": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV59-2_0004\\bottom-half-road-mask.png",
+            "full_prediction": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-07\\manholes-full\\attempt-01\\GCTV59-2_0004-segmentation.json",
+            "crop_prediction": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV59-2_0004\\segmentation.json"
+          }
+        },
+        {
+          "camera": "GCTV93-2",
+          "A": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 576,
+            "true_positive": 199966,
+            "false_positive": 164634,
+            "false_negative": 9532,
+            "true_negative": 215692,
+            "iou": 0.5344798092651791,
+            "precision": 0.5484530992868898,
+            "recall": 0.954500758957126,
+            "predicted_road_fraction": 0.6181504991319444,
+            "ground_truth_road_fraction": 0.3551873101128472,
+            "undefined_metrics": []
+          },
+          "B": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 288,
+            "true_positive": 154063,
+            "false_positive": 123342,
+            "false_negative": 1,
+            "true_negative": 17506,
+            "iou": 0.5553701073516795,
+            "precision": 0.5553721093707756,
+            "recall": 0.9999935091909856,
+            "predicted_road_fraction": 0.9406365288628472,
+            "ground_truth_road_fraction": 0.5224066840277778,
+            "undefined_metrics": []
+          },
+          "C": {
+            "status": "EVALUATED",
+            "mask_width": 1024,
+            "mask_height": 288,
+            "true_positive": 108623,
+            "false_positive": 13022,
+            "false_negative": 45441,
+            "true_negative": 127826,
+            "iou": 0.6501023425062543,
+            "precision": 0.8929507994574376,
+            "recall": 0.7050511475750337,
+            "predicted_road_fraction": 0.4124789767795139,
+            "ground_truth_road_fraction": 0.5224066840277778,
+            "undefined_metrics": []
+          },
+          "B_to_C_delta_percentage_points": {
+            "iou": 9.473223515457486,
+            "precision": 33.7578690086662,
+            "recall": -29.49423616159519
+          },
+          "validation": {
+            "original_rgb_sha256": "bc9cba2369c9d0c90a9249b4b18ec0c6a7aaa575c20319fd814f7950ae5b7803",
+            "original_gt_sha256": "c9c53fbf8109ac1f606f37ab70c8d95bce806742a1e918ad4e7a04848d6410ff",
+            "crop_rgb_sha256": "7f0a7e9dca9634e3f8a25922448c4479d77d5a5014a14536a76cb532f8aedd6c",
+            "crop_gt_sha256": "dcd15722fef9da674cdc3c9a51791de53c2d9a4aedbb5f011578b5a9c5a06a44",
+            "full_prediction_sha256": "7bf08d9481baaed2371af881265ef81f7be14cb53c7cfd52313ace5b77d65c4e",
+            "crop_prediction_sha256": "deb871360a01941188271218deed1fc8b07d985f2112ca33f8819f3c5ec8e544",
+            "source_identity_verified": true,
+            "model_identity_verified": true,
+            "B_C_ground_truth_pixels_identical": true,
+            "crop_box_original_xyxy": [
+              0,
+              540,
+              1920,
+              1080
+            ],
+            "B_box_in_full_prediction_xyxy": [
+              0,
+              288,
+              1024,
+              576
+            ]
+          },
+          "files": {
+            "original_rgb": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\original\\GCTV93\\GCTV93-2_0004.png",
+            "original_gt": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\original\\GCTV93\\GCTV93-2_0004_road_mask.png",
+            "cropped_rgb": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV93-2_0004\\bottom-half-rgb.png",
+            "cropped_gt": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV93-2_0004\\bottom-half-road-mask.png",
+            "full_prediction": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-07\\manholes-full\\attempt-01\\GCTV93-2_0004-segmentation.json",
+            "crop_prediction": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-06\\manholes\\crop-attempt-01\\GCTV93-2_0004\\segmentation.json"
+          }
+        }
+      ],
+      "aggregates": {
+        "A": {
+          "macro": {
+            "iou": 0.6565348527598095,
+            "precision": 0.6788274090075535,
+            "recall": 0.967777483838694,
+            "valid_photo_counts": {
+              "iou": 5,
+              "precision": 5,
+              "recall": 5
+            },
+            "photo_count": 5
+          },
+          "pooled": {
+            "true_positive": 1073377,
+            "false_positive": 567583,
+            "false_negative": 40129,
+            "true_negative": 1268031,
+            "pixels": 2949120,
+            "iou": 0.6385009954856643,
+            "precision": 0.6541152739859595,
+            "recall": 0.9639615772164676
+          }
+        },
+        "B": {
+          "macro": {
+            "iou": 0.7043467268154125,
+            "precision": 0.710771044715618,
+            "recall": 0.9920576146198237,
+            "valid_photo_counts": {
+              "iou": 5,
+              "precision": 5,
+              "recall": 5
+            },
+            "photo_count": 5
+          },
+          "pooled": {
+            "true_positive": 824022,
+            "false_positive": 360171,
+            "false_negative": 7992,
+            "true_negative": 282375,
+            "pixels": 1474560,
+            "iou": 0.6911863511116144,
+            "precision": 0.6958510985962593,
+            "recall": 0.990394392402051
+          }
+        },
+        "C": {
+          "macro": {
+            "iou": 0.744366507270948,
+            "precision": 0.8339010811676543,
+            "recall": 0.8795726091368342,
+            "valid_photo_counts": {
+              "iou": 5,
+              "precision": 5,
+              "recall": 5
+            },
+            "photo_count": 5
+          },
+          "pooled": {
+            "true_positive": 738166,
+            "false_positive": 147332,
+            "false_negative": 93848,
+            "true_negative": 495214,
+            "pixels": 1474560,
+            "iou": 0.7537336140648964,
+            "precision": 0.8336167896483109,
+            "recall": 0.887203821089549
+          }
+        },
+        "B_to_C_macro_delta_percentage_points": {
+          "iou": 4.001978045553544,
+          "precision": 12.313003645203624,
+          "recall": -11.248500548298946
+        }
+      }
+    }
+  },
+  "script_sha256": "5d3f9480c29fa335065bf0f18cd47d200672dec90dfd035474c5658eacc6948b"
+}

@@ -1,0 +1,12 @@
+{
+  "scope": "Read-only cross-check of saved sources, crop input, RLE predictions and metrics",
+  "actual_cli_inputs": "cropped RGB for all 10",
+  "original_crop_pixel_match": 10,
+  "sha256_match": true,
+  "metrics_independently_recomputed": 10,
+  "identical_truth_pairs": 5,
+  "GCTV2_1_cropped_RGB_and_labels_identical": true,
+  "conclusion": "No recognition improvement demonstrated; implementation retained locally as requested",
+  "crop_effect_alone": "Not evaluated by this two-condition comparison",
+  "files_modified_by_reviewer": false
+}

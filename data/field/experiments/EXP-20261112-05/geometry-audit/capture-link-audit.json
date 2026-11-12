@@ -1,0 +1,1224 @@
+{
+  "schema": "firelane.exp05.capture-link-audit.v1",
+  "status": "PASSED",
+  "created_at_utc": "2026-11-12T06:42:24.487947+00:00",
+  "experiment_id": "EXP-20261112-05",
+  "capture_run": "capture-03",
+  "snapshot_commit": "1c20c7f729f8445886e8a31bc1c7029dc57492e1",
+  "audit_mode": "read-only files, hashes, decoded PNG dimensions/labels, structured metadata and independent precomputed geometry; no recapture or AI",
+  "summary": {
+    "check_count": 176,
+    "passed": 176,
+    "failed": 0,
+    "scenes": 3,
+    "placement_counts": {
+      "normal": 0,
+      "road56-blocked": 1,
+      "road54-blocked": 1
+    },
+    "images": 6,
+    "masks": 6,
+    "sidecars": 6,
+    "resolution": [
+      1920,
+      1080
+    ],
+    "unexpected_browser_errors": 0,
+    "expected_browser_events": 7,
+    "browser_warning_count": 9,
+    "model_forwards": 0
+  },
+  "evidence_inputs": {
+    "browser_results": {
+      "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-05\\capture-03\\browser-results.json",
+      "sha256": "edf3154ce8129efed9ebd4e84a2445d2e7e7614fa543cc0965e20f31ae9310eb"
+    },
+    "candidate_inputs": {
+      "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-05\\inputs\\candidate-inputs.json",
+      "sha256": "5cbf3793a8b02d1934b3fcf5cecbd71caf28b79ed85700f236cd329ca18c166f"
+    },
+    "independent_geometry": {
+      "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-05\\geometry-audit\\independent-geometry-audit.json",
+      "sha256": "07330370c6467dbdceedb704733eb074ce0018224a7e9b7c067ef10a18effcac"
+    }
+  },
+  "candidate_source_hashes": [
+    {
+      "path": "scene3d/gis/generated/site.json",
+      "expected": "5895d4ed9ebb672b59b5daf830bae13025daf9cfeb572620bcde99dde371202b",
+      "actual": "5895d4ed9ebb672b59b5daf830bae13025daf9cfeb572620bcde99dde371202b",
+      "match": true
+    },
+    {
+      "path": "scene3d/cctv/generated/cameras.json",
+      "expected": "0c868343a64c6079ea42b54d365167d9881ebc7a105bb253cad1979c8e1a9512",
+      "actual": "0c868343a64c6079ea42b54d365167d9881ebc7a105bb253cad1979c8e1a9512",
+      "match": true
+    },
+    {
+      "path": "scene3d/cctv/generated/camera-expansion.json",
+      "expected": "c03ca2d469b7aba7fd2da99ad1ff02b421f5387c242b0103d725b8d99468dea8",
+      "actual": "c03ca2d469b7aba7fd2da99ad1ff02b421f5387c242b0103d725b8d99468dea8",
+      "match": true
+    },
+    {
+      "path": "scene3d/gis/generated/expansion.json",
+      "expected": "4a7c0d5779106f268cf96ec0e0a78cb175003656fc8459e799646da14775ad83",
+      "actual": "4a7c0d5779106f268cf96ec0e0a78cb175003656fc8459e799646da14775ad83",
+      "match": true
+    },
+    {
+      "path": "scene3d/vehicles/profile.json",
+      "expected": "b0ec79e41a29c86825e95a3cc3f82052461e106edee8efab5222b053e1d185dc",
+      "actual": "b0ec79e41a29c86825e95a3cc3f82052461e106edee8efab5222b053e1d185dc",
+      "match": true
+    },
+    {
+      "path": "scene3d/vehicles/generated/sportage-2020.glb",
+      "expected": "92ed86f01e4085fac7b764f9412fbc2eab44a54ad04dcbe4103396dd3d991fa5",
+      "actual": "92ed86f01e4085fac7b764f9412fbc2eab44a54ad04dcbe4103396dd3d991fa5",
+      "match": true
+    }
+  ],
+  "origin_scene_source_hashes": [
+    {
+      "path": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-facade-20261112-dev\\data\\processed\\segments.geojson",
+      "expected": "b50bc8b89de681e50459ba0d49e6d851bfa3276697f0e74c2b47850d6658bfc1",
+      "actual": "b50bc8b89de681e50459ba0d49e6d851bfa3276697f0e74c2b47850d6658bfc1",
+      "match": true
+    },
+    {
+      "path": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-facade-20261112-dev\\web\\data\\buildings.geojson",
+      "expected": "2d075ba1b031b7598c6c8ef5c16e7d38c1acef19aaefd664bf882071936414ed",
+      "actual": "2d075ba1b031b7598c6c8ef5c16e7d38c1acef19aaefd664bf882071936414ed",
+      "match": true
+    },
+    {
+      "path": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-facade-20261112-dev\\web\\data\\poi.geojson",
+      "expected": "1d099ac177ff64e5c4b7296fa432ac632f0040352ef5acb0f1643cd9ac95568c",
+      "actual": "1d099ac177ff64e5c4b7296fa432ac632f0040352ef5acb0f1643cd9ac95568c",
+      "match": true
+    },
+    {
+      "path": "C:\\Users\\aica_\\fire-lane\\scene3d\\data\\building_ledger.csv",
+      "expected": "8c8ab97ba1779c019bf2ae2d496874debf4ddf966002477686eaebcbe05e8323",
+      "actual": "8c8ab97ba1779c019bf2ae2d496874debf4ddf966002477686eaebcbe05e8323",
+      "match": true
+    },
+    {
+      "path": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-facade-20261112-dev\\scene3d\\gis\\expansion-scope.json",
+      "expected": "3596db53db64141129f4721d70c2a4ab6219b28b1a26e5f291ab707fd5c68325",
+      "actual": "3596db53db64141129f4721d70c2a4ab6219b28b1a26e5f291ab707fd5c68325",
+      "match": true
+    }
+  ],
+  "scenes": [
+    {
+      "scene": "normal",
+      "placement_count": 0,
+      "input_path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-05\\inputs\\normal\\scenario.json",
+      "input_sha256": "9f6e9cd07ac50cb8a93f0298f222e4de008ae1d30c488d0f312d7d337d5a4c39",
+      "exported_scene_path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-05\\capture-03\\normal\\scenario.json",
+      "exported_sha256": "581907adce431fcf444d9a046e21d5ed035888672f5ebf75f8c96a33877231f2",
+      "scene_fingerprint": "1c67f7f273ea6e22e07ae5b937a10838bc30c712e05afeec8a6f0b61b8a554b3",
+      "placements": []
+    },
+    {
+      "scene": "road56-blocked",
+      "placement_count": 1,
+      "input_path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-05\\inputs\\road56-blocked\\scenario.json",
+      "input_sha256": "637e751dd37deca5d419bb6117840d6685e7b71e71d7af06ee00fc42e696e3d9",
+      "exported_scene_path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-05\\capture-03\\road56-blocked\\scenario.json",
+      "exported_sha256": "3674f4fc2299314a6a891eeacbb3f22dfd30cbb2325ea54a9f3d5d5d3806d985",
+      "scene_fingerprint": "1c67f7f273ea6e22e07ae5b937a10838bc30c712e05afeec8a6f0b61b8a554b3",
+      "placements": [
+        {
+          "id": "trial-vehicle-1",
+          "label": "road56 SUV input",
+          "center_m": [
+            5.000500000000001,
+            139.82
+          ],
+          "heading_deg": 91.31508143258269,
+          "dimensions_m": {
+            "length": 4.485,
+            "width": 2.1,
+            "height": 1.635
+          },
+          "source_kind": "VEHICLE_TRIAL",
+          "value_status": "TEST",
+          "model_id": "sportage-2020-simplified-v1",
+          "size_basis": "WITH_MIRRORS",
+          "object_role": "obstruction",
+          "model_source": {
+            "kind": "USER_DOCUMENT",
+            "file_name": "2020년_스포티지_기본형_차량크기_제원표.docx",
+            "sha256": "d0dc166629f9f77cfdfee61f5e7962b83b2a158884a766212be40b9e1396936e",
+            "document_date": "2026-09-18",
+            "claimed_reference": "기아 스포티지 카탈로그 2020년 7월판 제원표, PDF 12쪽",
+            "external_catalog_verified": false,
+            "dimension_status": "USER_DOCUMENT_VALUES",
+            "height_basis": "루프랙 제외",
+            "body_width_basis": "사이드미러 제외"
+          }
+        }
+      ]
+    },
+    {
+      "scene": "road54-blocked",
+      "placement_count": 1,
+      "input_path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-05\\inputs\\road54-blocked\\scenario.json",
+      "input_sha256": "8503040f81d4ef5fa2a996d6b88942a12123f53929c1b463f0dfe03688e0a583",
+      "exported_scene_path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-05\\capture-03\\road54-blocked\\scenario.json",
+      "exported_sha256": "b59d9bbe26d0837f770afe661ce785f064ee0bb84af3d45be738d2868cbb7b11",
+      "scene_fingerprint": "1c67f7f273ea6e22e07ae5b937a10838bc30c712e05afeec8a6f0b61b8a554b3",
+      "placements": [
+        {
+          "id": "trial-vehicle-1",
+          "label": "road54 SUV input",
+          "center_m": [
+            10.5854,
+            2.4612
+          ],
+          "heading_deg": 76.91078194133313,
+          "dimensions_m": {
+            "length": 4.485,
+            "width": 2.1,
+            "height": 1.635
+          },
+          "source_kind": "VEHICLE_TRIAL",
+          "value_status": "TEST",
+          "model_id": "sportage-2020-simplified-v1",
+          "size_basis": "WITH_MIRRORS",
+          "object_role": "obstruction",
+          "model_source": {
+            "kind": "USER_DOCUMENT",
+            "file_name": "2020년_스포티지_기본형_차량크기_제원표.docx",
+            "sha256": "d0dc166629f9f77cfdfee61f5e7962b83b2a158884a766212be40b9e1396936e",
+            "document_date": "2026-09-18",
+            "claimed_reference": "기아 스포티지 카탈로그 2020년 7월판 제원표, PDF 12쪽",
+            "external_catalog_verified": false,
+            "dimension_status": "USER_DOCUMENT_VALUES",
+            "height_basis": "루프랙 제외",
+            "body_width_basis": "사이드미러 제외"
+          }
+        }
+      ]
+    }
+  ],
+  "captures": [
+    {
+      "scene": "normal",
+      "camera": "GCTV4-3",
+      "road_id": "DM-193325-283628-1GLE",
+      "direction_id": "gis-cctv-site-56:DM-193325-283628-1GLE:south",
+      "placement_count": 0,
+      "image": {
+        "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-05\\capture-03\\normal\\GCTV4-3\\GCTV4-3_0001.png",
+        "sha256": "724c531aa5eab718b5ff220cb495fdd3d85903fc2f1582ded99379b2cc87cf5e",
+        "size": [
+          1920,
+          1080
+        ],
+        "mode": "RGBA"
+      },
+      "mask": {
+        "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-05\\capture-03\\normal\\GCTV4-3\\GCTV4-3_0001_road_mask.png",
+        "sha256": "9611be63759530e49867eedcd48941af6358ea4d7821f5a72937e3f0ff28731e",
+        "size": [
+          1920,
+          1080
+        ],
+        "mode": "L",
+        "labels": [
+          0,
+          255
+        ],
+        "paired_image_sha256": "724c531aa5eab718b5ff220cb495fdd3d85903fc2f1582ded99379b2cc87cf5e"
+      },
+      "sidecar": {
+        "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-05\\capture-03\\normal\\GCTV4-3\\GCTV4-3_0001.json",
+        "sha256": "1b8cedc962bd47867feeb4fc2091f9e83022c9bc5a457a8f088ff02036e1e8d0"
+      },
+      "scenario_at_capture": {
+        "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-05\\capture-03\\normal\\GCTV4-3\\scenario-at-capture.json",
+        "sha256": "5b1a5429100f6320a62c382a332122d59860737d3879cc106b7b59269650477a"
+      },
+      "independent_obstacle_width_m": null,
+      "geometry_width_assignment": "EMPTY_OR_OTHER_ROAD_DIAGNOSTIC_NO_OBSTACLE_WIDTH_ASSIGNED"
+    },
+    {
+      "scene": "normal",
+      "camera": "GCTV3-2",
+      "road_id": "DM-193327-283490-U9HZ",
+      "direction_id": "gis-cctv-site-54:DM-193327-283490-U9HZ:east",
+      "placement_count": 0,
+      "image": {
+        "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-05\\capture-03\\normal\\GCTV3-2\\GCTV3-2_0001.png",
+        "sha256": "fb5b8033b51d6260f9eeb350e395e192dbe441ecab195ae2c035a778e9f54c1a",
+        "size": [
+          1920,
+          1080
+        ],
+        "mode": "RGBA"
+      },
+      "mask": {
+        "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-05\\capture-03\\normal\\GCTV3-2\\GCTV3-2_0001_road_mask.png",
+        "sha256": "6ee28fc889035a8dac3de9260fd163c4704c2489dd652943e72c6c04e3bfe24c",
+        "size": [
+          1920,
+          1080
+        ],
+        "mode": "L",
+        "labels": [
+          0,
+          255
+        ],
+        "paired_image_sha256": "fb5b8033b51d6260f9eeb350e395e192dbe441ecab195ae2c035a778e9f54c1a"
+      },
+      "sidecar": {
+        "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-05\\capture-03\\normal\\GCTV3-2\\GCTV3-2_0001.json",
+        "sha256": "7ec4d61fc49f2dd4de7ff7da7cf5244796ce31cda2de888c80d1e96397fb580c"
+      },
+      "scenario_at_capture": {
+        "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-05\\capture-03\\normal\\GCTV3-2\\scenario-at-capture.json",
+        "sha256": "0936eecc64e7a74db020713db00739788fd1f16ead200c24827f19108a3b6330"
+      },
+      "independent_obstacle_width_m": null,
+      "geometry_width_assignment": "EMPTY_OR_OTHER_ROAD_DIAGNOSTIC_NO_OBSTACLE_WIDTH_ASSIGNED"
+    },
+    {
+      "scene": "road56-blocked",
+      "camera": "GCTV4-3",
+      "road_id": "DM-193325-283628-1GLE",
+      "direction_id": "gis-cctv-site-56:DM-193325-283628-1GLE:south",
+      "placement_count": 1,
+      "image": {
+        "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-05\\capture-03\\road56-blocked\\GCTV4-3\\GCTV4-3_0002.png",
+        "sha256": "192204c37c02d098fe1d63904b50cfa4c3934dfbc0ee5208cbf90ffeac16b323",
+        "size": [
+          1920,
+          1080
+        ],
+        "mode": "RGBA"
+      },
+      "mask": {
+        "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-05\\capture-03\\road56-blocked\\GCTV4-3\\GCTV4-3_0002_road_mask.png",
+        "sha256": "d7ca0823fc92eefb38c48243095c9926a492280bad5411507332451e1795bc28",
+        "size": [
+          1920,
+          1080
+        ],
+        "mode": "L",
+        "labels": [
+          0,
+          255
+        ],
+        "paired_image_sha256": "192204c37c02d098fe1d63904b50cfa4c3934dfbc0ee5208cbf90ffeac16b323"
+      },
+      "sidecar": {
+        "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-05\\capture-03\\road56-blocked\\GCTV4-3\\GCTV4-3_0002.json",
+        "sha256": "be93a9c1534b7732061ba6b7296bc368f7386941847790693790c2fd3ed4d1d0"
+      },
+      "scenario_at_capture": {
+        "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-05\\capture-03\\road56-blocked\\GCTV4-3\\scenario-at-capture.json",
+        "sha256": "1e1722c47be4e1e5187a5942ff927faddb72ca031c96613f6c85b277a9a4bbf5"
+      },
+      "independent_obstacle_width_m": 1.1433985387486696,
+      "geometry_width_assignment": "TARGET_OBSTACLE_WIDTH"
+    },
+    {
+      "scene": "road56-blocked",
+      "camera": "GCTV3-2",
+      "road_id": "DM-193327-283490-U9HZ",
+      "direction_id": "gis-cctv-site-54:DM-193327-283490-U9HZ:east",
+      "placement_count": 1,
+      "image": {
+        "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-05\\capture-03\\road56-blocked\\GCTV3-2\\GCTV3-2_0002.png",
+        "sha256": "fb5b8033b51d6260f9eeb350e395e192dbe441ecab195ae2c035a778e9f54c1a",
+        "size": [
+          1920,
+          1080
+        ],
+        "mode": "RGBA"
+      },
+      "mask": {
+        "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-05\\capture-03\\road56-blocked\\GCTV3-2\\GCTV3-2_0002_road_mask.png",
+        "sha256": "6ee28fc889035a8dac3de9260fd163c4704c2489dd652943e72c6c04e3bfe24c",
+        "size": [
+          1920,
+          1080
+        ],
+        "mode": "L",
+        "labels": [
+          0,
+          255
+        ],
+        "paired_image_sha256": "fb5b8033b51d6260f9eeb350e395e192dbe441ecab195ae2c035a778e9f54c1a"
+      },
+      "sidecar": {
+        "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-05\\capture-03\\road56-blocked\\GCTV3-2\\GCTV3-2_0002.json",
+        "sha256": "a93497d92e24f8697b1f52dc08ef4f13cd895b4735b320d80f9b1602c5dcf2ac"
+      },
+      "scenario_at_capture": {
+        "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-05\\capture-03\\road56-blocked\\GCTV3-2\\scenario-at-capture.json",
+        "sha256": "b3f28dfa4f86a63c79e84153c256c80b3bf70ba18cd44fe5c54c2685f98991f3"
+      },
+      "independent_obstacle_width_m": null,
+      "geometry_width_assignment": "EMPTY_OR_OTHER_ROAD_DIAGNOSTIC_NO_OBSTACLE_WIDTH_ASSIGNED"
+    },
+    {
+      "scene": "road54-blocked",
+      "camera": "GCTV4-3",
+      "road_id": "DM-193325-283628-1GLE",
+      "direction_id": "gis-cctv-site-56:DM-193325-283628-1GLE:south",
+      "placement_count": 1,
+      "image": {
+        "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-05\\capture-03\\road54-blocked\\GCTV4-3\\GCTV4-3_0003.png",
+        "sha256": "724c531aa5eab718b5ff220cb495fdd3d85903fc2f1582ded99379b2cc87cf5e",
+        "size": [
+          1920,
+          1080
+        ],
+        "mode": "RGBA"
+      },
+      "mask": {
+        "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-05\\capture-03\\road54-blocked\\GCTV4-3\\GCTV4-3_0003_road_mask.png",
+        "sha256": "9611be63759530e49867eedcd48941af6358ea4d7821f5a72937e3f0ff28731e",
+        "size": [
+          1920,
+          1080
+        ],
+        "mode": "L",
+        "labels": [
+          0,
+          255
+        ],
+        "paired_image_sha256": "724c531aa5eab718b5ff220cb495fdd3d85903fc2f1582ded99379b2cc87cf5e"
+      },
+      "sidecar": {
+        "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-05\\capture-03\\road54-blocked\\GCTV4-3\\GCTV4-3_0003.json",
+        "sha256": "6e51d2ffbe62ed566f996675cfdb41e310e12cb3df6d2e6f50555602f9bf64b9"
+      },
+      "scenario_at_capture": {
+        "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-05\\capture-03\\road54-blocked\\GCTV4-3\\scenario-at-capture.json",
+        "sha256": "992bf6dca8e857e3061abfa28613426b036d0afcc301532c6bde56f8a1f99e71"
+      },
+      "independent_obstacle_width_m": null,
+      "geometry_width_assignment": "EMPTY_OR_OTHER_ROAD_DIAGNOSTIC_NO_OBSTACLE_WIDTH_ASSIGNED"
+    },
+    {
+      "scene": "road54-blocked",
+      "camera": "GCTV3-2",
+      "road_id": "DM-193327-283490-U9HZ",
+      "direction_id": "gis-cctv-site-54:DM-193327-283490-U9HZ:east",
+      "placement_count": 1,
+      "image": {
+        "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-05\\capture-03\\road54-blocked\\GCTV3-2\\GCTV3-2_0003.png",
+        "sha256": "ee4e339f731ea028eea818a2fb2af13118cdc0dbc9f7a181c7aba085eecc65a4",
+        "size": [
+          1920,
+          1080
+        ],
+        "mode": "RGBA"
+      },
+      "mask": {
+        "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-05\\capture-03\\road54-blocked\\GCTV3-2\\GCTV3-2_0003_road_mask.png",
+        "sha256": "dc528128fc2504ed2d5d0282c71493e3f61f2b9e349bf73812017c824a5bf0af",
+        "size": [
+          1920,
+          1080
+        ],
+        "mode": "L",
+        "labels": [
+          0,
+          255
+        ],
+        "paired_image_sha256": "ee4e339f731ea028eea818a2fb2af13118cdc0dbc9f7a181c7aba085eecc65a4"
+      },
+      "sidecar": {
+        "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-05\\capture-03\\road54-blocked\\GCTV3-2\\GCTV3-2_0003.json",
+        "sha256": "334e432fece18577f90b95eabb4dff0be448bb7b9f511af7143e8a8ae538a364"
+      },
+      "scenario_at_capture": {
+        "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-05\\capture-03\\road54-blocked\\GCTV3-2\\scenario-at-capture.json",
+        "sha256": "68500f82620079cb2f610b45b738522fd6740191917d5c6c856c46d421e91d3c"
+      },
+      "independent_obstacle_width_m": 1.0947883160919318,
+      "geometry_width_assignment": "TARGET_OBSTACLE_WIDTH"
+    }
+  ],
+  "checks": [
+    {
+      "check": "final_browser_status_passed",
+      "status": "PASS"
+    },
+    {
+      "check": "same_fixed_commit",
+      "status": "PASS"
+    },
+    {
+      "check": "planned_model_forwards_zero",
+      "status": "PASS"
+    },
+    {
+      "check": "no_mock_or_source_override",
+      "status": "PASS"
+    },
+    {
+      "check": "no_unexpected_browser_errors",
+      "status": "PASS"
+    },
+    {
+      "check": "plan_file_hash",
+      "status": "PASS"
+    },
+    {
+      "check": "capture_harness_file_hash",
+      "status": "PASS"
+    },
+    {
+      "check": "candidate_source:scene3d/gis/generated/site.json",
+      "status": "PASS"
+    },
+    {
+      "check": "candidate_source:scene3d/cctv/generated/cameras.json",
+      "status": "PASS"
+    },
+    {
+      "check": "candidate_source:scene3d/cctv/generated/camera-expansion.json",
+      "status": "PASS"
+    },
+    {
+      "check": "candidate_source:scene3d/gis/generated/expansion.json",
+      "status": "PASS"
+    },
+    {
+      "check": "candidate_source:scene3d/vehicles/profile.json",
+      "status": "PASS"
+    },
+    {
+      "check": "candidate_source:scene3d/vehicles/generated/sportage-2020.glb",
+      "status": "PASS"
+    },
+    {
+      "check": "geometry_source:C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-facade-20261112-dev\\scene3d\\gis\\generated\\site.json",
+      "status": "PASS"
+    },
+    {
+      "check": "geometry_source:C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-facade-20261112-dev\\scene3d\\gis\\generated\\expansion.json",
+      "status": "PASS"
+    },
+    {
+      "check": "geometry_source:C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-facade-20261112-dev\\scene3d\\vehicles\\profile.json",
+      "status": "PASS"
+    },
+    {
+      "check": "geometry_source:C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-facade-20261112-dev\\docs\\CONNECT.md",
+      "status": "PASS"
+    },
+    {
+      "check": "geometry_source:C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-facade-20261112-dev\\docs\\PRD.md",
+      "status": "PASS"
+    },
+    {
+      "check": "geometry_source:C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-facade-20261112-dev\\outputs\\07_검증계획서.md",
+      "status": "PASS"
+    },
+    {
+      "check": "captured_product_source:scene3d/integrated/index.html",
+      "status": "PASS"
+    },
+    {
+      "check": "captured_product_source:scene3d/integrated/scenario-session.js",
+      "status": "PASS"
+    },
+    {
+      "check": "captured_product_source:scene3d/integrated/camera-picker.js",
+      "status": "PASS"
+    },
+    {
+      "check": "captured_product_source:scene3d/vehicles/playground/main.js",
+      "status": "PASS"
+    },
+    {
+      "check": "captured_product_source:scene3d/vehicles/playground/view.js",
+      "status": "PASS"
+    },
+    {
+      "check": "captured_product_source:scene3d/vehicles/playground/state.js",
+      "status": "PASS"
+    },
+    {
+      "check": "captured_product_source:scene3d/vehicles/playground/model-layer.js",
+      "status": "PASS"
+    },
+    {
+      "check": "captured_product_source:scene3d/vehicles/catalog.js",
+      "status": "PASS"
+    },
+    {
+      "check": "captured_product_source:scene3d/gis/daylight.js",
+      "status": "PASS"
+    },
+    {
+      "check": "captured_product_source:scene3d/gis/surface-materials.js",
+      "status": "PASS"
+    },
+    {
+      "check": "captured_product_source:scene3d/gis/roadside-walls.js",
+      "status": "PASS"
+    },
+    {
+      "check": "captured_product_source:scene3d/gis/roadview-materials.js",
+      "status": "PASS"
+    },
+    {
+      "check": "captured_product_source:scene3d/lighting/time-of-day.js",
+      "status": "PASS"
+    },
+    {
+      "check": "captured_product_source:scene3d/lighting/capture-contract.js",
+      "status": "PASS"
+    },
+    {
+      "check": "captured_product_source:scene3d/cctv/capture-frame.js",
+      "status": "PASS"
+    },
+    {
+      "check": "captured_product_source:scene3d/cctv/capture-client.js",
+      "status": "PASS"
+    },
+    {
+      "check": "captured_product_source:scene3d/cctv/road-directions.js",
+      "status": "PASS"
+    },
+    {
+      "check": "captured_product_source:scene3d/cctv/capture-mode.js",
+      "status": "PASS"
+    },
+    {
+      "check": "served_source:scene3d/integrated/index.html",
+      "status": "PASS"
+    },
+    {
+      "check": "served_source:scene3d/integrated/scenario-session.js",
+      "status": "PASS"
+    },
+    {
+      "check": "served_source:scene3d/integrated/camera-picker.js",
+      "status": "PASS"
+    },
+    {
+      "check": "served_source:scene3d/vehicles/playground/main.js",
+      "status": "PASS"
+    },
+    {
+      "check": "served_source:scene3d/vehicles/playground/view.js",
+      "status": "PASS"
+    },
+    {
+      "check": "served_source:scene3d/vehicles/playground/state.js",
+      "status": "PASS"
+    },
+    {
+      "check": "served_source:scene3d/vehicles/playground/model-layer.js",
+      "status": "PASS"
+    },
+    {
+      "check": "served_source:scene3d/vehicles/catalog.js",
+      "status": "PASS"
+    },
+    {
+      "check": "served_source:scene3d/gis/daylight.js",
+      "status": "PASS"
+    },
+    {
+      "check": "served_source:scene3d/gis/surface-materials.js",
+      "status": "PASS"
+    },
+    {
+      "check": "served_source:scene3d/gis/roadside-walls.js",
+      "status": "PASS"
+    },
+    {
+      "check": "served_source:scene3d/gis/roadview-materials.js",
+      "status": "PASS"
+    },
+    {
+      "check": "served_source:scene3d/lighting/time-of-day.js",
+      "status": "PASS"
+    },
+    {
+      "check": "served_source:scene3d/lighting/capture-contract.js",
+      "status": "PASS"
+    },
+    {
+      "check": "served_source:scene3d/cctv/capture-frame.js",
+      "status": "PASS"
+    },
+    {
+      "check": "served_source:scene3d/cctv/capture-client.js",
+      "status": "PASS"
+    },
+    {
+      "check": "served_source:scene3d/cctv/road-directions.js",
+      "status": "PASS"
+    },
+    {
+      "check": "served_source:scene3d/cctv/capture-mode.js",
+      "status": "PASS"
+    },
+    {
+      "check": "independent_geometry_link:road56",
+      "status": "PASS",
+      "details": {
+        "width_difference_m": 2.220446049250313e-16,
+        "footprint_hausdorff_distance_m": 0.0,
+        "numeric_comparison_tolerance_m": 1e-09
+      }
+    },
+    {
+      "check": "independent_geometry_link:road54",
+      "status": "PASS",
+      "details": {
+        "width_difference_m": 2.220446049250313e-16,
+        "footprint_hausdorff_distance_m": 0.0,
+        "numeric_comparison_tolerance_m": 1e-09
+      }
+    },
+    {
+      "check": "exactly_three_scene_ids",
+      "status": "PASS"
+    },
+    {
+      "check": "scene_input_hash:normal",
+      "status": "PASS"
+    },
+    {
+      "check": "scene_export_hash:normal",
+      "status": "PASS"
+    },
+    {
+      "check": "scene_placements_exact:normal",
+      "status": "PASS"
+    },
+    {
+      "check": "scene_identity:normal",
+      "status": "PASS"
+    },
+    {
+      "check": "scene_input_hash:road56-blocked",
+      "status": "PASS"
+    },
+    {
+      "check": "scene_export_hash:road56-blocked",
+      "status": "PASS"
+    },
+    {
+      "check": "scene_placements_exact:road56-blocked",
+      "status": "PASS"
+    },
+    {
+      "check": "scene_identity:road56-blocked",
+      "status": "PASS"
+    },
+    {
+      "check": "scene_input_hash:road54-blocked",
+      "status": "PASS"
+    },
+    {
+      "check": "scene_export_hash:road54-blocked",
+      "status": "PASS"
+    },
+    {
+      "check": "scene_placements_exact:road54-blocked",
+      "status": "PASS"
+    },
+    {
+      "check": "scene_identity:road54-blocked",
+      "status": "PASS"
+    },
+    {
+      "check": "six_capture_records",
+      "status": "PASS"
+    },
+    {
+      "check": "unique_scene_camera_pairs",
+      "status": "PASS"
+    },
+    {
+      "check": "two_requested_cameras_per_scene",
+      "status": "PASS"
+    },
+    {
+      "check": "record_file_hash:normal/GCTV4-3:image",
+      "status": "PASS"
+    },
+    {
+      "check": "record_file_hash:normal/GCTV4-3:road_mask",
+      "status": "PASS"
+    },
+    {
+      "check": "record_file_hash:normal/GCTV4-3:sidecar",
+      "status": "PASS"
+    },
+    {
+      "check": "sidecar_placements:normal/GCTV4-3",
+      "status": "PASS"
+    },
+    {
+      "check": "capture_scene_identity:normal/GCTV4-3",
+      "status": "PASS"
+    },
+    {
+      "check": "camera_and_road_binding:normal/GCTV4-3",
+      "status": "PASS"
+    },
+    {
+      "check": "camera_pose_matches_candidate:normal/GCTV4-3",
+      "status": "PASS"
+    },
+    {
+      "check": "image_sha_binding:normal/GCTV4-3",
+      "status": "PASS"
+    },
+    {
+      "check": "mask_sha_binding:normal/GCTV4-3",
+      "status": "PASS"
+    },
+    {
+      "check": "filenames_bound:normal/GCTV4-3",
+      "status": "PASS"
+    },
+    {
+      "check": "png_dimensions:normal/GCTV4-3",
+      "status": "PASS"
+    },
+    {
+      "check": "mask_binary_labels:normal/GCTV4-3",
+      "status": "PASS",
+      "details": {
+        "mode": "L",
+        "labels": [
+          0,
+          255
+        ]
+      }
+    },
+    {
+      "check": "sidecar_generated_source_binding:normal/GCTV4-3",
+      "status": "PASS"
+    },
+    {
+      "check": "scope_hash_binding:normal/GCTV4-3",
+      "status": "PASS"
+    },
+    {
+      "check": "origin_scene_source:C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-facade-20261112-dev\\data\\processed\\segments.geojson",
+      "status": "PASS"
+    },
+    {
+      "check": "origin_scene_source:C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-facade-20261112-dev\\web\\data\\buildings.geojson",
+      "status": "PASS"
+    },
+    {
+      "check": "origin_scene_source:C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-facade-20261112-dev\\web\\data\\poi.geojson",
+      "status": "PASS"
+    },
+    {
+      "check": "origin_scene_source:C:\\Users\\aica_\\fire-lane\\scene3d\\data\\building_ledger.csv",
+      "status": "PASS"
+    },
+    {
+      "check": "origin_scene_source:C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-facade-20261112-dev\\scene3d\\gis\\expansion-scope.json",
+      "status": "PASS"
+    },
+    {
+      "check": "day_clear_unfaulted_no_ai:normal/GCTV4-3",
+      "status": "PASS"
+    },
+    {
+      "check": "original_saved_copy_binding:normal/GCTV4-3",
+      "status": "PASS"
+    },
+    {
+      "check": "record_file_hash:normal/GCTV3-2:image",
+      "status": "PASS"
+    },
+    {
+      "check": "record_file_hash:normal/GCTV3-2:road_mask",
+      "status": "PASS"
+    },
+    {
+      "check": "record_file_hash:normal/GCTV3-2:sidecar",
+      "status": "PASS"
+    },
+    {
+      "check": "sidecar_placements:normal/GCTV3-2",
+      "status": "PASS"
+    },
+    {
+      "check": "capture_scene_identity:normal/GCTV3-2",
+      "status": "PASS"
+    },
+    {
+      "check": "camera_and_road_binding:normal/GCTV3-2",
+      "status": "PASS"
+    },
+    {
+      "check": "camera_pose_matches_candidate:normal/GCTV3-2",
+      "status": "PASS"
+    },
+    {
+      "check": "image_sha_binding:normal/GCTV3-2",
+      "status": "PASS"
+    },
+    {
+      "check": "mask_sha_binding:normal/GCTV3-2",
+      "status": "PASS"
+    },
+    {
+      "check": "filenames_bound:normal/GCTV3-2",
+      "status": "PASS"
+    },
+    {
+      "check": "png_dimensions:normal/GCTV3-2",
+      "status": "PASS"
+    },
+    {
+      "check": "mask_binary_labels:normal/GCTV3-2",
+      "status": "PASS",
+      "details": {
+        "mode": "L",
+        "labels": [
+          0,
+          255
+        ]
+      }
+    },
+    {
+      "check": "sidecar_generated_source_binding:normal/GCTV3-2",
+      "status": "PASS"
+    },
+    {
+      "check": "scope_hash_binding:normal/GCTV3-2",
+      "status": "PASS"
+    },
+    {
+      "check": "day_clear_unfaulted_no_ai:normal/GCTV3-2",
+      "status": "PASS"
+    },
+    {
+      "check": "original_saved_copy_binding:normal/GCTV3-2",
+      "status": "PASS"
+    },
+    {
+      "check": "record_file_hash:road56-blocked/GCTV4-3:image",
+      "status": "PASS"
+    },
+    {
+      "check": "record_file_hash:road56-blocked/GCTV4-3:road_mask",
+      "status": "PASS"
+    },
+    {
+      "check": "record_file_hash:road56-blocked/GCTV4-3:sidecar",
+      "status": "PASS"
+    },
+    {
+      "check": "sidecar_placements:road56-blocked/GCTV4-3",
+      "status": "PASS"
+    },
+    {
+      "check": "capture_scene_identity:road56-blocked/GCTV4-3",
+      "status": "PASS"
+    },
+    {
+      "check": "camera_and_road_binding:road56-blocked/GCTV4-3",
+      "status": "PASS"
+    },
+    {
+      "check": "camera_pose_matches_candidate:road56-blocked/GCTV4-3",
+      "status": "PASS"
+    },
+    {
+      "check": "image_sha_binding:road56-blocked/GCTV4-3",
+      "status": "PASS"
+    },
+    {
+      "check": "mask_sha_binding:road56-blocked/GCTV4-3",
+      "status": "PASS"
+    },
+    {
+      "check": "filenames_bound:road56-blocked/GCTV4-3",
+      "status": "PASS"
+    },
+    {
+      "check": "png_dimensions:road56-blocked/GCTV4-3",
+      "status": "PASS"
+    },
+    {
+      "check": "mask_binary_labels:road56-blocked/GCTV4-3",
+      "status": "PASS",
+      "details": {
+        "mode": "L",
+        "labels": [
+          0,
+          255
+        ]
+      }
+    },
+    {
+      "check": "sidecar_generated_source_binding:road56-blocked/GCTV4-3",
+      "status": "PASS"
+    },
+    {
+      "check": "scope_hash_binding:road56-blocked/GCTV4-3",
+      "status": "PASS"
+    },
+    {
+      "check": "day_clear_unfaulted_no_ai:road56-blocked/GCTV4-3",
+      "status": "PASS"
+    },
+    {
+      "check": "original_saved_copy_binding:road56-blocked/GCTV4-3",
+      "status": "PASS"
+    },
+    {
+      "check": "record_file_hash:road56-blocked/GCTV3-2:image",
+      "status": "PASS"
+    },
+    {
+      "check": "record_file_hash:road56-blocked/GCTV3-2:road_mask",
+      "status": "PASS"
+    },
+    {
+      "check": "record_file_hash:road56-blocked/GCTV3-2:sidecar",
+      "status": "PASS"
+    },
+    {
+      "check": "sidecar_placements:road56-blocked/GCTV3-2",
+      "status": "PASS"
+    },
+    {
+      "check": "capture_scene_identity:road56-blocked/GCTV3-2",
+      "status": "PASS"
+    },
+    {
+      "check": "camera_and_road_binding:road56-blocked/GCTV3-2",
+      "status": "PASS"
+    },
+    {
+      "check": "camera_pose_matches_candidate:road56-blocked/GCTV3-2",
+      "status": "PASS"
+    },
+    {
+      "check": "image_sha_binding:road56-blocked/GCTV3-2",
+      "status": "PASS"
+    },
+    {
+      "check": "mask_sha_binding:road56-blocked/GCTV3-2",
+      "status": "PASS"
+    },
+    {
+      "check": "filenames_bound:road56-blocked/GCTV3-2",
+      "status": "PASS"
+    },
+    {
+      "check": "png_dimensions:road56-blocked/GCTV3-2",
+      "status": "PASS"
+    },
+    {
+      "check": "mask_binary_labels:road56-blocked/GCTV3-2",
+      "status": "PASS",
+      "details": {
+        "mode": "L",
+        "labels": [
+          0,
+          255
+        ]
+      }
+    },
+    {
+      "check": "sidecar_generated_source_binding:road56-blocked/GCTV3-2",
+      "status": "PASS"
+    },
+    {
+      "check": "scope_hash_binding:road56-blocked/GCTV3-2",
+      "status": "PASS"
+    },
+    {
+      "check": "day_clear_unfaulted_no_ai:road56-blocked/GCTV3-2",
+      "status": "PASS"
+    },
+    {
+      "check": "original_saved_copy_binding:road56-blocked/GCTV3-2",
+      "status": "PASS"
+    },
+    {
+      "check": "record_file_hash:road54-blocked/GCTV4-3:image",
+      "status": "PASS"
+    },
+    {
+      "check": "record_file_hash:road54-blocked/GCTV4-3:road_mask",
+      "status": "PASS"
+    },
+    {
+      "check": "record_file_hash:road54-blocked/GCTV4-3:sidecar",
+      "status": "PASS"
+    },
+    {
+      "check": "sidecar_placements:road54-blocked/GCTV4-3",
+      "status": "PASS"
+    },
+    {
+      "check": "capture_scene_identity:road54-blocked/GCTV4-3",
+      "status": "PASS"
+    },
+    {
+      "check": "camera_and_road_binding:road54-blocked/GCTV4-3",
+      "status": "PASS"
+    },
+    {
+      "check": "camera_pose_matches_candidate:road54-blocked/GCTV4-3",
+      "status": "PASS"
+    },
+    {
+      "check": "image_sha_binding:road54-blocked/GCTV4-3",
+      "status": "PASS"
+    },
+    {
+      "check": "mask_sha_binding:road54-blocked/GCTV4-3",
+      "status": "PASS"
+    },
+    {
+      "check": "filenames_bound:road54-blocked/GCTV4-3",
+      "status": "PASS"
+    },
+    {
+      "check": "png_dimensions:road54-blocked/GCTV4-3",
+      "status": "PASS"
+    },
+    {
+      "check": "mask_binary_labels:road54-blocked/GCTV4-3",
+      "status": "PASS",
+      "details": {
+        "mode": "L",
+        "labels": [
+          0,
+          255
+        ]
+      }
+    },
+    {
+      "check": "sidecar_generated_source_binding:road54-blocked/GCTV4-3",
+      "status": "PASS"
+    },
+    {
+      "check": "scope_hash_binding:road54-blocked/GCTV4-3",
+      "status": "PASS"
+    },
+    {
+      "check": "day_clear_unfaulted_no_ai:road54-blocked/GCTV4-3",
+      "status": "PASS"
+    },
+    {
+      "check": "original_saved_copy_binding:road54-blocked/GCTV4-3",
+      "status": "PASS"
+    },
+    {
+      "check": "record_file_hash:road54-blocked/GCTV3-2:image",
+      "status": "PASS"
+    },
+    {
+      "check": "record_file_hash:road54-blocked/GCTV3-2:road_mask",
+      "status": "PASS"
+    },
+    {
+      "check": "record_file_hash:road54-blocked/GCTV3-2:sidecar",
+      "status": "PASS"
+    },
+    {
+      "check": "sidecar_placements:road54-blocked/GCTV3-2",
+      "status": "PASS"
+    },
+    {
+      "check": "capture_scene_identity:road54-blocked/GCTV3-2",
+      "status": "PASS"
+    },
+    {
+      "check": "camera_and_road_binding:road54-blocked/GCTV3-2",
+      "status": "PASS"
+    },
+    {
+      "check": "camera_pose_matches_candidate:road54-blocked/GCTV3-2",
+      "status": "PASS"
+    },
+    {
+      "check": "image_sha_binding:road54-blocked/GCTV3-2",
+      "status": "PASS"
+    },
+    {
+      "check": "mask_sha_binding:road54-blocked/GCTV3-2",
+      "status": "PASS"
+    },
+    {
+      "check": "filenames_bound:road54-blocked/GCTV3-2",
+      "status": "PASS"
+    },
+    {
+      "check": "png_dimensions:road54-blocked/GCTV3-2",
+      "status": "PASS"
+    },
+    {
+      "check": "mask_binary_labels:road54-blocked/GCTV3-2",
+      "status": "PASS",
+      "details": {
+        "mode": "L",
+        "labels": [
+          0,
+          255
+        ]
+      }
+    },
+    {
+      "check": "sidecar_generated_source_binding:road54-blocked/GCTV3-2",
+      "status": "PASS"
+    },
+    {
+      "check": "scope_hash_binding:road54-blocked/GCTV3-2",
+      "status": "PASS"
+    },
+    {
+      "check": "day_clear_unfaulted_no_ai:road54-blocked/GCTV3-2",
+      "status": "PASS"
+    },
+    {
+      "check": "original_saved_copy_binding:road54-blocked/GCTV3-2",
+      "status": "PASS"
+    },
+    {
+      "check": "actual_file_counts",
+      "status": "PASS",
+      "details": {
+        "images": 6,
+        "masks": 6,
+        "screenshots": 6
+      }
+    },
+    {
+      "check": "raw_capture_files_unchanged_during_audit",
+      "status": "PASS",
+      "details": {
+        "file_count": 55
+      }
+    }
+  ],
+  "failures": [],
+  "limits": [
+    "No new visual occlusion review was performed by this metadata audit; parent reported separate review of both blocked PNGs.",
+    "Geometry width applies only to the matching target road with the recorded obstacle, not to the other-direction diagnostic captures or the full image ROI.",
+    "No AI width accuracy, road color, route, server registration, second-PC replay, or issue closure is asserted.",
+    "The 1e-9 m comparison is solely floating-point consistency between independent geometry calculations, not an accuracy or passability threshold."
+  ]
+}

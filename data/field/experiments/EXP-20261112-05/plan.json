@@ -1,0 +1,79 @@
+{
+  "experiment_id": "EXP-20261112-05",
+  "registered_at_utc": "2026-11-12 06:29:56 UTC",
+  "issue": 346,
+  "kind": "diagnostic",
+  "dataset_role": "evaluation_input_preparation",
+  "kpi": "none",
+  "snapshot_repo": "C:/Users/aica_/AppData/Local/Temp/firelane-facade-20261112-dev",
+  "snapshot_commit": "1c20c7f729f8445886e8a31bc1c7029dc57492e1",
+  "product_modifications": false,
+  "model_forwards_planned": 0,
+  "source_basis": [
+    "docs/CONNECT.md §5.1",
+    "outputs/07_검증계획서.md §1.1",
+    "outputs/06_화면설계서.md §7"
+  ],
+  "cases": [
+    {
+      "id": "normal",
+      "placements": 0
+    },
+    {
+      "id": "road56-blocked",
+      "road_id": "DM-193325-283628-1GLE",
+      "placements": 1,
+      "center_m": [
+        5.0005,
+        139.82
+      ],
+      "heading_deg": 91.3150814326
+    },
+    {
+      "id": "road54-terminal-blocked",
+      "road_id": "DM-193327-283490-U9HZ",
+      "placements": 1,
+      "center_m": [
+        7.561,
+        1.758
+      ],
+      "heading_deg": 76.9107819413
+    }
+  ],
+  "vehicle": {
+    "kind": "existing SUV, unmodified dimensions",
+    "length_m": 4.485,
+    "width_including_mirrors_m": 2.1,
+    "height_m": 1.635
+  },
+  "cameras": [
+    {
+      "gctv": 4,
+      "direction": 3,
+      "road_id": "DM-193325-283628-1GLE"
+    },
+    {
+      "gctv": 3,
+      "direction": 2,
+      "road_id": "DM-193327-283490-U9HZ"
+    }
+  ],
+  "planned_captures": 6,
+  "expectations": [
+    "Existing product loads all 3 scenario documents; exported/restored placements match, no validation bypass",
+    "3 scenes x same 2 directions =6 actual renderer PNG/mask/sidecars,1920x1080,default day/clear/shadow/walls preserved",
+    "Road polygons and oriented vehicle rectangle give independent maximum contiguous left/right gap; report calculation and cross-section coordinates before AI",
+    "Candidate widths: road56 approximately1.1425m;road54 approximately1.095m. Both below existing vehicle widths1.9/2.5m; not final route conclusion",
+    "Check straight segment and CCTV obstacle visibility; fail or scope-restrict if curve/intersection/occlusion invalidates ground truth",
+    "Default normal scene is empty-road diagnostic only, no full-route green assignment",
+    "All errors and failed/uncaptured images retained, original sources unchanged, only own temporary server stopped"
+  ],
+  "excluded": [
+    "AI accuracy/width KPI",
+    "GIS route or road state success",
+    "real field validation",
+    "second-PC replay",
+    "team server upload/dev merge/issue closure"
+  ],
+  "pre_registration_context": "Read-only discovery checked 24 existing scene JSONs with empty placements and candidate placement acceptance. No new captures or AI were executed before this registration."
+}

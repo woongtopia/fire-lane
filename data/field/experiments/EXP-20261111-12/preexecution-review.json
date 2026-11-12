@@ -1,0 +1,85 @@
+{
+  "experiment_id": "EXP-20261111-12",
+  "status": "PASS_PREEXECUTION_REVIEW",
+  "created_at": "2026-11-11T08:09:15.194862+00:00",
+  "blocking_findings": [],
+  "scope": "Continuation of the unchanged EXP11 180-slot method. Independent review of bounded atomic-write retry plus copied inputs; not evidence of successful EXP12 inference or quality improvement.",
+  "total_checks": 149,
+  "reviewed_artifacts_sha256": {
+    "runner.py": "7741638e4d431ec5c551de511aca7a2913786a83c19671f0cb9428702ebdac80",
+    "test_runner.py": "7f635ed9f005247d94389a08538266c03afc804d880f900ba4b7d1536ae99289",
+    "catalog.json": "d719fde7df2fa97375e6b23c43e5d21627d2ac5763740f2ed4c4567128505b8c",
+    "inputs.md": "8baf9a14180cf0d0b73fcb8cb468432770671d3ed87faf3c00f07cc7cbf8d716",
+    "runner-tests-attempt-01.log": "7401d38084df2893bfb0330afe4487fc6b03faba401c8eac3861a298ea8a6207",
+    "product-before.json": "e71557cbb6a6857c14b27080147dfeccec64ef0016259ecf38e9a7e9971da08f"
+  },
+  "inherited_method_review": {
+    "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-11\\preexecution-review.json",
+    "sha256": "1f302665f52e3619386bfe857ad35b5f1fa88609c4840cec203216f144029b7d",
+    "input_check_count": 913
+  },
+  "preserved_previous_failure_review": {
+    "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-11\\failure-review.json",
+    "sha256": "5ede5681224490a9a2a4cb3e1e73a16fd7320db26e858c4b1e9f63e6a272ed39",
+    "execution_status": "FAILED",
+    "successful_baselines": 29,
+    "failed_before_forward": 1,
+    "not_run_variants": 150
+  },
+  "runner_AST_comparison": {
+    "status": "PASS",
+    "top_level_nodes": 40,
+    "changed_nodes": [
+      {
+        "type": "Expr",
+        "name": null
+      },
+      {
+        "type": "FunctionDef",
+        "name": "write_json"
+      }
+    ],
+    "inference_model_preprocessing_metrics_gate_and_slot_loop_unchanged": true
+  },
+  "atomic_write_review": {
+    "serialize_and_fsync_once": true,
+    "retry_operation": "os.replace only; no retry or replay of preprocessing/model inference",
+    "caught_exception": "PermissionError",
+    "maximum_replace_attempts": 10,
+    "maximum_sleeps": 9,
+    "sleep_seconds": 0.1,
+    "persistent_error": "Reraises final PermissionError; leaves previous complete destination and temporary evidence intact.",
+    "retry_events": "Machine-readable stderr event per retry; console/log capture retains these events.",
+    "review_result": "No blocking defect found."
+  },
+  "input_review": {
+    "case_count": 30,
+    "planned_slots": 180,
+    "all_case_fields_equal_after_copy_root_change": true,
+    "input_role_hash_checks": 120,
+    "source_provenance_files_byte_identical": true,
+    "model_identity_and_dimensions_unchanged": true,
+    "note": "Copied source-map remains the original EXP11 preparation provenance; current EXP12 paths are in catalog."
+  },
+  "regression_tests": {
+    "count": 10,
+    "status": "PASS",
+    "reported_seconds": 23.832,
+    "prior_methods": 8,
+    "new_tests": [
+      "Transient PermissionError retries only atomic replacement and preserves complete old destination until success.",
+      "Persistent PermissionError is bounded to ten attempts and preserves old destination plus temp evidence."
+    ],
+    "trained_model_forward_performed_by_tests": false
+  },
+  "product_files_unchanged": 12,
+  "remaining_execution_gates": [
+    "All 30 square-512 real predictions must be rerun and match all 19 baseline label planes exactly before any of the other 150 slots.",
+    "Retain 180 success/failure/not-run slots; no EXP11 successful predictions substitute for EXP12 runs.",
+    "Final results, common-region evaluation, current source/model hashes and independent quality/count audit remain pending."
+  ],
+  "files_modified_by_reviewer": [
+    "preexecution-review.json"
+  ],
+  "remote_writes": false
+}

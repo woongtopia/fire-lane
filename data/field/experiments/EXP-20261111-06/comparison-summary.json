@@ -1,0 +1,249 @@
+{
+  "experiment_id": "EXP-20261111-06",
+  "implementation": "LOCAL_MANHOLES_AND_BOTTOM_HALF_INFERENCE_IMPLEMENTED",
+  "quality_conclusion": "NO_IMPROVEMENT_IN_THIS_COMPARISON",
+  "preregistered_quality_gate_passed": false,
+  "rows": [
+    {
+      "camera": "GCTV3-1",
+      "role": "previously-used-tuning",
+      "baseline": {
+        "status": "EVALUATED",
+        "mask_width": 1024,
+        "mask_height": 288,
+        "true_positive": 123494,
+        "false_positive": 60180,
+        "false_negative": 4978,
+        "true_negative": 106260,
+        "iou": 0.6546127260776456,
+        "precision": 0.6723542798654137,
+        "recall": 0.9612522573012018,
+        "predicted_road_fraction": 0.6228095160590278,
+        "ground_truth_road_fraction": 0.4356282552083333,
+        "undefined_metrics": []
+      },
+      "manholes": {
+        "status": "EVALUATED",
+        "mask_width": 1024,
+        "mask_height": 288,
+        "true_positive": 111223,
+        "false_positive": 63141,
+        "false_negative": 17249,
+        "true_negative": 103299,
+        "iou": 0.5804564408469154,
+        "precision": 0.637878231745085,
+        "recall": 0.8657372812752974,
+        "predicted_road_fraction": 0.5912407769097222,
+        "ground_truth_road_fraction": 0.4356282552083333,
+        "undefined_metrics": []
+      },
+      "delta_percentage_points": {
+        "iou": -7.415628523073026,
+        "precision": -3.4476048120328784,
+        "recall": -9.551497602590441
+      },
+      "changed_crop_rgb_pixels": 2577,
+      "preregistered_per_view_gate_passed": false
+    },
+    {
+      "camera": "GCTV2-1",
+      "role": "previously-used-tuning",
+      "baseline": {
+        "status": "EVALUATED",
+        "mask_width": 1024,
+        "mask_height": 288,
+        "true_positive": 222714,
+        "false_positive": 2179,
+        "false_negative": 6064,
+        "true_negative": 63955,
+        "iou": 0.9643093736063423,
+        "precision": 0.9903109478729885,
+        "recall": 0.9734939548383149,
+        "predicted_road_fraction": 0.7625766330295138,
+        "ground_truth_road_fraction": 0.7757500542534722,
+        "undefined_metrics": []
+      },
+      "manholes": {
+        "status": "EVALUATED",
+        "mask_width": 1024,
+        "mask_height": 288,
+        "true_positive": 222714,
+        "false_positive": 2179,
+        "false_negative": 6064,
+        "true_negative": 63955,
+        "iou": 0.9643093736063423,
+        "precision": 0.9903109478729885,
+        "recall": 0.9734939548383149,
+        "predicted_road_fraction": 0.7625766330295138,
+        "ground_truth_road_fraction": 0.7757500542534722,
+        "undefined_metrics": []
+      },
+      "delta_percentage_points": {
+        "iou": 0.0,
+        "precision": 0.0,
+        "recall": 0.0
+      },
+      "changed_crop_rgb_pixels": 0,
+      "preregistered_per_view_gate_passed": false
+    },
+    {
+      "camera": "GCTV100-2",
+      "role": "previously-used-tuning",
+      "baseline": {
+        "status": "EVALUATED",
+        "mask_width": 1024,
+        "mask_height": 288,
+        "true_positive": 128036,
+        "false_positive": 69895,
+        "false_negative": 4979,
+        "true_negative": 92002,
+        "iou": 0.6309989650584003,
+        "precision": 0.6468718896989355,
+        "recall": 0.9625681314137503,
+        "predicted_road_fraction": 0.6711527506510416,
+        "ground_truth_road_fraction": 0.4510328504774306,
+        "undefined_metrics": []
+      },
+      "manholes": {
+        "status": "EVALUATED",
+        "mask_width": 1024,
+        "mask_height": 288,
+        "true_positive": 127208,
+        "false_positive": 68990,
+        "false_negative": 5807,
+        "true_negative": 92907,
+        "iou": 0.6297269869557685,
+        "precision": 0.6483654267627601,
+        "recall": 0.9563432695560651,
+        "predicted_road_fraction": 0.6652764214409722,
+        "ground_truth_road_fraction": 0.4510328504774306,
+        "undefined_metrics": []
+      },
+      "delta_percentage_points": {
+        "iou": -0.1271978102631799,
+        "precision": 0.14935370638246015,
+        "recall": -0.6224861857685227
+      },
+      "changed_crop_rgb_pixels": 4139,
+      "preregistered_per_view_gate_passed": false
+    },
+    {
+      "camera": "GCTV59-2",
+      "role": "previously-used-tuning",
+      "baseline": {
+        "status": "EVALUATED",
+        "mask_width": 1024,
+        "mask_height": 288,
+        "true_positive": 170440,
+        "false_positive": 0,
+        "false_negative": 17245,
+        "true_negative": 107227,
+        "iou": 0.9081173242400831,
+        "precision": 1.0,
+        "recall": 0.9081173242400831,
+        "predicted_road_fraction": 0.5779351128472222,
+        "ground_truth_road_fraction": 0.6364101833767362,
+        "undefined_metrics": []
+      },
+      "manholes": {
+        "status": "EVALUATED",
+        "mask_width": 1024,
+        "mask_height": 288,
+        "true_positive": 168398,
+        "false_positive": 0,
+        "false_negative": 19287,
+        "true_negative": 107227,
+        "iou": 0.8972373924394598,
+        "precision": 1.0,
+        "recall": 0.8972373924394598,
+        "predicted_road_fraction": 0.5710110134548612,
+        "ground_truth_road_fraction": 0.6364101833767362,
+        "undefined_metrics": []
+      },
+      "delta_percentage_points": {
+        "iou": -1.08799318006233,
+        "precision": 0.0,
+        "recall": -1.08799318006233
+      },
+      "changed_crop_rgb_pixels": 6292,
+      "preregistered_per_view_gate_passed": false
+    },
+    {
+      "camera": "GCTV93-2",
+      "role": "previously-used-tuning",
+      "baseline": {
+        "status": "EVALUATED",
+        "mask_width": 1024,
+        "mask_height": 288,
+        "true_positive": 129457,
+        "false_positive": 15411,
+        "false_negative": 24607,
+        "true_negative": 125437,
+        "iou": 0.7638707774007966,
+        "precision": 0.893620399260016,
+        "recall": 0.8402806625817842,
+        "predicted_road_fraction": 0.4912245008680556,
+        "ground_truth_road_fraction": 0.5224066840277778,
+        "undefined_metrics": []
+      },
+      "manholes": {
+        "status": "EVALUATED",
+        "mask_width": 1024,
+        "mask_height": 288,
+        "true_positive": 108623,
+        "false_positive": 13022,
+        "false_negative": 45441,
+        "true_negative": 127826,
+        "iou": 0.6501023425062543,
+        "precision": 0.8929507994574376,
+        "recall": 0.7050511475750337,
+        "predicted_road_fraction": 0.4124789767795139,
+        "ground_truth_road_fraction": 0.5224066840277778,
+        "undefined_metrics": []
+      },
+      "delta_percentage_points": {
+        "iou": -11.376843489454224,
+        "precision": -0.06695998025784133,
+        "recall": -13.52295150067505
+      },
+      "changed_crop_rgb_pixels": 3559,
+      "preregistered_per_view_gate_passed": false
+    }
+  ],
+  "inference_runs": 10,
+  "input_original_size": [
+    1920,
+    1080
+  ],
+  "input_crop_box": [
+    0,
+    540,
+    1920,
+    1080
+  ],
+  "input_cropped_size": [
+    1920,
+    540
+  ],
+  "model_preprocessing_size": [
+    512,
+    512
+  ],
+  "prediction_size": [
+    1024,
+    288
+  ],
+  "tests": {
+    "javascript_passed": 203,
+    "crop_python_passed": 5
+  },
+  "crop_rgb_changed_cases": 4,
+  "remaining_live_change": "Walls off, original neutral ground, procedural manholes; local only",
+  "limits": [
+    "Same previously used synthetic tuning views",
+    "Scores are for lower half only; not comparable to previous full-photo scores",
+    "Manhole appearance is illustrative, not surveyed",
+    "No physical width/passability/field KPI or common API evaluation",
+    "Strict pre-registered precision-increase criterion cannot be exceeded at a baseline precision of 100%; criterion was not altered after results"
+  ]
+}

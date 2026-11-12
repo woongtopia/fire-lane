@@ -1,0 +1,492 @@
+[
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\inputs\\shadow-on\\GCTV3-1\\original\\GCTV3-1_0003.png",
+    "saved": "inputs/shadow-on_GCTV3-1_full1080/GCTV3-1_0003.png",
+    "sha256": "681c5ec23088fe2371a2f31d6b5774c07427f52059926dd7845d0c183ce73c3b"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\inputs\\shadow-on\\GCTV3-1\\original\\GCTV3-1_0003_road_mask.png",
+    "saved": "inputs/shadow-on_GCTV3-1_full1080/GCTV3-1_0003_road_mask.png",
+    "sha256": "b130a591628e4d1537b530ebc76fc9d4f4dc18d3ae3c26c8829449685ee39150"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\inputs\\shadow-on\\GCTV3-1\\full1080\\baseline-prediction.json",
+    "saved": "inputs/shadow-on_GCTV3-1_full1080/baseline-prediction.json",
+    "sha256": "dc123d8b14ef199ca545065982457ba9771c3e001423ce1538a28e8822fa79c3"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\inputs\\shadow-on\\GCTV3-1\\original\\GCTV3-1_0003.json",
+    "saved": "inputs/shadow-on_GCTV3-1_full1080/GCTV3-1_0003.json",
+    "sha256": "7c0c2296c44b8c03ec01682b2cb7933bad9481629072e7b7db95c988f5c667ef"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\attempt-01\\run-001\\prediction.json",
+    "saved": "inputs/shadow-on_GCTV3-1_full1080/references/square-512.json",
+    "sha256": "1afc6b31e69ee80b883604e342221771a6045a3bb880aa64453a5a7657d79efa"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\attempt-01\\run-091\\prediction.json",
+    "saved": "inputs/shadow-on_GCTV3-1_full1080/references/native-768.json",
+    "sha256": "d40f03c14d37dc53b273db1c39839e6c23b976dc59552cf80b087eeb771ef5d2"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\attempt-01\\run-151\\prediction.json",
+    "saved": "inputs/shadow-on_GCTV3-1_full1080/references/native-1024.json",
+    "sha256": "40116e7b451b99890048d7f648ead1b2a894481193280b5c6035557327a9a610"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\attempt-01\\run-121\\prediction.json",
+    "saved": "inputs/shadow-on_GCTV3-1_full1080/references/square-1024.json",
+    "sha256": "3a764a1184aa4a9fc2ccb169aac2bb5ad6baec8829d7f23edaa5603ebe527e43"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\inputs\\shadow-on\\GCTV2-1\\original\\GCTV2-1_0003.png",
+    "saved": "inputs/shadow-on_GCTV2-1_full1080/GCTV2-1_0003.png",
+    "sha256": "d8f4ea99473aad10254178908a5cb37d5f51fd44597cc3608e955e14ceaf7268"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\inputs\\shadow-on\\GCTV2-1\\original\\GCTV2-1_0003_road_mask.png",
+    "saved": "inputs/shadow-on_GCTV2-1_full1080/GCTV2-1_0003_road_mask.png",
+    "sha256": "c2bc19de905ddce767fb709daaebc2a405a6d675539ea53980023d0bb5610c2d"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\inputs\\shadow-on\\GCTV2-1\\full1080\\baseline-prediction.json",
+    "saved": "inputs/shadow-on_GCTV2-1_full1080/baseline-prediction.json",
+    "sha256": "e8aae88fc3a3928acb927943bdf6c1a2fb0c388c0644139a16b040dc08d2e341"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\inputs\\shadow-on\\GCTV2-1\\original\\GCTV2-1_0003.json",
+    "saved": "inputs/shadow-on_GCTV2-1_full1080/GCTV2-1_0003.json",
+    "sha256": "5c3a79a0aca8f2f1baf4b54579d52902d770b5983aca8054ce05c401f40df44f"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\attempt-01\\run-004\\prediction.json",
+    "saved": "inputs/shadow-on_GCTV2-1_full1080/references/square-512.json",
+    "sha256": "f19b4a91247787e66e813e28cf9f47459005e5b55edfdb7dd8fa4278527f20c7"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\attempt-01\\run-094\\prediction.json",
+    "saved": "inputs/shadow-on_GCTV2-1_full1080/references/native-768.json",
+    "sha256": "1aca04eaae873fa5180b6fc09b83b1c124aa00d1cf877cc1536455265537a647"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\attempt-01\\run-154\\prediction.json",
+    "saved": "inputs/shadow-on_GCTV2-1_full1080/references/native-1024.json",
+    "sha256": "4b458a665c7396d1fa21860556732549cbca156d8014d43530955e6303558f63"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\attempt-01\\run-124\\prediction.json",
+    "saved": "inputs/shadow-on_GCTV2-1_full1080/references/square-1024.json",
+    "sha256": "47143229162d8ce58f3a161dda49f84be255748fa1b1a0aa643929e287deba7b"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\inputs\\shadow-on\\GCTV100-2\\original\\GCTV100-2_0003.png",
+    "saved": "inputs/shadow-on_GCTV100-2_full1080/GCTV100-2_0003.png",
+    "sha256": "479284db133390afe949438308ce417b483860634f44d5c257c219a47c229657"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\inputs\\shadow-on\\GCTV100-2\\original\\GCTV100-2_0003_road_mask.png",
+    "saved": "inputs/shadow-on_GCTV100-2_full1080/GCTV100-2_0003_road_mask.png",
+    "sha256": "ced106a82eeb58f8a6aa9ff15dce299bda459c509cea8b79a3b8eeba581db2d9"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\inputs\\shadow-on\\GCTV100-2\\full1080\\baseline-prediction.json",
+    "saved": "inputs/shadow-on_GCTV100-2_full1080/baseline-prediction.json",
+    "sha256": "eae23f5ecb5b0c3eb5ef4ecd1d86804b34161fed7fc77949ec0d548631a220a4"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\inputs\\shadow-on\\GCTV100-2\\original\\GCTV100-2_0003.json",
+    "saved": "inputs/shadow-on_GCTV100-2_full1080/GCTV100-2_0003.json",
+    "sha256": "e4ed79d6990967ce38d7537e7d9390ee0e1be4a80352dca4c85964997737384e"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\attempt-01\\run-007\\prediction.json",
+    "saved": "inputs/shadow-on_GCTV100-2_full1080/references/square-512.json",
+    "sha256": "d3aa24f9432fe2011f65634c54e99cd2060ad1cf5133b410266ed841de7943cd"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\attempt-01\\run-097\\prediction.json",
+    "saved": "inputs/shadow-on_GCTV100-2_full1080/references/native-768.json",
+    "sha256": "c1f1799323851ba73a9d14c29f548a61be9ef740c57a41837440897831df98ff"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\attempt-01\\run-157\\prediction.json",
+    "saved": "inputs/shadow-on_GCTV100-2_full1080/references/native-1024.json",
+    "sha256": "9f532616a1bc61611c49568d2fc9df5c0bc7c15f4d60a2c9f7c4f29f92e65b98"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\attempt-01\\run-127\\prediction.json",
+    "saved": "inputs/shadow-on_GCTV100-2_full1080/references/square-1024.json",
+    "sha256": "840b4ba4470a6a99c652cbd1502a8e446dfc286c2547c3dce8731436b2202839"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\inputs\\shadow-on\\GCTV59-2\\original\\GCTV59-2_0003.png",
+    "saved": "inputs/shadow-on_GCTV59-2_full1080/GCTV59-2_0003.png",
+    "sha256": "007149f6a822c2e8ed01ff6d3ff30f1448e15bf38ffee3248d84b7fd616359f6"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\inputs\\shadow-on\\GCTV59-2\\original\\GCTV59-2_0003_road_mask.png",
+    "saved": "inputs/shadow-on_GCTV59-2_full1080/GCTV59-2_0003_road_mask.png",
+    "sha256": "119998b51caf3260d68fff696ec12668c892d19cb8fe2d6a63c94e998c19addf"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\inputs\\shadow-on\\GCTV59-2\\full1080\\baseline-prediction.json",
+    "saved": "inputs/shadow-on_GCTV59-2_full1080/baseline-prediction.json",
+    "sha256": "c4d733ddd106bbfc931371b83f4b475d6bd2e545ded96d6c5d18a71dcfaa128b"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\inputs\\shadow-on\\GCTV59-2\\original\\GCTV59-2_0003.json",
+    "saved": "inputs/shadow-on_GCTV59-2_full1080/GCTV59-2_0003.json",
+    "sha256": "553d1cd341f05735d7922b19d422434aca886284cbe87c26172c53b0ae769cd7"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\attempt-01\\run-010\\prediction.json",
+    "saved": "inputs/shadow-on_GCTV59-2_full1080/references/square-512.json",
+    "sha256": "620c266295722e5445087121379e659532894d88e537ca2180563c2ce1e47378"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\attempt-01\\run-100\\prediction.json",
+    "saved": "inputs/shadow-on_GCTV59-2_full1080/references/native-768.json",
+    "sha256": "e191c27292809328f303ca54d8a7f2af62e3e1ab5fc6205ed5963b817e898817"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\attempt-01\\run-160\\prediction.json",
+    "saved": "inputs/shadow-on_GCTV59-2_full1080/references/native-1024.json",
+    "sha256": "c68aeea2067f7452717f4dc8b82747c2cc923424e8dc59f9886132acddd77a2b"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\attempt-01\\run-130\\prediction.json",
+    "saved": "inputs/shadow-on_GCTV59-2_full1080/references/square-1024.json",
+    "sha256": "ef1c0ea8d7d9812fe17c0cd84d80afc0c220c709a6a4a7afaf4a641c2f219e71"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\inputs\\shadow-on\\GCTV93-2\\original\\GCTV93-2_0003.png",
+    "saved": "inputs/shadow-on_GCTV93-2_full1080/GCTV93-2_0003.png",
+    "sha256": "cbaf7f9c79c9f56b12d5f8e22aa4be1f6ae51f18f9fafe0089f8631262db4c95"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\inputs\\shadow-on\\GCTV93-2\\original\\GCTV93-2_0003_road_mask.png",
+    "saved": "inputs/shadow-on_GCTV93-2_full1080/GCTV93-2_0003_road_mask.png",
+    "sha256": "c9c53fbf8109ac1f606f37ab70c8d95bce806742a1e918ad4e7a04848d6410ff"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\inputs\\shadow-on\\GCTV93-2\\full1080\\baseline-prediction.json",
+    "saved": "inputs/shadow-on_GCTV93-2_full1080/baseline-prediction.json",
+    "sha256": "169c1117c12245011e53beebe0b4199ce4ccf03408d45592eaf9bef400773cf8"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\inputs\\shadow-on\\GCTV93-2\\original\\GCTV93-2_0003.json",
+    "saved": "inputs/shadow-on_GCTV93-2_full1080/GCTV93-2_0003.json",
+    "sha256": "d068004127e05c6fd82d0e0a9a7ef7916a59041a344e06f05ab77f308bd35781"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\attempt-01\\run-013\\prediction.json",
+    "saved": "inputs/shadow-on_GCTV93-2_full1080/references/square-512.json",
+    "sha256": "f96f04f4a1d06363e0abc53168852de8596ba20dde544093efcdf41b5ba2ed13"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\attempt-01\\run-103\\prediction.json",
+    "saved": "inputs/shadow-on_GCTV93-2_full1080/references/native-768.json",
+    "sha256": "177e9235604a7f6f23f28f8f869267d7eccd1fc59e517c61f6145195efab0c77"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\attempt-01\\run-163\\prediction.json",
+    "saved": "inputs/shadow-on_GCTV93-2_full1080/references/native-1024.json",
+    "sha256": "d20af03baa7934f3890f366cd168d07a353fd130449ed9863d55ebd82600a7ee"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\attempt-01\\run-133\\prediction.json",
+    "saved": "inputs/shadow-on_GCTV93-2_full1080/references/square-1024.json",
+    "sha256": "846d43655966f4bbe4e04c5e965ef0d4a60392cd4c0aa9362918cb646691e7ae"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\inputs\\shadow-off\\GCTV3-1\\original\\GCTV3-1_0011.png",
+    "saved": "inputs/shadow-off_GCTV3-1_full1080/GCTV3-1_0011.png",
+    "sha256": "114d1a39b2f83b4bf8fa5f9cf0e9d1fba6ab71895ecea6d23c6920a19747e758"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\inputs\\shadow-off\\GCTV3-1\\original\\GCTV3-1_0011_road_mask.png",
+    "saved": "inputs/shadow-off_GCTV3-1_full1080/GCTV3-1_0011_road_mask.png",
+    "sha256": "b130a591628e4d1537b530ebc76fc9d4f4dc18d3ae3c26c8829449685ee39150"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\inputs\\shadow-off\\GCTV3-1\\full1080\\baseline-prediction.json",
+    "saved": "inputs/shadow-off_GCTV3-1_full1080/baseline-prediction.json",
+    "sha256": "84f8777651972a13121977d3b9c052d98abc9930423e4aa7b5ea890c145db137"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\inputs\\shadow-off\\GCTV3-1\\original\\GCTV3-1_0011.json",
+    "saved": "inputs/shadow-off_GCTV3-1_full1080/GCTV3-1_0011.json",
+    "sha256": "2ca88f604fa1ad52f9c7502b7bf016e57086ea40c97a07e61a47549e1faa16dc"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\attempt-01\\run-016\\prediction.json",
+    "saved": "inputs/shadow-off_GCTV3-1_full1080/references/square-512.json",
+    "sha256": "e53ec34bf86426337432b3d9fa3c440e34b9454244a344c9078ccc571acc7cc0"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\attempt-01\\run-106\\prediction.json",
+    "saved": "inputs/shadow-off_GCTV3-1_full1080/references/native-768.json",
+    "sha256": "95b4926cf55de58ded27015462cdb9fb2e2d890ce42320277be5b70462dc9cbd"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\attempt-01\\run-166\\prediction.json",
+    "saved": "inputs/shadow-off_GCTV3-1_full1080/references/native-1024.json",
+    "sha256": "0374488166be7e5cad5e50e523f46dc0e88ca39f1aa258e6f8d739d4b4e5e2c3"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\attempt-01\\run-136\\prediction.json",
+    "saved": "inputs/shadow-off_GCTV3-1_full1080/references/square-1024.json",
+    "sha256": "4ac0fd593bc25abb8a98070bd6d9d8fbce971c36f4a0678a6672d25e11cbce0a"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\inputs\\shadow-off\\GCTV2-1\\original\\GCTV2-1_0008.png",
+    "saved": "inputs/shadow-off_GCTV2-1_full1080/GCTV2-1_0008.png",
+    "sha256": "69f99325a62fe3f09e53d75f5668147c26c039d9fffe7a3f0624718039cbc6d5"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\inputs\\shadow-off\\GCTV2-1\\original\\GCTV2-1_0008_road_mask.png",
+    "saved": "inputs/shadow-off_GCTV2-1_full1080/GCTV2-1_0008_road_mask.png",
+    "sha256": "c2bc19de905ddce767fb709daaebc2a405a6d675539ea53980023d0bb5610c2d"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\inputs\\shadow-off\\GCTV2-1\\full1080\\baseline-prediction.json",
+    "saved": "inputs/shadow-off_GCTV2-1_full1080/baseline-prediction.json",
+    "sha256": "05977bd99cc4494e69a4c3193bdf595d5d8391411f23e0b86c067c79b4dd9f63"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\inputs\\shadow-off\\GCTV2-1\\original\\GCTV2-1_0008.json",
+    "saved": "inputs/shadow-off_GCTV2-1_full1080/GCTV2-1_0008.json",
+    "sha256": "c27f179fd50feb37920d880239bf41c70fb557faed73b84dc0453ab5f8e252b0"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\attempt-01\\run-019\\prediction.json",
+    "saved": "inputs/shadow-off_GCTV2-1_full1080/references/square-512.json",
+    "sha256": "e65d5abd2ec40f2ff6232e2e43090663d0de6fc5fa7b1a606ec7b9ab72be9074"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\attempt-01\\run-109\\prediction.json",
+    "saved": "inputs/shadow-off_GCTV2-1_full1080/references/native-768.json",
+    "sha256": "d4d2b72ad4979ba03bdf67b8bb467c97dafe212fde3f3da158dec07c2208aabf"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\attempt-01\\run-169\\prediction.json",
+    "saved": "inputs/shadow-off_GCTV2-1_full1080/references/native-1024.json",
+    "sha256": "5b23d84390813362fa74bc7d67b0398822a13a79bd18eb776be18b39ef21f993"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\attempt-01\\run-139\\prediction.json",
+    "saved": "inputs/shadow-off_GCTV2-1_full1080/references/square-1024.json",
+    "sha256": "68165b90da19a63f46eee8dccbd67b66e96373969fc970dd402697f841b06503"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\inputs\\shadow-off\\GCTV100-2\\original\\GCTV100-2_0008.png",
+    "saved": "inputs/shadow-off_GCTV100-2_full1080/GCTV100-2_0008.png",
+    "sha256": "fa7baf665bd976f379fc0605d9af8e237897a89c03a8712a38d9b2528fb30b3e"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\inputs\\shadow-off\\GCTV100-2\\original\\GCTV100-2_0008_road_mask.png",
+    "saved": "inputs/shadow-off_GCTV100-2_full1080/GCTV100-2_0008_road_mask.png",
+    "sha256": "ced106a82eeb58f8a6aa9ff15dce299bda459c509cea8b79a3b8eeba581db2d9"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\inputs\\shadow-off\\GCTV100-2\\full1080\\baseline-prediction.json",
+    "saved": "inputs/shadow-off_GCTV100-2_full1080/baseline-prediction.json",
+    "sha256": "04f6186b363a55889db98d1df9f0a4a9027182eaac07a52bba1b38cba503a623"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\inputs\\shadow-off\\GCTV100-2\\original\\GCTV100-2_0008.json",
+    "saved": "inputs/shadow-off_GCTV100-2_full1080/GCTV100-2_0008.json",
+    "sha256": "12793ef8087f6dcc5950bcda71cdc25a4300d68228432cb46fd31c1af3ff60d7"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\attempt-01\\run-022\\prediction.json",
+    "saved": "inputs/shadow-off_GCTV100-2_full1080/references/square-512.json",
+    "sha256": "ff2e1381d85c8b337df520cb082d10e6dc7eedf02ef94a5e73c4d9e3f2c3f5b1"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\attempt-01\\run-112\\prediction.json",
+    "saved": "inputs/shadow-off_GCTV100-2_full1080/references/native-768.json",
+    "sha256": "11164b4d13e94baf0b34a4f73562ad15b9bf338af0af9295a47efb2f763783f5"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\attempt-01\\run-172\\prediction.json",
+    "saved": "inputs/shadow-off_GCTV100-2_full1080/references/native-1024.json",
+    "sha256": "f9af877d391e584fab806b48e0a3fcfdcaa5da8963215434e4cd2fb7ebbf944b"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\attempt-01\\run-142\\prediction.json",
+    "saved": "inputs/shadow-off_GCTV100-2_full1080/references/square-1024.json",
+    "sha256": "ce53afc1796421b0b77826f4c0c8c479c6335f429b2826f0be806596ff69c949"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\inputs\\shadow-off\\GCTV59-2\\original\\GCTV59-2_0008.png",
+    "saved": "inputs/shadow-off_GCTV59-2_full1080/GCTV59-2_0008.png",
+    "sha256": "05fb62d529819cd6eb046ec69faf1ae6dad858ea59ea441c1c3252fca28d4867"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\inputs\\shadow-off\\GCTV59-2\\original\\GCTV59-2_0008_road_mask.png",
+    "saved": "inputs/shadow-off_GCTV59-2_full1080/GCTV59-2_0008_road_mask.png",
+    "sha256": "119998b51caf3260d68fff696ec12668c892d19cb8fe2d6a63c94e998c19addf"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\inputs\\shadow-off\\GCTV59-2\\full1080\\baseline-prediction.json",
+    "saved": "inputs/shadow-off_GCTV59-2_full1080/baseline-prediction.json",
+    "sha256": "e469b0e77e49fee8070f308ca6301aaaac6a8dc435d1b5a4b91ae15dd6600f09"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\inputs\\shadow-off\\GCTV59-2\\original\\GCTV59-2_0008.json",
+    "saved": "inputs/shadow-off_GCTV59-2_full1080/GCTV59-2_0008.json",
+    "sha256": "822bcf0d750901b9f6a40018472f848f6c37c6703dcf087746d8bbc393b402f0"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\attempt-01\\run-025\\prediction.json",
+    "saved": "inputs/shadow-off_GCTV59-2_full1080/references/square-512.json",
+    "sha256": "bd11c8fd308b3095730b679daa100f48048cdda90e09173626f2a90d96f09806"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\attempt-01\\run-115\\prediction.json",
+    "saved": "inputs/shadow-off_GCTV59-2_full1080/references/native-768.json",
+    "sha256": "2144ec23a50a294c546e2cd471499f53827158e17dfcc7d28d24d69cd5fc7a7a"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\attempt-01\\run-175\\prediction.json",
+    "saved": "inputs/shadow-off_GCTV59-2_full1080/references/native-1024.json",
+    "sha256": "8235a7ba01ef7201f68b75442bc1724ec3605d42b71243ad93c6a902ddce1d62"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\attempt-01\\run-145\\prediction.json",
+    "saved": "inputs/shadow-off_GCTV59-2_full1080/references/square-1024.json",
+    "sha256": "643fcf9070fa0351d2475021912445755dcdd9861a4a8cbea24503c30cf3583f"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\inputs\\shadow-off\\GCTV93-2\\original\\GCTV93-2_0008.png",
+    "saved": "inputs/shadow-off_GCTV93-2_full1080/GCTV93-2_0008.png",
+    "sha256": "e7c16f78867a3130710d9b54f709372ff45a5dcfd194b5af5282df4f34f05567"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\inputs\\shadow-off\\GCTV93-2\\original\\GCTV93-2_0008_road_mask.png",
+    "saved": "inputs/shadow-off_GCTV93-2_full1080/GCTV93-2_0008_road_mask.png",
+    "sha256": "c9c53fbf8109ac1f606f37ab70c8d95bce806742a1e918ad4e7a04848d6410ff"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\inputs\\shadow-off\\GCTV93-2\\full1080\\baseline-prediction.json",
+    "saved": "inputs/shadow-off_GCTV93-2_full1080/baseline-prediction.json",
+    "sha256": "6c9595f083cbc738787e04d9c263cd48d65d9ced757d1d17405b87ef8f20fbcd"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\inputs\\shadow-off\\GCTV93-2\\original\\GCTV93-2_0008.json",
+    "saved": "inputs/shadow-off_GCTV93-2_full1080/GCTV93-2_0008.json",
+    "sha256": "2777d77507cf486526068d4a9af484b44643a08eed69116cdadb3d3bf5dd0754"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\attempt-01\\run-028\\prediction.json",
+    "saved": "inputs/shadow-off_GCTV93-2_full1080/references/square-512.json",
+    "sha256": "be993d08773b5e87aba45925f591cf27cea5b968abc67a4ed4061c1bdecfe117"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\attempt-01\\run-118\\prediction.json",
+    "saved": "inputs/shadow-off_GCTV93-2_full1080/references/native-768.json",
+    "sha256": "81492fe7b33d97a81ccced93ab7d018f7cf847ba22adc5fea97179ed25493ed1"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\attempt-01\\run-178\\prediction.json",
+    "saved": "inputs/shadow-off_GCTV93-2_full1080/references/native-1024.json",
+    "sha256": "b55f72f84728b95d0f3d71a173c1cdb9cc028127a5dfddbc529606f11f04998c"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\attempt-01\\run-148\\prediction.json",
+    "saved": "inputs/shadow-off_GCTV93-2_full1080/references/square-1024.json",
+    "sha256": "0763d6b4d6ecd27909ec786a0f55cbd87ae59f4e87483507edc49332ff546a8c"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\runner.py",
+    "saved": "source-code/data/field/experiments/EXP-20261111-12/runner.py",
+    "sha256": "7741638e4d431ec5c551de511aca7a2913786a83c19671f0cb9428702ebdac80"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\evaluate.py",
+    "saved": "source-code/data/field/experiments/EXP-20261111-12/evaluate.py",
+    "sha256": "240e89e10dd90287621700c31ca504535df87d85006bf6dc0d2915d32603ccae"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\catalog.json",
+    "saved": "source-code/data/field/experiments/EXP-20261111-12/catalog.json",
+    "sha256": "d719fde7df2fa97375e6b23c43e5d21627d2ac5763740f2ed4c4567128505b8c"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\evaluation-attempt-01\\comparison-summary.json",
+    "saved": "source-code/data/field/experiments/EXP-20261111-12/evaluation-attempt-01/comparison-summary.json",
+    "sha256": "d4771d1f4a7c46f0673f7f81a93b523b7672a92f150a4eb9bd90430673e26a35"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\scene3d\\vehicles\\playground\\main.js",
+    "saved": "source-code/scene3d/vehicles/playground/main.js",
+    "sha256": "a9514c0ce24e1e254ca6fee8e8da02522ec20fcaba98e36dc079eeab75d501ba"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\scene3d\\vehicles\\playground\\view.js",
+    "saved": "source-code/scene3d/vehicles/playground/view.js",
+    "sha256": "2621fb260e85fe50cbc30985c854fa0c4ed9fe6642464971a44a68a2ba45616a"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\scene3d\\gis\\daylight.js",
+    "saved": "source-code/scene3d/gis/daylight.js",
+    "sha256": "0c2b78b59c30863a44f463fcc58b30166595d98a5efdc61fb6c46de90b5db7d7"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\scene3d\\gis\\surface-materials.js",
+    "saved": "source-code/scene3d/gis/surface-materials.js",
+    "sha256": "8d3e8a70ff9e1244ccf22b379d1f349f1381a3d6ce518b59f94b1d9ce5e32fc5"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\scene3d\\gis\\road-manholes.js",
+    "saved": "source-code/scene3d/gis/road-manholes.js",
+    "sha256": "1ece9dee9c2ff1789631486c81617e03d08f141e8247c5e91435fc939389276a"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\scene3d\\gis\\roadside-walls.js",
+    "saved": "source-code/scene3d/gis/roadside-walls.js",
+    "sha256": "89a1006fe4d9709b265ea1e8966bd1ce999f487557518eacf769d44330e2b9be"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\scene3d\\lighting\\time-of-day.js",
+    "saved": "source-code/scene3d/lighting/time-of-day.js",
+    "sha256": "a12aea818fb0177bf75925cf8828607ae8380877880d5aa74c9ee87a82f6d951"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\scene3d\\lighting\\capture-contract.js",
+    "saved": "source-code/scene3d/lighting/capture-contract.js",
+    "sha256": "4132fb838c0b9c89f0afbb2dfe3c4f8f9a1e0bfe36fbd2620ea2220e0ed88d85"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\scene3d\\cctv\\capture-frame.js",
+    "saved": "source-code/scene3d/cctv/capture-frame.js",
+    "sha256": "4415d78ee35475399c205cedcd50767ea9e0255f13e8621f6462b5ea38668303"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\tools\\segment_photo.py",
+    "saved": "source-code/tools/segment_photo.py",
+    "sha256": "8d4042cb2fd8fcd97178e6889712bf7ab13a87e1232b0a5607bb0f6e09e68aeb"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\tools\\compare_scene3d_captures.py",
+    "saved": "source-code/tools/compare_scene3d_captures.py",
+    "sha256": "7280eee1bfb00cd31c25f22b2eababe3047e230862dde84e3b882e5c9b38b370"
+  },
+  {
+    "source": "C:\\Users\\aica_\\fire-lane\\tools\\serve.py",
+    "saved": "source-code/tools/serve.py",
+    "sha256": "d102e4c0cca8d54a06e1e952d4250c685a15ada233f7016e556605392be4f243"
+  },
+  {
+    "source": "C:\\Users\\aica_\\AppData\\Local\\FireLane\\models\\segformer-b2-cityscapes\\config.json",
+    "saved": "model-config/config.json",
+    "sha256": "3bafe3a84c87270732bb383f6ef33801d1cd441907da8cedc2c8a4986276945d"
+  },
+  {
+    "source": "C:\\Users\\aica_\\AppData\\Local\\FireLane\\models\\segformer-b2-cityscapes\\preprocessor_config.json",
+    "saved": "model-config/preprocessor_config.json",
+    "sha256": "d96ab2cb112985c19d5ea32f1d1f2369104fc78b1379f5ce26e33ca8646202a7"
+  }
+]

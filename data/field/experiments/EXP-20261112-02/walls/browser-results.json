@@ -1,0 +1,244 @@
+{
+  "schema": "firelane-exp440-capture-v1",
+  "phase": "walls",
+  "status": "PASSED",
+  "started_at": "2026-11-12T01:47:17.317Z",
+  "base_commit": "0f686e9d7483c8b5ad669637595a43e3e72e4b8d",
+  "repo": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-issue440-20261112-dev",
+  "base_url": "http://127.0.0.1:8056",
+  "viewport": {
+    "width": 1440,
+    "height": 1000
+  },
+  "cases": [
+    {
+      "gctv": 3,
+      "direction": 1,
+      "camera": "GCTV3-1",
+      "status": "SAVED",
+      "capture_message": "저장 완료 · GCTV3-1_0001.png + GCTV3-1_0001_road_mask.png + 촬영 조건 JSON · C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-issue440-20261112-captures\\walls",
+      "saved": {
+        "filename": "GCTV3-1_0001.png",
+        "relative_path": "GCTV3/GCTV3-1_0001.png",
+        "metadata_filename": "GCTV3-1_0001.json",
+        "directory": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-issue440-20261112-captures\\walls",
+        "image_sha256": "35f2eb61cf91e2e546261541fd5b836cf4c38f4507ececf7e3e3ba8fca105b75",
+        "width": 1920,
+        "height": 1080,
+        "road_mask": {
+          "width": 1920,
+          "height": 1080,
+          "encoding": "PNG_UINT8",
+          "label_space": "firelane.visible-road.binary.v2",
+          "labels": {
+            "nonroad": 0,
+            "road": 255
+          },
+          "visibility": "VISIBLE_ONLY",
+          "includes": [
+            "ROAD_MARKINGS",
+            "ROAD_SHADOWS"
+          ],
+          "excludes": [
+            "SIDEWALKS",
+            "VEHICLES",
+            "OBSTACLES",
+            "BUILDINGS",
+            "OCCLUDED_ROAD"
+          ],
+          "model_mapping": {
+            "dataset": "Cityscapes",
+            "road_train_id": 0,
+            "sidewalk_train_id": 1,
+            "sidewalk_included": false
+          },
+          "filename": "GCTV3-1_0001_road_mask.png",
+          "relative_path": "GCTV3/GCTV3-1_0001_road_mask.png",
+          "sha256": "681af51d9d6d3bf158a2aef8225bc328953f785e5c4ec6c23ce33d592b84b114",
+          "transport_sha256": "516433321166bab869ca62ae10cd41a1f052367e3bb3a42a4c649d618250065e",
+          "paired_image_sha256": "35f2eb61cf91e2e546261541fd5b836cf4c38f4507ececf7e3e3ba8fca105b75"
+        }
+      },
+      "local_sidecar": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-02\\walls\\original\\GCTV3\\GCTV3-1_0001.json",
+      "files": {
+        "image": {
+          "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-02\\walls\\original\\GCTV3\\GCTV3-1_0001.png",
+          "sha256": "35f2eb61cf91e2e546261541fd5b836cf4c38f4507ececf7e3e3ba8fca105b75"
+        },
+        "ground_truth": {
+          "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-02\\walls\\original\\GCTV3\\GCTV3-1_0001_road_mask.png",
+          "sha256": "681af51d9d6d3bf158a2aef8225bc328953f785e5c4ec6c23ce33d592b84b114"
+        },
+        "sidecar": {
+          "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-02\\walls\\original\\GCTV3\\GCTV3-1_0001.json",
+          "sha256": "8c773808b6f9950aa7114df947ff3e185b8e18f52d5ba1e63fcb65aed8cff450"
+        }
+      },
+      "road_id": "DM-193322-283550-1GLE",
+      "seg_id": "DM00246",
+      "reference_width_m": 5.08,
+      "road_reference": {
+        "road_id": "DM-193322-283550-1GLE",
+        "seg_id": "DM00246",
+        "reference_width_m": 5.08,
+        "display_width_m": 5.08,
+        "width_status": "GIS_DERIVED_MIN_WIDTH",
+        "field_verified": false,
+        "basis": "GIS_DERIVED_MIN_WIDTH_NOT_FIELD_MEASURED",
+        "sources": [
+          {
+            "path": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-issue440-20261112-dev\\scene3d\\gis\\generated\\site.json",
+            "sha256": "5895d4ed9ebb672b59b5daf830bae13025daf9cfeb572620bcde99dde371202b",
+            "source_field": "roads[].source_properties.width_min_m",
+            "source_path": "data/processed/segments.geojson"
+          },
+          {
+            "path": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-issue440-20261112-dev\\scene3d\\gis\\generated\\expansion.json",
+            "sha256": "4a7c0d5779106f268cf96ec0e0a78cb175003656fc8459e799646da14775ad83",
+            "source_field": "roads[].source_properties.width_min_m",
+            "source_path": "data/processed/segments.geojson"
+          }
+        ]
+      }
+    },
+    {
+      "gctv": 4,
+      "direction": 4,
+      "camera": "GCTV4-4",
+      "status": "SAVED",
+      "capture_message": "저장 완료 · GCTV4-4_0001.png + GCTV4-4_0001_road_mask.png + 촬영 조건 JSON · C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-issue440-20261112-captures\\walls",
+      "saved": {
+        "filename": "GCTV4-4_0001.png",
+        "relative_path": "GCTV4/GCTV4-4_0001.png",
+        "metadata_filename": "GCTV4-4_0001.json",
+        "directory": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-issue440-20261112-captures\\walls",
+        "image_sha256": "158a86603179906414eed294c7e4acd37863d7ca9d7fb124f6e27ea754aee172",
+        "width": 1920,
+        "height": 1080,
+        "road_mask": {
+          "width": 1920,
+          "height": 1080,
+          "encoding": "PNG_UINT8",
+          "label_space": "firelane.visible-road.binary.v2",
+          "labels": {
+            "nonroad": 0,
+            "road": 255
+          },
+          "visibility": "VISIBLE_ONLY",
+          "includes": [
+            "ROAD_MARKINGS",
+            "ROAD_SHADOWS"
+          ],
+          "excludes": [
+            "SIDEWALKS",
+            "VEHICLES",
+            "OBSTACLES",
+            "BUILDINGS",
+            "OCCLUDED_ROAD"
+          ],
+          "model_mapping": {
+            "dataset": "Cityscapes",
+            "road_train_id": 0,
+            "sidewalk_train_id": 1,
+            "sidewalk_included": false
+          },
+          "filename": "GCTV4-4_0001_road_mask.png",
+          "relative_path": "GCTV4/GCTV4-4_0001_road_mask.png",
+          "sha256": "990a3729d243a084a51de2f5c363e31ed064e8d0ed232bf56e0e91632ca70e6c",
+          "transport_sha256": "18dd9ca461cc7f7e8bf129c2af78727a14eef9cc42e3e2d5570b2f067a90058a",
+          "paired_image_sha256": "158a86603179906414eed294c7e4acd37863d7ca9d7fb124f6e27ea754aee172"
+        }
+      },
+      "local_sidecar": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-02\\walls\\original\\GCTV4\\GCTV4-4_0001.json",
+      "files": {
+        "image": {
+          "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-02\\walls\\original\\GCTV4\\GCTV4-4_0001.png",
+          "sha256": "158a86603179906414eed294c7e4acd37863d7ca9d7fb124f6e27ea754aee172"
+        },
+        "ground_truth": {
+          "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-02\\walls\\original\\GCTV4\\GCTV4-4_0001_road_mask.png",
+          "sha256": "990a3729d243a084a51de2f5c363e31ed064e8d0ed232bf56e0e91632ca70e6c"
+        },
+        "sidecar": {
+          "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-02\\walls\\original\\GCTV4\\GCTV4-4_0001.json",
+          "sha256": "d6f7e101de3ceb3a763396f69172ea8bddea018ec8610c14230d10114fdf184f"
+        }
+      },
+      "road_id": "DM-193304-283639-JFYG",
+      "seg_id": "DM01715",
+      "reference_width_m": 12.94,
+      "road_reference": {
+        "road_id": "DM-193304-283639-JFYG",
+        "seg_id": "DM01715",
+        "reference_width_m": 12.94,
+        "display_width_m": 12.94,
+        "width_status": "GIS_DERIVED_MIN_WIDTH",
+        "field_verified": false,
+        "basis": "GIS_DERIVED_MIN_WIDTH_NOT_FIELD_MEASURED",
+        "sources": [
+          {
+            "path": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-issue440-20261112-dev\\scene3d\\gis\\generated\\site.json",
+            "sha256": "5895d4ed9ebb672b59b5daf830bae13025daf9cfeb572620bcde99dde371202b",
+            "source_field": "roads[].source_properties.width_min_m",
+            "source_path": "data/processed/segments.geojson"
+          },
+          {
+            "path": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-issue440-20261112-dev\\scene3d\\gis\\generated\\expansion.json",
+            "sha256": "4a7c0d5779106f268cf96ec0e0a78cb175003656fc8459e799646da14775ad83",
+            "source_field": "roads[].source_properties.width_min_m",
+            "source_path": "data/processed/segments.geojson"
+          }
+        ]
+      }
+    }
+  ],
+  "events": [
+    {
+      "kind": "error",
+      "text": "Failed to load resource: the server responded with a status of 404 (Not served by the scene3d dev server)"
+    },
+    {
+      "kind": "warning",
+      "text": "THREE.WebGLShadowMap: PCFSoftShadowMap has been removed. Using PCFShadowMap instead."
+    },
+    {
+      "kind": "warning",
+      "text": "THREE.WebGLShadowMap: PCFSoftShadowMap has been removed. Using PCFShadowMap instead."
+    },
+    {
+      "kind": "http",
+      "url": "http://127.0.0.1:8056/scene3d/deployment.json",
+      "status": 404
+    },
+    {
+      "kind": "error",
+      "text": "Failed to load resource: the server responded with a status of 404 (File not found)"
+    }
+  ],
+  "source_hashes": {
+    "scene3d/vehicles/playground/main.js": "5d590112c2124b1f9d4a9417f8c9a4949e2593dd4ee147387417ff8681b300a5",
+    "scene3d/vehicles/playground/view.js": "61aaeebb9b0494d1deac38e6b91edefa20d27c98e937fdb390cf974309c320e1",
+    "scene3d/gis/daylight.js": "0c2b78b59c30863a44f463fcc58b30166595d98a5efdc61fb6c46de90b5db7d7",
+    "scene3d/gis/surface-materials.js": "58e5dfab75c7294da8bad0691b65f3d899a4a896b181f1671f467890dfdb4bb6",
+    "scene3d/gis/roadside-walls.js": "eb9c8568a23fdf3c21e5babab2a15ff6654e9cc03d81ddcb35409c3f358c7129",
+    "scene3d/lighting/time-of-day.js": "3cbb7ab4214d0cf070ae3c84b17ba2f9c9e7fab78475defd4b471e806c87044f",
+    "scene3d/lighting/capture-contract.js": "b69bc95b6bbda7d4ccc2197cce15286152da92afe4be91be933ff690be0fc69a",
+    "scene3d/cctv/capture-frame.js": "1aa84a9a47472bf28ba7964d4351d480f769c5afd280b310cd2dfbc20111b25d",
+    "scene3d/cctv/capture-client.js": "6d093000dc04c29c53d909ecc956d0a8c3cd4179ff4d5e7213e5d9ee16b9c114"
+  },
+  "expected_cases": [
+    {
+      "gctv": 3,
+      "direction": 1
+    },
+    {
+      "gctv": 4,
+      "direction": 4
+    }
+  ],
+  "scope": "Existing product picker and local capture API; HTTP main.js wall-option substitution only; no AI",
+  "browser": "157.0.8103.40",
+  "runner": "Playwright with installed Chrome",
+  "served_main_sha256": "5d590112c2124b1f9d4a9417f8c9a4949e2593dd4ee147387417ff8681b300a5",
+  "finished_at": "2026-11-12T01:47:37.565Z"
+}

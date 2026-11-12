@@ -1,0 +1,245 @@
+{
+  "experiment_id": "EXP-20261111-09",
+  "condition": "shadow-on-white-walls-no-manholes",
+  "analysis_commit": "d3eb752e0b25dc33f40789a6091df8a85f7e1b1c",
+  "capture_commit": "d3eb752e0b25dc33f40789a6091df8a85f7e1b1c",
+  "attempt": "attempt-01",
+  "status": "EVALUATED",
+  "results": [
+    {
+      "capture": "GCTV100-2_0010",
+      "source": {
+        "sha256": "dcfc0c2f4fe4b12653095832725c5946797b2201403d03227bfe3906d0bbfd0f",
+        "width": 1920,
+        "height": 1080
+      },
+      "input": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-09\\shadow-on-white-walls-no-manholes\\original\\GCTV100\\GCTV100-2_0010.png",
+      "cli_wall_seconds": 21.768111,
+      "status": "EVALUATED",
+      "metrics": {
+        "status": "EVALUATED",
+        "mask_width": 1024,
+        "mask_height": 576,
+        "true_positive": 105798,
+        "false_positive": 1742,
+        "false_negative": 47370,
+        "true_negative": 434914,
+        "iou": 0.6829643018526886,
+        "precision": 0.9838013762320997,
+        "recall": 0.6907317455343153,
+        "predicted_road_fraction": 0.18232557508680555,
+        "ground_truth_road_fraction": 0.2596842447916667,
+        "undefined_metrics": []
+      },
+      "inference_seconds": 2.248085,
+      "missed_road_classes": [
+        {
+          "label": "building",
+          "pixels": 46968,
+          "fraction_of_missed_road": 0.9915136162127929
+        },
+        {
+          "label": "person",
+          "pixels": 402,
+          "fraction_of_missed_road": 0.008486383787207093
+        }
+      ]
+    },
+    {
+      "capture": "GCTV2-1_0010",
+      "source": {
+        "sha256": "92ca626607ca963fc386a65c56a4fad169d6c4541d31bd8ed727211945e03055",
+        "width": 1920,
+        "height": 1080
+      },
+      "input": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-09\\shadow-on-white-walls-no-manholes\\original\\GCTV2\\GCTV2-1_0010.png",
+      "cli_wall_seconds": 21.082781,
+      "status": "EVALUATED",
+      "metrics": {
+        "status": "EVALUATED",
+        "mask_width": 1024,
+        "mask_height": 576,
+        "true_positive": 222081,
+        "false_positive": 17,
+        "false_negative": 36496,
+        "true_negative": 331230,
+        "iou": 0.8588018283486856,
+        "precision": 0.9999234572125818,
+        "recall": 0.8588582897937558,
+        "predicted_road_fraction": 0.3765496148003472,
+        "ground_truth_road_fraction": 0.4383968777126736,
+        "undefined_metrics": []
+      },
+      "inference_seconds": 2.700334,
+      "missed_road_classes": [
+        {
+          "label": "building",
+          "pixels": 31545,
+          "fraction_of_missed_road": 0.8643412976764577
+        },
+        {
+          "label": "sidewalk",
+          "pixels": 4380,
+          "fraction_of_missed_road": 0.12001315212626042
+        },
+        {
+          "label": "traffic sign",
+          "pixels": 322,
+          "fraction_of_missed_road": 0.008822884699693117
+        },
+        {
+          "label": "person",
+          "pixels": 249,
+          "fraction_of_missed_road": 0.006822665497588777
+        }
+      ]
+    },
+    {
+      "capture": "GCTV3-1_0013",
+      "source": {
+        "sha256": "f36eb836303f56799e3fc9aa33cb89b607ecb9c9dbc48dda06684081a9e0c94a",
+        "width": 1920,
+        "height": 1080
+      },
+      "input": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-09\\shadow-on-white-walls-no-manholes\\original\\GCTV3\\GCTV3-1_0013.png",
+      "cli_wall_seconds": 20.269919,
+      "status": "EVALUATED",
+      "metrics": {
+        "status": "EVALUATED",
+        "mask_width": 1024,
+        "mask_height": 576,
+        "true_positive": 158919,
+        "false_positive": 8355,
+        "false_negative": 18775,
+        "true_negative": 403775,
+        "iou": 0.8541782003665701,
+        "precision": 0.9500520104738334,
+        "recall": 0.8943408331176067,
+        "predicted_road_fraction": 0.283599853515625,
+        "ground_truth_road_fraction": 0.3012661404079861,
+        "undefined_metrics": []
+      },
+      "inference_seconds": 2.850168,
+      "missed_road_classes": [
+        {
+          "label": "building",
+          "pixels": 18651,
+          "fraction_of_missed_road": 0.9933954727030626
+        },
+        {
+          "label": "vegetation",
+          "pixels": 121,
+          "fraction_of_missed_road": 0.00644474034620506
+        },
+        {
+          "label": "wall",
+          "pixels": 3,
+          "fraction_of_missed_road": 0.00015978695073235686
+        }
+      ]
+    },
+    {
+      "capture": "GCTV59-2_0010",
+      "source": {
+        "sha256": "2f4699adc492032cf8c5b66d464cb6c6b89df3ce941e506d941e32a7a2459832",
+        "width": 1920,
+        "height": 1080
+      },
+      "input": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-09\\shadow-on-white-walls-no-manholes\\original\\GCTV59\\GCTV59-2_0010.png",
+      "cli_wall_seconds": 21.622848,
+      "status": "EVALUATED",
+      "metrics": {
+        "status": "EVALUATED",
+        "mask_width": 1024,
+        "mask_height": 576,
+        "true_positive": 244423,
+        "false_positive": 7624,
+        "false_negative": 28737,
+        "true_negative": 309040,
+        "iou": 0.8705018804490284,
+        "precision": 0.9697516732990276,
+        "recall": 0.8947979206325963,
+        "predicted_road_fraction": 0.4273257785373264,
+        "ground_truth_road_fraction": 0.4631212022569444,
+        "undefined_metrics": []
+      },
+      "inference_seconds": 1.939193,
+      "missed_road_classes": [
+        {
+          "label": "sidewalk",
+          "pixels": 21940,
+          "fraction_of_missed_road": 0.7634756585586526
+        },
+        {
+          "label": "train",
+          "pixels": 3369,
+          "fraction_of_missed_road": 0.11723561958450777
+        },
+        {
+          "label": "building",
+          "pixels": 2424,
+          "fraction_of_missed_road": 0.08435118488359954
+        },
+        {
+          "label": "fence",
+          "pixels": 999,
+          "fraction_of_missed_road": 0.03476354525524585
+        },
+        {
+          "label": "sky",
+          "pixels": 5,
+          "fraction_of_missed_road": 0.00017399171799422348
+        }
+      ]
+    },
+    {
+      "capture": "GCTV93-2_0010",
+      "source": {
+        "sha256": "b5506208e5a41bc17ec36f638a1cc91192cf843a0aecb11e55f1b9a6afc39e2e",
+        "width": 1920,
+        "height": 1080
+      },
+      "input": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-09\\shadow-on-white-walls-no-manholes\\original\\GCTV93\\GCTV93-2_0010.png",
+      "cli_wall_seconds": 20.41565,
+      "status": "EVALUATED",
+      "metrics": {
+        "status": "EVALUATED",
+        "mask_width": 1024,
+        "mask_height": 576,
+        "true_positive": 23089,
+        "false_positive": 1546,
+        "false_negative": 153498,
+        "true_negative": 411691,
+        "iou": 0.12961663476166685,
+        "precision": 0.9372437588796427,
+        "recall": 0.1307514143170222,
+        "predicted_road_fraction": 0.04176669650607639,
+        "ground_truth_road_fraction": 0.2993893093532986,
+        "undefined_metrics": []
+      },
+      "inference_seconds": 2.467623,
+      "missed_road_classes": [
+        {
+          "label": "building",
+          "pixels": 91052,
+          "fraction_of_missed_road": 0.5931803671709077
+        },
+        {
+          "label": "wall",
+          "pixels": 54594,
+          "fraction_of_missed_road": 0.3556658718680374
+        },
+        {
+          "label": "sidewalk",
+          "pixels": 7605,
+          "fraction_of_missed_road": 0.049544619473869365
+        },
+        {
+          "label": "vegetation",
+          "pixels": 247,
+          "fraction_of_missed_road": 0.0016091414871855008
+        }
+      ]
+    }
+  ]
+}

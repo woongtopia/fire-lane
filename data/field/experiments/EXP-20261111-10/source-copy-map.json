@@ -1,0 +1,42 @@
+[
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-09\\shadow-on-no-walls-no-manholes\\crop810-attempt-01\\GCTV100-2_0003\\bottom-810-rgb.png",
+    "saved_relative_to_experiment": "inputs/shadow-on/bottom-810-rgb.png",
+    "sha256": "c775a63106866788f70dda41fab333537f4a7cf75328d6413517699f1a2d2591"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-09\\shadow-on-no-walls-no-manholes\\crop810-attempt-01\\GCTV100-2_0003\\bottom-810-road-mask.png",
+    "saved_relative_to_experiment": "inputs/shadow-on/bottom-810-road-mask.png",
+    "sha256": "3878179848c932033cded7c6d73a0fe0f260fb82b24a14c946304652bf6ffb8b"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-09\\shadow-on-no-walls-no-manholes\\crop810-attempt-01\\GCTV100-2_0003\\segmentation.json",
+    "saved_relative_to_experiment": "inputs/shadow-on/segmentation.json",
+    "sha256": "57d06b06c01cf23fe886dbd0adeb0878dd9d2e8d1db510e35259f3591bb7fc6c"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-09\\shadow-on-no-walls-no-manholes\\crop810-attempt-01\\GCTV100-2_0003\\result.json",
+    "saved_relative_to_experiment": "inputs/shadow-on/result.json",
+    "sha256": "c974140aa63f71f77a80142a88e2b0e48ae73eff083241c8b4f5eeefc18e1402"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-09\\no-shadows-no-walls-no-manholes\\crop810-attempt-01\\GCTV100-2_0008\\bottom-810-rgb.png",
+    "saved_relative_to_experiment": "inputs/shadow-off/bottom-810-rgb.png",
+    "sha256": "9df1c62698ad692e0ea78c9d07abcc48152c63a3d0c38d89b3e9ddcc9853c823"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-09\\no-shadows-no-walls-no-manholes\\crop810-attempt-01\\GCTV100-2_0008\\bottom-810-road-mask.png",
+    "saved_relative_to_experiment": "inputs/shadow-off/bottom-810-road-mask.png",
+    "sha256": "3878179848c932033cded7c6d73a0fe0f260fb82b24a14c946304652bf6ffb8b"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-09\\no-shadows-no-walls-no-manholes\\crop810-attempt-01\\GCTV100-2_0008\\segmentation.json",
+    "saved_relative_to_experiment": "inputs/shadow-off/segmentation.json",
+    "sha256": "8d173568c0f0f204a198198f6d640b76a77dbc5b2fc24927f98b2812771d109d"
+  },
+  {
+    "original": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-09\\no-shadows-no-walls-no-manholes\\crop810-attempt-01\\GCTV100-2_0008\\result.json",
+    "saved_relative_to_experiment": "inputs/shadow-off/result.json",
+    "sha256": "aed982d91fa46fb062318e5e3409db070544eed5b282987d5bfb82ad26f4107c"
+  }
+]

@@ -1,0 +1,21 @@
+{
+  "context_id": "e3534489-8030-41c4-900d-b4326bb7cedd",
+  "executor_tab_id": "tab-demo-1",
+  "scenario_id": "scenario-5b0afc1f65ad4ac5badfba0ded264a3b",
+  "destination": {
+    "lon": 126.92676,
+    "lat": 35.14899
+  },
+  "radius_m": 150,
+  "camera_ids": [
+    "CCTV-0ce720a141aa5b33b2a4f94b09ae2bc6",
+    "CCTV-1198976540e158cf8d32e5a83a5ca80e",
+    "CCTV-3e3901698cac531b95efc23c717fac6a",
+    "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8",
+    "CCTV-8454759931c6561c9f369e69254f02ce",
+    "CCTV-9daf7b24fcde5aed9a4b8bb345629f4b",
+    "CCTV-d8ee17fb2ce35220a3712293059f5952"
+  ],
+  "config_id": "cfg-segformer-b2-corridor-v1",
+  "vehicle_profile_id": "vehicle-midsize-pumper-team-v1"
+}

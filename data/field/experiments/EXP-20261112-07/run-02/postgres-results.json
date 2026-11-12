@@ -1,0 +1,8 @@
+{
+  "database": "isolated PostgreSQL 18.6",
+  "existing_data_used": false,
+  "http": "Chrome→Uvicorn",
+  "ai": "actual local SegFormer B2 + production comparer",
+  "cleanup": "succeeded",
+  "pytest_exit_code": 1
+}

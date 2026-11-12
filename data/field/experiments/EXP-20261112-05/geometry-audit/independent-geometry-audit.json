@@ -1,0 +1,308 @@
+{
+  "kind": "independent_geometry_input_audit",
+  "experiment": "EXP-20261112-05",
+  "created_at_utc": "2026-11-12T06:33:43.001781+00:00",
+  "snapshot_commit": "1c20c7f729f8445886e8a31bc1c7029dc57492e1",
+  "engine": "independent Python math + Shapely/GEOS line-polygon intersections; no product width estimator or AI imported",
+  "shapely_version": "2.1.2",
+  "source_sha256": [
+    {
+      "path": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-facade-20261112-dev\\scene3d\\gis\\generated\\site.json",
+      "sha256": "5895d4ed9ebb672b59b5daf830bae13025daf9cfeb572620bcde99dde371202b"
+    },
+    {
+      "path": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-facade-20261112-dev\\scene3d\\gis\\generated\\expansion.json",
+      "sha256": "4a7c0d5779106f268cf96ec0e0a78cb175003656fc8459e799646da14775ad83"
+    },
+    {
+      "path": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-facade-20261112-dev\\scene3d\\vehicles\\profile.json",
+      "sha256": "b0ec79e41a29c86825e95a3cc3f82052461e106edee8efab5222b053e1d185dc"
+    },
+    {
+      "path": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-facade-20261112-dev\\docs\\CONNECT.md",
+      "sha256": "78d07b4fd3456d04da4342f0a21dd50d6a98f4c46e89fef18e9f3669ba23e105"
+    },
+    {
+      "path": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-facade-20261112-dev\\docs\\PRD.md",
+      "sha256": "6b6b357a14d1f35c6ece7fda99559c3993bcb5ec678582999264005fe42f1af5"
+    },
+    {
+      "path": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-facade-20261112-dev\\outputs\\07_검증계획서.md",
+      "sha256": "01ccad0e22dc3e9e1984efd2c43f201a6c6027172e103f5b5d9cbc2e4410521a"
+    }
+  ],
+  "normal_scene": {
+    "placements": 0,
+    "status": "empty-road diagnostic; not obstacle-width KPI or full-route passability proof"
+  },
+  "scene_count": 3,
+  "directions_per_scene": 2,
+  "planned_images": 6,
+  "geometry_basis": "one straight target road polygon and mirrored-width oriented rectangular vehicle envelope",
+  "cases": [
+    {
+      "case": "road56-blocked",
+      "road_id": "DM-193325-283628-1GLE",
+      "center_m": [
+        5.000500000000001,
+        139.82
+      ],
+      "heading_deg": 91.31508143258269,
+      "road_points": [
+        [
+          4.625,
+          123.463
+        ],
+        [
+          5.376,
+          156.177
+        ]
+      ],
+      "straight_centerline_point_count": 2,
+      "road_length_m": 32.72261904249108,
+      "road_forward_unit": [
+        0.02295048568773818,
+        0.9997366029143361
+      ],
+      "cross_section_right_unit": [
+        0.9997366029143361,
+        -0.02295048568773818
+      ],
+      "vehicle_corners_m": [
+        [
+          2.7826886779367266,
+          140.9211898972148
+        ],
+        [
+          2.734492657992477,
+          138.82174303109468
+        ],
+        [
+          7.218311322063275,
+          138.7188101027852
+        ],
+        [
+          7.266507342007524,
+          140.8182569689053
+        ]
+      ],
+      "vehicle_inside_target_polygon": true,
+      "target_road_polygon_valid": true,
+      "vehicle_polygon_valid": true,
+      "minimum_distance_vehicle_to_road_boundary_m": 1.1423988021457576,
+      "road_attribute_width_m": 6.77,
+      "actual_polygon_section_width_m": 6.770797340894426,
+      "occupied_section_width_m": 4.484999999999999,
+      "road_section_endpoints_m": [
+        [
+          1.6164927703339955,
+          139.89768507151308
+        ],
+        [
+          8.38550670294121,
+          139.74229198404632
+        ]
+      ],
+      "occupied_section_endpoints_m": [
+        [
+          2.758590667964602,
+          139.87146646415474
+        ],
+        [
+          7.2424093320353995,
+          139.76853353584525
+        ]
+      ],
+      "left_and_right_free_widths_m": [
+        1.142398802145758,
+        1.1433985387486698
+      ],
+      "largest_contiguous_gap_at_central_section_m": 1.1433985387486698,
+      "obstacle_longitudinal_station_range_m": [
+        15.311309521245532,
+        17.41130952124555
+      ],
+      "other_road_area_overlaps_in_obstacle_corridor": [],
+      "interior_section_crosschecks": [
+        {
+          "fraction_within_obstacle_longitudinal_range": 1e-06,
+          "station_m": 15.311311621245531,
+          "free_widths_m": [
+            1.142398802145758,
+            1.1433985387486698
+          ]
+        },
+        {
+          "fraction_within_obstacle_longitudinal_range": 0.25,
+          "station_m": 15.836309521245536,
+          "free_widths_m": [
+            1.142398802145758,
+            1.1433985387486698
+          ]
+        },
+        {
+          "fraction_within_obstacle_longitudinal_range": 0.5,
+          "station_m": 16.36130952124554,
+          "free_widths_m": [
+            1.142398802145758,
+            1.1433985387486698
+          ]
+        },
+        {
+          "fraction_within_obstacle_longitudinal_range": 0.75,
+          "station_m": 16.886309521245543,
+          "free_widths_m": [
+            1.1423988021457576,
+            1.1433985387486698
+          ]
+        },
+        {
+          "fraction_within_obstacle_longitudinal_range": 0.999999,
+          "station_m": 17.41130742124555,
+          "free_widths_m": [
+            1.1423988021457578,
+            1.1433985387486698
+          ]
+        }
+      ]
+    },
+    {
+      "case": "road54-terminal-blocked",
+      "road_id": "DM-193327-283490-U9HZ",
+      "center_m": [
+        10.5854,
+        2.4612
+      ],
+      "heading_deg": 76.91078194133313,
+      "road_points": [
+        [
+          0.0,
+          -0.0
+        ],
+        [
+          15.122,
+          3.516
+        ]
+      ],
+      "straight_centerline_point_count": 2,
+      "road_length_m": 15.525370849032882,
+      "road_forward_unit": [
+        0.9740186013619115,
+        0.22646802026110838
+      ],
+      "cross_section_right_unit": [
+        0.22646802026110838,
+        -0.9740186013619115
+      ],
+      "vehicle_corners_m": [
+        [
+          8.16337186517175,
+          2.9760649959944714
+        ],
+        [
+          8.638954707720078,
+          0.9306259331344573
+        ],
+        [
+          13.007428134828249,
+          1.9463350040055283
+        ],
+        [
+          12.531845292279922,
+          3.9917740668655424
+        ]
+      ],
+      "vehicle_inside_target_polygon": true,
+      "target_road_polygon_valid": true,
+      "vehicle_polygon_valid": true,
+      "minimum_distance_vehicle_to_road_boundary_m": 1.0945618480716708,
+      "road_attribute_width_m": 4.29,
+      "actual_polygon_section_width_m": 4.2893501641636025,
+      "occupied_section_width_m": 2.0999999999999996,
+      "road_section_endpoints_m": [
+        [
+          10.099725323939705,
+          4.550043131792885
+        ],
+        [
+          11.071125963824496,
+          0.3721362841427672
+        ]
+      ],
+      "occupied_section_endpoints_m": [
+        [
+          10.347608578725836,
+          3.483919531430007
+        ],
+        [
+          10.823191421274164,
+          1.4384804685699928
+        ]
+      ],
+      "left_and_right_free_widths_m": [
+        1.0945618480716708,
+        1.0947883160919316
+      ],
+      "largest_contiguous_gap_at_central_section_m": 1.0947883160919316,
+      "obstacle_longitudinal_station_range_m": [
+        8.625259594323019,
+        13.110259594323018
+      ],
+      "other_road_area_overlaps_in_obstacle_corridor": [],
+      "interior_section_crosschecks": [
+        {
+          "fraction_within_obstacle_longitudinal_range": 1e-06,
+          "station_m": 8.625264079323019,
+          "free_widths_m": [
+            1.0945618480716708,
+            1.0947883160919316
+          ]
+        },
+        {
+          "fraction_within_obstacle_longitudinal_range": 0.25,
+          "station_m": 9.746509594323019,
+          "free_widths_m": [
+            1.0945618480716712,
+            1.0947883160919314
+          ]
+        },
+        {
+          "fraction_within_obstacle_longitudinal_range": 0.5,
+          "station_m": 10.867759594323019,
+          "free_widths_m": [
+            1.0945618480716712,
+            1.0947883160919316
+          ]
+        },
+        {
+          "fraction_within_obstacle_longitudinal_range": 0.75,
+          "station_m": 11.989009594323019,
+          "free_widths_m": [
+            1.0945618480716712,
+            1.094788316091932
+          ]
+        },
+        {
+          "fraction_within_obstacle_longitudinal_range": 0.999999,
+          "station_m": 13.110255109323019,
+          "free_widths_m": [
+            1.0945618480716708,
+            1.0947883160919318
+          ]
+        }
+      ]
+    }
+  ],
+  "numeric_notes": [
+    "Generated road coordinates are rounded to millimetres; actual polygon cross section can differ from width_m by below 1 mm.",
+    "Polygon vertex stations are susceptible to binary-float near-collinearity. Five strictly interior stations are also reported; these are geometry crosschecks, not full image ROI validation.",
+    "The audit does not import prepare346.mjs or its intersection routines. It independently derives the final registered placements from road endpoints, ratios, and profile dimensions."
+  ],
+  "limitations": [
+    "Not a real field measurement; GIS-derived render geometry shares the GIS scale.",
+    "OBB includes mirror maximum width at every length station; it is not the detailed mesh silhouette or a physical truck swept-path test.",
+    "No render visibility/occlusion, AI width accuracy, road colors, GIS routes, server upload, or second-PC replay was executed by this audit.",
+    "For general rotated/multiple-obstacle/curved roads, one central section or sum of separated gaps is not sufficient. The current two cases are axis-aligned to their isolated straight road sections.",
+    "Only two target road geometries are audited; no unmeasured route edge is assigned green."
+  ]
+}

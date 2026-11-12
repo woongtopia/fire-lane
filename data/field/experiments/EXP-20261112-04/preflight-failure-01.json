@@ -1,0 +1,8 @@
+{
+  "status": "FAILED_BEFORE_DATABASE_START",
+  "error": "ModuleNotFoundError: No module named typing_extensions",
+  "runtime": "C:/Users/aica_/AppData/Local/Temp/firelane-455-verify-20261112/Scripts/python.exe",
+  "actual_browser_checks": 0,
+  "actual_model_forwards": 0,
+  "action": "Prepare a separate verification venv from locked dependencies; preserve previous environment"
+}

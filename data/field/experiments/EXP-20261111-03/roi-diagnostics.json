@@ -1,0 +1,485 @@
+{
+  "scope": "Post-hoc diagnostic of existing ROI proposer on already generated masks; no model rerun, no metric width or passability claim",
+  "records": [
+    {
+      "experiment": "EXP-20261111-01",
+      "condition": null,
+      "camera": "GCTV1-1_0001",
+      "roi": {
+        "status": "ready",
+        "reason": "가장 큰 연결 도로 영역의 보이는 경계로 만든 초안입니다. 차량에 가려진 전체 경계를 복원한 결과가 아니므로 네 꼭짓점을 확인·수정해 주세요.",
+        "points": [
+          {
+            "x": 872.8125,
+            "y": 176.25
+          },
+          {
+            "x": 1150.3125,
+            "y": 176.25
+          },
+          {
+            "x": 1893.75,
+            "y": 354.375
+          },
+          {
+            "x": 754.6875,
+            "y": 354.375
+          }
+        ],
+        "method": "dominant-road-row-envelope-v1",
+        "support": {
+          "component_pixels": 319386,
+          "total_road_pixels": 322222,
+          "rows": 119,
+          "mask_y_range": [
+            94,
+            189
+          ],
+          "band_count": 2,
+          "band_rows": 24
+        }
+      },
+      "source_sha256": "d7e19ea026f6536b06092c8a49b850da978c90e8ec4e1d92ea6cdf5e7b1e97f5"
+    },
+    {
+      "experiment": "EXP-20261111-01",
+      "condition": null,
+      "camera": "GCTV3-1_0001",
+      "roi": {
+        "status": "ready",
+        "reason": "가장 큰 연결 도로 영역의 보이는 경계로 만든 초안입니다. 차량에 가려진 전체 경계를 복원한 결과가 아니므로 네 꼭짓점을 확인·수정해 주세요.",
+        "points": [
+          {
+            "x": 630,
+            "y": 194.0625
+          },
+          {
+            "x": 1126.875,
+            "y": 194.0625
+          },
+          {
+            "x": 1578.75,
+            "y": 885.9375
+          },
+          {
+            "x": 75,
+            "y": 885.9375
+          }
+        ],
+        "method": "dominant-road-row-envelope-v1",
+        "support": {
+          "component_pixels": 298133,
+          "total_road_pixels": 298201,
+          "rows": 462,
+          "mask_y_range": [
+            103.5,
+            472.5
+          ],
+          "band_count": 2,
+          "band_rows": 93
+        }
+      },
+      "source_sha256": "a2b299ec6db24d3ee0023be95b8a5b12d192b333a1951972e4b260a1530568c2"
+    },
+    {
+      "experiment": "EXP-20261111-01",
+      "condition": null,
+      "camera": "GCTV4-3_0001",
+      "roi": {
+        "status": "ready",
+        "reason": "가장 큰 연결 도로 영역의 보이는 경계로 만든 초안입니다. 차량에 가려진 전체 경계를 복원한 결과가 아니므로 네 꼭짓점을 확인·수정해 주세요.",
+        "points": [
+          {
+            "x": 1230.9375,
+            "y": 245.625
+          },
+          {
+            "x": 1561.875,
+            "y": 245.625
+          },
+          {
+            "x": 1908.75,
+            "y": 438.75
+          },
+          {
+            "x": 671.25,
+            "y": 438.75
+          }
+        ],
+        "method": "dominant-road-row-envelope-v1",
+        "support": {
+          "component_pixels": 308429,
+          "total_road_pixels": 313106,
+          "rows": 129,
+          "mask_y_range": [
+            131,
+            234
+          ],
+          "band_count": 2,
+          "band_rows": 26
+        }
+      },
+      "source_sha256": "e06a9632ddebb7c1f55ed0e511a7a7f6349526e41b80791f3323c8c78281cfba"
+    },
+    {
+      "experiment": "EXP-20261111-02",
+      "condition": null,
+      "camera": "GCTV1-1_0001",
+      "roi": {
+        "status": "ready",
+        "reason": "가장 큰 연결 도로 영역의 보이는 경계로 만든 초안입니다. 차량에 가려진 전체 경계를 복원한 결과가 아니므로 네 꼭짓점을 확인·수정해 주세요.",
+        "points": [
+          {
+            "x": 133.125,
+            "y": 34.6875
+          },
+          {
+            "x": 1627.5,
+            "y": 34.6875
+          },
+          {
+            "x": 1638.75,
+            "y": 165.9375
+          },
+          {
+            "x": 31.875,
+            "y": 165.9375
+          }
+        ],
+        "method": "dominant-road-row-envelope-v1",
+        "support": {
+          "component_pixels": 561770,
+          "total_road_pixels": 562620,
+          "rows": 83,
+          "mask_y_range": [
+            18.5,
+            88.5
+          ],
+          "band_count": 2,
+          "band_rows": 17
+        }
+      },
+      "source_sha256": "34016ad36905a9807d47a4ea7c00c8ed41fd43907ce2d0f649231e794d365739"
+    },
+    {
+      "experiment": "EXP-20261111-02",
+      "condition": null,
+      "camera": "GCTV3-1_0001",
+      "roi": {
+        "status": "ready",
+        "reason": "가장 큰 연결 도로 영역의 보이는 경계로 만든 초안입니다. 차량에 가려진 전체 경계를 복원한 결과가 아니므로 네 꼭짓점을 확인·수정해 주세요.",
+        "points": [
+          {
+            "x": 411.5625,
+            "y": 45
+          },
+          {
+            "x": 1098.75,
+            "y": 45
+          },
+          {
+            "x": 1229.0625,
+            "y": 210
+          },
+          {
+            "x": 44.0625,
+            "y": 210
+          }
+        ],
+        "method": "dominant-road-row-envelope-v1",
+        "support": {
+          "component_pixels": 452601,
+          "total_road_pixels": 453140,
+          "rows": 110,
+          "mask_y_range": [
+            24,
+            112
+          ],
+          "band_count": 2,
+          "band_rows": 22
+        }
+      },
+      "source_sha256": "35f2eb61cf91e2e546261541fd5b836cf4c38f4507ececf7e3e3ba8fca105b75"
+    },
+    {
+      "experiment": "EXP-20261111-02",
+      "condition": null,
+      "camera": "GCTV4-3_0001",
+      "roi": {
+        "status": "ready",
+        "reason": "가장 큰 연결 도로 영역의 보이는 경계로 만든 초안입니다. 차량에 가려진 전체 경계를 복원한 결과가 아니므로 네 꼭짓점을 확인·수정해 주세요.",
+        "points": [
+          {
+            "x": 890.625,
+            "y": 75.9375
+          },
+          {
+            "x": 1042.5,
+            "y": 75.9375
+          },
+          {
+            "x": 1648.125,
+            "y": 345.9375
+          },
+          {
+            "x": 31.875,
+            "y": 345.9375
+          }
+        ],
+        "method": "dominant-road-row-envelope-v1",
+        "support": {
+          "component_pixels": 449024,
+          "total_road_pixels": 449913,
+          "rows": 181,
+          "mask_y_range": [
+            40.5,
+            184.5
+          ],
+          "band_count": 2,
+          "band_rows": 37
+        }
+      },
+      "source_sha256": "724c531aa5eab718b5ff220cb495fdd3d85903fc2f1582ded99379b2cc87cf5e"
+    },
+    {
+      "experiment": "EXP-20261111-03",
+      "condition": "walls",
+      "camera": "GCTV3-1_0001",
+      "roi": {
+        "status": "ready",
+        "reason": "가장 큰 연결 도로 영역의 보이는 경계로 만든 초안입니다. 차량에 가려진 전체 경계를 복원한 결과가 아니므로 네 꼭짓점을 확인·수정해 주세요.",
+        "points": [
+          {
+            "x": 411.5625,
+            "y": 45
+          },
+          {
+            "x": 1098.75,
+            "y": 45
+          },
+          {
+            "x": 1229.0625,
+            "y": 210
+          },
+          {
+            "x": 44.0625,
+            "y": 210
+          }
+        ],
+        "method": "dominant-road-row-envelope-v1",
+        "support": {
+          "component_pixels": 452601,
+          "total_road_pixels": 453140,
+          "rows": 110,
+          "mask_y_range": [
+            24,
+            112
+          ],
+          "band_count": 2,
+          "band_rows": 22
+        }
+      },
+      "source_sha256": "35f2eb61cf91e2e546261541fd5b836cf4c38f4507ececf7e3e3ba8fca105b75"
+    },
+    {
+      "experiment": "EXP-20261111-03",
+      "condition": "walls",
+      "camera": "GCTV2-1_0001",
+      "roi": {
+        "status": "ready",
+        "reason": "가장 큰 연결 도로 영역의 보이는 경계로 만든 초안입니다. 차량에 가려진 전체 경계를 복원한 결과가 아니므로 네 꼭짓점을 확인·수정해 주세요.",
+        "points": [
+          {
+            "x": 984.375,
+            "y": 120
+          },
+          {
+            "x": 1689.375,
+            "y": 120
+          },
+          {
+            "x": 1721.25,
+            "y": 551.25
+          },
+          {
+            "x": 986.25,
+            "y": 551.25
+          }
+        ],
+        "method": "dominant-road-row-envelope-v1",
+        "support": {
+          "component_pixels": 337853,
+          "total_road_pixels": 340114,
+          "rows": 288,
+          "mask_y_range": [
+            64,
+            294
+          ],
+          "band_count": 2,
+          "band_rows": 58
+        }
+      },
+      "source_sha256": "14407330b9e026544dfef2ef3cfa575708f1e9fdb521eb03ad5a3f53c1568b05"
+    },
+    {
+      "experiment": "EXP-20261111-03",
+      "condition": "walls",
+      "camera": "GCTV100-2_0001",
+      "roi": {
+        "status": "ready",
+        "reason": "가장 큰 연결 도로 영역의 보이는 경계로 만든 초안입니다. 차량에 가려진 전체 경계를 복원한 결과가 아니므로 네 꼭짓점을 확인·수정해 주세요.",
+        "points": [
+          {
+            "x": 135,
+            "y": 27.1875
+          },
+          {
+            "x": 763.125,
+            "y": 27.1875
+          },
+          {
+            "x": 1526.25,
+            "y": 182.8125
+          },
+          {
+            "x": 13.125,
+            "y": 182.8125
+          }
+        ],
+        "method": "dominant-road-row-envelope-v1",
+        "support": {
+          "component_pixels": 504890,
+          "total_road_pixels": 504942,
+          "rows": 64,
+          "mask_y_range": [
+            14.5,
+            97.5
+          ],
+          "band_count": 2,
+          "band_rows": 13
+        }
+      },
+      "source_sha256": "477581d560edd31eb07db78b9f98b1f12a998f1e8445aafdca0be3519fb27f4e"
+    },
+    {
+      "experiment": "EXP-20261111-03",
+      "condition": "no-walls",
+      "camera": "GCTV3-1_0001",
+      "roi": {
+        "status": "ready",
+        "reason": "가장 큰 연결 도로 영역의 보이는 경계로 만든 초안입니다. 차량에 가려진 전체 경계를 복원한 결과가 아니므로 네 꼭짓점을 확인·수정해 주세요.",
+        "points": [
+          {
+            "x": 859.6875,
+            "y": 56.25
+          },
+          {
+            "x": 1223.4375,
+            "y": 56.25
+          },
+          {
+            "x": 1832.8125,
+            "y": 260.625
+          },
+          {
+            "x": 736.875,
+            "y": 260.625
+          }
+        ],
+        "method": "dominant-road-row-envelope-v1",
+        "support": {
+          "component_pixels": 391751,
+          "total_road_pixels": 394423,
+          "rows": 137,
+          "mask_y_range": [
+            30,
+            139
+          ],
+          "band_count": 2,
+          "band_rows": 28
+        }
+      },
+      "source_sha256": "681c5ec23088fe2371a2f31d6b5774c07427f52059926dd7845d0c183ce73c3b"
+    },
+    {
+      "experiment": "EXP-20261111-03",
+      "condition": "no-walls",
+      "camera": "GCTV2-1_0001",
+      "roi": {
+        "status": "ready",
+        "reason": "가장 큰 연결 도로 영역의 보이는 경계로 만든 초안입니다. 차량에 가려진 전체 경계를 복원한 결과가 아니므로 네 꼭짓점을 확인·수정해 주세요.",
+        "points": [
+          {
+            "x": 787.5,
+            "y": 165.9375
+          },
+          {
+            "x": 1125,
+            "y": 165.9375
+          },
+          {
+            "x": 1490.625,
+            "y": 394.6875
+          },
+          {
+            "x": 802.5,
+            "y": 394.6875
+          }
+        ],
+        "method": "dominant-road-row-envelope-v1",
+        "support": {
+          "component_pixels": 314445,
+          "total_road_pixels": 314587,
+          "rows": 153,
+          "mask_y_range": [
+            88.5,
+            210.5
+          ],
+          "band_count": 2,
+          "band_rows": 31
+        }
+      },
+      "source_sha256": "d8f4ea99473aad10254178908a5cb37d5f51fd44597cc3608e955e14ceaf7268"
+    },
+    {
+      "experiment": "EXP-20261111-03",
+      "condition": "no-walls",
+      "camera": "GCTV100-2_0001",
+      "roi": {
+        "status": "ready",
+        "reason": "가장 큰 연결 도로 영역의 보이는 경계로 만든 초안입니다. 차량에 가려진 전체 경계를 복원한 결과가 아니므로 네 꼭짓점을 확인·수정해 주세요.",
+        "points": [
+          {
+            "x": 765,
+            "y": 213.75
+          },
+          {
+            "x": 1107.1875,
+            "y": 213.75
+          },
+          {
+            "x": 1276.875,
+            "y": 406.875
+          },
+          {
+            "x": 581.25,
+            "y": 406.875
+          }
+        ],
+        "method": "dominant-road-row-envelope-v1",
+        "support": {
+          "component_pixels": 307260,
+          "total_road_pixels": 308950,
+          "rows": 129,
+          "mask_y_range": [
+            114,
+            217
+          ],
+          "band_count": 2,
+          "band_rows": 26
+        }
+      },
+      "source_sha256": "479284db133390afe949438308ce417b483860634f44d5c257c219a47c229657"
+    }
+  ]
+}

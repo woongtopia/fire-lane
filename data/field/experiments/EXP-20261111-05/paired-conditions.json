@@ -1,0 +1,95 @@
+{
+  "pairs": [
+    {
+      "camera": "GCTV3-1",
+      "same_conditions": {
+        "camera": true,
+        "scene": true,
+        "placement_snapshot": true,
+        "image_size": true,
+        "fault_simulation": true,
+        "weather": true,
+        "lighting": true,
+        "roadside_walls": true
+      },
+      "same_ground_truth_sha256": true,
+      "ground_truth_sha256": "b130a591628e4d1537b530ebc76fc9d4f4dc18d3ae3c26c8829449685ee39150",
+      "rgb_changed": true,
+      "before_appearance": "weathered-road-v3-gis-surface",
+      "after_appearance": "weathered-road-v3-gis-surface-ground-pavers-trial-v1"
+    },
+    {
+      "camera": "GCTV2-1",
+      "same_conditions": {
+        "camera": true,
+        "scene": true,
+        "placement_snapshot": true,
+        "image_size": true,
+        "fault_simulation": true,
+        "weather": true,
+        "lighting": true,
+        "roadside_walls": true
+      },
+      "same_ground_truth_sha256": true,
+      "ground_truth_sha256": "c2bc19de905ddce767fb709daaebc2a405a6d675539ea53980023d0bb5610c2d",
+      "rgb_changed": true,
+      "before_appearance": "weathered-road-v3-gis-surface",
+      "after_appearance": "weathered-road-v3-gis-surface-ground-pavers-trial-v1"
+    },
+    {
+      "camera": "GCTV100-2",
+      "same_conditions": {
+        "camera": true,
+        "scene": true,
+        "placement_snapshot": true,
+        "image_size": true,
+        "fault_simulation": true,
+        "weather": true,
+        "lighting": true,
+        "roadside_walls": true
+      },
+      "same_ground_truth_sha256": true,
+      "ground_truth_sha256": "ced106a82eeb58f8a6aa9ff15dce299bda459c509cea8b79a3b8eeba581db2d9",
+      "rgb_changed": true,
+      "before_appearance": "weathered-road-v3-gis-surface",
+      "after_appearance": "weathered-road-v3-gis-surface-ground-pavers-trial-v1"
+    },
+    {
+      "camera": "GCTV59-2",
+      "same_conditions": {
+        "camera": true,
+        "scene": true,
+        "placement_snapshot": true,
+        "image_size": true,
+        "fault_simulation": true,
+        "weather": true,
+        "lighting": true,
+        "roadside_walls": true
+      },
+      "same_ground_truth_sha256": true,
+      "ground_truth_sha256": "119998b51caf3260d68fff696ec12668c892d19cb8fe2d6a63c94e998c19addf",
+      "rgb_changed": true,
+      "before_appearance": "weathered-road-v3-gis-surface",
+      "after_appearance": "weathered-road-v3-gis-surface-ground-pavers-trial-v1"
+    },
+    {
+      "camera": "GCTV93-2",
+      "same_conditions": {
+        "camera": true,
+        "scene": true,
+        "placement_snapshot": true,
+        "image_size": true,
+        "fault_simulation": true,
+        "weather": true,
+        "lighting": true,
+        "roadside_walls": true
+      },
+      "same_ground_truth_sha256": true,
+      "ground_truth_sha256": "c9c53fbf8109ac1f606f37ab70c8d95bce806742a1e918ad4e7a04848d6410ff",
+      "rgb_changed": true,
+      "before_appearance": "weathered-road-v3-gis-surface",
+      "after_appearance": "weathered-road-v3-gis-surface-ground-pavers-trial-v1"
+    }
+  ],
+  "scenario_fingerprints_differ": true
+}

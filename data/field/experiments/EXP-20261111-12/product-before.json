@@ -1,0 +1,23 @@
+{
+  "created_at": "2026-11-11T08:07:44.228808+00:00",
+  "head": "d3eb752e0b25dc33f40789a6091df8a85f7e1b1c",
+  "origin_dev": "23de477ecbb1bf6b8c048da3895c1b4049e3c801",
+  "branch": "part/3d",
+  "source_sha256": {
+    "scene3d/vehicles/playground/main.js": "a9514c0ce24e1e254ca6fee8e8da02522ec20fcaba98e36dc079eeab75d501ba",
+    "scene3d/vehicles/playground/view.js": "2621fb260e85fe50cbc30985c854fa0c4ed9fe6642464971a44a68a2ba45616a",
+    "scene3d/gis/daylight.js": "0c2b78b59c30863a44f463fcc58b30166595d98a5efdc61fb6c46de90b5db7d7",
+    "scene3d/gis/surface-materials.js": "8d3e8a70ff9e1244ccf22b379d1f349f1381a3d6ce518b59f94b1d9ce5e32fc5",
+    "scene3d/gis/road-manholes.js": "1ece9dee9c2ff1789631486c81617e03d08f141e8247c5e91435fc939389276a",
+    "scene3d/gis/roadside-walls.js": "89a1006fe4d9709b265ea1e8966bd1ce999f487557518eacf769d44330e2b9be",
+    "scene3d/lighting/time-of-day.js": "a12aea818fb0177bf75925cf8828607ae8380877880d5aa74c9ee87a82f6d951",
+    "scene3d/lighting/capture-contract.js": "4132fb838c0b9c89f0afbb2dfe3c4f8f9a1e0bfe36fbd2620ea2220e0ed88d85",
+    "scene3d/cctv/capture-frame.js": "4415d78ee35475399c205cedcd50767ea9e0255f13e8621f6462b5ea38668303",
+    "tools/segment_photo.py": "8d4042cb2fd8fcd97178e6889712bf7ab13a87e1232b0a5607bb0f6e09e68aeb",
+    "tools/compare_scene3d_captures.py": "7280eee1bfb00cd31c25f22b2eababe3047e230862dde84e3b882e5c9b38b370",
+    "tools/serve.py": "d102e4c0cca8d54a06e1e952d4250c685a15ada233f7016e556605392be4f243"
+  },
+  "remote_not_merged_to_keep_experiment_fixed": true,
+  "remote_writes": false,
+  "scope": "Local synthetic-input preprocessing comparison only; fixed weights, scene, source and truth."
+}

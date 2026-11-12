@@ -1,0 +1,1010 @@
+{
+  "experiment_id": "EXP-20261112-03",
+  "status": "PASS",
+  "started_at": "2026-11-12T05:34:28.501626+00:00",
+  "command": [
+    "C:\\Users\\aica_\\AppData\\Local\\FireLane\\photo-ai-venv\\Scripts\\python.exe",
+    "data/field/experiments/EXP-20261112-03/independent_review.py"
+  ],
+  "tolerance_absolute": 1e-12,
+  "scope": "Independent saved RLE boolean counts/GT/metadata/served sources, original width CLI recomputation, phase macro and pooled deltas; no new model forward.",
+  "planned_metric_rows": 18,
+  "planned_width_results": 18,
+  "model_forwards_in_review": 0,
+  "rows": [
+    {
+      "id": "brick_GCTV3-1",
+      "metrics": {
+        "true_positive": 177694,
+        "false_positive": 275446,
+        "false_negative": 0,
+        "true_negative": 136684,
+        "iou": 0.39213929469920994,
+        "precision": 0.39213929469920994,
+        "recall": 1.0,
+        "predicted_road_fraction": 0.7682630750868056,
+        "ground_truth_road_fraction": 0.3012661404079861
+      },
+      "raw_width_m": 4.1287126952182,
+      "criteria": {
+        "status": "FAIL",
+        "passes": false,
+        "precision_min": 0.45,
+        "precision_passes": false,
+        "unadjusted_width_min_m": 4.5,
+        "width_passes": false
+      }
+    },
+    {
+      "id": "brick_GCTV4-4",
+      "metrics": {
+        "true_positive": 307355,
+        "false_positive": 97016,
+        "false_negative": 4124,
+        "true_negative": 181329,
+        "iou": 0.7524082302108961,
+        "precision": 0.7600817071451711,
+        "recall": 0.9867599420827728,
+        "predicted_road_fraction": 0.6855790879991319,
+        "ground_truth_road_fraction": 0.5280880398220487
+      },
+      "raw_width_m": 11.499031722753935,
+      "criteria": {
+        "status": "NOT_DECIDED",
+        "passes": null,
+        "numeric_tolerance": null,
+        "reason": "Maintaining the historical level has no agreed numerical tolerance.",
+        "historical_reference": {
+          "historical_precision": 0.759,
+          "historical_width_m": 11.53,
+          "issue_reference_precision": 0.75,
+          "issue_reference_width_m": 11.5,
+          "numeric_tolerance": null
+        },
+        "delta_from_historical_precision": 0.0010817071451710847,
+        "delta_from_historical_width_m": -0.03096827724606399
+      }
+    },
+    {
+      "id": "brick_GCTV2-1",
+      "metrics": {
+        "true_positive": 251509,
+        "false_positive": 88605,
+        "false_negative": 7068,
+        "true_negative": 242642,
+        "iou": 0.7244298379524284,
+        "precision": 0.7394844081690257,
+        "recall": 0.9726657823394965,
+        "predicted_road_fraction": 0.5766364203559028,
+        "ground_truth_road_fraction": 0.4383968777126736
+      },
+      "raw_width_m": 1.773124942199205,
+      "criteria": {
+        "status": "DIAGNOSTIC_ONLY",
+        "passes": null,
+        "reason": "No individual acceptance threshold was preregistered."
+      }
+    },
+    {
+      "id": "brick_GCTV100-2",
+      "metrics": {
+        "true_positive": 152549,
+        "false_positive": 352393,
+        "false_negative": 619,
+        "true_negative": 84263,
+        "iou": 0.3017420251957726,
+        "precision": 0.302111925726123,
+        "recall": 0.9959586858873917,
+        "predicted_road_fraction": 0.8560892740885416,
+        "ground_truth_road_fraction": 0.2596842447916667
+      },
+      "raw_width_m": null,
+      "criteria": {
+        "status": "DIAGNOSTIC_ONLY",
+        "passes": null,
+        "reason": "No individual acceptance threshold was preregistered."
+      }
+    },
+    {
+      "id": "brick_GCTV59-2",
+      "metrics": {
+        "true_positive": 249602,
+        "false_positive": 8959,
+        "false_negative": 23558,
+        "true_negative": 307705,
+        "iou": 0.8847401273930504,
+        "precision": 0.9653505362370969,
+        "recall": 0.9137575047591155,
+        "predicted_road_fraction": 0.4383697509765625,
+        "ground_truth_road_fraction": 0.4631212022569444
+      },
+      "raw_width_m": 2.8801817471868256,
+      "criteria": {
+        "status": "DIAGNOSTIC_ONLY",
+        "passes": null,
+        "reason": "No individual acceptance threshold was preregistered."
+      }
+    },
+    {
+      "id": "brick_GCTV93-2",
+      "metrics": {
+        "true_positive": 164249,
+        "false_positive": 202594,
+        "false_negative": 12338,
+        "true_negative": 210643,
+        "iou": 0.433167801129276,
+        "precision": 0.44773649762977624,
+        "recall": 0.930130757077248,
+        "predicted_road_fraction": 0.6219533284505209,
+        "ground_truth_road_fraction": 0.2993893093532986
+      },
+      "raw_width_m": null,
+      "criteria": {
+        "status": "DIAGNOSTIC_ONLY",
+        "passes": null,
+        "reason": "No individual acceptance threshold was preregistered."
+      }
+    },
+    {
+      "id": "no-walls_GCTV3-1",
+      "metrics": {
+        "true_positive": 177643,
+        "false_positive": 216779,
+        "false_negative": 186,
+        "true_negative": 195216,
+        "iou": 0.45017587073754206,
+        "precision": 0.45038816293208794,
+        "recall": 0.9989540513639508,
+        "predicted_road_fraction": 0.6687113444010416,
+        "ground_truth_road_fraction": 0.3014950222439236
+      },
+      "raw_width_m": 4.6104577907610045,
+      "criteria": {
+        "status": "PASS",
+        "passes": true,
+        "precision_min": 0.45,
+        "precision_passes": true,
+        "unadjusted_width_min_m": 4.5,
+        "width_passes": true
+      }
+    },
+    {
+      "id": "no-walls_GCTV4-4",
+      "metrics": {
+        "true_positive": 304493,
+        "false_positive": 62019,
+        "false_negative": 15608,
+        "true_negative": 207704,
+        "iou": 0.7968517743117345,
+        "precision": 0.8307858951412233,
+        "recall": 0.9512403897519845,
+        "predicted_road_fraction": 0.6213921440972222,
+        "ground_truth_road_fraction": 0.5427059597439237
+      },
+      "raw_width_m": 7.380424377791958,
+      "criteria": {
+        "status": "NOT_DECIDED",
+        "passes": null,
+        "numeric_tolerance": null,
+        "reason": "Maintaining the historical level has no agreed numerical tolerance.",
+        "historical_reference": {
+          "historical_precision": 0.759,
+          "historical_width_m": 11.53,
+          "issue_reference_precision": 0.75,
+          "issue_reference_width_m": 11.5,
+          "numeric_tolerance": null
+        },
+        "delta_from_historical_precision": 0.07178589514122324,
+        "delta_from_historical_width_m": -4.149575622208041
+      }
+    },
+    {
+      "id": "no-walls_GCTV2-1",
+      "metrics": {
+        "true_positive": 269609,
+        "false_positive": 44978,
+        "false_negative": 5889,
+        "true_negative": 269348,
+        "iou": 0.841276725870268,
+        "precision": 0.8570252426196887,
+        "recall": 0.9786241642407567,
+        "predicted_road_fraction": 0.5333574083116319,
+        "ground_truth_road_fraction": 0.4670850965711806
+      },
+      "raw_width_m": 4.3737947184494015,
+      "criteria": {
+        "status": "DIAGNOSTIC_ONLY",
+        "passes": null,
+        "reason": "No individual acceptance threshold was preregistered."
+      }
+    },
+    {
+      "id": "no-walls_GCTV100-2",
+      "metrics": {
+        "true_positive": 174596,
+        "false_positive": 134354,
+        "false_negative": 1813,
+        "true_negative": 279061,
+        "iou": 0.5618300762960842,
+        "precision": 0.5651270432108756,
+        "recall": 0.989722746571887,
+        "predicted_road_fraction": 0.5238003200954862,
+        "ground_truth_road_fraction": 0.2990875244140625
+      },
+      "raw_width_m": 3.849625130128057,
+      "criteria": {
+        "status": "DIAGNOSTIC_ONLY",
+        "passes": null,
+        "reason": "No individual acceptance threshold was preregistered."
+      }
+    },
+    {
+      "id": "no-walls_GCTV59-2",
+      "metrics": {
+        "true_positive": 251323,
+        "false_positive": 6981,
+        "false_negative": 22949,
+        "true_negative": 308571,
+        "iou": 0.8935833573330774,
+        "precision": 0.9729737054013875,
+        "recall": 0.9163275872126939,
+        "predicted_road_fraction": 0.4379340277777778,
+        "ground_truth_road_fraction": 0.4650065104166667
+      },
+      "raw_width_m": 6.719184638997451,
+      "criteria": {
+        "status": "DIAGNOSTIC_ONLY",
+        "passes": null,
+        "reason": "No individual acceptance threshold was preregistered."
+      }
+    },
+    {
+      "id": "no-walls_GCTV93-2",
+      "metrics": {
+        "true_positive": 199857,
+        "false_positive": 153816,
+        "false_negative": 9641,
+        "true_negative": 226510,
+        "iou": 0.5500944086933066,
+        "precision": 0.5650897863280487,
+        "recall": 0.9539804675939627,
+        "predicted_road_fraction": 0.5996246337890625,
+        "ground_truth_road_fraction": 0.3551873101128472
+      },
+      "raw_width_m": 2.0485902847969566,
+      "criteria": {
+        "status": "DIAGNOSTIC_ONLY",
+        "passes": null,
+        "reason": "No individual acceptance threshold was preregistered."
+      }
+    },
+    {
+      "id": "facade_GCTV3-1",
+      "metrics": {
+        "true_positive": 172815,
+        "false_positive": 7164,
+        "false_negative": 4879,
+        "true_negative": 404966,
+        "iou": 0.9348526977463782,
+        "precision": 0.9601953561248813,
+        "recall": 0.9725426857406553,
+        "predicted_road_fraction": 0.3051401774088542,
+        "ground_truth_road_fraction": 0.3012661404079861
+      },
+      "raw_width_m": 4.469929341956304,
+      "criteria": {
+        "status": "FAIL",
+        "passes": false,
+        "precision_min": 0.45,
+        "precision_passes": true,
+        "unadjusted_width_min_m": 4.5,
+        "width_passes": false
+      }
+    },
+    {
+      "id": "facade_GCTV4-4",
+      "metrics": {
+        "true_positive": 303244,
+        "false_positive": 67694,
+        "false_negative": 8235,
+        "true_negative": 210651,
+        "iou": 0.7997510371255337,
+        "precision": 0.8175058904722622,
+        "recall": 0.9735616205265845,
+        "predicted_road_fraction": 0.6288960774739584,
+        "ground_truth_road_fraction": 0.5280880398220487
+      },
+      "raw_width_m": 8.991870165745857,
+      "criteria": {
+        "status": "NOT_DECIDED",
+        "passes": null,
+        "numeric_tolerance": null,
+        "reason": "Maintaining the historical level has no agreed numerical tolerance.",
+        "historical_reference": {
+          "historical_precision": 0.759,
+          "historical_width_m": 11.53,
+          "issue_reference_precision": 0.75,
+          "issue_reference_width_m": 11.5,
+          "numeric_tolerance": null
+        },
+        "delta_from_historical_precision": 0.05850589047226218,
+        "delta_from_historical_width_m": -2.5381298342541427
+      }
+    },
+    {
+      "id": "facade_GCTV2-1",
+      "metrics": {
+        "true_positive": 250393,
+        "false_positive": 13301,
+        "false_negative": 8184,
+        "true_negative": 317946,
+        "iou": 0.920975584637227,
+        "precision": 0.9495589584897647,
+        "recall": 0.9683498532352065,
+        "predicted_road_fraction": 0.4470723470052083,
+        "ground_truth_road_fraction": 0.4383968777126736
+      },
+      "raw_width_m": 5.140509697175912,
+      "criteria": {
+        "status": "DIAGNOSTIC_ONLY",
+        "passes": null,
+        "reason": "No individual acceptance threshold was preregistered."
+      }
+    },
+    {
+      "id": "facade_GCTV100-2",
+      "metrics": {
+        "true_positive": 134304,
+        "false_positive": 1326,
+        "false_negative": 18864,
+        "true_negative": 435330,
+        "iou": 0.8693153132160473,
+        "precision": 0.990223401902234,
+        "recall": 0.8768411156377311,
+        "predicted_road_fraction": 0.229949951171875,
+        "ground_truth_road_fraction": 0.2596842447916667
+      },
+      "raw_width_m": 3.8069215625764854,
+      "criteria": {
+        "status": "DIAGNOSTIC_ONLY",
+        "passes": null,
+        "reason": "No individual acceptance threshold was preregistered."
+      }
+    },
+    {
+      "id": "facade_GCTV59-2",
+      "metrics": {
+        "true_positive": 245766,
+        "false_positive": 6694,
+        "false_negative": 27394,
+        "true_negative": 309970,
+        "iou": 0.8781936295354006,
+        "precision": 0.9734849085003565,
+        "recall": 0.8997144530677991,
+        "predicted_road_fraction": 0.4280259874131944,
+        "ground_truth_road_fraction": 0.4631212022569444
+      },
+      "raw_width_m": 2.781707858751864,
+      "criteria": {
+        "status": "DIAGNOSTIC_ONLY",
+        "passes": null,
+        "reason": "No individual acceptance threshold was preregistered."
+      }
+    },
+    {
+      "id": "facade_GCTV93-2",
+      "metrics": {
+        "true_positive": 106857,
+        "false_positive": 41207,
+        "false_negative": 69730,
+        "true_negative": 372030,
+        "iou": 0.4906333507810133,
+        "precision": 0.7216946725740221,
+        "recall": 0.6051238199867487,
+        "predicted_road_fraction": 0.2510308159722222,
+        "ground_truth_road_fraction": 0.2993893093532986
+      },
+      "raw_width_m": 4.785013462574042,
+      "criteria": {
+        "status": "DIAGNOSTIC_ONLY",
+        "passes": null,
+        "reason": "No individual acceptance threshold was preregistered."
+      }
+    }
+  ],
+  "pairs": {
+    "GCTV3-1": {
+      "no_walls_minus_brick": {
+        "deltas": {
+          "iou": 0.05803657603833212,
+          "precision": 0.058248868232878004,
+          "recall": -0.001045948636049232,
+          "raw_before_epsilon_m": 0.48174509554280487
+        },
+        "common_visible_road": {
+          "road_pixels": 177694,
+          "before_true_positive": 177694,
+          "after_true_positive": 177604,
+          "before_recall": 1.0,
+          "after_recall": 0.9994935113172082
+        }
+      },
+      "facade_minus_brick": {
+        "deltas": {
+          "iou": 0.5427134030471683,
+          "precision": 0.5680560614256713,
+          "recall": -0.027457314259344723,
+          "raw_before_epsilon_m": 0.34121664673810415
+        },
+        "common_visible_road": {
+          "road_pixels": 177694,
+          "before_true_positive": 177694,
+          "after_true_positive": 172815,
+          "before_recall": 1.0,
+          "after_recall": 0.9725426857406553
+        }
+      },
+      "facade_minus_no_walls": {
+        "deltas": {
+          "iou": 0.4846768270088362,
+          "precision": 0.5098071931927933,
+          "recall": -0.02641136562329549,
+          "raw_before_epsilon_m": -0.14052844880470072
+        },
+        "common_visible_road": {
+          "road_pixels": 177694,
+          "before_true_positive": 177604,
+          "after_true_positive": 172815,
+          "before_recall": 0.9994935113172082,
+          "after_recall": 0.9725426857406553
+        }
+      }
+    },
+    "GCTV4-4": {
+      "no_walls_minus_brick": {
+        "deltas": {
+          "iou": 0.044443544100838395,
+          "precision": 0.07070418799605216,
+          "recall": -0.035519552330788295,
+          "raw_before_epsilon_m": -4.118607344961977
+        },
+        "common_visible_road": {
+          "road_pixels": 311479,
+          "before_true_positive": 307355,
+          "after_true_positive": 303035,
+          "before_recall": 0.9867599420827728,
+          "after_recall": 0.9728906282606532
+        }
+      },
+      "facade_minus_brick": {
+        "deltas": {
+          "iou": 0.04734280691463766,
+          "precision": 0.057424183327091094,
+          "recall": -0.013198321556188386,
+          "raw_before_epsilon_m": -2.5071615570080787
+        },
+        "common_visible_road": {
+          "road_pixels": 311479,
+          "before_true_positive": 307355,
+          "after_true_positive": 303244,
+          "before_recall": 0.9867599420827728,
+          "after_recall": 0.9735616205265845
+        }
+      },
+      "facade_minus_no_walls": {
+        "deltas": {
+          "iou": 0.0028992628137992638,
+          "precision": -0.013280004668961065,
+          "recall": 0.02232123077459991,
+          "raw_before_epsilon_m": 1.6114457879538984
+        },
+        "common_visible_road": {
+          "road_pixels": 311479,
+          "before_true_positive": 303035,
+          "after_true_positive": 303244,
+          "before_recall": 0.9728906282606532,
+          "after_recall": 0.9735616205265845
+        }
+      }
+    },
+    "GCTV2-1": {
+      "no_walls_minus_brick": {
+        "deltas": {
+          "iou": 0.11684688791783959,
+          "precision": 0.11754083445066299,
+          "recall": 0.00595838190126019,
+          "raw_before_epsilon_m": 2.6006697762501965
+        },
+        "common_visible_road": {
+          "road_pixels": 258577,
+          "before_true_positive": 251509,
+          "after_true_positive": 253736,
+          "before_recall": 0.9726657823394965,
+          "after_recall": 0.981278303948147
+        }
+      },
+      "facade_minus_brick": {
+        "deltas": {
+          "iou": 0.19654574668479852,
+          "precision": 0.21007455032073896,
+          "recall": -0.004315929104290017,
+          "raw_before_epsilon_m": 3.3673847549767073
+        },
+        "common_visible_road": {
+          "road_pixels": 258577,
+          "before_true_positive": 251509,
+          "after_true_positive": 250393,
+          "before_recall": 0.9726657823394965,
+          "after_recall": 0.9683498532352065
+        }
+      },
+      "facade_minus_no_walls": {
+        "deltas": {
+          "iou": 0.07969885876695892,
+          "precision": 0.09253371587007597,
+          "recall": -0.010274311005550207,
+          "raw_before_epsilon_m": 0.7667149787265108
+        },
+        "common_visible_road": {
+          "road_pixels": 258577,
+          "before_true_positive": 253736,
+          "after_true_positive": 250393,
+          "before_recall": 0.981278303948147,
+          "after_recall": 0.9683498532352065
+        }
+      }
+    },
+    "GCTV100-2": {
+      "no_walls_minus_brick": {
+        "deltas": {
+          "iou": 0.2600880511003116,
+          "precision": 0.2630151174847526,
+          "recall": -0.006235939315504702,
+          "raw_before_epsilon_m": null
+        },
+        "common_visible_road": {
+          "road_pixels": 153168,
+          "before_true_positive": 152549,
+          "after_true_positive": 152605,
+          "before_recall": 0.9959586858873917,
+          "after_recall": 0.996324297503395
+        }
+      },
+      "facade_minus_brick": {
+        "deltas": {
+          "iou": 0.5675732880202746,
+          "precision": 0.688111476176111,
+          "recall": -0.11911757024966052,
+          "raw_before_epsilon_m": null
+        },
+        "common_visible_road": {
+          "road_pixels": 153168,
+          "before_true_positive": 152549,
+          "after_true_positive": 134304,
+          "before_recall": 0.9959586858873917,
+          "after_recall": 0.8768411156377311
+        }
+      },
+      "facade_minus_no_walls": {
+        "deltas": {
+          "iou": 0.3074852369199631,
+          "precision": 0.4250963586913584,
+          "recall": -0.11288163093415582,
+          "raw_before_epsilon_m": -0.04270356755157145
+        },
+        "common_visible_road": {
+          "road_pixels": 153168,
+          "before_true_positive": 152605,
+          "after_true_positive": 134304,
+          "before_recall": 0.996324297503395,
+          "after_recall": 0.8768411156377311
+        }
+      }
+    },
+    "GCTV59-2": {
+      "no_walls_minus_brick": {
+        "deltas": {
+          "iou": 0.008843229940026953,
+          "precision": 0.007623169164290622,
+          "recall": 0.0025700824535783706,
+          "raw_before_epsilon_m": 3.839002891810625
+        },
+        "common_visible_road": {
+          "road_pixels": 273160,
+          "before_true_positive": 249602,
+          "after_true_positive": 251323,
+          "before_recall": 0.9137575047591155,
+          "after_recall": 0.9200578415580613
+        }
+      },
+      "facade_minus_brick": {
+        "deltas": {
+          "iou": -0.0065464978576498245,
+          "precision": 0.008134372263259637,
+          "recall": -0.014043051691316477,
+          "raw_before_epsilon_m": -0.09847388843496141
+        },
+        "common_visible_road": {
+          "road_pixels": 273160,
+          "before_true_positive": 249602,
+          "after_true_positive": 245766,
+          "before_recall": 0.9137575047591155,
+          "after_recall": 0.8997144530677991
+        }
+      },
+      "facade_minus_no_walls": {
+        "deltas": {
+          "iou": -0.015389727797676778,
+          "precision": 0.0005112030989690153,
+          "recall": -0.016613134144894848,
+          "raw_before_epsilon_m": -3.9374767802455866
+        },
+        "common_visible_road": {
+          "road_pixels": 273160,
+          "before_true_positive": 251323,
+          "after_true_positive": 245766,
+          "before_recall": 0.9200578415580613,
+          "after_recall": 0.8997144530677991
+        }
+      }
+    },
+    "GCTV93-2": {
+      "no_walls_minus_brick": {
+        "deltas": {
+          "iou": 0.11692660756403062,
+          "precision": 0.1173532886982725,
+          "recall": 0.023849710516714695,
+          "raw_before_epsilon_m": null
+        },
+        "common_visible_road": {
+          "road_pixels": 176587,
+          "before_true_positive": 164249,
+          "after_true_positive": 172975,
+          "before_recall": 0.930130757077248,
+          "after_recall": 0.9795454931563479
+        }
+      },
+      "facade_minus_brick": {
+        "deltas": {
+          "iou": 0.05746554965173728,
+          "precision": 0.27395817494424585,
+          "recall": -0.3250069370904993,
+          "raw_before_epsilon_m": null
+        },
+        "common_visible_road": {
+          "road_pixels": 176587,
+          "before_true_positive": 164249,
+          "after_true_positive": 106857,
+          "before_recall": 0.930130757077248,
+          "after_recall": 0.6051238199867487
+        }
+      },
+      "facade_minus_no_walls": {
+        "deltas": {
+          "iou": -0.059461057912293336,
+          "precision": 0.15660488624597335,
+          "recall": -0.348856647607214,
+          "raw_before_epsilon_m": 2.7364231777770858
+        },
+        "common_visible_road": {
+          "road_pixels": 176587,
+          "before_true_positive": 172975,
+          "after_true_positive": 106857,
+          "before_recall": 0.9795454931563479,
+          "after_recall": 0.6051238199867487
+        }
+      }
+    }
+  },
+  "phase_means": {
+    "brick": {
+      "macro": {
+        "iou": {
+          "n": 6,
+          "value": 0.5814378860967723
+        },
+        "precision": {
+          "n": 6,
+          "value": 0.6011507282677339
+        },
+        "recall": {
+          "n": 6,
+          "value": 0.9665454453576707
+        }
+      },
+      "pooled": {
+        "true_positive": 1302958,
+        "false_positive": 1025013,
+        "false_negative": 47707,
+        "true_negative": 1163266,
+        "iou": 0.5484573246037552,
+        "precision": 0.559696834711429,
+        "recall": 0.9646788804033569
+      }
+    },
+    "no-walls": {
+      "macro": {
+        "iou": {
+          "n": 6,
+          "value": 0.6823020355403354
+        },
+        "precision": {
+          "n": 6,
+          "value": 0.7068983059388853
+        },
+        "recall": {
+          "n": 6,
+          "value": 0.9648082344558726
+        }
+      },
+      "pooled": {
+        "true_positive": 1377521,
+        "false_positive": 618927,
+        "false_negative": 56086,
+        "true_negative": 1486410,
+        "iou": 0.6711318789359884,
+        "precision": 0.6899859149850134,
+        "recall": 0.9608777021875591
+      }
+    },
+    "facade": {
+      "macro": {
+        "iou": {
+          "n": 6,
+          "value": 0.8156202688402666
+        },
+        "precision": {
+          "n": 6,
+          "value": 0.90211053134392
+        },
+        "recall": {
+          "n": 6,
+          "value": 0.8826889246991209
+        }
+      },
+      "pooled": {
+        "true_positive": 1213379,
+        "false_positive": 137386,
+        "false_negative": 137286,
+        "true_negative": 2050893,
+        "iou": 0.8154149286549991,
+        "precision": 0.8982902281299856,
+        "recall": 0.8983567353859025
+      }
+    }
+  },
+  "width_commands": [
+    {
+      "case_id": "brick_GCTV3-1",
+      "argv": [
+        "node",
+        "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-facade-20261112-dev\\tools\\estimate_photo_width.mjs"
+      ],
+      "stdin": "saved full prediction + captured exact GIS reference width",
+      "returncode": 0,
+      "stderr": ""
+    },
+    {
+      "case_id": "brick_GCTV4-4",
+      "argv": [
+        "node",
+        "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-facade-20261112-dev\\tools\\estimate_photo_width.mjs"
+      ],
+      "stdin": "saved full prediction + captured exact GIS reference width",
+      "returncode": 0,
+      "stderr": ""
+    },
+    {
+      "case_id": "brick_GCTV2-1",
+      "argv": [
+        "node",
+        "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-facade-20261112-dev\\tools\\estimate_photo_width.mjs"
+      ],
+      "stdin": "saved full prediction + captured exact GIS reference width",
+      "returncode": 0,
+      "stderr": ""
+    },
+    {
+      "case_id": "brick_GCTV100-2",
+      "argv": [
+        "node",
+        "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-facade-20261112-dev\\tools\\estimate_photo_width.mjs"
+      ],
+      "stdin": "saved full prediction + captured exact GIS reference width",
+      "returncode": 0,
+      "stderr": ""
+    },
+    {
+      "case_id": "brick_GCTV59-2",
+      "argv": [
+        "node",
+        "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-facade-20261112-dev\\tools\\estimate_photo_width.mjs"
+      ],
+      "stdin": "saved full prediction + captured exact GIS reference width",
+      "returncode": 0,
+      "stderr": ""
+    },
+    {
+      "case_id": "brick_GCTV93-2",
+      "argv": [
+        "node",
+        "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-facade-20261112-dev\\tools\\estimate_photo_width.mjs"
+      ],
+      "stdin": "saved full prediction + captured exact GIS reference width",
+      "returncode": 0,
+      "stderr": ""
+    },
+    {
+      "case_id": "no-walls_GCTV3-1",
+      "argv": [
+        "node",
+        "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-facade-20261112-dev\\tools\\estimate_photo_width.mjs"
+      ],
+      "stdin": "saved full prediction + captured exact GIS reference width",
+      "returncode": 0,
+      "stderr": ""
+    },
+    {
+      "case_id": "no-walls_GCTV4-4",
+      "argv": [
+        "node",
+        "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-facade-20261112-dev\\tools\\estimate_photo_width.mjs"
+      ],
+      "stdin": "saved full prediction + captured exact GIS reference width",
+      "returncode": 0,
+      "stderr": ""
+    },
+    {
+      "case_id": "no-walls_GCTV2-1",
+      "argv": [
+        "node",
+        "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-facade-20261112-dev\\tools\\estimate_photo_width.mjs"
+      ],
+      "stdin": "saved full prediction + captured exact GIS reference width",
+      "returncode": 0,
+      "stderr": ""
+    },
+    {
+      "case_id": "no-walls_GCTV100-2",
+      "argv": [
+        "node",
+        "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-facade-20261112-dev\\tools\\estimate_photo_width.mjs"
+      ],
+      "stdin": "saved full prediction + captured exact GIS reference width",
+      "returncode": 0,
+      "stderr": ""
+    },
+    {
+      "case_id": "no-walls_GCTV59-2",
+      "argv": [
+        "node",
+        "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-facade-20261112-dev\\tools\\estimate_photo_width.mjs"
+      ],
+      "stdin": "saved full prediction + captured exact GIS reference width",
+      "returncode": 0,
+      "stderr": ""
+    },
+    {
+      "case_id": "no-walls_GCTV93-2",
+      "argv": [
+        "node",
+        "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-facade-20261112-dev\\tools\\estimate_photo_width.mjs"
+      ],
+      "stdin": "saved full prediction + captured exact GIS reference width",
+      "returncode": 0,
+      "stderr": ""
+    },
+    {
+      "case_id": "facade_GCTV3-1",
+      "argv": [
+        "node",
+        "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-facade-20261112-dev\\tools\\estimate_photo_width.mjs"
+      ],
+      "stdin": "saved full prediction + captured exact GIS reference width",
+      "returncode": 0,
+      "stderr": ""
+    },
+    {
+      "case_id": "facade_GCTV4-4",
+      "argv": [
+        "node",
+        "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-facade-20261112-dev\\tools\\estimate_photo_width.mjs"
+      ],
+      "stdin": "saved full prediction + captured exact GIS reference width",
+      "returncode": 0,
+      "stderr": ""
+    },
+    {
+      "case_id": "facade_GCTV2-1",
+      "argv": [
+        "node",
+        "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-facade-20261112-dev\\tools\\estimate_photo_width.mjs"
+      ],
+      "stdin": "saved full prediction + captured exact GIS reference width",
+      "returncode": 0,
+      "stderr": ""
+    },
+    {
+      "case_id": "facade_GCTV100-2",
+      "argv": [
+        "node",
+        "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-facade-20261112-dev\\tools\\estimate_photo_width.mjs"
+      ],
+      "stdin": "saved full prediction + captured exact GIS reference width",
+      "returncode": 0,
+      "stderr": ""
+    },
+    {
+      "case_id": "facade_GCTV59-2",
+      "argv": [
+        "node",
+        "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-facade-20261112-dev\\tools\\estimate_photo_width.mjs"
+      ],
+      "stdin": "saved full prediction + captured exact GIS reference width",
+      "returncode": 0,
+      "stderr": ""
+    },
+    {
+      "case_id": "facade_GCTV93-2",
+      "argv": [
+        "node",
+        "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-facade-20261112-dev\\tools\\estimate_photo_width.mjs"
+      ],
+      "stdin": "saved full prediction + captured exact GIS reference width",
+      "returncode": 0,
+      "stderr": ""
+    }
+  ],
+  "reviewed_artifacts": {
+    "runner_results": {
+      "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-03\\inference-attempt-01\\runner-results.json",
+      "sha256": "936332b59c5ab2c1f6101a690bf822a850078570d15bea2d15a62818e62ef5d4",
+      "bytes": 378182
+    },
+    "comparison_summary": {
+      "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-03\\evaluation-attempt-01\\comparison-summary.json",
+      "sha256": "a08b4aecb5f139930ce7d810da76e0c418b847015937bb31c0dae8457ea01c5b",
+      "bytes": 464624
+    },
+    "config": {
+      "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-03\\config.json",
+      "sha256": "4110269fd531a30f7a42339e2452cb7471d665056afd3f53da9c8696c7238e54",
+      "bytes": 7900
+    },
+    "plan": {
+      "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-03\\plan.json",
+      "sha256": "414644c92876e1c89af4a5a05fc1115097befc6ba7c55e54a265cb204ed741f7",
+      "bytes": 2209
+    },
+    "facade_design": {
+      "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-03\\facade-design.json",
+      "sha256": "258050b285dfdf034a866c9264a509592657033898f1ebcf1442a0cd79b32b1a",
+      "bytes": 6318
+    },
+    "runner_script": {
+      "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-03\\runner.py",
+      "sha256": "d34e443178c8d4aa7e91f3dd24943f363de042dbdc198ffc6eac53cf276ab500",
+      "bytes": 22216
+    },
+    "evaluate_script": {
+      "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-03\\evaluator.py",
+      "sha256": "b3c8d7420ffd4d3cf726dafc5b29c2e5656ad9302ad7cce2f1722bc299561fb0",
+      "bytes": 25961
+    },
+    "independent_review_script": {
+      "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-03\\independent_review.py",
+      "sha256": "ce94d6bf298694bf47a023e003318dd60e4633a1b1129403682c4485191fa77d",
+      "bytes": 19536
+    },
+    "reused_review_helpers": {
+      "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-02\\independent_review.py",
+      "sha256": "ac6df0ddcd905c1390344fb4339fc5b067c003b3f508b2b2dfc00baeb5ce474a",
+      "bytes": 17338
+    }
+  },
+  "exit_code": 0,
+  "metric_row_count": 18,
+  "width_result_count": 18,
+  "total_checks": 19037,
+  "finished_at": "2026-11-12T05:34:36.659341+00:00"
+}

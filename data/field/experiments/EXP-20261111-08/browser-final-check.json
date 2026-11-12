@@ -1,0 +1,31 @@
+{
+  "checked_at": "2026-11-11T06:28:01.355Z",
+  "url": "http://127.0.0.1:8050/scene3d/integrated/",
+  "browser": "157.0.8103.40",
+  "scene_ready": true,
+  "events": [
+    {
+      "type": "console",
+      "text": "Failed to load resource: the server responded with a status of 404 (Not served by the scene3d dev server)",
+      "location": {
+        "url": "http://127.0.0.1:8050/favicon.ico",
+        "lineNumber": 0,
+        "columnNumber": 0
+      }
+    },
+    {
+      "type": "http",
+      "url": "http://127.0.0.1:8050/scene3d/deployment.json",
+      "status": 404
+    },
+    {
+      "type": "console",
+      "text": "Failed to load resource: the server responded with a status of 404 (File not found)",
+      "location": {
+        "url": "http://127.0.0.1:8050/scene3d/deployment.json",
+        "lineNumber": 0,
+        "columnNumber": 0
+      }
+    }
+  ]
+}

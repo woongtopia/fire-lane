@@ -1,0 +1,19 @@
+{
+  "experiment_id": "EXP-20261112-05",
+  "recorded_at_utc": "2026-11-12 06:31:07 UTC",
+  "phase": "before_any_new_capture",
+  "change": "road54 candidate moved from midpoint to 70% along same straight segment; heading, size and road unchanged",
+  "old_center_m": [
+    7.561,
+    1.758
+  ],
+  "new_center_m": [
+    10.5854,
+    2.4612
+  ],
+  "heading_deg": 76.9107819413,
+  "reason": "Camera-frustum preflight places midpoint vehicle corner below image; revised candidate puts all 8 box corners in view. Actual rendering/occlusion remains unverified.",
+  "expected_width_m": 1.095,
+  "actual_captures_before_change": 0,
+  "model_forwards_before_change": 0
+}

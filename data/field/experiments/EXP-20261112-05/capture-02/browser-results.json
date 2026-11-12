@@ -1,0 +1,176 @@
+{
+  "schema": "firelane-346-real-render-capture-v3",
+  "status": "FAILED",
+  "mode": "capture",
+  "started_at": "2026-11-12T06:37:27.602Z",
+  "repo": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-facade-20261112-dev",
+  "base_commit": "1c20c7f729f8445886e8a31bc1c7029dc57492e1",
+  "base_url": "http://127.0.0.1:8041/",
+  "plan_path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-05\\plan.json",
+  "plan_sha256": "a399e6460c91671c2e63b49469891b4f8be97b1b43349550e1e307542e930255",
+  "harness_path": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-issue346-prep-20261112\\capture346-v3.cjs",
+  "harness_sha256": "9458b47b375a77076125564e48d5592a500e7ab6256880439886f5abef357a37",
+  "source_hashes": {
+    "scene3d/integrated/index.html": "addf6638e19b716b4f0f4900fd7fc18b19658f572b20f6bc29a15d6489e57dbb",
+    "scene3d/integrated/scenario-session.js": "8f65ab3cf118614224232eb88a9377656e1784d6599d2d9ba13f5c6cd194bdac",
+    "scene3d/integrated/camera-picker.js": "73de43ce715ba9ab5a8987ad3e4fb665a10ef5c734f01a914c3cb7b61cd7f789",
+    "scene3d/vehicles/playground/main.js": "5d590112c2124b1f9d4a9417f8c9a4949e2593dd4ee147387417ff8681b300a5",
+    "scene3d/vehicles/playground/view.js": "61aaeebb9b0494d1deac38e6b91edefa20d27c98e937fdb390cf974309c320e1",
+    "scene3d/vehicles/playground/state.js": "58a51942efbeb12c5dbc9846951fda6cd52addcf69e844bc8616065c7b113488",
+    "scene3d/vehicles/playground/model-layer.js": "b466022c7c26e7be9c47bc14534f48aef172f7271dead656b76cccac0fb969eb",
+    "scene3d/vehicles/catalog.js": "57959249da92e402e9672611ee470ef158db4d0f1653f5a508dbd6a7e5a4300e",
+    "scene3d/gis/daylight.js": "0c2b78b59c30863a44f463fcc58b30166595d98a5efdc61fb6c46de90b5db7d7",
+    "scene3d/gis/surface-materials.js": "58e5dfab75c7294da8bad0691b65f3d899a4a896b181f1671f467890dfdb4bb6",
+    "scene3d/gis/roadside-walls.js": "eb9c8568a23fdf3c21e5babab2a15ff6654e9cc03d81ddcb35409c3f358c7129",
+    "scene3d/gis/roadview-materials.js": "9a64200e0b29d89c69da17b51d6dfcb260800929ec68aa7bb951f4ffdc7f60be",
+    "scene3d/lighting/time-of-day.js": "3cbb7ab4214d0cf070ae3c84b17ba2f9c9e7fab78475defd4b471e806c87044f",
+    "scene3d/lighting/capture-contract.js": "b69bc95b6bbda7d4ccc2197cce15286152da92afe4be91be933ff690be0fc69a",
+    "scene3d/cctv/capture-frame.js": "1aa84a9a47472bf28ba7964d4351d480f769c5afd280b310cd2dfbc20111b25d",
+    "scene3d/cctv/capture-client.js": "6d093000dc04c29c53d909ecc956d0a8c3cd4179ff4d5e7213e5d9ee16b9c114",
+    "scene3d/cctv/road-directions.js": "755f87ccd8f38960ca3ddd8f5de11e38fc6f45d7a6d035ad8ab440b894b2d7de",
+    "scene3d/cctv/capture-mode.js": "d66a9ad917671ede284f4d721b547a16a9876e52664d110f6886ba046c6d32e8"
+  },
+  "served_sources": [
+    {
+      "path": "scene3d/integrated/index.html",
+      "sha256": "addf6638e19b716b4f0f4900fd7fc18b19658f572b20f6bc29a15d6489e57dbb"
+    },
+    {
+      "path": "scene3d/integrated/scenario-session.js",
+      "sha256": "8f65ab3cf118614224232eb88a9377656e1784d6599d2d9ba13f5c6cd194bdac"
+    },
+    {
+      "path": "scene3d/integrated/camera-picker.js",
+      "sha256": "73de43ce715ba9ab5a8987ad3e4fb665a10ef5c734f01a914c3cb7b61cd7f789"
+    },
+    {
+      "path": "scene3d/vehicles/playground/main.js",
+      "sha256": "5d590112c2124b1f9d4a9417f8c9a4949e2593dd4ee147387417ff8681b300a5"
+    },
+    {
+      "path": "scene3d/vehicles/playground/view.js",
+      "sha256": "61aaeebb9b0494d1deac38e6b91edefa20d27c98e937fdb390cf974309c320e1"
+    },
+    {
+      "path": "scene3d/vehicles/playground/state.js",
+      "sha256": "58a51942efbeb12c5dbc9846951fda6cd52addcf69e844bc8616065c7b113488"
+    },
+    {
+      "path": "scene3d/vehicles/playground/model-layer.js",
+      "sha256": "b466022c7c26e7be9c47bc14534f48aef172f7271dead656b76cccac0fb969eb"
+    },
+    {
+      "path": "scene3d/vehicles/catalog.js",
+      "sha256": "57959249da92e402e9672611ee470ef158db4d0f1653f5a508dbd6a7e5a4300e"
+    },
+    {
+      "path": "scene3d/gis/daylight.js",
+      "sha256": "0c2b78b59c30863a44f463fcc58b30166595d98a5efdc61fb6c46de90b5db7d7"
+    },
+    {
+      "path": "scene3d/gis/surface-materials.js",
+      "sha256": "58e5dfab75c7294da8bad0691b65f3d899a4a896b181f1671f467890dfdb4bb6"
+    },
+    {
+      "path": "scene3d/gis/roadside-walls.js",
+      "sha256": "eb9c8568a23fdf3c21e5babab2a15ff6654e9cc03d81ddcb35409c3f358c7129"
+    },
+    {
+      "path": "scene3d/gis/roadview-materials.js",
+      "sha256": "9a64200e0b29d89c69da17b51d6dfcb260800929ec68aa7bb951f4ffdc7f60be"
+    },
+    {
+      "path": "scene3d/lighting/time-of-day.js",
+      "sha256": "3cbb7ab4214d0cf070ae3c84b17ba2f9c9e7fab78475defd4b471e806c87044f"
+    },
+    {
+      "path": "scene3d/lighting/capture-contract.js",
+      "sha256": "b69bc95b6bbda7d4ccc2197cce15286152da92afe4be91be933ff690be0fc69a"
+    },
+    {
+      "path": "scene3d/cctv/capture-frame.js",
+      "sha256": "1aa84a9a47472bf28ba7964d4351d480f769c5afd280b310cd2dfbc20111b25d"
+    },
+    {
+      "path": "scene3d/cctv/capture-client.js",
+      "sha256": "6d093000dc04c29c53d909ecc956d0a8c3cd4179ff4d5e7213e5d9ee16b9c114"
+    },
+    {
+      "path": "scene3d/cctv/road-directions.js",
+      "sha256": "755f87ccd8f38960ca3ddd8f5de11e38fc6f45d7a6d035ad8ab440b894b2d7de"
+    },
+    {
+      "path": "scene3d/cctv/capture-mode.js",
+      "sha256": "d66a9ad917671ede284f4d721b547a16a9876e52664d110f6886ba046c6d32e8"
+    }
+  ],
+  "captures": [],
+  "scenes": [],
+  "events": [
+    {
+      "scene": "normal",
+      "kind": "error",
+      "text": "Failed to load resource: the server responded with a status of 404 (Not served by the scene3d dev server)",
+      "location": {
+        "url": "http://127.0.0.1:8041/favicon.ico",
+        "lineNumber": 0,
+        "columnNumber": 0
+      }
+    },
+    {
+      "scene": "normal",
+      "kind": "warning",
+      "text": "THREE.WebGLShadowMap: PCFSoftShadowMap has been removed. Using PCFShadowMap instead.",
+      "location": {
+        "url": "https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.core.js",
+        "lineNumber": 2022,
+        "columnNumber": 11
+      }
+    },
+    {
+      "scene": "normal",
+      "kind": "warning",
+      "text": "THREE.WebGLShadowMap: PCFSoftShadowMap has been removed. Using PCFShadowMap instead.",
+      "location": {
+        "url": "https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.core.js",
+        "lineNumber": 2022,
+        "columnNumber": 11
+      }
+    },
+    {
+      "scene": "normal",
+      "kind": "http",
+      "url": "http://127.0.0.1:8041/scene3d/deployment.json",
+      "status": 404
+    },
+    {
+      "scene": "normal",
+      "kind": "error",
+      "text": "Failed to load resource: the server responded with a status of 404 (File not found)",
+      "location": {
+        "url": "http://127.0.0.1:8041/scene3d/deployment.json",
+        "lineNumber": 0,
+        "columnNumber": 0
+      }
+    },
+    {
+      "scene": "normal",
+      "kind": "network",
+      "url": "http://127.0.0.1:8041/scene3d/deployment.json",
+      "error": "net::ERR_ABORTED"
+    }
+  ],
+  "expected_events": [],
+  "unexpected_errors": [],
+  "ai_model_forwards": 0,
+  "api_mocked": false,
+  "source_overrides": false,
+  "scope": "Actual original 3D renderer/UI; synthetic scenario geometry and virtual PNG; not actual CCTV, AI inference, API/DB scenario registration or end-to-end route verification",
+  "browser": "157.0.8103.40",
+  "finished_at": "2026-11-12T06:38:07.763Z",
+  "failure": {
+    "name": "TimeoutError",
+    "message": "page.waitForFunction: Timeout 30000ms exceeded.",
+    "stack": "page.waitForFunction: Timeout 30000ms exceeded.\n    at waitCaptureReady (C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-issue346-prep-20261112\\capture346-v3.cjs:80:13)\n    at run (C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-issue346-prep-20261112\\capture346-v3.cjs:136:10)"
+  }
+}

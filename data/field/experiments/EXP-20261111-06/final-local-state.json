@@ -1,0 +1,50 @@
+{
+  "checked_at": "2026-11-11T05:46:40.919370+00:00",
+  "url": "http://127.0.0.1:8050/scene3d/integrated/",
+  "server_kept_running": true,
+  "branch": "part/3d",
+  "base_commit": "d3eb752e0b25dc33f40789a6091df8a85f7e1b1c",
+  "walls": false,
+  "neutral_ground": "original",
+  "manholes": "enabled in integrated realistic view",
+  "crop": "local experiment runner only; service/API defaults unchanged",
+  "http_checks": [
+    {
+      "path": "scene3d/integrated/index.html",
+      "status": 200,
+      "sha256": "addf6638e19b716b4f0f4900fd7fc18b19658f572b20f6bc29a15d6489e57dbb",
+      "matches_source": true
+    },
+    {
+      "path": "scene3d/vehicles/playground/main.js",
+      "status": 200,
+      "sha256": "ebc4ab3dcf84c4daea78af3150144df06ace22f6ab43ffd528352a3a39d34ce4",
+      "matches_source": true
+    },
+    {
+      "path": "scene3d/vehicles/playground/view.js",
+      "status": 200,
+      "sha256": "eb4d53045bfe8302a3bf71606ffa0788dcec5e57803be174c24bb5e42e5018e9",
+      "matches_source": true
+    },
+    {
+      "path": "scene3d/gis/road-manholes.js",
+      "status": 200,
+      "sha256": "1ece9dee9c2ff1789631486c81617e03d08f141e8247c5e91435fc939389276a",
+      "matches_source": true
+    },
+    {
+      "path": "scene3d/gis/surface-materials.js",
+      "status": 200,
+      "sha256": "8d3e8a70ff9e1244ccf22b379d1f349f1381a3d6ce518b59f94b1d9ce5e32fc5",
+      "matches_source": true
+    },
+    {
+      "path": "scene3d/cctv/capture-frame.js",
+      "status": 200,
+      "sha256": "4415d78ee35475399c205cedcd50767ea9e0255f13e8621f6462b5ea38668303",
+      "matches_source": true
+    }
+  ],
+  "remote_writes": false
+}

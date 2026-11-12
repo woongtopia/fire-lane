@@ -1,0 +1,166 @@
+{
+  "started_at": "2026-11-12T01:40:24.095Z",
+  "url": "http://127.0.0.1:8011/scene3d/integrated/",
+  "scope": "실제 로컬 3D·API 클라이언트 + 브라우저 합성 API. 실제 DB·S3·GIS 통합 검증 아님.",
+  "checks": [
+    {
+      "name": "확인 취소: 요청 0건·목록 유지",
+      "status": "pass"
+    },
+    {
+      "name": "403: 사유 표시·목록 유지",
+      "status": "pass"
+    },
+    {
+      "name": "409: 진행 중 사유·동일 키 재시도",
+      "status": "pass"
+    },
+    {
+      "name": "삭제 성공·중복/닫기 차단·삭제 알림",
+      "status": "pass"
+    },
+    {
+      "name": "390px 가로 넘침 없음",
+      "status": "pass"
+    },
+    {
+      "name": "자료 버전이 다른 시나리오도 삭제·빈 목록 포커스",
+      "status": "pass"
+    },
+    {
+      "name": "재개방 후 없는 카드 재확인·거절된 다른 항목과 독립·동일 키",
+      "status": "pass"
+    },
+    {
+      "name": "실제 3D 저장→목록→취소/삭제·현재 ID 해제·장면 보존·조작 잠금 해제",
+      "status": "pass"
+    }
+  ],
+  "page_errors": [],
+  "console_errors": [
+    "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "Failed to load resource: net::ERR_FAILED",
+    "Failed to load resource: the server responded with a status of 404 (File not found)"
+  ],
+  "http_failures": [
+    {
+      "method": "DELETE",
+      "url": "http://127.0.0.1:8011/api/v1/scenarios/synthetic-455",
+      "status": 403
+    },
+    {
+      "method": "DELETE",
+      "url": "http://127.0.0.1:8011/api/v1/scenarios/synthetic-455",
+      "status": 409
+    },
+    {
+      "method": "DELETE",
+      "url": "http://127.0.0.1:8011/api/v1/scenarios/rejected-a",
+      "status": 409
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:8011/scene3d/deployment.json",
+      "status": 404
+    }
+  ],
+  "network_failures": [
+    {
+      "method": "DELETE",
+      "url": "http://127.0.0.1:8011/api/v1/scenarios/lost-b",
+      "error": "net::ERR_FAILED"
+    }
+  ],
+  "screenshots": [
+    "01-library.png",
+    "02-rejected.png",
+    "03-mobile.png",
+    "04-retry.png",
+    "05-integrated.png",
+    "06-deleted.png",
+    "failure.png"
+  ],
+  "status": "failed",
+  "source_sha256": {
+    "scenario-api.js": "6925c516c8ec50a319b836f1ee6f56744d0f3b77c0669011fc4e59610069a9c6",
+    "scenario-library.js": "cafd81575acf4fca2d26c894868c9f1871a569b67a843357d1940947f3427792",
+    "scenario-session.js": "39a2cd4ad4bd55f743a195ed99cd2dedd8c9efabe38d8f5d513776f8c5698d1c"
+  },
+  "commit": "23de477ecbb1bf6b8c048da3895c1b4049e3c801",
+  "browser": "157.0.8103.40",
+  "optional_asset_failures": [],
+  "failure": "Expected values to be strictly deep-equal:\n+ actual - expected\n\n+ [\n+   {\n+     method: 'GET',\n+     status: 404,\n+     url: 'http://127.0.0.1:8011/scene3d/deployment.json'\n+   }\n+ ]\n- []\n",
+  "api": [
+    {
+      "deletions": [
+        {
+          "id": "synthetic-455",
+          "key": "b232aa6c-ef41-4507-b228-287237d61d99"
+        },
+        {
+          "id": "synthetic-455",
+          "key": "b232aa6c-ef41-4507-b228-287237d61d99"
+        },
+        {
+          "id": "synthetic-455",
+          "key": "b232aa6c-ef41-4507-b228-287237d61d99"
+        },
+        {
+          "id": "old-455",
+          "key": "58f2ce69-5940-48c0-bb4f-b260d97da38c"
+        },
+        {
+          "id": "rejected-a",
+          "key": "16540593-289b-4ff4-a646-c9aceb20b24a"
+        },
+        {
+          "id": "lost-b",
+          "key": "941f9d38-c509-4a1d-b31a-a91008b73d48"
+        },
+        {
+          "id": "lost-b",
+          "key": "941f9d38-c509-4a1d-b31a-a91008b73d48"
+        }
+      ],
+      "expected_failures": [
+        {
+          "method": "DELETE",
+          "path": "/api/v1/scenarios/synthetic-455",
+          "status": 403,
+          "reason": "forbidden"
+        },
+        {
+          "method": "DELETE",
+          "path": "/api/v1/scenarios/synthetic-455",
+          "status": 409,
+          "reason": "job_not_ready"
+        },
+        {
+          "method": "DELETE",
+          "path": "/api/v1/scenarios/rejected-a",
+          "status": 409,
+          "reason": "policy_unresolved"
+        },
+        {
+          "method": "DELETE",
+          "path": "/api/v1/scenarios/lost-b",
+          "reason": "응답 유실 주입"
+        }
+      ],
+      "unexpected_requests": []
+    },
+    {
+      "deletions": [
+        {
+          "id": "synthetic-saved-455",
+          "key": "cdf68c8e-939d-49d8-95f4-1cad37cefd48"
+        }
+      ],
+      "expected_failures": [],
+      "unexpected_requests": []
+    }
+  ],
+  "finished_at": "2026-11-12T01:40:44.603Z"
+}

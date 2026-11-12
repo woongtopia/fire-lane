@@ -1,0 +1,101 @@
+{
+  "experiment_id": "EXP-20261111-13",
+  "status": "PASS_PREEXECUTION_REVIEW",
+  "created_at": "2026-11-12T00:12:53.078624+00:00",
+  "blocking_findings": [],
+  "scope": "Independent read-only runner, timing, scheduling, failure and input review before the 5 warmups and 150 measured real forwards. Not a quality or speed result.",
+  "reviewed_artifacts_sha256": {
+    "runner.py": "a268939ee7b88ed7b01d343e4e0d56b0676d4b24ac8f0eac13b2b6e595d2b7da",
+    "test_runner.py": "8e4909f5e2ac51097709d8114a5187be66bca841dbd8ac55657329ee72e36d48",
+    "catalog.json": "7b46d90e9263437ffde79ac606ee98fa97e8318d6ec6c738a6032a77434ca563",
+    "inputs.md": "e00ef2bdd328fcd271565e4795f4615b39ed3bf23b615845748df887fb6853b3",
+    "runner-tests-attempt-01.log": "e4e30105c3047cfa2a53f23cfeda43e706fdc27df8534d9a4fa59d426f3a788a",
+    "source-copy-map.json": "3a52fa3acdb2f29f16daf7f923e55ee86987c9c1dcc93d8bb116f999c8c22cc2",
+    "product-before.json": "bf731b15d9e6f47ddf9702d8f738221f5b9a0017e8e7d39be49cd7e54e6ae013"
+  },
+  "reused_engine": {
+    "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\runner.py",
+    "sha256": "7741638e4d431ec5c551de511aca7a2913786a83c19671f0cb9428702ebdac80"
+  },
+  "product_files_unchanged": 12,
+  "independent_input_audit": {
+    "status": "PASS",
+    "checks": 540,
+    "check_counts": {
+      "input": 213,
+      "reference": 320,
+      "schedule": 2,
+      "integrity": 5
+    },
+    "full_photo_count": 10,
+    "raw_RLE_references_independently_decoded": 40,
+    "GT": "unchanged visible-road255 vs model road trainId0; full1920x1080 scored on nearest1024x576",
+    "actual_input_dimensions": [
+      [
+        512,
+        512
+      ],
+      [
+        768,
+        432
+      ],
+      [
+        896,
+        504
+      ],
+      [
+        1024,
+        576
+      ],
+      [
+        1024,
+        1024
+      ]
+    ],
+    "catalog_sha256": "7b46d90e9263437ffde79ac606ee98fa97e8318d6ec6c738a6032a77434ca563"
+  },
+  "implementation_review": {
+    "processor_timer": "TimedProcessor class __call__ wraps one real processor call including the existing resize RGB observation copy; scalar metadata and hashes happen after that call.",
+    "model_math": "Frozen EXP12 InferenceEngine.infer is invoked directly; CPU eval forward, bilinear logits resize then argmax unchanged.",
+    "primary_time": "processor_call_seconds + inference_seconds; two intervals summed, excludes model/processor setup, decode, hashes, GT and file writes.",
+    "model_lifetime": "one loaded model and five processors; ten RGB photos preloaded; no prediction cache",
+    "warmups": "five actual forwards on shadow-on GCTV100-2; saved separately and excluded from quality/timing denominators",
+    "schedule": "150 slots in three rounds; variants rotated by zero-based case+round modulo5; each setting occupies each position six times",
+    "references": "Existing four settings checked against corresponding preserved EXP12 full19-class labels; all measured setting/photo outputs checked against first successful measured output, including new896.",
+    "integrity": "Catalog pins three model files, reused engine and previous result. Full SHA before/after; per-run size+mtime observation escalates to full SHA if stats change. No claim of hashing all files on every request.",
+    "failure": "No forward retry or replacement slots. Generic warmup failure blocks that setting; integrity/label/persistence errors stop dependent remaining slots. Actual forward callback performs no fallible report replacement. Bounded retry applies only to atomic JSON replacement."
+  },
+  "synthetic_tests": {
+    "status": "PASS",
+    "count": 8,
+    "seconds": 25.232,
+    "trained_model_forward": false,
+    "coverage": [
+      "150 balanced slots and5warmups",
+      "Actual processor and unchanged inference math; injected 100-second hash delays excluded from the two measured intervals",
+      "Single model and preloaded photo reuse",
+      "Warmup failure fixed denominators and per-setting skip",
+      "Nonroad-label mismatch stops despite identical road mask",
+      "New896 repeated-label mismatch uses first measured output",
+      "Source mutation detected despite preloaded photo",
+      "Catalog engine-hash mismatch prevents all forwards"
+    ]
+  },
+  "resolved_review_notes": [
+    "Explicit catalog model/engine/prior-result SHA binding added to preflight.",
+    "Evaluator adds preregistered ten paired per-photo median3 ratios alongside thirty same-round pairs."
+  ],
+  "interpretation_limits": [
+    "Five prior synthetic camera views with shadows ON/OFF are tuning material; quality denominator is10photos, not30repeats.",
+    "Warmup5 is excluded from primary150 measurements.",
+    "p95 over30 observed timings is descriptive, not production service latency or GIS5s KPI.",
+    "Pareto uses measured-total median lower and macroIoU higher; P/R protection is displayed separately and does not remove tradeoff candidates.",
+    "The 5 candidates are a selected subset, not an exhaustive optimal input search.",
+    "All real forward outcomes and final independent raw/evidence/statistics checks remain pending."
+  ],
+  "files_modified_by_reviewer": [
+    "independent_review.py (post-run audit under preparation)",
+    "preexecution-review.json"
+  ],
+  "remote_writes": false
+}

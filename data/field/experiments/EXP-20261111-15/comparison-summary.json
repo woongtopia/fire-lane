@@ -1,0 +1,41 @@
+{
+  "analysis_commit": "2e11af901f17cabf2e01eb36e04e994f15bbe3d5",
+  "model": "SegFormer B2",
+  "rows": [
+    {
+      "camera": "GCTV1-1",
+      "old_iou": 0.46429568370261076,
+      "latest_iou": 0.2757242899292595,
+      "latest_precision": 0.2757242899292595,
+      "latest_recall": 1.0,
+      "latest_true_road_fraction": 0.2630072699652778,
+      "latest_predicted_road_fraction": 0.9538777669270834
+    },
+    {
+      "camera": "GCTV3-1",
+      "old_iou": 0.5750906051930429,
+      "latest_iou": 0.39213929469920994,
+      "latest_precision": 0.39213929469920994,
+      "latest_recall": 1.0,
+      "latest_true_road_fraction": 0.3012661404079861,
+      "latest_predicted_road_fraction": 0.7682630750868056
+    },
+    {
+      "camera": "GCTV4-3",
+      "old_iou": 0.5382329077406777,
+      "latest_iou": 0.5162131974961307,
+      "latest_precision": 0.5167065632688986,
+      "latest_recall": 0.9981537378221835,
+      "latest_true_road_fraction": 0.3948686387803819,
+      "latest_predicted_road_fraction": 0.7627919514973959
+    }
+  ],
+  "limits": [
+    "Only three fixed-camera synthetic scenes. Not physical width/passability/KPI validation.",
+    "Camera, object placements, image size, fault, weather and lighting conditions match. Walls and renderer differ.",
+    "gis_expansion_sha256 differs, although recorded original sources match; old expansion.json is absent, so geometry equivalence is unconfirmed.",
+    "Changes cannot be attributed solely to wall color/texture.",
+    "No quality acceptance threshold was registered."
+  ],
+  "finding": "Road recall is 99.8-100%, but nonroad walls and surrounding ground are overclassified as road."
+}

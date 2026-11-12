@@ -1,0 +1,73 @@
+{
+  "status": "passed",
+  "scope": "Chrome library / real HTTP / PostgreSQL / local PNG",
+  "api_mocked": false,
+  "existing_data_used": false,
+  "checks": [
+    "실제 HTTP 저장: DB linked와 실제 PNG 바이트 일치",
+    "Chrome 취소는 DELETE 0건, 확인은 200, 같은 키 재전송 응답 동일",
+    "DB 삭제 기록 1개, scenario 0개, PNG 제거, 장부 discarded/정리 1회"
+  ],
+  "expected_http_responses": [
+    {
+      "method": "GET",
+      "path": "/api/v1/scenarios/scenario-b0687dbba0224c7f9e0ca10dd08e8fa9/thumbnail",
+      "status": 404,
+      "reason": "삭제된 미리보기"
+    }
+  ],
+  "source_sha256": {
+    "scenario-api.js": "6925c516c8ec50a319b836f1ee6f56744d0f3b77c0669011fc4e59610069a9c6",
+    "scenario-library.js": "cafd81575acf4fca2d26c894868c9f1871a569b67a843357d1940947f3427792",
+    "scenario-session.js": "39a2cd4ad4bd55f743a195ed99cd2dedd8c9efabe38d8f5d513776f8c5698d1c"
+  },
+  "url": "http://127.0.0.1:54054/__scenario_check",
+  "browser": {
+    "status": "passed",
+    "url": "http://127.0.0.1:54054/__scenario_check",
+    "api_mocked": false,
+    "checks": [
+      "확인 취소: DELETE 0건, 카드 유지",
+      "실제 DELETE 200, 삭제 응답 검증, 카드 제거, 삭제 알림",
+      "같은 요청 키 실제 HTTP 재전송, 동일 응답, 빈 목록 재조회",
+      "페이지·콘솔·HTTP·네트워크 오류 0"
+    ],
+    "page_errors": [],
+    "console_errors": [],
+    "http_failures": [],
+    "network_failures": [],
+    "expected_http_failures": [],
+    "expected_network_failures": [],
+    "deletions": [
+      {
+        "url": "http://127.0.0.1:54054/api/v1/scenarios/scenario-b0687dbba0224c7f9e0ca10dd08e8fa9",
+        "key": "c00c11f9-3a17-44b0-b47a-d64f7730564a",
+        "dataset": "simulation"
+      },
+      {
+        "url": "http://127.0.0.1:54054/api/v1/scenarios/scenario-b0687dbba0224c7f9e0ca10dd08e8fa9",
+        "key": "c00c11f9-3a17-44b0-b47a-d64f7730564a",
+        "dataset": "simulation"
+      }
+    ],
+    "screenshots": [
+      "01-live-library.png",
+      "02-live-deleted.png"
+    ],
+    "browser": "157.0.8103.40",
+    "deleted": {
+      "scenario_id": "scenario-b0687dbba0224c7f9e0ca10dd08e8fa9",
+      "name": "시나리오 1",
+      "deleted_at": "2026-11-12T01:51:23.922536Z",
+      "deleted": {
+        "analysis_results": 0,
+        "analysis_jobs": 0,
+        "photos": 0,
+        "virtual_cameras": 0,
+        "objects": 1
+      },
+      "changed_roads": []
+    }
+  },
+  "server_stopped": true
+}

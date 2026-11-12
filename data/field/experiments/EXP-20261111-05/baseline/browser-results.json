@@ -1,0 +1,288 @@
+{
+  "phase": "baseline",
+  "browser": "157.0.8103.40",
+  "runner": "Playwright1.56.1 headless Chrome",
+  "base_commit": "d3eb752e0b25dc33f40789a6091df8a85f7e1b1c",
+  "source_hashes": {
+    "scene3d/vehicles/playground/main.js": "4fe7ef1039cbdef8878a0bbe84fb53fafcec2cb81a20ed0c86716389f43111bc",
+    "scene3d/gis/daylight.js": "0c2b78b59c30863a44f463fcc58b30166595d98a5efdc61fb6c46de90b5db7d7",
+    "scene3d/gis/surface-materials.js": "58e5dfab75c7294da8bad0691b65f3d899a4a896b181f1671f467890dfdb4bb6"
+  },
+  "scope": "actual product code and local capture API; no runtime overrides",
+  "cases": [
+    {
+      "gctv": 3,
+      "direction": 1,
+      "role": "tuning",
+      "camera": "GCTV3-1",
+      "status": "SAVED",
+      "saved": {
+        "filename": "GCTV3-1_0001.png",
+        "relative_path": "GCTV3/GCTV3-1_0001.png",
+        "metadata_filename": "GCTV3-1_0001.json",
+        "directory": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-validation-20261111\\road-ground-captures",
+        "image_sha256": "681c5ec23088fe2371a2f31d6b5774c07427f52059926dd7845d0c183ce73c3b",
+        "width": 1920,
+        "height": 1080,
+        "road_mask": {
+          "width": 1920,
+          "height": 1080,
+          "encoding": "PNG_UINT8",
+          "label_space": "firelane.visible-road.binary.v2",
+          "labels": {
+            "nonroad": 0,
+            "road": 255
+          },
+          "visibility": "VISIBLE_ONLY",
+          "includes": [
+            "ROAD_MARKINGS",
+            "ROAD_SHADOWS"
+          ],
+          "excludes": [
+            "SIDEWALKS",
+            "VEHICLES",
+            "OBSTACLES",
+            "BUILDINGS",
+            "OCCLUDED_ROAD"
+          ],
+          "model_mapping": {
+            "dataset": "Cityscapes",
+            "road_train_id": 0,
+            "sidewalk_train_id": 1,
+            "sidewalk_included": false
+          },
+          "filename": "GCTV3-1_0001_road_mask.png",
+          "relative_path": "GCTV3/GCTV3-1_0001_road_mask.png",
+          "sha256": "b130a591628e4d1537b530ebc76fc9d4f4dc18d3ae3c26c8829449685ee39150",
+          "transport_sha256": "499f24197d3c0ead249125c60185848c3f88b8a0eef8e826f9bb9fa6a0cfb658",
+          "paired_image_sha256": "681c5ec23088fe2371a2f31d6b5774c07427f52059926dd7845d0c183ce73c3b"
+        }
+      },
+      "local_sidecar": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-05\\baseline\\original\\GCTV3\\GCTV3-1_0001.json"
+    },
+    {
+      "gctv": 2,
+      "direction": 1,
+      "role": "tuning",
+      "camera": "GCTV2-1",
+      "status": "SAVED",
+      "saved": {
+        "filename": "GCTV2-1_0001.png",
+        "relative_path": "GCTV2/GCTV2-1_0001.png",
+        "metadata_filename": "GCTV2-1_0001.json",
+        "directory": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-validation-20261111\\road-ground-captures",
+        "image_sha256": "d8f4ea99473aad10254178908a5cb37d5f51fd44597cc3608e955e14ceaf7268",
+        "width": 1920,
+        "height": 1080,
+        "road_mask": {
+          "width": 1920,
+          "height": 1080,
+          "encoding": "PNG_UINT8",
+          "label_space": "firelane.visible-road.binary.v2",
+          "labels": {
+            "nonroad": 0,
+            "road": 255
+          },
+          "visibility": "VISIBLE_ONLY",
+          "includes": [
+            "ROAD_MARKINGS",
+            "ROAD_SHADOWS"
+          ],
+          "excludes": [
+            "SIDEWALKS",
+            "VEHICLES",
+            "OBSTACLES",
+            "BUILDINGS",
+            "OCCLUDED_ROAD"
+          ],
+          "model_mapping": {
+            "dataset": "Cityscapes",
+            "road_train_id": 0,
+            "sidewalk_train_id": 1,
+            "sidewalk_included": false
+          },
+          "filename": "GCTV2-1_0001_road_mask.png",
+          "relative_path": "GCTV2/GCTV2-1_0001_road_mask.png",
+          "sha256": "c2bc19de905ddce767fb709daaebc2a405a6d675539ea53980023d0bb5610c2d",
+          "transport_sha256": "f0253da12e40885aa9c955e26531fbd7d4353499c73b4382df89ce7e275e793c",
+          "paired_image_sha256": "d8f4ea99473aad10254178908a5cb37d5f51fd44597cc3608e955e14ceaf7268"
+        }
+      },
+      "local_sidecar": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-05\\baseline\\original\\GCTV2\\GCTV2-1_0001.json"
+    },
+    {
+      "gctv": 100,
+      "direction": 2,
+      "role": "tuning",
+      "camera": "GCTV100-2",
+      "status": "SAVED",
+      "saved": {
+        "filename": "GCTV100-2_0001.png",
+        "relative_path": "GCTV100/GCTV100-2_0001.png",
+        "metadata_filename": "GCTV100-2_0001.json",
+        "directory": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-validation-20261111\\road-ground-captures",
+        "image_sha256": "479284db133390afe949438308ce417b483860634f44d5c257c219a47c229657",
+        "width": 1920,
+        "height": 1080,
+        "road_mask": {
+          "width": 1920,
+          "height": 1080,
+          "encoding": "PNG_UINT8",
+          "label_space": "firelane.visible-road.binary.v2",
+          "labels": {
+            "nonroad": 0,
+            "road": 255
+          },
+          "visibility": "VISIBLE_ONLY",
+          "includes": [
+            "ROAD_MARKINGS",
+            "ROAD_SHADOWS"
+          ],
+          "excludes": [
+            "SIDEWALKS",
+            "VEHICLES",
+            "OBSTACLES",
+            "BUILDINGS",
+            "OCCLUDED_ROAD"
+          ],
+          "model_mapping": {
+            "dataset": "Cityscapes",
+            "road_train_id": 0,
+            "sidewalk_train_id": 1,
+            "sidewalk_included": false
+          },
+          "filename": "GCTV100-2_0001_road_mask.png",
+          "relative_path": "GCTV100/GCTV100-2_0001_road_mask.png",
+          "sha256": "ced106a82eeb58f8a6aa9ff15dce299bda459c509cea8b79a3b8eeba581db2d9",
+          "transport_sha256": "e402b3e91bcf7f7cb404dea78d20169a109c200a76eccb6489b742e4b0a71199",
+          "paired_image_sha256": "479284db133390afe949438308ce417b483860634f44d5c257c219a47c229657"
+        }
+      },
+      "local_sidecar": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-05\\baseline\\original\\GCTV100\\GCTV100-2_0001.json"
+    },
+    {
+      "gctv": 59,
+      "direction": 2,
+      "role": "additional-unseen-view",
+      "camera": "GCTV59-2",
+      "status": "SAVED",
+      "saved": {
+        "filename": "GCTV59-2_0001.png",
+        "relative_path": "GCTV59/GCTV59-2_0001.png",
+        "metadata_filename": "GCTV59-2_0001.json",
+        "directory": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-validation-20261111\\road-ground-captures",
+        "image_sha256": "007149f6a822c2e8ed01ff6d3ff30f1448e15bf38ffee3248d84b7fd616359f6",
+        "width": 1920,
+        "height": 1080,
+        "road_mask": {
+          "width": 1920,
+          "height": 1080,
+          "encoding": "PNG_UINT8",
+          "label_space": "firelane.visible-road.binary.v2",
+          "labels": {
+            "nonroad": 0,
+            "road": 255
+          },
+          "visibility": "VISIBLE_ONLY",
+          "includes": [
+            "ROAD_MARKINGS",
+            "ROAD_SHADOWS"
+          ],
+          "excludes": [
+            "SIDEWALKS",
+            "VEHICLES",
+            "OBSTACLES",
+            "BUILDINGS",
+            "OCCLUDED_ROAD"
+          ],
+          "model_mapping": {
+            "dataset": "Cityscapes",
+            "road_train_id": 0,
+            "sidewalk_train_id": 1,
+            "sidewalk_included": false
+          },
+          "filename": "GCTV59-2_0001_road_mask.png",
+          "relative_path": "GCTV59/GCTV59-2_0001_road_mask.png",
+          "sha256": "119998b51caf3260d68fff696ec12668c892d19cb8fe2d6a63c94e998c19addf",
+          "transport_sha256": "20548e79f87d7e26095e6d78b4156ba6ac72cf444f6ead6b1080ae051e728f43",
+          "paired_image_sha256": "007149f6a822c2e8ed01ff6d3ff30f1448e15bf38ffee3248d84b7fd616359f6"
+        }
+      },
+      "local_sidecar": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-05\\baseline\\original\\GCTV59\\GCTV59-2_0001.json"
+    },
+    {
+      "gctv": 93,
+      "direction": 2,
+      "role": "additional-unseen-view",
+      "camera": "GCTV93-2",
+      "status": "SAVED",
+      "saved": {
+        "filename": "GCTV93-2_0001.png",
+        "relative_path": "GCTV93/GCTV93-2_0001.png",
+        "metadata_filename": "GCTV93-2_0001.json",
+        "directory": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-validation-20261111\\road-ground-captures",
+        "image_sha256": "cbaf7f9c79c9f56b12d5f8e22aa4be1f6ae51f18f9fafe0089f8631262db4c95",
+        "width": 1920,
+        "height": 1080,
+        "road_mask": {
+          "width": 1920,
+          "height": 1080,
+          "encoding": "PNG_UINT8",
+          "label_space": "firelane.visible-road.binary.v2",
+          "labels": {
+            "nonroad": 0,
+            "road": 255
+          },
+          "visibility": "VISIBLE_ONLY",
+          "includes": [
+            "ROAD_MARKINGS",
+            "ROAD_SHADOWS"
+          ],
+          "excludes": [
+            "SIDEWALKS",
+            "VEHICLES",
+            "OBSTACLES",
+            "BUILDINGS",
+            "OCCLUDED_ROAD"
+          ],
+          "model_mapping": {
+            "dataset": "Cityscapes",
+            "road_train_id": 0,
+            "sidewalk_train_id": 1,
+            "sidewalk_included": false
+          },
+          "filename": "GCTV93-2_0001_road_mask.png",
+          "relative_path": "GCTV93/GCTV93-2_0001_road_mask.png",
+          "sha256": "c9c53fbf8109ac1f606f37ab70c8d95bce806742a1e918ad4e7a04848d6410ff",
+          "transport_sha256": "309e399da0c2b5e12abd7bf9608292d5887a1fa2299bb5da7ffe5c846e58a1ae",
+          "paired_image_sha256": "cbaf7f9c79c9f56b12d5f8e22aa4be1f6ae51f18f9fafe0089f8631262db4c95"
+        }
+      },
+      "local_sidecar": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-05\\baseline\\original\\GCTV93\\GCTV93-2_0001.json"
+    }
+  ],
+  "events": [
+    {
+      "kind": "error",
+      "text": "Failed to load resource: the server responded with a status of 404 (Not served by the scene3d dev server)"
+    },
+    {
+      "kind": "warning",
+      "text": "THREE.WebGLShadowMap: PCFSoftShadowMap has been removed. Using PCFShadowMap instead."
+    },
+    {
+      "kind": "warning",
+      "text": "THREE.WebGLShadowMap: PCFSoftShadowMap has been removed. Using PCFShadowMap instead."
+    },
+    {
+      "kind": "http",
+      "url": "http://127.0.0.1:8050/scene3d/deployment.json",
+      "status": 404
+    },
+    {
+      "kind": "error",
+      "text": "Failed to load resource: the server responded with a status of 404 (File not found)"
+    }
+  ],
+  "status": "PASSED"
+}

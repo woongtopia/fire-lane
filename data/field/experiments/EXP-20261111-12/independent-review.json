@@ -1,0 +1,326 @@
+{
+  "status": "PASS",
+  "exit_code": 0,
+  "created_at": "2026-11-11T08:27:35.749647+00:00",
+  "scope": "Independent saved-RLE/GT/count/aggregate/evidence audit; no trained-model forward or product modifications.",
+  "reviewer": "wall_experiment_design; independent of runner and evaluator authors",
+  "experiment_id": "EXP-20261111-12",
+  "reviewed_artifacts": {
+    "runner_results": {
+      "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\attempt-01\\results.json",
+      "sha256": "e093a757c5efe7925b9ad0bc424f5b909ccf11bc0cd573b95b93195e687655f2"
+    },
+    "comparison_summary": {
+      "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\evaluation-attempt-01\\comparison-summary.json",
+      "sha256": "d4771d1f4a7c46f0673f7f81a93b523b7672a92f150a4eb9bd90430673e26a35"
+    },
+    "catalog": {
+      "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\catalog.json",
+      "sha256": "d719fde7df2fa97375e6b23c43e5d21627d2ac5763740f2ed4c4567128505b8c"
+    },
+    "runner_script": {
+      "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\runner.py",
+      "sha256": "7741638e4d431ec5c551de511aca7a2913786a83c19671f0cb9428702ebdac80"
+    },
+    "evaluate_script": {
+      "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\evaluate.py",
+      "sha256": "240e89e10dd90287621700c31ca504535df87d85006bf6dc0d2915d32603ccae"
+    },
+    "independent_review_script": {
+      "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\independent_review.py",
+      "sha256": "c1ebcd3e22ea140d2f1f141c4ce965ddefce2969e21e3f4390fa11f23efc0e73"
+    }
+  },
+  "preserved_prior_summary": {
+    "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261111-12\\presentation\\before-table-header-correction\\comparison-summary.json",
+    "sha256": "f1196f6afc28613a23617bcabd9c2fbe835e135d3f01c50c4dc01b5b5b217560"
+  },
+  "nonfigure_summary_fields_unchanged": true,
+  "prediction_payload_count": 180,
+  "metric_row_count": 480,
+  "actual_forward_count": 180,
+  "baseline_gate_count": 30,
+  "baseline_different_label_pixels": 0,
+  "baseline_different_road_pixels": 0,
+  "failed_runs": 0,
+  "not_run_runs": 0,
+  "aggregate_review": {
+    "aggregate_group_count": 144,
+    "candidate_count": 15,
+    "candidate_gate_pass_count": 2,
+    "best_by_crop": {
+      "1080": "square-1024",
+      "810": "native-768",
+      "540": "native-768"
+    },
+    "equal_area_case_count": 10,
+    "worst_regression_checked": true
+  },
+  "preprocessing_samples": [
+    {
+      "run_index": 153,
+      "case_id": "shadow-on_GCTV3-1_crop540",
+      "variant_id": "native-1024",
+      "crop_height": 540,
+      "input_shape": [
+        1,
+        3,
+        288,
+        1024
+      ],
+      "status": "PASS"
+    },
+    {
+      "run_index": 33,
+      "case_id": "shadow-on_GCTV3-1_crop540",
+      "variant_id": "native-512",
+      "crop_height": 540,
+      "input_shape": [
+        1,
+        3,
+        144,
+        512
+      ],
+      "status": "PASS"
+    },
+    {
+      "run_index": 93,
+      "case_id": "shadow-on_GCTV3-1_crop540",
+      "variant_id": "native-768",
+      "crop_height": 540,
+      "input_shape": [
+        1,
+        3,
+        216,
+        768
+      ],
+      "status": "PASS"
+    },
+    {
+      "run_index": 123,
+      "case_id": "shadow-on_GCTV3-1_crop540",
+      "variant_id": "square-1024",
+      "crop_height": 540,
+      "input_shape": [
+        1,
+        3,
+        1024,
+        1024
+      ],
+      "status": "PASS"
+    },
+    {
+      "run_index": 3,
+      "case_id": "shadow-on_GCTV3-1_crop540",
+      "variant_id": "square-512",
+      "crop_height": 540,
+      "input_shape": [
+        1,
+        3,
+        512,
+        512
+      ],
+      "status": "PASS"
+    },
+    {
+      "run_index": 63,
+      "case_id": "shadow-on_GCTV3-1_crop540",
+      "variant_id": "square-768",
+      "crop_height": 540,
+      "input_shape": [
+        1,
+        3,
+        768,
+        768
+      ],
+      "status": "PASS"
+    },
+    {
+      "run_index": 152,
+      "case_id": "shadow-on_GCTV3-1_crop810",
+      "variant_id": "native-1024",
+      "crop_height": 810,
+      "input_shape": [
+        1,
+        3,
+        432,
+        1024
+      ],
+      "status": "PASS"
+    },
+    {
+      "run_index": 32,
+      "case_id": "shadow-on_GCTV3-1_crop810",
+      "variant_id": "native-512",
+      "crop_height": 810,
+      "input_shape": [
+        1,
+        3,
+        216,
+        512
+      ],
+      "status": "PASS"
+    },
+    {
+      "run_index": 92,
+      "case_id": "shadow-on_GCTV3-1_crop810",
+      "variant_id": "native-768",
+      "crop_height": 810,
+      "input_shape": [
+        1,
+        3,
+        324,
+        768
+      ],
+      "status": "PASS"
+    },
+    {
+      "run_index": 122,
+      "case_id": "shadow-on_GCTV3-1_crop810",
+      "variant_id": "square-1024",
+      "crop_height": 810,
+      "input_shape": [
+        1,
+        3,
+        1024,
+        1024
+      ],
+      "status": "PASS"
+    },
+    {
+      "run_index": 2,
+      "case_id": "shadow-on_GCTV3-1_crop810",
+      "variant_id": "square-512",
+      "crop_height": 810,
+      "input_shape": [
+        1,
+        3,
+        512,
+        512
+      ],
+      "status": "PASS"
+    },
+    {
+      "run_index": 62,
+      "case_id": "shadow-on_GCTV3-1_crop810",
+      "variant_id": "square-768",
+      "crop_height": 810,
+      "input_shape": [
+        1,
+        3,
+        768,
+        768
+      ],
+      "status": "PASS"
+    },
+    {
+      "run_index": 151,
+      "case_id": "shadow-on_GCTV3-1_full1080",
+      "variant_id": "native-1024",
+      "crop_height": 1080,
+      "input_shape": [
+        1,
+        3,
+        576,
+        1024
+      ],
+      "status": "PASS"
+    },
+    {
+      "run_index": 31,
+      "case_id": "shadow-on_GCTV3-1_full1080",
+      "variant_id": "native-512",
+      "crop_height": 1080,
+      "input_shape": [
+        1,
+        3,
+        288,
+        512
+      ],
+      "status": "PASS"
+    },
+    {
+      "run_index": 91,
+      "case_id": "shadow-on_GCTV3-1_full1080",
+      "variant_id": "native-768",
+      "crop_height": 1080,
+      "input_shape": [
+        1,
+        3,
+        432,
+        768
+      ],
+      "status": "PASS"
+    },
+    {
+      "run_index": 121,
+      "case_id": "shadow-on_GCTV3-1_full1080",
+      "variant_id": "square-1024",
+      "crop_height": 1080,
+      "input_shape": [
+        1,
+        3,
+        1024,
+        1024
+      ],
+      "status": "PASS"
+    },
+    {
+      "run_index": 1,
+      "case_id": "shadow-on_GCTV3-1_full1080",
+      "variant_id": "square-512",
+      "crop_height": 1080,
+      "input_shape": [
+        1,
+        3,
+        512,
+        512
+      ],
+      "status": "PASS"
+    },
+    {
+      "run_index": 61,
+      "case_id": "shadow-on_GCTV3-1_full1080",
+      "variant_id": "square-768",
+      "crop_height": 1080,
+      "input_shape": [
+        1,
+        3,
+        768,
+        768
+      ],
+      "status": "PASS"
+    }
+  ],
+  "current_numeric_settings": {
+    "torch_num_threads": 12,
+    "torch_num_interop_threads": 12,
+    "deterministic_algorithms_enabled": false,
+    "default_dtype": "torch.float32"
+  },
+  "observed_file_fingerprint_count": 210,
+  "product_files_unchanged": 12,
+  "limitations": [
+    "The 180 records reuse five synthetic camera views; they are not independent real photos.",
+    "Pixel count and aspect distortion both change in equal-width square/native comparisons.",
+    "All CPU stage timings are descriptive single-run measurements; no speed KPI is certified.",
+    "PASS verifies artifact consistency and arithmetic, not a quality acceptance threshold."
+  ],
+  "total_checks": 23980,
+  "check_counts": {
+    "integrity": 251,
+    "evidence": 4872,
+    "denominators": 206,
+    "inputs": 1003,
+    "rle": 840,
+    "baseline": 420,
+    "evaluation": 1800,
+    "metrics": 8580,
+    "aggregates": 2027,
+    "timing": 2592,
+    "selection": 1151,
+    "equal_area": 21,
+    "processor_samples": 217
+  },
+  "finished_at": "2026-11-11T08:27:54.854755+00:00"
+}

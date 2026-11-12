@@ -1,0 +1,27 @@
+[
+  {
+    "gctv": 3,
+    "direction": 1,
+    "role": "previously-used-tuning"
+  },
+  {
+    "gctv": 2,
+    "direction": 1,
+    "role": "previously-used-tuning"
+  },
+  {
+    "gctv": 100,
+    "direction": 2,
+    "role": "previously-used-tuning"
+  },
+  {
+    "gctv": 59,
+    "direction": 2,
+    "role": "previously-used-tuning"
+  },
+  {
+    "gctv": 93,
+    "direction": 2,
+    "role": "previously-used-tuning"
+  }
+]

@@ -1,0 +1,147 @@
+{
+  "purpose": "Appearance round-trip visual regression; no AI inference",
+  "events": [],
+  "captures": [
+    {
+      "mode": "realistic-before",
+      "saved": {
+        "filename": "GCTV3-1_0005.png",
+        "relative_path": "GCTV3/GCTV3-1_0005.png",
+        "metadata_filename": "GCTV3-1_0005.json",
+        "directory": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-validation-20261111\\road-ground-captures",
+        "image_sha256": "d95d6dc439d297e7ee9aa2fd94cd0dab58a3ce628bcdf5b968a39e5f2a49b55a",
+        "width": 1920,
+        "height": 1080,
+        "road_mask": {
+          "width": 1920,
+          "height": 1080,
+          "encoding": "PNG_UINT8",
+          "label_space": "firelane.visible-road.binary.v2",
+          "labels": {
+            "nonroad": 0,
+            "road": 255
+          },
+          "visibility": "VISIBLE_ONLY",
+          "includes": [
+            "ROAD_MARKINGS",
+            "ROAD_SHADOWS"
+          ],
+          "excludes": [
+            "SIDEWALKS",
+            "VEHICLES",
+            "OBSTACLES",
+            "BUILDINGS",
+            "OCCLUDED_ROAD"
+          ],
+          "model_mapping": {
+            "dataset": "Cityscapes",
+            "road_train_id": 0,
+            "sidewalk_train_id": 1,
+            "sidewalk_included": false
+          },
+          "filename": "GCTV3-1_0005_road_mask.png",
+          "relative_path": "GCTV3/GCTV3-1_0005_road_mask.png",
+          "sha256": "b130a591628e4d1537b530ebc76fc9d4f4dc18d3ae3c26c8829449685ee39150",
+          "transport_sha256": "499f24197d3c0ead249125c60185848c3f88b8a0eef8e826f9bb9fa6a0cfb658",
+          "paired_image_sha256": "d95d6dc439d297e7ee9aa2fd94cd0dab58a3ce628bcdf5b968a39e5f2a49b55a"
+        }
+      },
+      "button_pressed": "true"
+    },
+    {
+      "mode": "data",
+      "saved": {
+        "filename": "GCTV3-1_0006.png",
+        "relative_path": "GCTV3/GCTV3-1_0006.png",
+        "metadata_filename": "GCTV3-1_0006.json",
+        "directory": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-validation-20261111\\road-ground-captures",
+        "image_sha256": "b2568c4ec1d943ee965b642064a6c4d067e43df87f7308d0afb4e6a94bab4a19",
+        "width": 1920,
+        "height": 1080,
+        "road_mask": {
+          "width": 1920,
+          "height": 1080,
+          "encoding": "PNG_UINT8",
+          "label_space": "firelane.visible-road.binary.v2",
+          "labels": {
+            "nonroad": 0,
+            "road": 255
+          },
+          "visibility": "VISIBLE_ONLY",
+          "includes": [
+            "ROAD_MARKINGS",
+            "ROAD_SHADOWS"
+          ],
+          "excludes": [
+            "SIDEWALKS",
+            "VEHICLES",
+            "OBSTACLES",
+            "BUILDINGS",
+            "OCCLUDED_ROAD"
+          ],
+          "model_mapping": {
+            "dataset": "Cityscapes",
+            "road_train_id": 0,
+            "sidewalk_train_id": 1,
+            "sidewalk_included": false
+          },
+          "filename": "GCTV3-1_0006_road_mask.png",
+          "relative_path": "GCTV3/GCTV3-1_0006_road_mask.png",
+          "sha256": "b130a591628e4d1537b530ebc76fc9d4f4dc18d3ae3c26c8829449685ee39150",
+          "transport_sha256": "499f24197d3c0ead249125c60185848c3f88b8a0eef8e826f9bb9fa6a0cfb658",
+          "paired_image_sha256": "b2568c4ec1d943ee965b642064a6c4d067e43df87f7308d0afb4e6a94bab4a19"
+        }
+      },
+      "button_pressed": "false"
+    },
+    {
+      "mode": "realistic-after",
+      "saved": {
+        "filename": "GCTV3-1_0007.png",
+        "relative_path": "GCTV3/GCTV3-1_0007.png",
+        "metadata_filename": "GCTV3-1_0007.json",
+        "directory": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-validation-20261111\\road-ground-captures",
+        "image_sha256": "d95d6dc439d297e7ee9aa2fd94cd0dab58a3ce628bcdf5b968a39e5f2a49b55a",
+        "width": 1920,
+        "height": 1080,
+        "road_mask": {
+          "width": 1920,
+          "height": 1080,
+          "encoding": "PNG_UINT8",
+          "label_space": "firelane.visible-road.binary.v2",
+          "labels": {
+            "nonroad": 0,
+            "road": 255
+          },
+          "visibility": "VISIBLE_ONLY",
+          "includes": [
+            "ROAD_MARKINGS",
+            "ROAD_SHADOWS"
+          ],
+          "excludes": [
+            "SIDEWALKS",
+            "VEHICLES",
+            "OBSTACLES",
+            "BUILDINGS",
+            "OCCLUDED_ROAD"
+          ],
+          "model_mapping": {
+            "dataset": "Cityscapes",
+            "road_train_id": 0,
+            "sidewalk_train_id": 1,
+            "sidewalk_included": false
+          },
+          "filename": "GCTV3-1_0007_road_mask.png",
+          "relative_path": "GCTV3/GCTV3-1_0007_road_mask.png",
+          "sha256": "b130a591628e4d1537b530ebc76fc9d4f4dc18d3ae3c26c8829449685ee39150",
+          "transport_sha256": "499f24197d3c0ead249125c60185848c3f88b8a0eef8e826f9bb9fa6a0cfb658",
+          "paired_image_sha256": "d95d6dc439d297e7ee9aa2fd94cd0dab58a3ce628bcdf5b968a39e5f2a49b55a"
+        }
+      },
+      "button_pressed": "true"
+    }
+  ],
+  "restored_rgb_identical": true,
+  "data_rgb_different": true,
+  "status": "PASSED"
+}
