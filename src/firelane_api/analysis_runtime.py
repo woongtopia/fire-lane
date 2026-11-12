@@ -179,8 +179,9 @@ def analyze_photos(
     service cannot be created) raise for the whole call. A worker the batch shows to be
     untrustworthy (closed or not ready, another model, evidence for another photo, an
     unexpected error) is retired once and every photo still waiting on it gets that error.
-    Width measurement and DaCUP stay per photo. Without service.analyze_many the photos go
-    to the worker one by one, so this runs before the worker learns to take several.
+    Width measurement and DaCUP stay per photo. tools/serve.py's analyze_many sends the
+    photos to the worker in exchanges of up to four (§425); a service without analyze_many
+    (an older serve or a test double) gets them one by one.
     """
     tools_dir = tools_dir or resolve_tools_dir()
     segment_photo, road_width_service, serve = _load_pipeline(tools_dir)
@@ -223,8 +224,8 @@ def analyze_photos(
 
 
 def _call_segmentation(method, argument):
-    # dev의 tools/serve.py(진욱 공동 소유)에는 analyze의 timeout 인자가 없다. 그 인자는 가연의
-    # 후속 PR로 들어오고, 그 전에는 serve의 기본 한도(WORKER_TIMEOUT_SECONDS)로 묶인다.
+    # tools/serve.py의 analyze·analyze_many는 timeout 인자를 받는다(#418, DECISIONS §425).
+    # 인자가 없는 작업자 서비스(예전 serve나 시험 대역)는 serve의 기본 한도(WORKER_TIMEOUT_SECONDS)로 묶인다.
     if "timeout" in inspect.signature(method).parameters:
         return method(argument, timeout=SEGMENTATION_TIMEOUT_SECONDS)
     return method(argument)

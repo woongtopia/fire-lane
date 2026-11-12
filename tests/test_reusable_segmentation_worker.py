@@ -1,6 +1,7 @@
 """Repeated worker safety with synthetic bytes only; no model or network is used."""
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import os
@@ -10,6 +11,7 @@ import sys
 import threading
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 import segment_photo as preview
@@ -36,33 +38,38 @@ def write_frame(data):
     sys.stdout.buffer.write(struct.pack('>I', len(data)) + data)
     sys.stdout.buffer.flush()
 
+def read_frame():
+    size = struct.unpack('>I', read_exact(4))[0]
+    return read_exact(size)
+
+# One exchange = a {"photos": N} header frame, N photo frames, then one {"results": [...]} reply.
 while True:
     try:
-        size = struct.unpack('>I', read_exact(4))[0]
-        data = read_exact(size)
+        photos = [read_frame() for _ in range(json.loads(read_frame())['photos'])]
     except EOFError:
         break
-    if data == b'block':
+    if b'block' in photos:
         Path(sys.argv[1]).write_text('ready', encoding='utf-8')
         time.sleep(30)
-    elif data == b'eof':
+    elif b'eof' in photos:
         break
-    elif data == b'oversize':
+    elif b'oversize' in photos:
         sys.stdout.buffer.write(struct.pack('>I', 1_000_000))
         sys.stdout.buffer.flush()
         time.sleep(30)
-    elif data == b'invalid-json':
+    elif b'invalid-json' in photos:
         write_frame(b'PRIVATE_SOURCE_NOT_JSON')
-    elif data == b'bad-code':
-        write_frame(b'{"code":true,"payload":{}}')
-    elif data == b'bad-payload':
-        write_frame(b'{"code":0,"payload":[]}')
+    elif b'wrong-count' in photos:
+        write_frame(b'{"results":[]}')
+    elif b'bad-code' in photos:
+        write_frame(b'{"results":[{"code":true,"payload":{}}]}')
+    elif b'bad-payload' in photos:
+        write_frame(b'{"results":[{"code":0,"payload":[]}]}')
     else:
-        code = 1 if data == b'failure' else 2 if data == b'invalid-photo' else 0
-        write_frame(json.dumps({
-            'code': code,
-            'payload': {'pid': os.getpid(), 'value': data.decode('ascii')},
-        }).encode('utf-8'))
+        write_frame(json.dumps({'results': [{
+            'code': 1 if data == b'failure' else 2 if data == b'invalid-photo' else 0,
+            'payload': {'pid': os.getpid(), 'value': data.decode('ascii'), 'batch': len(photos)},
+        } for data in photos]}).encode('utf-8'))
 """
 
 
@@ -121,8 +128,49 @@ def test_bad_photo_reply_keeps_worker_available(reusable_worker):
     assert len(processes) == 1
 
 
+def test_one_exchange_carries_several_photos_and_keeps_their_order(reusable_worker):
+    worker, processes, _marker = reusable_worker
+    replies = worker.request_many([b"first", b"invalid-photo", b"third"], timeout=5, max_output=4096)
+    codes = [code for code, _output in replies]
+    payloads = [json.loads(output) for _code, output in replies]
+    assert codes == [0, 2, 0]
+    assert [payload["value"] for payload in payloads] == ["first", "invalid-photo", "third"]
+    assert {payload["batch"] for payload in payloads} == {3}
+    assert len({payload["pid"] for payload in payloads}) == 1
+    assert len(processes) == 1 and processes[0].poll() is None
+
+
+def test_inference_failure_in_a_batch_discards_the_worker(reusable_worker):
+    worker, processes, _marker = reusable_worker
+    replies = worker.request_many([b"first", b"failure"], timeout=5, max_output=4096)
+    assert [code for code, _output in replies] == [0, 1]
+    assert processes[0].poll() is not None
+    code, recovered = request_json(worker, b"recovered-photo")
+    assert code == 0 and recovered["batch"] == 1
+    assert len(processes) == 2
+
+
+@pytest.mark.parametrize("photos", [[], [b"p"] * (preview.MAX_BATCH_PHOTOS + 1), [b"ok", b""]])
+def test_batch_outside_limits_is_refused_before_starting_a_worker(reusable_worker, photos):
+    worker, processes, _marker = reusable_worker
+    with pytest.raises(serve.LocalAnalysisError) as error:
+        worker.request_many(photos, timeout=5)
+    assert error.value.status == 413
+    assert processes == []
+
+
+def test_each_photo_result_is_bounded_by_max_output(reusable_worker):
+    worker, processes, _marker = reusable_worker
+    with pytest.raises(serve.LocalAnalysisError) as error:
+        worker.request_many([b"s", b"long" * 40], timeout=5, max_output=100)
+    assert error.value.status == 502
+    assert processes[0].poll() is not None
+    replies = worker.request_many([b"s", b"t"], timeout=5, max_output=100)
+    assert [code for code, _output in replies] == [0, 0]
+
+
 @pytest.mark.parametrize("input_data", [
-    b"eof", b"oversize", b"invalid-json", b"bad-code", b"bad-payload",
+    b"eof", b"oversize", b"invalid-json", b"wrong-count", b"bad-code", b"bad-payload",
 ])
 def test_broken_response_discards_process_and_next_request_recovers(reusable_worker, input_data):
     worker, processes, _marker = reusable_worker
@@ -513,52 +561,267 @@ def test_truncated_or_oversized_frame_is_rejected(raw):
         preview.read_frame(io.BytesIO(raw), 6)
 
 
-def test_stream_worker_rejects_private_input_then_processes_next_frame(tmp_path, monkeypatch):
-    incoming = io.BytesIO()
-    preview.write_frame(incoming, b"PRIVATE_BAD_PHOTO")
-    preview.write_frame(incoming, b"valid synthetic photo")
-    incoming.seek(0)
-    outgoing = io.BytesIO()
-    received = []
+class FakeLabels:
+    def __init__(self, label):
+        self.label = label
 
-    def fake_run(data, model_dir):
-        received.append((data, model_dir))
-        if data == b"PRIVATE_BAD_PHOTO":
+    def reshape(self, _shape):
+        return [self.label] * 4
+
+
+class FakePhoto:
+    width = height = 2
+
+    def __init__(self, data):
+        self.data = data
+        self.closed = False
+
+    def close(self):
+        self.closed = True
+
+
+@pytest.fixture
+def fake_model(tmp_path, monkeypatch):
+    """Stand-in model files, decoder and batch inference; records every load and model call."""
+    for name in preview.MODEL_FILES:
+        (tmp_path / name).write_bytes(b"synthetic")
+    state = SimpleNamespace(loads=0, batches=[], opened=[], fail=None, model_dir=tmp_path,
+                            change_during_load=False)
+
+    def load_photo_bytes(data):
+        if data.startswith(b"PRIVATE_BAD"):
             raise preview.PreviewError("PRIVATE_DECODE_PATH must not be exposed")
-        return {"synthetic": data.decode("ascii")}
+        if data.startswith(b"PRIVATE_CRASH"):
+            raise SyntaxError("PRIVATE_DECODER_DETAIL")  # A decoder error load_photo_bytes does not wrap.
+        if data.startswith(b"PRIVATE_MEMORY"):
+            raise MemoryError("PRIVATE_ALLOCATION_DETAIL")
+        photo = FakePhoto(data)
+        state.opened.append(photo)
+        return photo, {"sha256": hashlib.sha256(data).hexdigest(), "width": 2, "height": 2}
 
-    monkeypatch.setattr(preview, "run_bytes", fake_run)
-    preview.stream_worker(tmp_path, incoming, outgoing)
-    outgoing.seek(0)
-    invalid = json.loads(preview.read_frame(outgoing, 4096))
-    valid = json.loads(preview.read_frame(outgoing, 4096))
-    assert invalid["code"] == 2
-    assert isinstance(invalid["payload"], dict)
-    assert valid == {"code": 0, "payload": {"synthetic": "valid synthetic photo"}}
-    assert preview.read_frame(outgoing, 4096) is None
-    assert "PRIVATE" not in outgoing.getvalue().decode("utf-8")
-    assert received == [(b"PRIVATE_BAD_PHOTO", tmp_path), (b"valid synthetic photo", tmp_path)]
-    assert not list(tmp_path.iterdir())
+    def load_model(model_dir):
+        state.loads += 1
+        if state.change_during_load:
+            state.change_during_load = False
+            (model_dir / "model.safetensors").write_bytes(b"swapped while loading")
+        return ("processor", f"model-{state.loads}")
+
+    def infer_label_batch(photos, loaded):
+        state.batches.append(([photo.data for photo in photos], loaded))
+        if state.fail:
+            raise state.fail
+        return [FakeLabels(13 if photo.data.startswith(b"car") else 0) for photo in photos], 0.25
+
+    monkeypatch.setattr(preview, "load_photo_bytes", load_photo_bytes)
+    monkeypatch.setattr(preview, "verify_model_files", lambda model_dir: None)
+    monkeypatch.setattr(preview, "load_model", load_model)
+    monkeypatch.setattr(preview, "infer_label_batch", infer_label_batch)
+    return state
 
 
-def test_stream_worker_hides_unexpected_error_and_stops(tmp_path, monkeypatch):
+def run_stream(model_dir, *exchanges):
     incoming = io.BytesIO()
-    preview.write_frame(incoming, b"first")
-    preview.write_frame(incoming, b"second")
+    for photos in exchanges:
+        preview.write_batch(incoming, photos)
     incoming.seek(0)
     outgoing = io.BytesIO()
-    received = []
-
-    def fail(data, model_dir):
-        received.append(data)
-        raise RuntimeError("PRIVATE_MODEL_PATH")
-
-    monkeypatch.setattr(preview, "run_bytes", fail)
-    preview.stream_worker(tmp_path, incoming, outgoing)
+    code = preview.stream_worker(model_dir, incoming, outgoing)
     outgoing.seek(0)
-    failed = json.loads(preview.read_frame(outgoing, 4096))
-    assert failed["code"] == 1
-    assert isinstance(failed["payload"], dict)
-    assert preview.read_frame(outgoing, 4096) is None
-    assert "PRIVATE" not in outgoing.getvalue().decode("utf-8")
-    assert received == [b"first"]
+    replies = []
+    while (frame := preview.read_frame(outgoing, 1 << 20)) is not None:
+        replies.append(json.loads(frame)["results"])
+    return code, replies, outgoing.getvalue().decode("latin-1")  # Frame lengths are raw bytes.
+
+
+def test_stream_worker_segments_a_batch_together_and_isolates_a_bad_photo(fake_model):
+    code, replies, raw = run_stream(fake_model.model_dir, [b"road", b"PRIVATE_BAD_PHOTO", b"car"])
+    assert code == 0
+    [results] = replies
+    assert [item["code"] for item in results] == [0, 2, 0]
+    road, car = results[0]["payload"], results[2]["payload"]
+    assert road["source"]["sha256"] == hashlib.sha256(b"road").hexdigest()
+    assert road["mask"]["runs"] == [[0, 4]] and car["mask"]["runs"] == [[13, 4]]
+    assert road["inference_seconds"] == car["inference_seconds"] == 0.25
+    assert fake_model.batches == [([b"road", b"car"], ("processor", "model-1"))]
+    assert all(photo.closed for photo in fake_model.opened)
+    assert "PRIVATE" not in raw
+
+
+def test_stream_worker_loads_the_model_once_until_a_model_file_changes(fake_model):
+    code, replies, _raw = run_stream(fake_model.model_dir, [b"first"], [b"second", b"third"])
+    assert code == 0 and len(replies) == 2
+    assert fake_model.loads == 1
+    assert [loaded for _photos, loaded in fake_model.batches] == [("processor", "model-1")] * 2
+
+    (fake_model.model_dir / "model.safetensors").write_bytes(b"replaced weights")
+    run_stream(fake_model.model_dir, [b"after-change"])
+    assert fake_model.loads == 2
+
+
+def test_unexpected_decoder_error_fails_only_that_photo(fake_model):
+    code, replies, raw = run_stream(fake_model.model_dir, [b"road", b"PRIVATE_CRASH"], [b"next"])
+    assert code == 0
+    assert [item["code"] for item in replies[0]] == [0, 2]
+    assert [item["code"] for item in replies[1]] == [0]
+    assert fake_model.loads == 1
+    assert "PRIVATE" not in raw
+
+
+def test_memory_error_while_decoding_restarts_the_worker(fake_model):
+    code, replies, raw = run_stream(fake_model.model_dir, [b"road", b"PRIVATE_MEMORY"], [b"never"])
+    assert code == 1
+    assert replies == [[{"code": 1, "payload": preview.INFERENCE_ERROR}] * 2]
+    assert fake_model.batches == []
+    assert all(photo.closed for photo in fake_model.opened)
+    assert "PRIVATE" not in raw
+
+
+def test_model_files_changed_while_loading_are_not_kept(fake_model):
+    fake_model.change_during_load = True
+    code, replies, _raw = run_stream(fake_model.model_dir, [b"first"], [b"second"])
+    assert code == 0
+    assert [item["code"] for item in replies[0]] == [2]
+    assert [item["code"] for item in replies[1]] == [0]
+    assert fake_model.loads == 2  # Loaded again, and checked again, for the next exchange.
+    assert [photos for photos, _loaded in fake_model.batches] == [[b"second"]]
+
+
+def test_stream_worker_hides_unexpected_error_and_stops(fake_model):
+    fake_model.fail = RuntimeError("PRIVATE_MODEL_PATH")
+    code, replies, raw = run_stream(fake_model.model_dir, [b"first", b"second"], [b"never"])
+    assert code == 1
+    assert replies == [[{"code": 1, "payload": preview.INFERENCE_ERROR}] * 2]
+    assert [photos for photos, _loaded in fake_model.batches] == [[b"first", b"second"]]
+    assert "PRIVATE" not in raw
+
+
+def test_stream_worker_reports_missing_model_per_photo_and_keeps_running(fake_model):
+    (fake_model.model_dir / "config.json").unlink()
+    code, replies, _raw = run_stream(fake_model.model_dir, [b"first", b"second"])
+    assert code == 0
+    assert [item["code"] for item in replies[0]] == [2, 2]
+    assert fake_model.loads == 0 and fake_model.batches == []
+
+
+@pytest.mark.parametrize("header", [b'{"photos":0}', b'{"photos":5}', b'{"photos":"2"}', b"[]", b"not-json"])
+def test_stream_worker_rejects_a_batch_header_outside_the_contract(tmp_path, header):
+    incoming = io.BytesIO()
+    preview.write_frame(incoming, header)
+    incoming.seek(0)
+    with pytest.raises(ValueError):
+        preview.stream_worker(tmp_path, incoming, io.BytesIO())
+
+
+def test_stream_worker_rejects_a_batch_missing_its_photos(tmp_path):
+    incoming = io.BytesIO()
+    preview.write_frame(incoming, b'{"photos":2}')
+    preview.write_frame(incoming, b"only-one")
+    incoming.seek(0)
+    with pytest.raises(ValueError):
+        preview.stream_worker(tmp_path, incoming, io.BytesIO())
+
+
+class RecordingWorker:
+    """Replaces the process exchange; answers each photo by its bytes."""
+
+    def __init__(self, fail_on_call=None):
+        self.calls = []
+        self.fail_on_call = fail_on_call
+        self.discarded = 0
+
+    def request_many(self, photos, *, timeout):
+        self.calls.append((list(photos), timeout))
+        if len(self.calls) == self.fail_on_call:
+            raise serve.LocalAnalysisError(504, "timeout")
+        replies = []
+        for data in photos:
+            if data == b"bad":
+                replies.append((2, b'{"error":"x"}'))
+            else:
+                source = {"sha256": hashlib.sha256(data).hexdigest(), "width": 2, "height": 2}
+                replies.append((0, json.dumps(preview.build_preview(source, [0] * 4, 0.1)).encode()))
+        return replies
+
+    def discard(self):
+        self.discarded += 1
+
+    def close(self):
+        pass
+
+
+@pytest.fixture
+def batch_service(monkeypatch):
+    service = serve.LocalSegmentationService()
+    service._analysis_worker.close()
+    monkeypatch.setattr(service, "check_ready", lambda: (True, "ready"))
+    return service
+
+
+def test_analyze_many_splits_into_worker_sized_exchanges(batch_service):
+    batch_service._analysis_worker = worker = RecordingWorker()
+    photos = [f"photo-{index}".encode() for index in range(preview.MAX_BATCH_PHOTOS + 2)]
+    photos[1] = b"bad"
+    replies = batch_service.analyze_many(photos, timeout=7)
+    assert [len(chunk) for chunk, _timeout in worker.calls] == [preview.MAX_BATCH_PHOTOS, 2]
+    assert [timeout for _chunk, timeout in worker.calls] == [7 * preview.MAX_BATCH_PHOTOS, 7 * 2]
+    assert isinstance(replies[1], serve.LocalAnalysisError) and replies[1].status == 422
+    assert [reply["source"]["sha256"] for index, reply in enumerate(replies) if index != 1] == [
+        hashlib.sha256(photo).hexdigest() for index, photo in enumerate(photos) if index != 1]
+
+
+@pytest.mark.parametrize("bad", [b"", b"x" * (preview.MAX_PHOTO_BYTES + 1)], ids=["empty", "oversized"])
+def test_analyze_many_fails_an_empty_or_oversized_photo_alone(batch_service, bad):
+    batch_service._analysis_worker = worker = RecordingWorker()
+    photos = [b"one", bad, b"three"]
+    replies = batch_service.analyze_many(photos)
+    assert worker.calls == [([b"one", b"three"], serve.WORKER_TIMEOUT_SECONDS * 2)]
+    assert isinstance(replies[1], serve.LocalAnalysisError) and replies[1].status == 413
+    assert [replies[0]["source"]["sha256"], replies[2]["source"]["sha256"]] == [
+        hashlib.sha256(b"one").hexdigest(), hashlib.sha256(b"three").hexdigest()]
+
+
+def test_analyze_many_gives_a_failed_exchange_error_to_its_and_later_photos(batch_service):
+    batch_service._analysis_worker = worker = RecordingWorker(fail_on_call=2)
+    photos = [f"photo-{index}".encode() for index in range(preview.MAX_BATCH_PHOTOS * 2 + 1)]
+    replies = batch_service.analyze_many(photos)
+    first = preview.MAX_BATCH_PHOTOS
+    assert all(isinstance(reply, dict) for reply in replies[:first])
+    assert all(isinstance(reply, serve.LocalAnalysisError) and reply.status == 504
+               for reply in replies[first:])
+    assert len(worker.calls) == 2  # The photos after the failed exchange are not sent.
+
+
+def test_analyze_keeps_the_single_photo_errors(batch_service):
+    batch_service._analysis_worker = RecordingWorker()
+    with pytest.raises(serve.LocalAnalysisError) as error:
+        batch_service.analyze(b"bad")
+    assert error.value.status == 422
+    assert batch_service.analyze(b"good")["source"]["sha256"] == hashlib.sha256(b"good").hexdigest()
+
+
+def test_analyze_many_refuses_the_whole_call_when_the_service_is_not_ready(monkeypatch):
+    service = serve.LocalSegmentationService()
+    service._analysis_worker.close()
+    monkeypatch.setattr(service, "check_ready", lambda: (False, "not ready"))
+    with pytest.raises(serve.LocalAnalysisError) as error:
+        service.analyze_many([b"one", b"two"])
+    assert error.value.status == 503
+    assert service.analyze_many([]) == []
+
+
+REAL_MODEL = os.environ.get("FIRE_LANE_SEGFORMER_MODEL")
+DEMO_PHOTOS = sorted((Path(__file__).resolve().parents[1] / "web/assets/demo/cctv").glob("photo-47*.jpg"))[:3]
+
+
+@pytest.mark.skipif(not REAL_MODEL or not preview.runtime_available() or len(DEMO_PHOTOS) < 3,
+                    reason="set FIRE_LANE_SEGFORMER_MODEL to the pinned B2 folder in a torch environment")
+def test_real_model_batch_matches_one_photo_at_a_time():
+    """#418 완료 조건: 같은 사진을 묶어 돌린 분할이 한 장씩 돌린 분할과 픽셀까지 같다."""
+    resident = preview.ResidentModel(Path(REAL_MODEL))
+    photos = [path.read_bytes() for path in DEMO_PHOTOS]
+    single = [preview.run_many([data], resident)[0] for data in photos]
+    batch = preview.run_many(photos, resident)
+    assert [code for code, _payload in single] == [code for code, _payload in batch] == [0, 0, 0]
+    for (_code, one), (_code2, many) in zip(single, batch, strict=True):
+        assert one["source"] == many["source"]
+        assert one["mask"] == many["mask"]
