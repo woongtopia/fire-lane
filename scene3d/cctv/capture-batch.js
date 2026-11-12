@@ -52,6 +52,7 @@ function planTargets(request, cameraData, roadSites, site, analyze, uuid) {
       if (!uuidId(clientRunId) || items.some(existing => existing.client_run_id === clientRunId)) fail("방향별 실행 UUID를 만들지 못했습니다.");
       Object.assign(item, {client_run_id:clientRunId, analysis_status:reason ? "failed" : "pending",
         captured_at:null, scene_version:null, analysis_photo_id:null, job_id:null, analysis_result_id:null,
+        publication_reason_code:null,
         reason_code:reason ? reasonCode : null, reason_message:reason});
     }
     items.push(item);
@@ -178,6 +179,11 @@ export function createCaptureBatch({ cameraData, roadSites, site, capture, creat
     if (!context.analyze) return;
     if (id(value?.job_id)) item.job_id = value.job_id;
     if (value?.publication_state) item.publication_state = value.publication_state;
+    // 서버 재사용도 이번 사진의 succeeded다. 출처 ID·보고 상태 대신 진단 사유만 보존한다.
+    const publicationReason = value?.result?.publication_reason_code;
+    if (publicationReason === null || typeof publicationReason === "string" && /^[a-zA-Z0-9_-]{1,100}$/.test(publicationReason)) {
+      item.publication_reason_code = publicationReason;
+    }
   }
   function failAnalysis(item, code, message) {
     item.analysis_status = "failed";
