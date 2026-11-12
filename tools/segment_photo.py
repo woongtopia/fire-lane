@@ -24,6 +24,11 @@ INPUT_SIZE = 512
 MASK_MAX_SIDE = 1024
 MAX_PHOTO_BYTES = 40 * 1024 * 1024
 MAX_PHOTO_PIXELS = 40_000_000
+# 작업자 한 번 교환의 최대 사진 수(#418). B2 모델 약 1.5 GB + 사진당 약 0.45 GB(11/6 시험)라
+# 8 GB 환경에서도 넘치지 않는 상한이다. 서버가 더 많이 보내면 serve.py가 이 수로 나눠 보낸다.
+MAX_BATCH_PHOTOS = 4
+MODEL_FILES = ("config.json", "preprocessor_config.json", "model.safetensors")
+BATCH_HEADER_MAX_BYTES = 64
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 LABELS = (
     "road", "sidewalk", "building", "wall", "fence", "pole", "traffic light",
@@ -105,8 +110,7 @@ def load_photo(path: Path) -> tuple[Any, dict[str, Any]]:
 
 
 def verify_model_files(model_dir: Path) -> None:
-    required = ("config.json", "preprocessor_config.json", "model.safetensors")
-    if not model_dir.is_dir() or any(not (model_dir / name).is_file() for name in required):
+    if not model_dir.is_dir() or any(not (model_dir / name).is_file() for name in MODEL_FILES):
         raise PreviewError("The three required local model files are missing.")
     if sha256_file(model_dir / "model.safetensors") != WEIGHTS_SHA256:
         raise PreviewError("Local safetensors checksum does not match the pinned revision.")
@@ -117,13 +121,13 @@ def verify_model_files(model_dir: Path) -> None:
         raise PreviewError("Local model labels do not match the 19 Cityscapes labels.")
 
 
-def infer_labels(photo: Any, model_dir: Path) -> tuple[Any, float]:
+def load_model(model_dir: Path) -> tuple[Any, Any]:
+    """Load the pinned processor and model from local files only."""
     # Do not resolve remote revisions or download missing files.
     os.environ["HF_HUB_OFFLINE"] = "1"
     os.environ["TRANSFORMERS_OFFLINE"] = "1"
     os.environ["HF_HUB_DISABLE_TELEMETRY"] = "1"
     try:
-        import torch
         from transformers import SegformerForSemanticSegmentation, SegformerImageProcessor
     except ImportError as exc:
         raise PreviewError(
@@ -140,21 +144,79 @@ def infer_labels(photo: Any, model_dir: Path) -> tuple[Any, float]:
     ).to("cpu").eval()
     if model.config.id2label != dict(enumerate(LABELS)):
         raise PreviewError("Loaded model labels differ from the pinned preview contract.")
-    inputs = processor(images=photo, return_tensors="pt")
-    if tuple(inputs["pixel_values"].shape) != (1, 3, INPUT_SIZE, INPUT_SIZE):
+    return processor, model
+
+
+def infer_label_batch(photos: list[Any], loaded: tuple[Any, Any]) -> tuple[list[Any], float]:
+    """Segment several photos in one model call; each label map keeps its own photo's size.
+
+    Returns the labels in input order and the seconds the whole call took (#418).
+    """
+    import torch
+
+    processor, model = loaded
+    inputs = processor(images=list(photos), return_tensors="pt")
+    if tuple(inputs["pixel_values"].shape) != (len(photos), 3, INPUT_SIZE, INPUT_SIZE):
         raise PreviewError("Model preprocessing did not produce the required 512 x 512 input.")
     inputs = {key: value.to("cpu") for key, value in inputs.items()}
-    width, height = mask_size(photo.width, photo.height)
+    sizes = [mask_size(photo.width, photo.height) for photo in photos]
     started = time.perf_counter()
+    labels = []
     with torch.inference_mode():
         logits = model(**inputs).logits
-        if logits.ndim != 4 or logits.shape[0] != 1 or logits.shape[1] != len(LABELS):
+        if logits.ndim != 4 or logits.shape[0] != len(photos) or logits.shape[1] != len(LABELS):
             raise PreviewError("Model output does not contain the required 19 label planes.")
-        resized = torch.nn.functional.interpolate(
-            logits, size=(height, width), mode="bilinear", align_corners=False,
-        )
-        labels = resized.argmax(dim=1)[0].to(dtype=torch.uint8).cpu().numpy()
+        for index, (width, height) in enumerate(sizes):
+            resized = torch.nn.functional.interpolate(
+                logits[index:index + 1], size=(height, width), mode="bilinear", align_corners=False,
+            )
+            labels.append(resized.argmax(dim=1)[0].to(dtype=torch.uint8).cpu().numpy())
     return labels, time.perf_counter() - started
+
+
+def infer_labels(photo: Any, model_dir: Path) -> tuple[Any, float]:
+    labels, seconds = infer_label_batch([photo], load_model(model_dir))
+    return labels[0], seconds
+
+
+def model_file_key(model_dir: Path) -> tuple:
+    """(mtime_ns, size) of each model file; a change means the checksum must be verified again.
+
+    Shared by the stream worker's resident model and serve's readiness check. Raises OSError.
+    """
+    return tuple((stat.st_mtime_ns, stat.st_size) for stat in
+                 ((model_dir / name).stat() for name in MODEL_FILES))
+
+
+class ResidentModel:
+    """Keep one loaded model in the stream worker until a model file changes (#418).
+
+    The pinned checksum is verified on every (re)load, not on every photo. Files that change
+    while being verified or loaded are not kept; the next exchange verifies them again.
+    """
+
+    def __init__(self, model_dir: Path):
+        self.model_dir = model_dir.expanduser().resolve()
+        self._key = None
+        self._loaded = None
+
+    def _file_key(self) -> tuple:
+        try:
+            return model_file_key(self.model_dir)
+        except OSError as exc:
+            self._key = self._loaded = None
+            raise PreviewError("The three required local model files are missing.") from exc
+
+    def get(self) -> tuple[Any, Any]:
+        key = self._file_key()
+        if key != self._key:
+            self._key = self._loaded = None
+            verify_model_files(self.model_dir)
+            loaded = load_model(self.model_dir)
+            if self._file_key() != key:
+                raise PreviewError("Local model files changed while loading; try again.")
+            self._loaded, self._key = loaded, key
+        return self._loaded
 
 
 def build_preview(source: dict[str, Any], values: Iterable[int], inference_seconds: float) -> dict:
@@ -232,6 +294,52 @@ def run_bytes(data: bytes, model_dir: Path) -> dict:
         photo.close()
 
 
+PHOTO_ERROR = {"error": "Photo or local model validation failed."}
+INFERENCE_ERROR = {"error": "Local inference failed."}
+
+
+def run_many(photos: list[bytes], resident: ResidentModel) -> list[tuple[int, dict]]:
+    """Segment the photos of one exchange together; one (code, payload) per photo, in order.
+
+    code 0 = preview, 2 = this photo (or the local model) is invalid, 1 = unexpected
+    inference failure. A photo that cannot be decoded fails alone; the rest are still segmented.
+    """
+    results: list[tuple[int, dict] | None] = [None] * len(photos)
+    decoded = []
+    try:
+        for index, data in enumerate(photos):
+            try:
+                photo, source = load_photo_bytes(data)
+            except MemoryError:
+                raise  # The process itself is unhealthy: code 1 for all, then a fresh worker.
+            except Exception:
+                # Any other decoder error belongs to this photo alone; the model is untouched.
+                results[index] = (2, PHOTO_ERROR)
+                continue
+            decoded.append((index, photo, source))
+        if decoded:
+            try:
+                labels, seconds = infer_label_batch([photo for _, photo, _ in decoded], resident.get())
+                failure = None
+            except PreviewError:
+                failure = (2, PHOTO_ERROR)
+            except Exception:
+                failure = (1, INFERENCE_ERROR)
+            for position, (index, _photo, source) in enumerate(decoded):
+                if failure is not None:
+                    results[index] = failure
+                    continue
+                try:
+                    # One model call segments the whole exchange, so each photo records its time.
+                    results[index] = (0, build_preview(source, labels[position].reshape(-1), seconds))
+                except PreviewError:
+                    results[index] = (2, PHOTO_ERROR)
+    finally:
+        for _index, photo, _source in decoded:
+            photo.close()
+    return results
+
+
 def runtime_available() -> bool:
     return all(importlib.util.find_spec(name) is not None
                for name in ("PIL", "torch", "transformers", "safetensors", "numpy"))
@@ -266,31 +374,56 @@ def write_frame(stream, data: bytes) -> None:
     stream.flush()
 
 
-def _stream_request(data: bytes, model_dir: Path, output_stream) -> int:
-    # Keep request objects out of the loop that waits for the next photo.
+def write_batch(stream, photos: list[bytes]) -> None:
+    """Send one exchange: a header frame with the photo count, then one frame per photo."""
+    header = json.dumps({"photos": len(photos)}, separators=(",", ":")).encode("ascii")
+    write_frame(stream, header)
+    for data in photos:
+        write_frame(stream, data)
+
+
+def read_batch(stream) -> list[bytes] | None:
+    """Read one exchange written by write_batch; None at a clean end of input."""
+    header = read_frame(stream, BATCH_HEADER_MAX_BYTES)
+    if header is None:
+        return None
+    decoded = json.loads(header)
+    count = decoded.get("photos") if isinstance(decoded, dict) else None
+    if type(count) is not int or not 0 < count <= MAX_BATCH_PHOTOS:
+        raise ValueError("Worker batch size is outside the supported range.")
+    photos = []
+    for _ in range(count):
+        data = read_frame(stream, MAX_PHOTO_BYTES)
+        if data is None:
+            raise ValueError("Incomplete worker batch.")
+        photos.append(data)
+    return photos
+
+
+def _stream_request(photos: list[bytes], resident: ResidentModel, output_stream) -> int:
+    # Keep request objects out of the loop that waits for the next exchange.
     try:
-        payload, code = run_bytes(data, model_dir), 0
-    except PreviewError:
-        payload, code = {"error": "Photo or local model validation failed."}, 2
+        results = run_many(photos, resident)
     except Exception:
-        payload, code = {"error": "Local inference failed."}, 1
+        results = [(1, INFERENCE_ERROR)] * len(photos)
     write_frame(output_stream, json.dumps(
-        {"code": code, "payload": payload}, ensure_ascii=True,
-        separators=(",", ":"), allow_nan=False,
+        {"results": [{"code": code, "payload": payload} for code, payload in results]},
+        ensure_ascii=True, separators=(",", ":"), allow_nan=False,
     ).encode("utf-8"))
-    return code
+    return 1 if any(code == 1 for code, _payload in results) else 0
 
 
 def stream_worker(model_dir: Path, input_stream, output_stream) -> int:
-    """Reuse imported libraries, not photos, results, or model objects."""
+    """Keep imported libraries and the loaded model, never photos or results (#418)."""
+    resident = ResidentModel(model_dir)
     while True:
-        data = read_frame(input_stream, MAX_PHOTO_BYTES)
-        if data is None:
+        photos = read_batch(input_stream)
+        if photos is None:
             return 0
         try:
-            code = _stream_request(data, model_dir, output_stream)
+            code = _stream_request(photos, resident, output_stream)
         finally:
-            del data
+            del photos
         if code == 1:
             return code  # Unexpected inference failures require a fresh process.
 
