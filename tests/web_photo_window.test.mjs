@@ -85,7 +85,15 @@ test("사용자가 창을 닫으면 사진창을 닫은 것으로 처리하고 E
   const ui = setup(t);
   ui.viewer.open(context);
   const win = ui.windows.current, dialog = ui.dialog();
+  const main=ui.main.document,adopt=main.adoptNode.bind(main);
+  let imageOnRestore;
+  main.adoptNode=node=>{
+    imageOnRestore=node.querySelector(".cctv-photo-image");
+    return adopt(node);
+  };
+  assert.ok(dialog.querySelector(".cctv-photo-image"));
   win.close();
+  assert.equal(imageOnRestore,null,"원본 이미지를 제거한 뒤 본창에 돌려보내 임시 주소가 다시 로드되지 않는다");
   assert.equal(dialog.open,false);
   assert.equal(dialog.ownerDocument,ui.main.document);
   assert.deepEqual(ui.closes,["site-a"]);

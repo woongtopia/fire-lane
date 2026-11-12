@@ -122,7 +122,10 @@ test("real 사진은 분석 그림 탭을 숨겨도 관제자 판단과 초기�
 test("사진 아래 즉시 판단과 선택 사유를 두고 상세 입력·별도 저장 버튼을 만들지 않는다",t => {
   const ui=setup(t),controls=ui.find(".cctv-photo-review-controls"),panel=ui.find(".cctv-photo-review-panel");
   const decisions=ui.find(".cctv-photo-review-decisions");
-  assert.equal(panel.previousElementSibling,ui.find(".cctv-photo-body"),"판단 묶음은 사진 바로 아래에 온다(2026-10-28 이동)");
+  // #345(2026-11-06): 사진과 판단 버튼 사이에 다섯 줄 요약(촬영 시각·AI 추정 폭·상태·관제자 판단)을 둔다.
+  const facts=ui.find(".cctv-photo-facts");
+  assert.equal(facts.previousElementSibling,ui.find(".cctv-photo-body"),"다섯 줄 요약은 사진 바로 아래에 온다");
+  assert.equal(panel.previousElementSibling,facts,"판단 버튼은 다섯 줄 요약 바로 아래에 온다");
   assert.equal(panel.nextElementSibling,ui.find(".cctv-photo-footer"));
   assert.equal(ui.find(".cctv-photo-header .cctv-photo-review-controls"),null,"머리글에는 판단 조작을 두지 않는다");
   assert.equal(controls.parentElement,panel);
@@ -584,4 +587,72 @@ test("종료 시 구독을 정리하고 진행 중 저장의 늦은 응답을 �
   assert.doesNotThrow(ui.emit);
   pending.resolve({ok:false,error:"종료한 창의 응답"});await flush();
   assert.equal(ui.find(".cctv-photo-dialog"),null);
+});
+
+// #345: 어느 CCTV를 열어도 사진 아래 같은 자리에 같은 줄이 있고, 값이 없으면 이유를 적는다. 합성 상태로 표시만 검사한다.
+const factText=ui=>[...ui.find(".cctv-photo-facts").children].map(row=>
+  [row.querySelector("dt").textContent,row.querySelector("dd").textContent]);
+
+test("#345 사진 아래 다섯 줄은 촬영 시각·AI 추정 폭·상태·관제자 판단 순서로 고정한다",t=>{
+  const photos=[{siteId:"test-site",label:"합성 시험 골목",photos:[
+    {url:"./north.jpg",label:"북쪽",capturedTimestamp:"2026-11-12T01:02:03Z"}]}];
+  const ui=setup(t,{photos});
+  Object.assign(ui.state,{originalVerdict:"needs_cv",originalPassability:"통행 가능 · 주의",originalSource:"shared",
+    originalWidthM:3.126,originalReason:"합성 사유"});
+  ui.imageEvent("load");
+  assert.deepEqual(factText(ui),[["촬영 시각","2026-11-12 10:02:03 (KST)"],["AI 추정 폭","3.13 m"],
+    ["상태","노랑 · 통행 가능 · 주의"],["관제자 판단","판단 없음"]]);
+  assert.equal(ui.find(".cctv-photo-fact-status").dataset.verdict,"needs_cv");
+  for(const removed of ["사진 출처","도로 기준 폭","차감","우회"])
+    assert.doesNotMatch(ui.find(".cctv-photo-facts").textContent,new RegExp(removed),`${removed} 줄은 두지 않는다`);
+  ui.choose("impassable");
+  assert.equal(ui.find(".cctv-photo-fact-judgment").textContent,"통행 불가 · 관제자 확인");
+  assert.equal(ui.find(".cctv-photo-fact-judgment").dataset.decision,"impassable");
+  assert.equal(ui.find(".cctv-photo-fact-status").textContent,"노랑 · 통행 가능 · 주의","관제자 판단이 AI 상태 줄을 바꾸지 않는다");
+});
+
+test("#345 분석 실패·대기·미확인은 회색과 사유를 상태 줄에 적고 폭은 미산출로 둔다",t=>{
+  const item=(direction,extra)=>({camera_id:"test-site",direction_id:direction,...extra});
+  const photos=[{siteId:"test-site",label:"합성 시험 골목",photos:[
+    {url:"./north.jpg",label:"북쪽",captureItem:item("north",{analysis_status:"failed",reason_message:"도로 영역을 찾지 못했습니다."})},
+    {url:"./south.jpg",label:"남쪽",captureItem:item("south",{analysis_status:"pending"})},
+    {url:"./east.jpg",label:"동쪽"}]}];
+  const ui=setup(t,{photos});
+  // 같은 도로의 다른 방향이 초록이어도 실패한 사진에는 그 폭과 색을 적지 않는다.
+  Object.assign(ui.state,{originalVerdict:"clear",originalPassability:"통행 가능",originalSource:"shared",originalWidthM:4});
+  ui.emit();
+  const rows=()=>Object.fromEntries(factText(ui));
+  assert.equal(rows()["상태"],"회색 · 분석 실패 · 도로 영역을 찾지 못했습니다.");
+  assert.equal(rows()["AI 추정 폭"],"미산출");
+  assert.equal(ui.find(".cctv-photo-fact-status").dataset.verdict,"unknown");
+  ui.find('[data-photo-step="1"]').click();
+  assert.equal(rows()["상태"],"회색 · 분석 대기");assert.equal(rows()["AI 추정 폭"],"미산출");
+  ui.find('[data-photo-step="1"]').click();
+  assert.equal(rows()["상태"],"초록 · 통행 가능");assert.equal(rows()["AI 추정 폭"],"4.00 m");
+  Object.assign(ui.state,{originalVerdict:"unknown",originalPassability:"미상",originalWidthM:null,originalReason:"서버의 현재 관측 없음"});
+  ui.emit();
+  assert.equal(rows()["상태"],"회색 · 미확인 · 서버의 현재 관측 없음");assert.equal(rows()["AI 추정 폭"],"미산출");
+  Object.assign(ui.state,{originalVerdict:"clear",originalPassability:"통행 가능",originalSource:"gis",originalWidthM:null});
+  ui.emit();
+  assert.equal(rows()["상태"],"초록 · 통행 가능 · 도면 폭 비교","도면 폭 판정을 AI 결과처럼 적지 않는다");
+  assert.equal(rows()["AI 추정 폭"],"미산출");
+});
+
+test("#345 경로 밖 CCTV 사진은 같은 다섯 줄 자리에 사진·촬영 시각만 보이고 판단·분석 조작을 숨긴다",t=>{
+  const photos=[{siteId:"test-site",label:"합성 시험 골목",offRoute:true,photos:[
+    {url:"./north.jpg",label:"북쪽",capturedTimestamp:"2026-11-12T01:02:03Z",dataset:"simulation"}]}];
+  const ui=setup(t,{photos,analysis:true});
+  Object.assign(ui.state,{originalVerdict:"blocked",originalPassability:"통행 불가",originalSource:"shared",originalWidthM:2});
+  ui.imageEvent("load");
+  assert.deepEqual(factText(ui),[["촬영 시각","2026-11-12 10:02:03 (KST)"],["AI 추정 폭","미산출"],
+    ["상태","경로 밖 CCTV · 분석하지 않음"],["관제자 판단","판단 대상 아님"]]);
+  assert.equal(ui.find(".cctv-photo-review-panel").hidden,true);
+  assert.equal(ui.find(".photo-evidence-controls").hidden,true,"분석 그림 탭도 두지 않는다");
+  assert.equal(ui.find('[data-photo-manage="analyze"]'),null,"분석 버튼은 없다");
+});
+
+test("#345 사진 없는 CCTV는 지점이 넘긴 안내(가상 사진 없음)와 빈 다섯 줄을 보인다",t=>{
+  const ui=setup(t,{photos:[{siteId:"test-site",label:"합성 시험 골목",offRoute:true,emptyMessage:"가상 사진 없음",photos:[]}]});
+  assert.equal(ui.find(".cctv-photo-message").textContent,"가상 사진 없음");
+  assert.deepEqual(factText(ui),[["촬영 시각","미확인"],["AI 추정 폭","미산출"],["상태","사진 없음"],["관제자 판단","판단할 사진 없음"]]);
 });
