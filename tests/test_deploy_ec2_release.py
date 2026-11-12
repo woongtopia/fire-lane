@@ -16,6 +16,7 @@ import sys
 import tarfile
 import threading
 import time
+from email.message import Message
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -487,15 +488,22 @@ def service_checks(monkeypatch):
     def urlopen(request, timeout):
         assert 0 < timeout <= deployer.SERVICE_HTTP_SECONDS
         requests.append(request)
-        assert not request.header_items(), "No credentials may be forwarded by deployment checks"
+        assert {name.lower() for name, _ in request.header_items()} <= {"host", "user-agent"}, \
+            "No credentials may be forwarded by deployment checks"
         if (not config.get("local_tools_public", True)
                 and request.full_url.removeprefix("https://team.example.invalid") in deployer.LOCAL_TOOL_URLS):
-            raise deployer.urllib.error.HTTPError(request.full_url, 404, "not found", {}, io.BytesIO(b""))
+            return deployer.urllib.error.HTTPError(request.full_url, 404, "not found", {}, io.BytesIO(b""))
         body = {"error": {"code": "authentication_required"}} if request.full_url.endswith("/health") else {}
-        raise deployer.urllib.error.HTTPError(request.full_url, 401, "unauthorized", {},
-                                              io.BytesIO(json.dumps(body).encode()))
+        return deployer.urllib.error.HTTPError(request.full_url, 401, "unauthorized", {},
+                                               io.BytesIO(json.dumps(body).encode()))
 
-    monkeypatch.setattr(deployer.urllib.request, "urlopen", urlopen)
+    # Replace only transport, keeping urllib's real status/redirect processing.
+    monkeypatch.setattr(deployer.urllib.request.HTTPHandler, "http_open",
+                        lambda self, request: urlopen(request, request.timeout))
+    monkeypatch.setattr(deployer.urllib.request.HTTPSHandler, "https_open",
+                        lambda self, request: urlopen(request, request.timeout))
+    monkeypatch.setattr(deployer.urllib.request, "_opener",
+                        deployer.urllib.request.build_opener(deployer.urllib.request.ProxyHandler({})))
     return SimpleNamespace(config=config, requests=requests, commands=commands, runner=runner,
                            dependencies=dependencies, timeouts=timeouts)
 
@@ -564,7 +572,8 @@ def public_service_checks(service_checks, monkeypatch):
         raw = body if isinstance(body, bytes) else json.dumps(body).encode()
         return deployer.urllib.error.HTTPError(request.full_url, status, "test", response_headers, io.BytesIO(raw))
 
-    monkeypatch.setattr(deployer.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(deployer.urllib.request.HTTPSHandler, "https_open",
+                        lambda self, request: urlopen(request, request.timeout))
     return checks
 
 
@@ -599,6 +608,50 @@ def test_removed_tool_returning_anything_except_404_fails_deployment(public_serv
         deployer.verify_service(checks.config, runner=checks.runner)
 
 
+@pytest.mark.parametrize("public_mode", [False, True], ids=["protected", "public"])
+@pytest.mark.parametrize("path", deployer.LOCAL_TOOL_URLS)
+@pytest.mark.parametrize("initial_status", [404, 302], ids=["direct-404", "redirect-to-404"])
+def test_removed_tools_require_initial_404_with_real_urllib_redirects(
+    request, monkeypatch, public_mode, path, initial_status,
+):
+    checks = request.getfixturevalue("public_service_checks" if public_mode else "service_checks")
+    checks.config["local_tools_public"] = False
+    original_transport = deployer.urllib.request.HTTPSHandler.https_open
+    visited = []
+
+    def transport(handler, http_request):
+        requested_path = http_request.full_url.removeprefix("https://team.example.invalid")
+        if requested_path not in (path, "/gone"):
+            return original_transport(handler, http_request)
+        visited.append(requested_path)
+        status = initial_status if requested_path == path else 404
+        headers = Message()
+        headers["Content-Type"] = "text/html"
+        if status == 302:
+            headers["Location"] = "/gone"
+        return deployer.urllib.error.HTTPError(
+            http_request.full_url, status, "test", headers, io.BytesIO(b"not found"),
+        )
+
+    monkeypatch.setattr(deployer.urllib.request.HTTPSHandler, "https_open", transport)
+    # Demonstrate that the normal urllib opener follows this real 302 chain.
+    with pytest.raises(deployer.urllib.error.HTTPError) as result:
+        deployer.urllib.request.urlopen("https://team.example.invalid" + path,
+                                       timeout=deployer.SERVICE_HTTP_SECONDS)
+    assert result.value.code == 404
+    result.value.close()
+    assert visited == ([path, "/gone"] if initial_status == 302 else [path])
+    visited.clear()
+
+    if initial_status == 404:
+        deployer.verify_service(checks.config, runner=checks.runner)
+    else:
+        boundary = "public_demo_boundary_changed" if public_mode else "authentication_boundary_changed"
+        with pytest.raises(deployer.DeployError, match=boundary):
+            deployer.verify_service(checks.config, runner=checks.runner)
+    assert visited == [path], "Deployment must check the initial response without following Location"
+
+
 @pytest.mark.parametrize("path,status,headers,body", [
     ("/api/photo-mode", 200, {}, {"mode": "shared", "auth": "login"}),
     ("/api/v1/session", 200, {}, {"access_mode": "login"}),
@@ -622,7 +675,7 @@ def test_public_deployment_rejects_silently_accepted_invalid_bearer(public_servi
     def response(request, timeout):
         if request.get_header("Authorization"):
             return deployer.urllib.error.HTTPError(request.full_url, 200, "test", {}, io.BytesIO(b"{}"))
-        return original(request, timeout)
+        return original(request, timeout=timeout)
 
     monkeypatch.setattr(deployer.urllib.request, "urlopen", response)
     with pytest.raises(deployer.DeployError, match="public_demo_boundary_changed"):
@@ -656,7 +709,7 @@ def test_public_authentication_must_remain_enabled(service_checks, monkeypatch, 
         if request.full_url.startswith("https://"):
             error = deployer.urllib.error.HTTPError(request.full_url, public_status, "test", {}, io.BytesIO(b"{}"))
             return error
-        return original(request, timeout)
+        return original(request, timeout=timeout)
 
     monkeypatch.setattr(deployer.urllib.request, "urlopen", response)
     with pytest.raises(deployer.DeployError, match="authentication_boundary_changed"):

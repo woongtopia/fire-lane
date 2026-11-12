@@ -180,6 +180,11 @@ def image_fingerprint(release):
     return {path.relative_to(release).as_posix(): sha(path.read_bytes()) for path in files if path.is_file()}
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 def verify_service(config, runner=None):
     """Check existing probes and auth boundaries without copying credentials.
 
@@ -246,13 +251,21 @@ def verify_service(config, runner=None):
     local_tools_public = config.get("local_tools_public", True)
     if local_tools_public:
         pages += ("/api-check.html",)
+
+    def open_response(request, expected_status):
+        # Removed local tools must return 404 at the requested URL itself.
+        # Keep the existing redirect behavior for normal pages and API probes.
+        open_url = (urllib.request.build_opener(_NoRedirect()).open
+                    if expected_status == 404 else urllib.request.urlopen)
+        try:
+            return open_url(request, timeout=remaining(SERVICE_HTTP_SECONDS))
+        except urllib.error.HTTPError as error:
+            return error
+
     if public_mode == "true":
         def get(path, *, headers=None, status=200, as_json=True):
             request = urllib.request.Request("https://" + host + path, headers=headers or {})
-            try:
-                response = urllib.request.urlopen(request, timeout=remaining(SERVICE_HTTP_SECONDS))
-            except urllib.error.HTTPError as error:
-                response = error
+            response = open_response(request, status)
             with response:
                 if response.status != status or response.headers.get("Set-Cookie"):
                     raise DeployError("public_demo_boundary_changed")
@@ -293,10 +306,7 @@ def verify_service(config, runner=None):
         urls.extend(("https://" + host + path, 404) for path in LOCAL_TOOL_URLS)
     for index, (url, expected_status) in enumerate(urls):
         request = urllib.request.Request(url)
-        try:
-            response = urllib.request.urlopen(request, timeout=remaining(SERVICE_HTTP_SECONDS))
-        except urllib.error.HTTPError as error:
-            response = error
+        response = open_response(request, expected_status)
         with response:
             if response.status != expected_status:
                 raise DeployError("authentication_boundary_changed")

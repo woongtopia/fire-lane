@@ -629,7 +629,9 @@ docker @dc logs web         # 설정·인증서 묶음 오류가 있으면 nginx
 
 최초 팀 배포(2026-10-27): 사용자 승인으로 신규 EC2에 종료 전 DB 31표·7,463행과 기존 S3 객체 4개를 복원하고 `c126797e`의 팀 HTTPS GIS·3D·API 점검 화면을 배포했다. 종료 보호는 켜졌고 최종 Terraform 계획은 변경 없음이었다. 접속 주소와 화면 로그인 안내는 Git 제외 `.secrets/ec2-team-site.json`에서 확인한다. 기존 팀원 4명의 토큰은 유지하며 멘토 viewer는 simulation 조회 전용으로 사진 등록·분석 권한이 없다. 10/27 배포판(`c126797e`)은 화면 Basic 로그인 뒤 GIS·3D에서 각각 본인 토큰을 입력한다(DECISIONS §398). 팀 화면을 제공할 때는 `infra/api/compose.ec2-team.yml`을 마지막에 더한다.
 
-현재 배포 기준 상태(2026-11-10 15:18 KST): PR #432가 병합된 dev `2b01bbce`의 자동 배포가 `outcome=deployed`로 완료됐다([배포 로그](https://github.com/woongtopia/fire-lane/actions/runs/42767465713/job/129667208329)). DB 마이그레이션 변경은 없으며 DB head는 `e7c41a9d3b52`를 유지한다.
+마지막으로 확인한 배포 기준 상태(2026-11-11): [EXP-20261111-02](../../data/field/experiments/EXP-20261111-02/inputs.md)에 기록된 버전은 dev `23de477e`·DB head `62d54a7c83bf`다. PR #450의 DB 변경을 백업·격리 복원 확인 뒤 수동 적용하고 같은 커밋의 API 이미지·GIS/3D 마운트·배포 state를 검증한 기록이다. [Actions `42975839671`의 2회차](https://github.com/woongtopia/fire-lane/actions/runs/42975839671/attempts/2) 성공은 이 수동 배포 버전의 재검증이다.
+
+PR #432 자동 배포 당시 기록(2026-11-10 15:18 KST): PR #432가 병합된 dev `2b01bbce`의 자동 배포가 `outcome=deployed`로 완료됐다([배포 로그](https://github.com/woongtopia/fire-lane/actions/runs/42767465713/job/129667208329)). DB 마이그레이션 변경은 없으며 DB head는 `e7c41a9d3b52`를 유지한다.
 
 PR #438 DB 복구·배포 당시 기록(2026-11-10): PR #438이 병합된 dev `b43ad672`·DB head `e7c41a9d3b52`를 EC2에 수동 반영했다(EXP-20261110-02). 변경 전후 백업·격리 복원 불일치 0, 기존 46개 업무 표·14,070행의 원래 열 지문 일치와 권한 검사 1,100개 통과를 확인했다. 기존 DB·인증서 볼륨·환경·비밀 설정을 보존하고 실제 API 이미지·GIS/3D 마운트·state를 같은 커밋으로 검증했다. 외부 GIS·3D·API 점검 화면과 photo-mode는 200이며 양쪽 catalog는 새 분석 설정으로 B2 하나를 제공한다. 과거 DaCUP 설정·결과는 보존한다. 자동 배포 재실행도 `already_current`로 같은 버전의 재검증에 성공했다. 실제 브라우저의 촬영→AI→경로 전체 흐름과 처리시간 KPI는 미검증이다. 상세는 [MASTER §12-8](../../docs/MASTER.md#12-8-배포)을 따른다.
 

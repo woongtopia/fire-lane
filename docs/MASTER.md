@@ -1984,7 +1984,9 @@ CI 가 데이터를 다시 만들지는 **않는다.** `data/raw` 가 저장소�
 
 **개발 도구를 로컬에만 유지(2026-11-11, [#451](https://github.com/woongtopia/fire-lane/issues/451), DECISIONS §423).** API 점검 `/api-check.html`과 3D 합성 시험 `/scene3d/?mode=fixture`는 로컬 실행에 남기고 새 EC2 릴리스에서 공개하지 않는다. EC2 nginx는 두 진입점을 404로 응답하고 패키저는 점검 HTML·합성 편집기 전용 파일과 시험 장면을 제외한다. GIS·3D 통합 화면이 재사용하는 코드, 기존 로컬 Compose·serve 실행, `HealthService`의 API·DB·저장소·모델 준비 검사와 실제 API 조회·인증 검사는 유지한다. 공개 릴리스의 화면 검사는 GIS·3D 200과 로컬 전용 화면 404를 확인하며 사전 점검·같은 버전 재검증·복구는 검증 대상 릴리스의 점검 HTML 포함 여부에 따라 이전 공개 화면의 200 또는 보호 화면의 401 조건을 보존한다. 이 기록은 작업 브랜치 구현 기준이며 dev 반영·EC2 배포와 실제 화면 확인은 이슈의 완료 조건으로 남긴다. 관련 실행·검사는 [자동 배포 안내](../infra/dev-deploy/README.md)를 따른다.
 
-**마지막으로 확인한 EC2 기준 상태(2026-11-10 15:18 KST).** PR #432가 병합된 dev `2b01bbce`의 자동 배포가 `outcome=deployed`로 완료됐다([배포 로그](https://github.com/woongtopia/fire-lane/actions/runs/42767465713/job/129667208329)). 이 배포에는 DB 마이그레이션 변경이 없으며 DB head는 `e7c41a9d3b52`를 유지한다. 아래 #438 복구 기록은 당시 `b43ad672`에서 확인한 결과다.
+**마지막으로 확인한 EC2 기준 상태(2026-11-11).** [EXP-20261111-02](../data/field/experiments/EXP-20261111-02/inputs.md)에 기록된 배포 버전은 dev `23de477e`·DB head `62d54a7c83bf`다. PR #450의 DB 변경을 백업·격리 복원 확인 뒤 수동 적용하고 같은 커밋의 API 이미지·GIS/3D 마운트·배포 state를 검증한 기록이다. [Actions `42975839671`의 2회차](https://github.com/woongtopia/fire-lane/actions/runs/42975839671/attempts/2) 성공은 이 수동 배포 버전의 재검증이다.
+
+**PR #432 자동 배포 당시 기록(2026-11-10 15:18 KST).** PR #432가 병합된 dev `2b01bbce`의 자동 배포가 `outcome=deployed`로 완료됐다([배포 로그](https://github.com/woongtopia/fire-lane/actions/runs/42767465713/job/129667208329)). 이 배포에는 DB 마이그레이션 변경이 없으며 DB head는 `e7c41a9d3b52`를 유지한다. 아래 #438 복구 기록은 당시 `b43ad672`에서 확인한 결과다.
 
 **PR #438 DB 복구·배포 당시 기록(2026-11-10).** dev `b43ad672`와 DB head `e7c41a9d3b52`를 실제 서버에 반영했다(EXP-20261110-02). PR #438의 DB 열 추가 전후 백업·격리 복원 불일치 0, 기존 46개 업무 표·14,070행의 원래 열 지문과 권한 검사 1,100개 통과, DB 컨테이너·볼륨·환경·비밀 설정 보존을 확인했다. 로그인 없는 공통 공개 시연 모드와 B2 모델을 유지하고 실제 API 이미지·GIS/3D 마운트·배포 state를 같은 커밋으로 대조했다. 두 dataset catalog는 새 분석 선택으로 SegFormer B2 하나를 반환하며 과거 DaCUP 자료는 보존한다. 자동 배포 재실행은 `already_current`로 같은 버전의 재검증에 성공했다. 실제 브라우저의 도착지→촬영→분석→경로 전체 시연은 미검증이다. 아래 날짜별 기록은 각 작업 당시 상태이며, 현재 실행 버전은 서버의 배포 state·이미지와 대조한다.
 
