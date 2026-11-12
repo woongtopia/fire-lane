@@ -283,13 +283,14 @@ GIS가 15초 **시험 간격**으로 새 회차를 요청하되 이전 회차가
 
 | 메시지 | 방향 | 내용 |
 | --- | --- | --- |
-| `watch` | GIS → 3D | `scenario_id`, `camera_id`(GIS `cctv_site_id` 또는 `virtual-cctv-…`) |
-| `frame` | 3D → GIS | `scenario_id`, `camera_id`, `frames: [{ direction_id, captured_at, image }]`. `image`는 그림 파일(Blob)이다. 보여 줄 수 없으면 `frames` 없이 `message`(안내 문구) |
+| `watch` | GIS → 3D | `type: "watch"`, `scenario_id`, `camera_id`(GIS `cctv_site_id` 또는 `virtual-cctv-…`) |
+| `frame` | 3D → GIS | `type: "frame"`, `scenario_id`, `camera_id`, `frames: [{ direction_id, captured_at, image }]`. `image`는 그림 파일(Blob)이다. 보여 줄 수 없으면 `frames` 없이 `message`(안내 문구) |
 
 **주인.** 3D 응답은 진욱, GIS 요청·표시는 지혜다.
 
 - 3D는 `watch`를 받으면 그 CCTV를 기억하고 화면을 한 번 보낸다. 다른 CCTV의 `watch`가 오면 바꿔 기억한다. 차량 배치·이동·회전·삭제를 마치면 기억한 CCTV의 화면을 다시 보낸다. 자동 촬영 회차 중에는 보내지 않고 끝난 뒤 한 번 보낸다.
-- GIS는 `frame`의 `scenario_id`·`camera_id`가 지금 사진창의 시나리오·CCTV와 일치할 때만 화면을 바꾼다. 창을 닫거나 real로 전환한 뒤의 응답은 무시한다. 3초(임시값) 안에 받지 못하면 3D 탭 확인 안내를 보여 주고, 같은 CCTV를 계속 보고 있으면 늦게 온 화면도 표시한다.
+- 메시지 종류는 `type` 필드로 구분한다. 모르는 `type`은 무시한다.
+- GIS는 `frame`의 `scenario_id`·`camera_id`가 지금 사진창의 시나리오·CCTV와 일치하고, 창이 보기 전용 화면을 기다리거나 보여 주는 상태일 때만 화면을 바꾼다. 같은 CCTV의 분석 사진이 이미 떠 있으면 `frame`은 반영하지 않는다. 다음 촬영 회차에 분석 사진이 다시 오므로 오래 어긋나지는 않지만, 그 사이에 AI 값과 판단 버튼이 사라지는 것을 막기 위해서다. 창을 닫거나 real로 전환한 뒤의 응답은 무시한다. 3초(임시값) 안에 받지 못하면 3D 탭 확인 안내를 보여 주고, 같은 CCTV를 계속 보고 있으면 늦게 온 화면도 표시한다.
 - 이 표의 이름·필드를 바꾸려면 이 절을 먼저 고친다. 두 사람이 따로 PR을 내도 같은 값을 쓰게 하려는 것이다. 정하지 않은 값(그림 크기·형식 등)은 §6대로 기본값으로 진행하고 PR 본문에 가정 표를 적는다.
 
 ## 6. 막혔을 때 쓰는 기본값
