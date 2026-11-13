@@ -102,13 +102,15 @@ class _Claim:
     token: str
     # 직전 같은 CCTV 사진과 같은 바이트일 때 재사용할 (분석 결과 ID, 차감 전 폭).
     reused: tuple[str, float] | None = None
-    # 같은 CCTV의 마지막 성공 사진: (사진 참조 6항목, 분석 결과 ID, 차감 전 폭). 없으면 첫 사진이다.
+    # 같은 관측 문맥의 마지막 성공 사진: (사진 참조 6항목, 분석 결과 ID, 차감 전 폭).
     baseline: tuple[tuple, str, float] | None = None
     # 작업 설정이 SegFormer + DaCUP이면 분석기에 DaCUP 실행을 요청한다(§396).
     dacup: bool = False
     # 이 작업을 집을 때 같은 데이터셋에 대기·실행 중이던 다른 작업 수. 0이면 묶음을 기다리지 않는다.
     others_pending: int = 0
     photo_version: int = 1
+    # 기존 도로 관측을 무효화할 성공 이력이 있는가. 비교·재사용할 사진의 문맥과 분리한다.
+    invalidate_on_failure: bool = False
 
     @property
     def token_hash(self) -> str:
@@ -608,10 +610,12 @@ class PhotoAnalysisService:
                 ORDER BY pj.input_sequence DESC LIMIT 1""").format(
                 job=tx.table("analysis_job"), photo=tx.table("photo"),
                 result=tx.table("analysis_result"), reuse_scope=reuse_scope), reuse_params).fetchone()
-            # 같은 CCTV의 마지막 성공 사진(재사용 결과는 기준이 아니다).
-            # 이미 분석을 요청한 사진의 재분석('AI 다시 분석')은 비교 없이 다시 측정한다.
-            base = tx.execute(sql.SQL("""SELECT pp.object_key, pp.object_version_id,
-                pp.media_type, pp.size_bytes, pp.sha256, pp.storage_status, pr.id,
+            # 기존 성공 이력은 실패 무효화 자격에도 사용한다. 그 존재와 실제 비교 사진을
+            # 분리해 다른 시나리오/방향의 RGB·폭은 재사용하지 않되 실패 처리 계약은 유지한다.
+            # 재분석·사진 수정·참고 폭 변경 제외 조건도 원형 그대로 두 조회에 함께 적용한다.
+            base = tx.execute(sql.SQL("""WITH measured AS MATERIALIZED (
+                SELECT pj.id, pj.input_sequence, pp.object_key, pp.object_version_id,
+                pp.media_type, pp.size_bytes, pp.sha256, pp.storage_status, pr.id AS result_id,
                 pr.raw_free_width_m
                 FROM {job} j JOIN {photo} p ON p.id = j.photo_id
                 JOIN {job} pj ON pj.road_segment_id = j.road_segment_id
@@ -630,18 +634,24 @@ class PhotoAnalysisService:
                     AND pr.raw_free_width_m IS NOT NULL
                 WHERE j.id = %s AND NOT EXISTS (SELECT 1 FROM {job} oj
                     WHERE oj.photo_id = j.photo_id AND oj.id <> j.id)
-                {reuse_scope}
-                ORDER BY pj.input_sequence DESC LIMIT 1""").format(
+                ) SELECT EXISTS (SELECT 1 FROM measured), b.object_key, b.object_version_id,
+                    b.media_type, b.size_bytes, b.sha256, b.storage_status, b.result_id,
+                    b.raw_free_width_m
+                FROM (VALUES (1)) anchor(value) LEFT JOIN LATERAL (
+                    SELECT * FROM measured pj WHERE true {reuse_scope}
+                    ORDER BY pj.input_sequence DESC LIMIT 1
+                ) b ON true""").format(
                 job=tx.table("analysis_job"), photo=tx.table("photo"),
                 result=tx.table("analysis_result"), reuse_scope=reuse_scope), reuse_params).fetchone()
-            baseline = (tuple(base[:6]), base[6], base[7]) if base is not None else None
+            baseline = (tuple(base[1:7]), base[7], base[8]) if base[7] is not None else None
             # 함께 묶일 수 있는 다른 작업이 있는지. 없으면 모음통에서 기다리지 않는다.
             others = tx.execute(sql.SQL("""SELECT count(*) FROM {} WHERE status IN
                 ('queued', 'running') AND id <> %s""").format(tx.table("analysis_job")),
                 (job_id,)).fetchone()[0]
             return _Claim(photo[:6], width[0], next_attempt, worker_id, token,
                           same_frame_reuse(photo_id, photo[4], previous), baseline,
-                          dacup=config_id == DACUP_CONFIG_ID, others_pending=others, photo_version=photo[6])
+                          dacup=config_id == DACUP_CONFIG_ID, others_pending=others, photo_version=photo[6],
+                          invalidate_on_failure=base[0])
 
         return self._write(context, action)
 
@@ -708,8 +718,9 @@ class PhotoAnalysisService:
                 clear_on_failure: bool = False) -> bool:
         """reuse=(기준 결과 ID, 차감 전 폭, 사유)면 AI 없이 그 폭으로 기록한다.
 
-        clear_on_failure는 기준 사진과 달라져(또는 비교하지 못해) 다시 잰 작업이다.
-        이 측정이 실패하면 과거 성공값을 현재 도로 상태로 남기지 않는다.
+        clear_on_failure는 원형 성공 이력이 있어 실패 시 관측을 무효화할 자격이다.
+        다른 문맥이라 비교할 사진이 없어도 이 자격은 유지한다. 실제 무효화는 아래에서
+        최신 입력·차량별 버전이 일치할 때만 하며, 첫 사진 실패는 관측을 비우지 않는다.
         """
         def action(tx: ScopedTransaction) -> bool:
             job = tx.execute(sql.SQL("""SELECT road_segment_id, vehicle_profile_id,
@@ -904,7 +915,7 @@ class PhotoAnalysisService:
             estimate = self._batcher.submit((data, claim.reference_width_m, claim.dacup),
                                             alone=claim.others_pending == 0)
             if self._finish(context, job_id, claim, estimate=estimate, failure=None,
-                            clear_on_failure=claim is not None and claim.baseline is not None):
+                            clear_on_failure=claim.invalidate_on_failure):
                 audit.emit("analysis_job", dataset=context.dataset_id, job_id=job_id, outcome=estimate.status,
                            comparison=comparison["code"] if comparison else "no_baseline")
             else:
@@ -912,13 +923,13 @@ class PhotoAnalysisService:
                            reason="stale_attempt")
         except AnalysisRuntimeError as exc:
             self._finish_safely(context, job_id, claim, exc.reason_code,
-                                clear_on_failure=claim is not None and claim.baseline is not None)
+                                clear_on_failure=claim is not None and claim.invalidate_on_failure)
         except StorageUnavailable:
             self._finish_safely(context, job_id, claim, "storage_unavailable",
-                                clear_on_failure=claim is not None and claim.baseline is not None)
+                                clear_on_failure=claim is not None and claim.invalidate_on_failure)
         except Exception:
             self._finish_safely(context, job_id, claim, "internal_error",
-                                clear_on_failure=claim is not None and claim.baseline is not None)
+                                clear_on_failure=claim is not None and claim.invalidate_on_failure)
         finally:
             if stop is not None:
                 stop.set()
