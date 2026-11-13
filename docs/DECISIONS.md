@@ -11263,3 +11263,19 @@ API 연결 점검과 3D 합성 시험은 개발·문제 확인용 보조 화면�
 2026-11-12 적용: Terraform 계획이 추가 2·변경 0·삭제 0임을 확인하고 적용했다(적용 전 state는 담당자 PC의 `pre-cloudwatch-20261112.tfstate`로 보존). EC2에서 운영 중인 컨테이너는 건드리지 않고 일회용 컨테이너 하나를 `awslogs`로 실행해 그 로그가 로그 그룹에 들어온 것을 조회로 확인했다(도커 엔진 25.0.16). `api` 컨테이너의 실제 전송은 이 설정이 든 릴리스가 배포된 뒤 확인한다. 같은 폴더의 `storage_role.tftest.hcl`은 2026-10-27에 simulation 경로 근거 권한을 더한 뒤 문장 수 기대값(2)이 갱신되지 않아 실패하고 있었으므로 실제 정책(3)에 맞췄다.
 
 강제자 — `infra/ec2-ai-test/tests/api_logs.tftest.hcl`(그룹 이름·보관 기간·허용 동작), `tests/test_api_compose_storage.py`(EC2의 `api`만 전송, 그룹 이름이 Terraform과 일치, 그룹 자동 생성 없음).
+
+## 431. 로컬 등록 사진의 폭 분석도 SegFormer 단독을 기본으로 한다
+
+> 2026-11-13 · 사용자 요청 · [#436](https://github.com/woongtopia/fire-lane/issues/436) · §420·§422 후속
+
+§420·§422는 공통 API의 설정 목록과 GIS·3D 화면 선택에서 DaCUP을 뺐다. 그러나 로컬 개발 서버(`tools/serve.py`, 8000)의 등록 사진 7장 분석(`tools/road_width_service.py`)은 DaCUP을 기본 장애물 분석기로 두었고, DaCUP이 실패하면 SegFormer 단독 결과로 대체하지 않았다. 그래서 DaCUP 실행 폴더(`dacup-trial`)가 없는 PC에서는 SegFormer B2 모델을 준비해도 7장이 모두 `failed`였다(2026-11-13 사용자 PC에서 확인, 숨은 예외는 DaCUP용 Python 없음). 서비스에서 빼기로 한 모델이 로컬 확인의 필수 조건으로 남아 있던 것이다.
+
+`RoadWidthService`의 기본 장애물 분석기를 없앤다. 기본 경로는 SegFormer B2 분할 → 기존 ROI 최소폭 계산이다. 폭 산식·GIS 기준 폭·0.3m 단회 차감·색 경계·가중치는 바꾸지 않는다. 다만 DaCUP이 통로에서 빼던 장애물 의심 픽셀을 더는 빼지 않으므로, 같은 사진의 추정 폭이 10/23 연동 때의 값보다 넓게 나올 수 있다. 이 차이가 작다는 근거는 #436의 비교(주차 8장 중 7장 동일)이며 이번에 새로 검증한 것은 아니다.
+
+`obstacle_analyzer`를 명시적으로 넘기는 경로와 `tools/dacup_photo.py`·관련 테스트는 §420과 같이 보존한다. 넘긴 분석기가 실패하면 여전히 SegFormer 단독 결과로 대체하지 않는다. 결과 캐시의 서명은 분석기 구성을 포함하며, DaCUP 파일은 그 분석기를 쓸 때만 살핀다.
+
+근거 계약 `src/contracts/photo_evidence.schema.json`은 분할 마스크와 장애물 마스크를 함께 요구한다. 계약 파일은 바꾸지 않고, SegFormer 단독 결과의 로컬 근거 조회는 마스크 없이 관측값(ROI·병목 좌표)만 돌려준다. 등록 현장 사진의 사진창은 원본만 표시하므로(분석 탭은 simulation 전용) 화면은 달라지지 않는다. 로컬 근거에 SegFormer 마스크만 싣는 것은 계약 변경이 필요하므로 [#437](https://github.com/woongtopia/fire-lane/issues/437)의 DaCUP 완전 제거와 함께 다룬다.
+
+2026-11-13 확인: 같은 PC에서 8000을 다시 켠 뒤 등록 사진 7장이 산출 6장·산출 불가 1장(백서로 `photo-4757`, 도로 경계 단서 부족)으로 끝났고, 사진창에 장동로43번길 `photo-4780`의 AI 추정 폭 2.68m가 표시됐다. 같은 PC·같은 등록 사진의 실행 확인이며 현장 정확도 검증이나 DaCUP 포함 결과와의 재비교는 아니다.
+
+강제자 — `tests/test_road_width_service.py`의 `test_default_service_measures_with_segformer_only`(기본 서비스가 DaCUP을 부르지 않고 폭을 산출, 근거에 마스크 없음)와 기존 `test_dacup_failure_cannot_publish_segformer_only_width`(명시한 분석기 실패 시 대체 금지). dev 병합은 별도다.

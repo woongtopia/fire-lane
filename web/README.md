@@ -233,6 +233,8 @@ simulation 촬영 회차 중에 **경로 밖 CCTV**(이번 회차의 촬영 방�
 
 ## SegFormer + DaCUP 등록 사진 연동 (2026-10-23)
 
+**2026-11-13 현재(DECISIONS §431):** `demo-road-photos.json`에 등록된 사진 7장의 라이브 분석은 `SegFormer B2` 단독이 기본이다. DaCUP 실행 폴더(`dacup-trial`)가 없어도 폭을 산출하며, 결과는 `models=[SegFormer]`이고 `analysis_pipeline`은 넣지 않는다. 근거 계약(`src/contracts/photo_evidence.schema.json`)이 분할·장애물 마스크를 함께 요구하므로, 로컬 `GET /api/road-widths/evidence/{photo_id}`는 SegFormer 단독 결과에 마스크 없이 관측값(ROI·병목 좌표)만 돌려준다. 등록 현장 사진의 사진창은 원본만 표시하므로 화면은 달라지지 않는다. 아래 DaCUP 설명은 2026-10-23 연동 당시의 기록이며, 지금은 `RoadWidthService`에 장애물 분석기를 명시적으로 넘기는 실험 경로에만 해당한다. 그 경로에서는 DaCUP이 실패해도 SegFormer 단독 결과로 대체하지 않는 규칙이 그대로다. DaCUP이 빼던 장애물 의심 픽셀을 더는 빼지 않으므로 같은 사진의 추정 폭이 10/23 결과와 다를 수 있다. 현장 정확도 검증은 별도다.
+
 `demo-road-photos.json`에 등록된 기존 공개용 사진 7장의 라이브 분석은 `SegFormer B2 + DaCUP w/o-inpaint`만 사용한다. GeoCalib·UniDepth·Metric3D·MoGe·Grounding DINO·YOLO는 이 실행 경로에서 불러오지 않는다. 과거 실험과 기록 파일은 보존한다.
 
 `tools/dacup_photo.py`는 별도 DaCUP 환경에서 동일 원본을 읽고 고정 체크포인트 해시/사진 해시/격자를 확인한다. 이상점수 > 0.5인 픽셀을 통로에서 제외한다. SegFormer 의미분류와 기준 ROI는 변경하지 않는다. GIS 폭 × 이미지 단면 비율의 조건부 추정이며 지면 원근 보정이나 타이어 접지점 측정은 아니다. DaCUP 실패 시 미터 폭은 null로 실패 처리하며 SegFormer 단독 결과로 대체하지 않는다.

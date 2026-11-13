@@ -153,8 +153,10 @@ def analyze_photo_bytes(data, reference, segmentation, run_worker, *, node=None,
 
     The registered local photo service calls this function. The complete
     photo-width.v2 evidence is returned before any vehicle-specific deduction.
-    Registered assets require their configured obstacle analyzer; its failures
-    propagate instead of falling back to segmentation-only measurements.
+    Without an obstacle analyzer the measurement is SegFormer only, the service
+    default since DaCUP left the service (#436, DECISIONS §420·§431). When a
+    caller does pass an analyzer, its failures propagate instead of silently
+    falling back to segmentation-only measurements.
     """
     if not isinstance(data, bytes) or not 0 < len(data) <= segment_photo.MAX_PHOTO_BYTES:
         raise ValueError("Invalid image size")
@@ -197,7 +199,8 @@ class RoadWidthService:
         self.directory = Path(directory).resolve()
         self.segmentation = segmentation
         self.run_worker = run_worker
-        self.obstacle_analyzer = obstacle_analyzer or dacup_photo.analyze
+        # 기본은 SegFormer 단독이다(DECISIONS §431). DaCUP은 실험에서 명시적으로 넘길 때만 쓴다.
+        self.obstacle_analyzer = obstacle_analyzer
         self.node = os.environ.get("FIRE_LANE_NODE", "node")
         self.algorithm_paths = tuple(REPOSITORY_ROOT / path for path in (
             "tools/estimate_photo_width.mjs", "web/js/road-minimum.js",
@@ -265,7 +268,9 @@ class RoadWidthService:
                 path = Path(model_dir) / name
                 stamps.append(file_stamp(path) if path.exists() else (str(path), None, None))
         stamps.extend(file_stamp(path) for path in self.algorithm_paths)
-        return (MINIMUM_METHOD, dacup_photo.PIPELINE, key, tuple(stamps), tuple(dacup_photo.signature())), self._catalog
+        # 분석기 구성이 바뀌면 캐시한 결과를 버린다. DaCUP 파일은 그 분석기를 쓸 때만 살핀다.
+        pipeline = (dacup_photo.PIPELINE, tuple(dacup_photo.signature())) if self.obstacle_analyzer else (None, ())
+        return (MINIMUM_METHOD, pipeline[0], key, tuple(stamps), pipeline[1]), self._catalog
 
     def _refresh(self):
         try:
@@ -356,8 +361,11 @@ class RoadWidthService:
                 "measurement_kind", "selection_policy", "scan", "bottleneck", "diagnostics",
             )},
             "source_sha256": digest, "human_confirmed": False,
-            "analysis_pipeline": result["analysis_pipeline"],
-            "models": result["models"], "_evidence": result["_evidence"],
+            # SegFormer 단독 결과에는 DaCUP 파이프라인 표시와 마스크 근거가 없다.
+            # 근거 계약(photo_evidence.schema.json)은 분할·장애물 마스크를 함께 요구하므로 둘 다 싣지 않는다.
+            **({"analysis_pipeline": result["analysis_pipeline"]} if "analysis_pipeline" in result else {}),
+            "models": result.get("models", ["SegFormer"]),
+            **({"_evidence": result["_evidence"]} if "_evidence" in result else {}),
         }
 
     def _analyze_pending(self):
