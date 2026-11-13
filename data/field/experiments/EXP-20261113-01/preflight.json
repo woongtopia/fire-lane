@@ -1,0 +1,9 @@
+{
+  "api_module": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-397-baseline-20261113\\src\\firelane_api\\__init__.py",
+  "db_loader": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-397-baseline-20261113\\tools\\db_load_roads.py",
+  "generated_inputs_valid": true,
+  "api_python": "firelane-397-api-20261113",
+  "original_api_python_failure": "typing_extensions module missing",
+  "docker_initial_state": "not running; started existing Docker Desktop",
+  "product_modified": false
+}

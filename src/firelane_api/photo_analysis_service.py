@@ -135,6 +135,61 @@ def same_frame_reuse(photo_id: str, sha256: str,
     return result_id, raw
 
 
+def _simulation_reuse_candidates(tx: ScopedTransaction, job_id: str) -> list[str] | None:
+    """회차가 보고한 유일한 사진 문맥으로 비교한다. real의 출동 방향 계약은 그대로 둔다.
+
+    simulation job.direction_id는 incident_id와 함께 null이어야 하므로 이 열에 가상
+    방향을 넣지 않는다. 등록 직후 보고한 items에서만 방향을 읽고, 사진/실행 ID가
+    등장했지만 연결이 불완전하거나 중복이면 수동 사진으로 간주하지 않는다.
+    회차 기록이 전혀 없는 수동 사진끼리만 기존 재사용을 같은 시나리오 안에서 유지한다.
+    """
+    if tx.context.dataset_id != "simulation":
+        return None
+    # 후보를 먼저 한정하고 회차 JSON/현재 문맥을 한 번 계산한다. previous/base가 같은
+    # 허용 집합을 공유하며 후보마다 DB 왕복하거나 두 조회에서 JSON을 반복 검색하지 않는다.
+    rows = tx.execute(sql.SQL("""WITH eligible AS MATERIALIZED (
+        SELECT pj.id, pj.client_run_id, pj.vehicle_profile_id, pj.config_id,
+            pj.road_segment_id AS job_road, pp.id AS photo_id, pp.camera_id,
+            pp.road_segment_id, pp.scenario_id, pp.source_kind, pp.received_at
+        FROM {job} j JOIN {photo} p ON p.id=j.photo_id
+        JOIN {job} pj ON pj.road_segment_id=j.road_segment_id
+            AND pj.incident_id IS NOT DISTINCT FROM j.incident_id
+            AND pj.direction_id IS NOT DISTINCT FROM j.direction_id
+            AND pj.vehicle_profile_id=j.vehicle_profile_id AND pj.config_id=j.config_id
+            AND pj.input_sequence<=j.input_sequence
+        JOIN {photo} pp ON pp.id=pj.photo_id AND pp.camera_id=p.camera_id
+        WHERE j.id=%s
+    ), reports AS MATERIALIZED (
+        SELECT c.status, c.scenario_id, c.vehicle_profile_id, c.config_id, c.created_at, i
+        FROM {capture} c CROSS JOIN LATERAL jsonb_array_elements(c.items) i
+        WHERE EXISTS (SELECT 1 FROM eligible e
+            WHERE i->>'photo_id'=e.photo_id OR i->>'client_run_id'=e.client_run_id)
+    ), scopes AS MATERIALIZED (
+        SELECT e.id, e.scenario_id, count(r.i) AS reported,
+            count(*) FILTER (WHERE r.status IN ('running', 'completed', 'partial', 'failed')
+                AND r.scenario_id=e.scenario_id AND e.source_kind='simulation'
+                AND r.vehicle_profile_id=e.vehicle_profile_id AND r.config_id=e.config_id
+                AND r.i->>'photo_id'=e.photo_id AND r.i->>'client_run_id'=e.client_run_id
+                AND r.i->>'camera_id'=e.camera_id AND r.i->>'road_segment_id'=e.road_segment_id
+                AND e.road_segment_id=e.job_road AND e.received_at>=r.created_at
+                AND jsonb_typeof(r.i->'direction_id')='string'
+                AND length(btrim(r.i->>'direction_id'))>0) AS verified,
+            min(r.i->>'direction_id') AS direction_id
+        FROM eligible e LEFT JOIN reports r
+            ON r.i->>'photo_id'=e.photo_id OR r.i->>'client_run_id'=e.client_run_id
+        GROUP BY e.id, e.scenario_id
+    ) SELECT prior.id FROM scopes current_scope CROSS JOIN scopes prior
+        WHERE current_scope.id=%s AND prior.id<>current_scope.id
+          AND prior.scenario_id IS NOT DISTINCT FROM current_scope.scenario_id
+          AND ((current_scope.reported=0 AND prior.reported=0)
+            OR (current_scope.reported=1 AND current_scope.verified=1
+                AND prior.reported=1 AND prior.verified=1
+                AND current_scope.direction_id=prior.direction_id))""").format(
+                    job=tx.table("analysis_job"), photo=tx.table("photo"),
+                    capture=tx.table("capture_request")), (job_id, job_id)).fetchall()
+    return [row[0] for row in rows]
+
+
 def classify_width(raw: float, deduction: float, vehicle: float, yellow_upper: float) -> dict[str, Any]:
     """Apply the persisted policy after rounding meter values to 1e-9."""
     values = (raw, deduction, vehicle, yellow_upper)
@@ -530,6 +585,9 @@ class PhotoAnalysisService:
                 tx.table("road_segment")), (road_id,)).fetchone()
             if photo is None or width is None:
                 raise RuntimeError("An accepted job lost its input")
+            reuse_candidates = _simulation_reuse_candidates(tx, job_id)
+            reuse_scope = sql.SQL(" AND pj.id = ANY(%s)") if reuse_candidates is not None else sql.SQL("")
+            reuse_params = (width[0], job_id) + ((reuse_candidates,) if reuse_candidates is not None else ())
             # 같은 도로·차량·설정에서 이 작업 바로 앞에 접수된 같은 CCTV 사진의 작업 하나.
             # 이미 분석을 요청한 사진의 재분석은 중간에 다른 사진이 들어와도 AI를 다시 실행한다.
             previous = tx.execute(sql.SQL("""SELECT pj.status, pp.id, CASE WHEN pp.version = 1 AND p.version = 1
@@ -546,9 +604,10 @@ class PhotoAnalysisService:
                     AND pr.vehicle_profile_id = j.vehicle_profile_id
                 WHERE j.id = %s AND NOT EXISTS (SELECT 1 FROM {job} oj
                     WHERE oj.photo_id = j.photo_id AND oj.id <> j.id)
+                {reuse_scope}
                 ORDER BY pj.input_sequence DESC LIMIT 1""").format(
                 job=tx.table("analysis_job"), photo=tx.table("photo"),
-                result=tx.table("analysis_result")), (width[0], job_id)).fetchone()
+                result=tx.table("analysis_result"), reuse_scope=reuse_scope), reuse_params).fetchone()
             # 같은 CCTV의 마지막 성공 사진(재사용 결과는 기준이 아니다).
             # 이미 분석을 요청한 사진의 재분석('AI 다시 분석')은 비교 없이 다시 측정한다.
             base = tx.execute(sql.SQL("""SELECT pp.object_key, pp.object_version_id,
@@ -571,9 +630,10 @@ class PhotoAnalysisService:
                     AND pr.raw_free_width_m IS NOT NULL
                 WHERE j.id = %s AND NOT EXISTS (SELECT 1 FROM {job} oj
                     WHERE oj.photo_id = j.photo_id AND oj.id <> j.id)
+                {reuse_scope}
                 ORDER BY pj.input_sequence DESC LIMIT 1""").format(
                 job=tx.table("analysis_job"), photo=tx.table("photo"),
-                result=tx.table("analysis_result")), (width[0], job_id)).fetchone()
+                result=tx.table("analysis_result"), reuse_scope=reuse_scope), reuse_params).fetchone()
             baseline = (tuple(base[:6]), base[6], base[7]) if base is not None else None
             # 함께 묶일 수 있는 다른 작업이 있는지. 없으면 모음통에서 기다리지 않는다.
             others = tx.execute(sql.SQL("""SELECT count(*) FROM {} WHERE status IN

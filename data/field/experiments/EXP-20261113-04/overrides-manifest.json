@@ -1,0 +1,16 @@
+{
+  "/scene3d/gis/roadside-walls.js": {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-03\\overrides\\scene3d\\gis\\roadside-walls.js",
+    "local_file": "http-overrides/roadside-walls.js",
+    "sha256": "9f68e79968bd4e4605148cafcc89860b1e9bbb36474edb2742f6851dd59a413f",
+    "bytes": 4716,
+    "appearance": "cream-window-facade-v1"
+  },
+  "/scene3d/gis/surface-materials.js": {
+    "source": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261112-03\\overrides\\scene3d\\gis\\surface-materials.js",
+    "local_file": "http-overrides/surface-materials.js",
+    "sha256": "8e5fdc38e031546bc5114f66698f3ada6a66971d897b17f3e0f3cf6e6a5e9c05",
+    "bytes": 12167,
+    "appearance": "cream-window-facade-v1"
+  }
+}

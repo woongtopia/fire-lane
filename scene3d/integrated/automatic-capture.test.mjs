@@ -38,7 +38,7 @@ function fixture({renderFrame,createRegistration,createAnalysis,canStart=()=>tru
   const roadSites=new Map([[SITE_ID,{directions}]]), cameraOptions=new Map(directions.map((direction,index)=>
     [direction.id,{camera,direction,number:4,directionNumber:index+1}]));
   const preview={siteId:'previous-site',directionId:'previous-direction',position:[10,5,-2]};
-  const beforePreview=structuredClone(preview), selections=[], frames=[], registrations=[], analyses=[], busy=[], changes=[], phases=[];
+  const beforePreview=structuredClone(preview), selections=[], frames=[], registrations=[], analyses=[], busy=[], changes=[], phases=[], frameSessions=[];
   let weather=describeWeather({mode:'rain',strength:0.5,phase_s:2}), snapshots=0;
   const display={
     getCapture(siteId,directionId) {
@@ -58,6 +58,10 @@ function fixture({renderFrame,createRegistration,createAnalysis,canStart=()=>tru
       getRoadsideWalls:()=>roadsideWalls,
       setWeatherPhase:(phase,options)=>phases.push({phase,options})},getWeather:()=>weather,canStart,
     now:()=> '2026-10-29T03:00:00.000Z',onBusy:value=>busy.push(value),onChange:value=>changes.push(value),
+    createFrameSession:()=>{
+      const session={disposeCalls:0,dispose(){this.disposeCalls++;}};
+      frameSessions.push(session);return session;
+    },
     renderFrame:async options=>{
       frames.push(options);
       return renderFrame?renderFrame(options,frames.length):{blob:new Blob(['synthetic PNG'],{type:'image/png'})};
@@ -75,7 +79,7 @@ function fixture({renderFrame,createRegistration,createAnalysis,canStart=()=>tru
       return createAnalysis(options,analyses.length);
     },
   });
-  return {controller,state,obstacle,directions,preview,beforePreview,selections,frames,registrations,analyses,busy,changes,phases,
+  return {controller,state,obstacle,directions,preview,beforePreview,selections,frames,registrations,analyses,busy,changes,phases,frameSessions,
     faultSimulation,snapshots:()=>snapshots,changeWeather:value=>{weather=value;}};
 }
 
@@ -128,6 +132,56 @@ test('비동기 촬영 중 장면·날씨·장애 설정이 달라져도 회차 
   assert.ok(f.frames.every(frame=>frame.weather.mode==='rain' && frame.weather.phase_s===2));
   assert.ok(f.phases.every(item=>item.phase===2 && item.options.renderFrame===false));
   assert.deepEqual(f.busy,[true,false]);
+});
+
+test('회차의 모든 촬영은 하나의 GPU 세션을 쓰고 중복 요청은 새 세션을 만들지 않는다',async()=>{
+  const pending=deferred(), f=fixture({renderFrame:(_options,index)=>index===1?pending.promise:
+    {blob:new Blob([`PNG-${index}`],{type:'image/png'})}});
+  const run=f.controller.start(request(),settings());await tick();
+  const duplicate=f.controller.start(request(),settings());
+  assert.equal(f.frameSessions.length,1);assert.equal(f.frameSessions[0].disposeCalls,0);
+  pending.resolve({blob:new Blob(['first PNG'],{type:'image/png'})});
+  assert.equal((await run).status,'completed');assert.equal((await duplicate).status,'completed');
+  assert.equal(f.frames.length,2);
+  assert.ok(f.frames.every(frame=>frame.captureSession===f.frameSessions[0]));
+  assert.equal(f.frameSessions[0].disposeCalls,1);
+  await f.controller.start({...request(),capture_request_id:'capture-next'},settings());
+  assert.equal(f.frameSessions.length,2);
+  assert.ok(f.frames.slice(2).every(frame=>frame.captureSession===f.frameSessions[1]));
+  f.controller.stop();f.controller.dispose();f.controller.dispose();
+  assert.deepEqual(f.frameSessions.map(session=>session.disposeCalls),[1,1]);
+});
+
+test('방향별 촬영 실패와 전체 실패도 회차 GPU 세션을 한 번 정리한다',async()=>{
+  for(const failAll of [false,true]) {
+    const f=fixture({renderFrame:(_options,index)=>{
+      if(failAll || index===1)throw new Error('합성 GPU 읽기 실패');
+      return {blob:new Blob(['remaining PNG'],{type:'image/png'})};
+    }});
+    const result=await f.controller.start(request(),settings());
+    assert.equal(result.status,failAll?'failed':'partial_failed');
+    assert.equal(f.frameSessions.length,1);
+    assert.equal(f.frameSessions[0].disposeCalls,1);
+    assert.deepEqual(f.busy,[true,false]);
+    f.controller.dispose();assert.equal(f.frameSessions[0].disposeCalls,1);
+  }
+});
+
+test('중지한 회차의 늦은 PNG는 새 회차의 세션과 사진을 건드리지 않는다',async()=>{
+  const oldFrame=deferred(), newFrame=deferred(), f=fixture({renderFrame:(_options,index)=>
+    index===1?oldFrame.promise:index===2?newFrame.promise:{blob:new Blob(['next PNG'],{type:'image/png'})}});
+  const oldRun=f.controller.start(request(),settings());await tick();
+  f.controller.stop();
+  assert.equal(f.frameSessions[0].disposeCalls,1);
+  const newRun=f.controller.start({...request(),capture_request_id:'capture-next'},settings());await tick();
+  assert.equal(f.frameSessions.length,2);assert.equal(f.frameSessions[1].disposeCalls,0);
+  oldFrame.resolve({blob:new Blob(['cancelled PNG'],{type:'image/png'})});await oldRun;await tick();
+  assert.equal(f.registrations.length,0);assert.equal(f.frameSessions[1].disposeCalls,0);
+  newFrame.resolve({blob:new Blob(['current PNG'],{type:'image/png'})});
+  assert.equal((await newRun).status,'completed');
+  assert.equal(f.registrations.length,2);
+  assert.equal(await f.registrations[0].input.blob.text(),'current PNG');
+  assert.deepEqual(f.frameSessions.map(session=>session.disposeCalls),[1,1]);
 });
 
 test('실제 등록 클라이언트로 사진마다 POST photos만 전송하고 분석 API는 호출하지 않는다',async()=>{
@@ -254,6 +308,7 @@ test('등록 재시도는 첫 PNG를 재사용하고 회차 완료 전까지 장
   }});
   const paused=await f.controller.start(request(),settings());
   assert.equal(paused.status,'paused');assert.equal(f.frames.length,1);assert.equal(f.registrations.length,1);
+  assert.equal(f.frameSessions.length,1);assert.equal(f.frameSessions[0].disposeCalls,1);
   const firstBlob=f.registrations[0].input.blob;
   assert.deepEqual(f.busy,[true]);
   const completed=await f.controller.retry({token:'refreshed-test-token'});
@@ -261,6 +316,8 @@ test('등록 재시도는 첫 PNG를 재사용하고 회차 완료 전까지 장
   assert.equal(f.registrations.length,2);assert.equal(f.registrations[0].input.blob,firstBlob);
   assert.deepEqual(retried,[{token:'refreshed-test-token'}]);
   assert.deepEqual(f.busy,[true,false]);assert.equal(f.snapshots(),1);
+  assert.equal(f.frameSessions.length,2,'retry creates GPU resources only for the not-yet-captured direction');
+  assert.deepEqual(f.frameSessions.map(session=>session.disposeCalls),[1,1]);
 });
 
 test('촬영 중 중단·종료는 장면 잠금을 해제하고 늦은 프레임을 등록하지 않는다',async()=>{
@@ -269,9 +326,11 @@ test('촬영 중 중단·종료는 장면 잠금을 해제하고 늦은 프레�
     const run=f.controller.start(request(),settings());await tick();
     assert.equal(f.frames.length,1);assert.equal(f.busy.at(-1),true);
     f.controller[action]();assert.equal(f.busy.at(-1),false);
+    assert.equal(f.frameSessions[0].disposeCalls,1);
     pendingFrame.resolve({blob:new Blob(['late PNG'],{type:'image/png'})});
     await run;
     assert.equal(f.registrations.length,0);assert.deepEqual(f.busy,[true,false]);
+    assert.equal(f.frameSessions[0].disposeCalls,1);
     assert.deepEqual(f.preview,f.beforePreview);
   }
 });
@@ -348,19 +407,40 @@ for(const session of [false,true]) test(`분석 모드는 ${session?'로그인 �
   }
 });
 
-test('사진 보고 실패는 분석을 보내지 않고 재시도는 같은 사진·UUID로 이어진다',async()=>{
-  const transport=analysisTransport();let failures=1;
-  const f=fixture({createAnalysis:options=>createAnalysisRun({...options,fetcher:transport.fetcher,pollIntervalMs:0})});
+test('사진 보고 실패는 선행 촬영한 PNG를 보존하고 재시도는 같은 사진·UUID로 이어진다',async()=>{
+  const transport=analysisTransport(),photosByKey=new Map(),bodiesByKey=new Map(),pngs=[];let failures=1;
+  // 병렬 등록 중 응답을 놓친 사진도 같은 멱등 키·multipart 바이트로 재시도한다.
+  const fetcher=async request=>{
+    if(new URL(request.url).pathname!=='/api/v1/photos')return transport.fetcher(request);
+    const key=request.headers.get('Idempotency-Key'),body=new Uint8Array(await request.clone().arrayBuffer());
+    if(photosByKey.has(key)){
+      assert.deepEqual(body,bodiesByKey.get(key));return (await photosByKey.get(key)).clone();
+    }
+    bodiesByKey.set(key,body);
+    const pending=transport.fetcher(request);photosByKey.set(key,pending);
+    return (await pending).clone();
+  };
+  const f=fixture({renderFrame:(_options,number)=>{
+    const blob=new Blob([`synthetic PNG ${number}`],{type:'image/png'});pngs.push(blob);return {blob};
+  },createAnalysis:options=>createAnalysisRun({...options,fetcher,pollIntervalMs:0})});
   const hooks={onProgress:async snapshot=>{
     if(snapshot.items[0].photo_id && snapshot.items[0].analysis_status==='pending' && failures-->0)throw new Error('private-test-token');
   }};
   const paused=await f.controller.start(request(),{...settings(),analyze:true},hooks);
   assert.equal(paused.status,'paused');assert.equal(paused.hook_error.code,'request_hook_failed');
-  assert.equal(transport.photos.size,1);assert.equal(transport.jobs.size,0);assert.equal(f.frames.length,1);
+  assert.equal(transport.jobs.size,0);assert.equal(f.frames.length,2);
+  assert.equal(pngs.length,2);assert.equal(f.analyses.length,1,'pause prevents construction after the second render');
+  assert.ok(f.analyses.every((analysis,index)=>analysis.input.blob===pngs[index]));
+  const ids=paused.items.map(item=>item.client_run_id),runs=[...f.analyses];
   assert.equal(JSON.stringify(paused).includes('private-test-token'),false);
-  const runId=paused.items[0].client_run_id,completed=await f.controller.retry();
+  const completed=await f.controller.retry();
   assert.equal(completed.status,'completed');assert.equal(transport.photos.size,2);assert.equal(transport.jobs.size,2);
-  assert.equal(completed.items[0].client_run_id,runId);assert.equal(completed.items[0].photo_id,paused.items[0].photo_id);
+  assert.deepEqual(completed.items.map(item=>item.client_run_id),ids);
+  assert.equal(completed.items[0].photo_id,paused.items[0].photo_id);
+  assert.equal(f.analyses.length,2);assert.ok(runs.every((analysis,index)=>analysis===f.analyses[index]));
+  assert.ok(f.analyses.every((analysis,index)=>analysis.input.blob===pngs[index]));
+  assert.equal(photosByKey.size,2);assert.equal(bodiesByKey.size,2);
+  for(const item of completed.items)assert.equal(transport.jobs.get(item.job_id).client_run_id,item.client_run_id);
   assert.equal(f.frames.length,2);assert.deepEqual(f.busy,[true,false]);
 });
 

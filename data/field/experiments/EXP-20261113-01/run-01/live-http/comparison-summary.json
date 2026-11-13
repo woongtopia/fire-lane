@@ -1,0 +1,212 @@
+{
+  "experiment": "EXP-20261113-01",
+  "commit": "aa2e0330b2bb23d615fdbcc4598a2044f4380d69",
+  "url": "http://127.0.0.1:57221/scene3d/integrated/",
+  "rounds": [
+    {
+      "number": 1,
+      "request_to_terminal_ms": 80440,
+      "executor_elapsed_ms": 78053,
+      "statuses": {
+        "failed": 4,
+        "succeeded": 17
+      },
+      "publication_reasons": {
+        "observation_kept": 4,
+        "None": 15,
+        "superseded_input": 2
+      },
+      "capture_ms_count": 21,
+      "registration_ms_count": 21,
+      "failures": [
+        {
+          "direction": "gis-cctv-site-63:DM-193450-283667-JFYG:north",
+          "camera_id": "CCTV-0ce720a141aa5b33b2a4f94b09ae2bc6",
+          "photo_id": "photo-3701d8a67e6540cb8a3decc5137410c6",
+          "reason_code": "width_unavailable",
+          "reason_message": "사진 가장자리에서 잘리지 않은 도로 경계 단서가 부족합니다. 전체 도로 영역을 직접 지정해 주세요."
+        },
+        {
+          "direction": "gis-cctv-site-54:DM-193327-283490-U9HZ:east",
+          "camera_id": "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8",
+          "photo_id": "photo-29c9b243cb764cc6af35dcd746143ee0",
+          "reason_code": "width_unavailable",
+          "reason_message": "멀고 가까운 위치를 비교할 도로 영역의 길이가 부족합니다."
+        },
+        {
+          "direction": "gis-cctv-site-58:DM-193345-283801-N84A:north",
+          "camera_id": "CCTV-d8ee17fb2ce35220a3712293059f5952",
+          "photo_id": "photo-9f7c2009807341bbac3c0259a7ad8064",
+          "reason_code": "width_unavailable",
+          "reason_message": "사진 가장자리에서 잘리지 않은 도로 경계 단서가 부족합니다. 전체 도로 영역을 직접 지정해 주세요."
+        },
+        {
+          "direction": "gis-cctv-site-58:DM-193360-283767-N84A:east",
+          "camera_id": "CCTV-d8ee17fb2ce35220a3712293059f5952",
+          "photo_id": "photo-7fe1450d6b094b4a9fa064fc14884984",
+          "reason_code": "width_unavailable",
+          "reason_message": "사진 가장자리에서 잘리지 않은 도로 경계 단서가 부족합니다. 전체 도로 영역을 직접 지정해 주세요."
+        }
+      ],
+      "capture_ms_sum_not_round_elapsed": 14427.800000000745,
+      "capture_ms_median": 533.7000000001863,
+      "registration_ms_sum_not_round_elapsed": 19478.49999999907,
+      "registration_ms_median": 811.2999999998137,
+      "analysis_ms_sum_not_round_elapsed": 238779.40000000037,
+      "analysis_ms_median": 8295.200000000186
+    },
+    {
+      "number": 2,
+      "request_to_terminal_ms": 34801,
+      "executor_elapsed_ms": 32939.5,
+      "statuses": {
+        "failed": 4,
+        "succeeded": 17
+      },
+      "publication_reasons": {
+        "observation_kept": 4,
+        "same_frame": 13,
+        "superseded_input": 2,
+        "frame_unchanged": 2
+      },
+      "capture_ms_count": 21,
+      "registration_ms_count": 21,
+      "failures": [
+        {
+          "direction": "gis-cctv-site-63:DM-193450-283667-JFYG:north",
+          "camera_id": "CCTV-0ce720a141aa5b33b2a4f94b09ae2bc6",
+          "photo_id": "photo-7c417ac8723448929365b6fedebd6bf2",
+          "reason_code": "width_unavailable",
+          "reason_message": "사진 가장자리에서 잘리지 않은 도로 경계 단서가 부족합니다. 전체 도로 영역을 직접 지정해 주세요."
+        },
+        {
+          "direction": "gis-cctv-site-54:DM-193327-283490-U9HZ:east",
+          "camera_id": "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8",
+          "photo_id": "photo-56f90a7e39a040ccba3c9ecd08d294dc",
+          "reason_code": "width_unavailable",
+          "reason_message": "멀고 가까운 위치를 비교할 도로 영역의 길이가 부족합니다."
+        },
+        {
+          "direction": "gis-cctv-site-58:DM-193345-283801-N84A:north",
+          "camera_id": "CCTV-d8ee17fb2ce35220a3712293059f5952",
+          "photo_id": "photo-3fbf98fe4a484bf5b54916d575a36ad5",
+          "reason_code": "width_unavailable",
+          "reason_message": "사진 가장자리에서 잘리지 않은 도로 경계 단서가 부족합니다. 전체 도로 영역을 직접 지정해 주세요."
+        },
+        {
+          "direction": "gis-cctv-site-58:DM-193360-283767-N84A:east",
+          "camera_id": "CCTV-d8ee17fb2ce35220a3712293059f5952",
+          "photo_id": "photo-5b141b4113a54a6cb9027d83374da80a",
+          "reason_code": "width_unavailable",
+          "reason_message": "사진 가장자리에서 잘리지 않은 도로 경계 단서가 부족합니다. 전체 도로 영역을 직접 지정해 주세요."
+        }
+      ],
+      "capture_ms_sum_not_round_elapsed": 13188.200000001118,
+      "capture_ms_median": 452.30000000074506,
+      "registration_ms_sum_not_round_elapsed": 14317.799999998882,
+      "registration_ms_median": 686.7000000001863,
+      "analysis_ms_sum_not_round_elapsed": 49480.0,
+      "analysis_ms_median": 1693.2000000001863
+    }
+  ],
+  "pairwise_identical_photos": [
+    {
+      "direction": "gis-cctv-site-63:DM-193450-283667-JFYG:north",
+      "identical": true
+    },
+    {
+      "direction": "gis-cctv-site-63:DM-193462-283645-JFYG:east",
+      "identical": true
+    },
+    {
+      "direction": "gis-cctv-site-63:DM-193434-283634-JFYG:west",
+      "identical": true
+    },
+    {
+      "direction": "gis-cctv-site-51:DM-193292-283547-YR44:north",
+      "identical": true
+    },
+    {
+      "direction": "gis-cctv-site-51:DM-193292-283547-YR44:south",
+      "identical": true
+    },
+    {
+      "direction": "gis-cctv-site-56:DM-193314-283654-JFYG:north",
+      "identical": true
+    },
+    {
+      "direction": "gis-cctv-site-56:DM-193333-283645-JFYG:east",
+      "identical": true
+    },
+    {
+      "direction": "gis-cctv-site-56:DM-193325-283628-1GLE:south",
+      "identical": true
+    },
+    {
+      "direction": "gis-cctv-site-56:DM-193304-283639-JFYG:west",
+      "identical": true
+    },
+    {
+      "direction": "gis-cctv-site-54:DM-193322-283550-1GLE:north",
+      "identical": true
+    },
+    {
+      "direction": "gis-cctv-site-54:DM-193327-283490-U9HZ:east",
+      "identical": true
+    },
+    {
+      "direction": "gis-cctv-site-54:DM-193315-283468-1GLE:south",
+      "identical": true
+    },
+    {
+      "direction": "gis-cctv-site-65:DM-193450-283667-JFYG:north",
+      "identical": true
+    },
+    {
+      "direction": "gis-cctv-site-65:DM-193450-283667-JFYG:south",
+      "identical": true
+    },
+    {
+      "direction": "gis-cctv-site-49:DM-193282-283751-367J:north",
+      "identical": true
+    },
+    {
+      "direction": "gis-cctv-site-49:DM-193324-283715-367J:east",
+      "identical": true
+    },
+    {
+      "direction": "gis-cctv-site-49:DM-193299-283699-JFYG:south",
+      "identical": true
+    },
+    {
+      "direction": "gis-cctv-site-49:DM-193243-283727-367J:west",
+      "identical": true
+    },
+    {
+      "direction": "gis-cctv-site-58:DM-193345-283801-N84A:north",
+      "identical": true
+    },
+    {
+      "direction": "gis-cctv-site-58:DM-193360-283767-N84A:east",
+      "identical": true
+    },
+    {
+      "direction": "gis-cctv-site-58:DM-193306-283778-N84A:west",
+      "identical": true
+    }
+  ],
+  "all_detailed_evidence_present": true,
+  "browser_checks": {
+    "pass": 9,
+    "fail": 6
+  },
+  "page_errors": [],
+  "network_failures": [],
+  "http_failures": [],
+  "server_stopped": true,
+  "model_workers_closed": 1,
+  "container_cleanup": "succeeded",
+  "new_photo_ids": 42,
+  "new_job_ids": 42,
+  "actual_result_rows": 84
+}

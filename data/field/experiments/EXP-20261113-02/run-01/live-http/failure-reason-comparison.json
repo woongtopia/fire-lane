@@ -1,0 +1,74 @@
+[
+  {
+    "job_id": "job-d4850444226d4589bb4fc35e632b31cd",
+    "photo_id": "photo-533e299a2c804b68a7425bb2bb141948",
+    "api_reason_code": "width_unavailable",
+    "ui_reason_code": "width_unavailable",
+    "api_reason_message": "사진 가장자리에서 잘리지 않은 도로 경계 단서가 부족합니다. 전체 도로 영역을 직접 지정해 주세요.",
+    "ui_reason_message": "사진 가장자리에서 잘리지 않은 도로 경계 단서가 부족합니다. 전체 도로 영역을 직접 지정해 주세요.",
+    "message_matches": true
+  },
+  {
+    "job_id": "job-c4410d9818db46c28995e4918d8319bd",
+    "photo_id": "photo-4d825d4bb0634b8889ab7f0c2934ab67",
+    "api_reason_code": "width_unavailable",
+    "ui_reason_code": "width_unavailable",
+    "api_reason_message": "멀고 가까운 위치를 비교할 도로 영역의 길이가 부족합니다.",
+    "ui_reason_message": "멀고 가까운 위치를 비교할 도로 영역의 길이가 부족합니다.",
+    "message_matches": true
+  },
+  {
+    "job_id": "job-11a12df3301c4c6da9bfc5206c4d7057",
+    "photo_id": "photo-261e57a2d6bb48899c917ee104ddba25",
+    "api_reason_code": "width_unavailable",
+    "ui_reason_code": "width_unavailable",
+    "api_reason_message": "사진 가장자리에서 잘리지 않은 도로 경계 단서가 부족합니다. 전체 도로 영역을 직접 지정해 주세요.",
+    "ui_reason_message": "사진 가장자리에서 잘리지 않은 도로 경계 단서가 부족합니다. 전체 도로 영역을 직접 지정해 주세요.",
+    "message_matches": true
+  },
+  {
+    "job_id": "job-8c292ade34f548919ae8dbdd71c70dfd",
+    "photo_id": "photo-2a91a13799c548a08b7cc7149935be7f",
+    "api_reason_code": "width_unavailable",
+    "ui_reason_code": "width_unavailable",
+    "api_reason_message": "사진 가장자리에서 잘리지 않은 도로 경계 단서가 부족합니다. 전체 도로 영역을 직접 지정해 주세요.",
+    "ui_reason_message": "사진 가장자리에서 잘리지 않은 도로 경계 단서가 부족합니다. 전체 도로 영역을 직접 지정해 주세요.",
+    "message_matches": true
+  },
+  {
+    "job_id": "job-21d10a4a24ff46a3b298ffdf4e3a6216",
+    "photo_id": "photo-83f1e3a6402344bdb72f60cc13ccf371",
+    "api_reason_code": "width_unavailable",
+    "ui_reason_code": "width_unavailable",
+    "api_reason_message": "사진 가장자리에서 잘리지 않은 도로 경계 단서가 부족합니다. 전체 도로 영역을 직접 지정해 주세요.",
+    "ui_reason_message": "사진 가장자리에서 잘리지 않은 도로 경계 단서가 부족합니다. 전체 도로 영역을 직접 지정해 주세요.",
+    "message_matches": true
+  },
+  {
+    "job_id": "job-437fc93b515c49f8989a3ec44a2a128e",
+    "photo_id": "photo-177246ca8d87436da82e660902670fb4",
+    "api_reason_code": "width_unavailable",
+    "ui_reason_code": "width_unavailable",
+    "api_reason_message": "멀고 가까운 위치를 비교할 도로 영역의 길이가 부족합니다.",
+    "ui_reason_message": "멀고 가까운 위치를 비교할 도로 영역의 길이가 부족합니다.",
+    "message_matches": true
+  },
+  {
+    "job_id": "job-8830451d3c1a407a999ae937be939be3",
+    "photo_id": "photo-fab6585f7908442f9b98942af245afd3",
+    "api_reason_code": "width_unavailable",
+    "ui_reason_code": "width_unavailable",
+    "api_reason_message": "사진 가장자리에서 잘리지 않은 도로 경계 단서가 부족합니다. 전체 도로 영역을 직접 지정해 주세요.",
+    "ui_reason_message": "사진 가장자리에서 잘리지 않은 도로 경계 단서가 부족합니다. 전체 도로 영역을 직접 지정해 주세요.",
+    "message_matches": true
+  },
+  {
+    "job_id": "job-e11699e1a79348b2b3d855b8fb213f17",
+    "photo_id": "photo-351dee1ce5e847e3987915d0072c149f",
+    "api_reason_code": "width_unavailable",
+    "ui_reason_code": "width_unavailable",
+    "api_reason_message": "사진 가장자리에서 잘리지 않은 도로 경계 단서가 부족합니다. 전체 도로 영역을 직접 지정해 주세요.",
+    "ui_reason_message": "사진 가장자리에서 잘리지 않은 도로 경계 단서가 부족합니다. 전체 도로 영역을 직접 지정해 주세요.",
+    "message_matches": true
+  }
+]

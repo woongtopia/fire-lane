@@ -1,0 +1,86 @@
+{
+  "status": "completed",
+  "scope": "Chrome 3D / real HTTP / isolated PostgreSQL / local PNG / actual B2",
+  "api_mocked": false,
+  "ai_mocked": false,
+  "existing_database_used": false,
+  "model_directory": "C:\\Users\\aica_\\AppData\\Local\\FireLane\\models\\segformer-b2-cityscapes",
+  "ai_python": "C:\\Users\\aica_\\AppData\\Local\\FireLane\\photo-ai-venv\\Scripts\\python.exe",
+  "checks": [
+    "모든 등록 PNG가 보존돼 있고 DB SHA-256과 일치"
+  ],
+  "source_sha256": {
+    "scene3d/cctv/capture-batch.js": "f16246ac1c6fae3553ffc1e3e4b6251db3538a7b18fd540b6d63b115f7f44e8e",
+    "scene3d/cctv/analysis-api.js": "fae14cc968f68582aa226bfee442a98bb606d9e119a5c2a00584dc1cfa474880",
+    "scene3d/integrated/automatic-capture.js": "ee90381ef808f3c4b344a3bea1eb8543c4347a84a0e666b4a23abd9e6e0fa7c5",
+    "src/firelane_api/photo_analysis_service.py": "8c0182f97584f50cdb79e45f637a5fba49d8b78d69de0b7a8f888bc0e4aab93a",
+    "src/firelane_api/analysis_runtime.py": "81754efe97d1fd40fd35d7143e987949e38a18897d47df1514df6bebee44ad4b",
+    "tools/segment_photo.py": "cbe497efc56b4e5ec1596aa0219e2216bdf71532b9d92ee42b176ef9b7674928",
+    "web/data/segments.geojson": "093d75299652ecf8b5203ecf5f8dabbbc98a80a0f522c9e1c16e112b36d280a1",
+    "web/data/_manifest.json": "56df88f6cb8ae901935aba9e3587bdc47a3659cc8313c41145bf4a3b4e3372a6",
+    "scene3d/gis/generated/site.json": "5895d4ed9ebb672b59b5daf830bae13025daf9cfeb572620bcde99dde371202b",
+    "scene3d/gis/generated/expansion.json": "4a7c0d5779106f268cf96ec0e0a78cb175003656fc8459e799646da14775ad83",
+    "scene3d/cctv/generated/cameras.json": "0c868343a64c6079ea42b54d365167d9881ebc7a105bb253cad1979c8e1a9512",
+    "scene3d/cctv/generated/camera-expansion.json": "c03ca2d469b7aba7fd2da99ad1ff02b421f5387c242b0103d725b8d99468dea8"
+  },
+  "runtime": {
+    "python": "3.12.10",
+    "torch": "2.5.1+cpu",
+    "cuda_available": false,
+    "torch_threads": 12,
+    "torch_interop_threads": 12,
+    "product_inference_device": "cpu (tools/segment_photo.py preview contract)"
+  },
+  "seed": [
+    [
+      "simulation",
+      "road_node",
+      "inserted",
+      1144
+    ],
+    [
+      "simulation",
+      "road_segment",
+      "inserted",
+      1290
+    ],
+    [
+      "simulation",
+      "vehicle_profile",
+      "inserted",
+      2
+    ],
+    [
+      "simulation",
+      "road_status",
+      "inserted",
+      2580
+    ]
+  ],
+  "url": "http://127.0.0.1:53159/scene3d/integrated/",
+  "browser_exit_code": 0,
+  "counts": {
+    "photos": 42,
+    "jobs": 42,
+    "results": 84,
+    "capture_requests": 2
+  },
+  "job_status_counts": {
+    "queued": 0,
+    "running": 0,
+    "succeeded": 34,
+    "failed": 8,
+    "cancelled": 0
+  },
+  "browser_status": "completed",
+  "acceptance_passed": false,
+  "exported_successes_matched_to_database": 34,
+  "failure_reason_message_matches": true,
+  "publication_reasons": {
+    "null": 30,
+    "same_frame": 26,
+    "frame_unchanged": 4
+  },
+  "server_stopped": true,
+  "model_workers_closed": 1
+}
