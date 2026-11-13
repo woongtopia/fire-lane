@@ -151,6 +151,16 @@
     "dev_commit": "1c20c7f729f8445886e8a31bc1c7029dc57492e1",
     "patch": "experimental-ground-only.patch"
   },
+  "execution_recorded_artifacts": {
+    "capture-index.json": {
+      "sha256": "dc171a079ff6d999fa1695cb7c05ec6cbd9f74ba0f925f9f9f803a92d09c9b77",
+      "note": "Verified with CRLF line endings. The Git copy listed under artifacts uses LF."
+    },
+    "inputs.md": {
+      "sha256": "bcd4bbf9d1b2b47e4507e01be09bc79480d86160ff3ccb64c94f4506e8718ca0",
+      "note": "Digest recorded under EXP-20261112-04 before renumbering. The original bytes were unavailable for verification. The Git copy after renumbering is listed under artifacts."
+    }
+  },
   "artifacts": {
     "3-1_grass.preview.json": "b345a98ad348104d18bafbf435dbb68a5e54f5ed0d1bf5432f0598af9664d5f8",
     "3-1_neutral.preview.json": "70add0b3cf9df3c7e48419477e00214571793645ac3e04201ae6928e6f28915b",
@@ -158,11 +168,11 @@
     "4-4_grass.preview.json": "edc8b9402edfa3c8dc080f06a87f1d36b6c91dce9912316816dc85021dd0e92e",
     "4-4_neutral.preview.json": "7d400e6ba7dc880307591eeac5a4c8c22dc6deb836254a1be44c281ec262ed5d",
     "4-4_soil.preview.json": "9ba1b007abf42a18d0312f4a274f58576e04f4aea6a79c449fe3b81f95608d9e",
-    "capture-index.json": "dc171a079ff6d999fa1695cb7c05ec6cbd9f74ba0f925f9f9f803a92d09c9b77",
+    "capture-index.json": "990ccc1d7e92129f6d8f40afe9e0d23bf821e9bd0d4b578a8b6eefbca7ce2d1b",
     "comparison.png": "8d4fd56f8a36ee96037369316c8c07a4a6ea813f7d24f098ec92041862d09bfd",
     "EXP-20261112-14-segment.py": "288103d3eef6247ef6e906b8f43c554ed2235941033fa97c084f301f42f9addb",
     "experimental-ground-only.patch": "4bedd670b05b9b39e20b1495873a719dfbaf40dda38da9901e3795668d81dfe2",
-    "inputs.md": "bcd4bbf9d1b2b47e4507e01be09bc79480d86160ff3ccb64c94f4506e8718ca0",
+    "inputs.md": "32890a3243063de20d3850088bcf5f56fab32c79c48e7fb53182006433a19cce",
     "results.json": "b70cc5f9694750db0337518e44090be3fc571205a49a6e51222da486ebbbbad8",
     "server-stderr.txt": "4771b1972ea297e0202066f09fa78004d5677dd64ba4b4de0f827d3a58aa8dcc",
     "server-stdout.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",

@@ -193,6 +193,12 @@
     }
   ],
   "runtime_warning": "Inherited preprocessor fields feature_extractor_type/reduce_labels were ignored by transformers; unchanged dev explicitly sets do_reduce_labels=False.",
+  "execution_recorded_artifacts": {
+    "inputs.md": {
+      "sha256": "5e2fb096bada86bd5898e4235dfedbc27ebc9ba8ac4836b3dd231566ffb7948d",
+      "note": "Digest recorded under EXP-20261112-05 before renumbering. The original bytes were unavailable for verification. The Git copy after renumbering is listed under artifacts."
+    }
+  },
   "artifacts": {
     "3-1_1024.labels.json": "ea0f87cccaed9ac8e3ea748009559beda908f914eca6f00cd51db8ac81677c28",
     "3-1_1024.scores.npz": "ecc7194213d608c2b8b6b248282c5b8a2ec473a0f1e0d6d0138fea6ce513447d",
@@ -214,7 +220,7 @@
     "4-4_threshold_0.9.binary.json": "6442cef11c08de2d934d960dd712fa1fc2369a1640762c83aa3bddc0b9ab9d6e",
     "EXP-20261112-15-segment.py": "f8b9a5660d6f8d37bab8cf72bd5359cae7c8dff70a843edd5631c577ecb79629",
     "input-size-comparison.png": "3e93857db1c9790912cb4cd0e7ea04ddfbe9985254cd6055901f7a520ec25bd4",
-    "inputs.md": "5e2fb096bada86bd5898e4235dfedbc27ebc9ba8ac4836b3dd231566ffb7948d",
+    "inputs.md": "5293ed548e89ee5e9f7de15b8214ec6a49fb151eb88c9543e81a8fe283db6b87",
     "results.json": "303fabe82f762c6c652adfe6a94e5d76e716b1adbb5a3e01dfd141e5da61df62",
     "score-threshold-comparison.png": "5dbdc387740d213c323dd685873046a10f0355757a34713c4ee8aa746eac854a"
   }

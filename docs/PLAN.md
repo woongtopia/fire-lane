@@ -36,7 +36,7 @@ dev의 기초번호 라벨 문제 #94를 보존하고 초안의 #94~103은 #95~1
 
 ## 1. 남은 일
 
-2026-11-13 GIS 화면 표시 보고의 서버 수신(DECISIONS §430, [#462](https://github.com/woongtopia/fire-lane/issues/462)의 S2, PLAN #107): `POST /capture-requests/{capture_request_id}/display`가 GIS의 표시 결과와 GIS 시계로 잰 시간(전체·결과·경로)을 받아 `capture_display` 로그 한 줄로 남긴다. DB에는 저장하지 않는다(이슈의 "회차에 저장"을 줄였다). 남은 일은 GIS의 실제 전송(G1·G2), EC2 반영, 실제 로그로 집계 검색문 확인, 10회차 측정 기록(S3), 09 §7.1·03·07의 옛 설계 정리(S4)다. 서버 수신만으로는 KPI를 잰 것이 아니다.
+2026-11-13 GIS 화면 표시 보고의 서버 수신(DECISIONS §430, [#462](https://github.com/woongtopia/fire-lane/issues/462)의 S2, PLAN #107): `POST /capture-requests/{capture_request_id}/display`가 GIS의 표시 결과·실제 표시 시각(UTC)·경과 시간(전체·결과·경로)을 받아 `capture_display` 로그 한 줄로 남긴다. DB에는 저장하지 않는다. [5초 집계 검색문](../infra/api/README.md#ec2-api-로그를-cloudwatch에-쌓기)은 접수 성공 회차를 기준으로 GIS 보고를 대조한다. 남은 일은 GIS의 실제 전송(G1·G2), EC2 반영, 실제 로그로 집계 검색문 확인, 10회차 측정 기록(S3), 09 §7.1·03·07의 옛 설계 정리(S4)다.
 
 2026-11-12 EC2 API 로그의 CloudWatch 적재(DECISIONS §429, [#462](https://github.com/woongtopia/fire-lane/issues/462)의 S5, PLAN #107·#112): 로그 그룹 하나(보관 30일)와 쓰기 권한의 Terraform, `api` 컨테이너의 전송 설정, 집계 검색문을 작성했다. 로그 그룹·권한을 먼저 적용한 뒤 릴리스를 배포한다. 전송이 non-blocking이라 순서를 바꾸거나 권한이 빠져도 `api`는 정상으로 뜨고 CloudWatch만 비게 되므로, 배포 뒤 새 컨테이너의 스트림에 `api_request` 한 줄이 도착했는지 확인해야 한다. Terraform 적용과 일회용 컨테이너 전송 시험은 2026-11-12에 마쳤다. 같은 날 dev `d3480eaa` 배포 뒤 `api` 로그가 CloudWatch에 쌓이는 것을 확인했다. `capture_round` 줄과 집계 검색문의 실제 확인은 촬영 회차가 돈 뒤의 남은 일이다.
 

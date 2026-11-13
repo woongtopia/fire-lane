@@ -76,7 +76,7 @@ uv run --no-sync python -m firelane_api --token-file .secrets/api_tokens.json --
 | `api_request` | `status`는 HTTP 상태, 오류 때 `reason`은 공통 오류 코드다. 같은 409도 `policy_unresolved`와 `storage_unavailable`을 구별한다. |
 | `analysis_job` | 개별 작업의 성공·재사용·실패·늦은 결과 무시는 서버 발급 `job_id`로 연결한다. 별도 스레드의 임대 갱신 실패도 같은 번호를 남긴다. 조회로 재실행하면 `request_id`는 달라질 수 있으므로 분석 접수 응답의 `job_id`를 함께 찾는다. 여러 구형 작업을 한꺼번에 정리한 사건은 기존 `count` 집계를 유지한다. |
 | `capture_round` | 촬영 회차 하나가 끝날 때(3D의 종료 보고, GIS의 취소) 한 줄이다. `capture_request_id`는 회차 번호, `outcome`은 completed·partial·failed·cancelled, `count`는 방향 수다(방향을 찾지 못한 CCTV의 실패 항목은 세지 않고, 방향이 정해진 뒤 실패한 항목은 센다). `claim_ms`는 접수부터 3D가 받아 가기까지, `elapsed_ms`는 접수부터 종료까지의 서버 기준 시간(ms)이다. GIS가 완료를 확인하고 화면에 그리는 시간은 들어 있지 않다. 촬영 회차 주소의 `api_request` 줄에도 같은 `capture_request_id`가 붙는다(DECISIONS §428, #462). |
-| `capture_display` | GIS가 촬영 회차 하나의 화면 표시를 보고할 때 한 줄이다(`POST /capture-requests/{id}/display`, 09 §7.2). `outcome`은 displayed·cancelled·expired·superseded·failed다. `display_ms`는 GIS가 촬영 요청을 보낸 순간부터 결과와 경로가 화면에 표시될 때까지, `results_ms`·`route_ms`는 결과 반영·경로 다시 그리기까지이며 모두 GIS 브라우저 시계로 잰 값(ms)이다. 서버 시계의 `elapsed_ms`와 키를 나눴다. 표시하지 못한 회차는 시간이 없을 수 있다. DB에는 저장하지 않는다(DECISIONS §430, #462). |
+| `capture_display` | GIS가 촬영 회차 하나의 화면 표시를 보고할 때 한 줄이다(`POST /capture-requests/{id}/display`, 09 §7.2). `outcome`은 displayed·cancelled·expired·superseded·failed다. `gis_displayed_at`은 displayed일 때만 남기는 실제 GIS 표시 시각(UTC ISO 8601, 예: `2026-11-13T01:02:04.250000Z`)이다. `display_ms`는 GIS가 촬영 요청을 보낸 순간부터 결과와 경로가 화면에 표시될 때까지, `results_ms`·`route_ms`는 결과 반영·경로 다시 그리기까지이며 모두 GIS 브라우저 시계로 잰 값(ms)이다. 서버 시계의 `elapsed_ms`와 키를 나눴다. 표시하지 못한 회차는 그만둘 때까지 걸린 시간이 있으면 함께 남긴다. DB에는 저장하지 않는다(DECISIONS §430, #462). |
 | `dependency_check` | 연결한 준비 검사에서 미준비·예외·잘못된 반환값을 기록한다. `reason`은 db/storage/model 등의 대상, `error`는 `probe_unavailable`·`probe_exception` 등의 고정 코드다. |
 | `model_check` | 실제 모델 검사 프로세스 한 번의 결과다. `error`로 `interpreter_missing`·`probe_timeout`·`probe_cleanup_failed`·`model_files_invalid`·`inference_failed` 등을 구별한다. 캐시 재사용은 새 모델 실행으로 기록하지 않는다. |
 | `storage_compensation` | 미확정 파일 정리의 성공·실패다. HTTP 밖 재정리는 장부의 최초 등록 `request_id`로 연결한다. 장부를 읽지 못하면 번호 없이 실패 사유만 남는다. |
@@ -617,19 +617,35 @@ filter @message like /event=capture_round/ and @message like /outcome=(completed
         sum(elapsed_ms > 5000) as over_5s, avg(claim_ms) as avg_claim_ms by directions
 ```
 
-이 값은 촬영 요청 접수부터 3D의 종료 보고까지다. KPI의 끝인 GIS 화면 표시까지의 시간이 아니므로 5초 KPI의 판정에는 쓰지 않는다(08 일정 및 역할 계획서의 KPI 측정 문단). KPI 구간은 GIS의 표시 보고(`capture_display`, DECISIONS §430)로 집계한다.
+이 값은 촬영 요청 접수부터 3D의 종료 보고까지다. 5초 KPI는 촬영 요청 성공 로그(`api_request`의 `POST /api/v1/capture-requests`, HTTP 201)와 GIS의 표시 보고(`capture_display`, DECISIONS §430)를 `capture_request_id`로 연결해 집계한다(08 일정 및 역할 계획서의 KPI 측정 문단).
 
 ```
-filter @message like /event=capture_display/
-| parse @message /capture_request_id=(?<round>\S+)/
-| parse @message /outcome=(?<outcome>\S+)/
-| parse @message /display_ms=(?<display_ms>\d+)/
-| stats latest(outcome) as outcome, latest(display_ms) as display_ms by round
-| stats count(*) as rounds, sum(outcome = "displayed") as displayed, avg(display_ms) as avg_ms,
-        max(display_ms) as max_ms, sum(display_ms > 5000) as over_5s
+filter @message like /event=(api_request|capture_display)\s/
+| parse @message /event=(?<log_event>\S+)/
+| filter log_event = "capture_display" or (log_event = "api_request"
+    and @message like /\smethod=POST route=\/api\/v1\/capture-requests status=201\s/)
+| parse @message /\scapture_request_id=(?<round_id>\S+)/
+| filter ispresent(round_id)
+| stats latest(@message) as last_message by round_id, log_event
+| parse last_message /\soutcome=(?<report_outcome>\S+)/
+| parse last_message /\sdisplay_ms=(?<report_ms>\d+)(?:\s|$)/
+| fields log_event = "capture_display" and coalesce(report_outcome, "") = "displayed" as is_displayed
+| stats max(if(log_event = "api_request", 1, 0)) as accepted,
+        max(if(log_event = "capture_display", 1, 0)) as has_report,
+        max(if(is_displayed, 1, 0)) as was_displayed,
+        max(case(is_displayed, toInt(report_ms))) as shown_ms by round_id
+| filter accepted = 1
+| stats count(*) as rounds, sum(was_displayed) as displayed,
+        sum(has_report) - sum(was_displayed) as not_displayed,
+        count(*) - sum(has_report) as unconfirmed,
+        count(case(shown_ms <= 5000, shown_ms)) as within_5s,
+        avg(shown_ms) as avg_ms, max(shown_ms) as max_ms,
+        count(case(shown_ms > 5000, shown_ms)) as over_5s
 ```
 
-`rounds - displayed`가 표시하지 못한 회차다. 통과율의 분모에서 빼지 않는다. 회차 번호별로 한 번만 세도록 먼저 묶었다. 이 검색문은 GIS가 보고를 보내기 전이라 실제 로그로 돌려 보지 않았다(#462의 G1 뒤 확인).
+성공한 접수는 같은 회차 번호로 한 번만 센다. 표시 결과와 시간은 같은 최신 `capture_display` 줄에서 읽는다. `not_displayed`는 취소·만료·다음 회차로 대체·실패를 보고한 회차다. `unconfirmed`(미확인)는 선택한 기간의 로그에 표시 보고가 없는 회차다. 두 경우 모두 `rounds`에 포함하고, 통과 비율은 `within_5s / rounds`로 구한다. 표시 시간의 평균·최대·5초 초과 횟수는 `displayed`의 `display_ms`만 쓴다. 표시 시간 표본이 없으면 평균과 최대는 비어 있다.
+
+첫 촬영 요청부터 늦게 도착한 표시 보고까지 포함하는 기간을 고른다. 같은 키로 접수 요청을 다시 보내도 201과 같은 회차 번호를 돌려주므로, 원래 접수가 기간 밖이고 재전송만 기간 안이면 그 회차도 전체 건수에 잡힌다. 보고가 기간 밖에 있거나 로그 전송 중 유실되면 미확인에 포함될 수 있다. 실제 CloudWatch 로그로 실행하는 검증은 GIS가 보고를 보내는 #462의 G1 연결 뒤에 한다.
 
 ## 팀원 HTTPS API 주소(EC2)
 

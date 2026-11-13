@@ -946,7 +946,8 @@ def test_display_report_logs_gis_times_once_per_key_and_only_for_known_rounds(pg
 
         assert put(client, request_id, {"expected_version": 1, "status": "cancelled"}, token=GIS).status_code == 200
         second = create(client, key="round-2").json()["capture_request_id"]
-        assert display(client, second, shown(outcome="superseded", **NOT_SHOWN), key="display-2").status_code == 200
+        superseded = NOT_SHOWN | {"outcome": "superseded", "elapsed_ms": 15000}
+        assert display(client, second, superseded, key="display-2").status_code == 200
 
         unknown = "capture-request-" + "0" * 32
         assert display(client, unknown, shown(), key="display-3").status_code == 404
@@ -962,13 +963,19 @@ def test_display_report_logs_gis_times_once_per_key_and_only_for_known_rounds(pg
     assert len(logged) == 2, logged  # 받은 보고 두 건. 재전송·거절은 남기지 않는다
     done = dict(part.split("=", 1) for part in logged[0].split())
     assert (done["capture_request_id"], done["outcome"], done["dataset"]) == (request_id, "displayed", "simulation")
+    assert done["gis_displayed_at"] == "2026-11-13T01:02:04.250000Z"
     assert (done["display_ms"], done["results_ms"], done["route_ms"]) == ("4250", "4100", "4250")
     assert "elapsed_ms" not in done and "dropped" not in done  # 서버 시계의 elapsed_ms와 섞지 않는다
     missed = dict(part.split("=", 1) for part in logged[1].split())
-    assert (missed["capture_request_id"], missed["outcome"]) == (second, "superseded")
-    assert not {"display_ms", "results_ms", "route_ms"} & missed.keys()
-    assert any("method=POST " in r.message and f"capture_request_id={request_id}" in r.message
-               and "/display" in r.message for r in caplog.records if r.message.startswith("event=api_request "))
+    assert (missed["capture_request_id"], missed["outcome"], missed["display_ms"]) == (second, "superseded", "15000")
+    assert not {"gis_displayed_at", "results_ms", "route_ms"} & missed.keys()
+    posts = [dict(part.split("=", 1) for part in r.message.split()) for r in caplog.records
+             if r.message.startswith("event=api_request ") and "method=POST " in r.message]
+    # CloudWatch가 분모를 만들 때 성공한 생성 요청과 표시 보고를 이 경로·상태로 구분한다.
+    created = {row["capture_request_id"] for row in posts
+               if (row["route"], row["status"]) == ("/api/v1/capture-requests", "201")}
+    assert created == {request_id, second}
+    assert any(row.get("capture_request_id") == request_id and row["route"].endswith("/display") for row in posts)
 
 
 def test_put_replay_returns_the_first_response_and_other_body_conflicts(pg):

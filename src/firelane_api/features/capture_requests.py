@@ -255,6 +255,7 @@ def report_display(request: Request, capture_request_id: str, body: DisplayRepor
     _simulation_only(request)
     _known_round(capture_request_id)
     _trace(request, capture_request_id)
+    payload = body.model_dump(mode="json")
 
     def save(tx: ScopedTransaction) -> StoredResponse:
         capture_requests.get(tx, capture_request_id)  # 없는 회차는 404로 답하고 남기지 않는다
@@ -262,9 +263,10 @@ def report_display(request: Request, capture_request_id: str, body: DisplayRepor
         # 서버 시계로 잰 capture_round의 elapsed_ms와 키를 나눈다.
         tx.audit_after_commit("capture_display", dataset=tx.context.dataset_id,
                               capture_request_id=capture_request_id, outcome=body.outcome,
+                              gis_displayed_at=payload["gis_displayed_at"],
                               display_ms=body.elapsed_ms, results_ms=body.results_ms, route_ms=body.route_ms)
         return StoredResponse(200, {"capture_request_id": capture_request_id, "outcome": body.outcome,
                                     "recorded": True}, resource_id=capture_request_id)
 
-    result = execute_idempotent(request, payload=body.model_dump(mode="json"), action=save)
+    result = execute_idempotent(request, payload=payload, action=save)
     return JSONResponse(result.body, status_code=result.status_code)

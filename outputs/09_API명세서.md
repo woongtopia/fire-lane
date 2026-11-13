@@ -765,14 +765,16 @@ GIS가 촬영 회차 하나의 결과와 경로를 화면에 표시했는지와 
 | 필드 | 필수·null | 의미 |
 | --- | --- | --- |
 | outcome | 필수 | displayed / cancelled / expired / superseded(다음 회차에 밀림) / failed(GIS 표시 실패). 회차의 `status`와 다른 값이며 `status`는 보내지 않는다 |
-| gis_displayed_at | 필수, null 가능 | GIS 기준 UTC 표시 시각. displayed일 때만 값이 있고 그 외에는 null |
+| gis_displayed_at | 필수, null 가능 | GIS 기준 UTC 표시 시각. displayed일 때만 값이 있고 `capture_display`에 UTC ISO 8601로 남긴다. 그 외에는 null |
 | elapsed_ms | 필수, null 가능 | 촬영 요청을 보낸 순간부터 결과 반영과 경로 다시 그리기 중 늦은 쪽까지. displayed에는 필수 |
 | results_ms | 필수, null 가능 | 촬영 요청부터 결과를 화면에 반영할 때까지. displayed에는 필수 |
 | route_ms | 필수, null 가능 | 촬영 요청부터 경로를 다시 그릴 때까지. 다시 그리지 않았으면 null |
 
 세 시간은 GIS가 촬영 요청을 보낸 순간부터 같은 브라우저 단조 시계(`performance.now()`)로 잰 정수 ms(0 이상 3,600,000 이하)다. 서버 시각과 브라우저 시각을 빼서 만들지 않는다. displayed에서 `elapsed_ms`가 `results_ms`나 `route_ms`보다 작으면 422다. 표시하지 못한 회차도 그만둘 때까지 잰 시간은 보낼 수 있다. 서버는 회차가 있는지만 확인하며(없으면 404) 보고한 outcome을 회차 상태와 대조하지 않는다.
 
-200 응답은 `{capture_request_id, outcome, recorded: true}`다. 같은 키·본문의 재전송은 같은 응답이며 로그를 다시 남기지 않는다. 같은 키에 다른 본문은 409 `idempotency_conflict`다. 다른 키로 같은 회차를 다시 보고하면 로그가 한 줄 더 남으므로 GIS는 회차당 키 하나를 쓰고, 집계는 회차 번호별로 한 번만 센다. 5초 이내는 displayed의 `elapsed_ms <= 5000`이며 표시하지 못한 회차는 분모에서 빼지 않고 미표시로 따로 센다. 로그는 CloudWatch에 30일 보관되므로(DECISIONS §429) 측정 결과는 실험 기록에 옮겨 남긴다.
+200 응답은 `{capture_request_id, outcome, recorded: true}`다. 같은 키·본문의 재전송은 같은 응답이며 로그를 다시 남기지 않는다. 같은 키에 다른 본문은 409 `idempotency_conflict`다. 다른 키로 같은 회차를 다시 보고하면 로그가 한 줄 더 남으므로 GIS는 회차당 키 하나를 쓴다.
+
+5초 이내는 `displayed`의 `elapsed_ms <= 5000`이다. 접수에 성공한 고유 회차마다 최신 표시 보고를 대조해, 표시하지 못했다고 보고한 회차는 미표시로, 보고가 없는 회차는 미확인으로 센다. 둘 다 전체 건수에 포함하며 표시 시간의 평균·최대·5초 초과 건수에는 `displayed`만 넣는다. 로그는 CloudWatch에 30일 보관되므로(DECISIONS §429) 측정 결과는 실험 기록에 옮겨 남긴다.
 
 ## 8. 준비 상태
 
