@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import functools
 import hashlib
+import inspect
 import math
 import secrets
 import threading
@@ -68,6 +69,7 @@ MAX_OUTSTANDING_JOBS = 4
 # 한 묶음의 상한은 한 데이터셋의 접수 한도와 같게 시작한다. 모음통은 real·simulation이 함께 쓰므로
 # 그보다 많이 들어오면 다음 묶음으로 넘긴다. 대기 한도는 같은 회차의 다른 사진이 비교를 마치고
 # 도착할 시간이다. 두 숫자는 EC2 측정 뒤 확정한다(DECISIONS §417).
+# 앞 묶음이 SegFormer 작업자를 쓰는 동안에는 이 대기 한도와 관계없이 다음 묶음을 꺼내지 않는다(같은 절 2026-11-13 보완).
 BATCH_MAX_PHOTOS = MAX_OUTSTANDING_JOBS
 BATCH_WAIT_SECONDS = 0.4
 MAX_ATTEMPTS = 3
@@ -230,6 +232,17 @@ class AnalysisBatcher:
     (no other queued or running job can join), or when wait_seconds have passed since it
     arrived. Every thread then finishes its own job with its own outcome, so publication,
     stale-attempt and failure handling stay exactly as they were for one photo.
+
+    Only one batch uses the segmentation worker at a time. The worker handles one exchange
+    at a time, so a second batch taken while the first is still being segmented would only
+    wait for the worker with whatever it held at that moment. Photos that arrive meanwhile
+    keep joining the waiting list instead, and the next leader takes them together when the
+    worker is free (EXP-20261113-08: four photos 0.67 s apart ran as 1 + 2 + 1, DECISIONS §417).
+
+    The worker is free as soon as segmentation ends, while width measurement and DaCUP of
+    that batch still run per photo. An analyzer that takes a ``segmented`` keyword is given a
+    callback to say so, and the next batch starts then. An analyzer without it (a test
+    double, a one-photo analyzer called in turn) holds the worker until it returns.
     """
 
     def __init__(self, analyze_many: Callable[[list], list], *, max_size: int = BATCH_MAX_PHOTOS,
@@ -239,12 +252,14 @@ class AnalysisBatcher:
         if not wait_seconds >= 0:
             raise ValueError("wait_seconds must not be negative")
         self._analyze_many = analyze_many
+        self._signals_segmented = _accepts_segmented(analyze_many)
         self._max = max_size
         self._wait = wait_seconds
         self._clock = clock
         self._condition = threading.Condition()
         self._waiting: list[_BatchEntry] = []
         self._hurry = False
+        self._running = False
 
     def submit(self, item, *, alone: bool = False):
         """Return this photo's WidthEstimate, or raise what the analyzer raised for it."""
@@ -257,26 +272,45 @@ class AnalysisBatcher:
             self._condition.notify_all()
             while not entry.done:
                 first = self._waiting[0] if self._waiting else None
-                if first is entry and (len(self._waiting) >= self._max or self._hurry
-                                       or self._clock() >= deadline):
+                # 앞 묶음이 작업자를 쓰는 동안에는 꺼내지 않는다. 그 사이 도착한 사진이 계속 모인다.
+                if first is entry and not self._running and (
+                        len(self._waiting) >= self._max or self._hurry or self._clock() >= deadline):
                     batch = self._waiting[:self._max]
                     del self._waiting[:len(batch)]
                     self._hurry = False
+                    self._running = True
                     # 남은 대기자 중 맨 앞이 새 선두가 되어 자기 기한을 다시 본다.
                     self._condition.notify_all()
                     break
-                if first is entry:
+                if first is entry and not self._running:
                     self._condition.wait(max(deadline - self._clock(), 0.0))
                 else:
+                    # 선두가 아니거나 앞 묶음이 작업자를 쓰는 중이다. 작업자가 비면 notify_all로 깨운다.
                     self._condition.wait()
             else:
                 return self._deliver(entry)
+        released = False
+
+        def release() -> None:
+            # 이 묶음이 잡은 작업자만 한 번 푼다. 분할 뒤 이미 풀었으면, 그사이 시작한 다음 묶음의 표시는 건드리지 않는다.
+            nonlocal released
+            with self._condition:
+                if not released:
+                    released = True
+                    self._running = False
+                    self._condition.notify_all()
+
         try:
-            outcomes = list(self._analyze_many([waiting.item for waiting in batch]))
+            items = [waiting.item for waiting in batch]
+            outcomes = list(self._analyze_many(items, segmented=release) if self._signals_segmented
+                            else self._analyze_many(items))
             if len(outcomes) != len(batch):
                 raise AnalysisRuntimeError("internal_error")
         except Exception as exc:  # 묶음 전체의 실패는 묶인 작업 모두의 실패다.
             outcomes = [exc] * len(batch)
+        finally:
+            # 분할 완료를 알리지 않는 분석기, 실패, BaseException에서도 다음 묶음이 영영 기다리지 않게 푼다.
+            release()
         with self._condition:
             for waiting, outcome in zip(batch, outcomes, strict=True):
                 waiting.outcome = outcome
@@ -294,9 +328,22 @@ class AnalysisBatcher:
         return outcome
 
 
+def _accepts_segmented(function: Callable[..., Any]) -> bool:
+    """Whether a many-photo analyzer takes the ``segmented`` callback (analyze_photos does)."""
+    try:
+        parameters = inspect.signature(function).parameters
+    except (TypeError, ValueError):
+        return False
+    return "segmented" in parameters
+
+
 def _batch_analyzer_for(analyzer: Callable[..., WidthEstimate], batch_analyzer: Callable[..., list] | None,
-                        model_dir: Path | None) -> Callable[[list], list]:
+                        model_dir: Path | None) -> Callable[..., list]:
     """What the batcher calls: the given many-photo analyzer, or an injected single-photo one, one by one.
+
+    The returned callable takes (items, segmented=None). The callback reaches the many-photo
+    analyzer only when that analyzer takes it; otherwise it is dropped and the batcher frees
+    the worker when the call returns.
 
     The server passes analyze_photos itself (__main__). With the default single-photo analyzer
     and nothing else given, analyze_photos is used; a test that injects only a single-photo
@@ -305,9 +352,11 @@ def _batch_analyzer_for(analyzer: Callable[..., WidthEstimate], batch_analyzer: 
     if batch_analyzer is None and analyzer is analyze_photo:
         batch_analyzer = analyze_photos
     if batch_analyzer is not None:
-        return functools.partial(batch_analyzer, model_dir=model_dir)
+        if _accepts_segmented(batch_analyzer):
+            return functools.partial(batch_analyzer, model_dir=model_dir)
+        return lambda items, segmented=None: batch_analyzer(items, model_dir=model_dir)
 
-    def one_by_one(items: list) -> list:
+    def one_by_one(items: list, segmented: Callable[[], None] | None = None) -> list:
         outcomes: list = []
         for data, reference_width_m, with_obstacles in items:
             options = {"with_obstacles": True} if with_obstacles else {}
@@ -344,9 +393,9 @@ class PhotoAnalysisService:
         self._batcher = AnalysisBatcher(self._analyze_many, max_size=batch_max_photos,
                                         wait_seconds=batch_wait_seconds)
 
-    def _analyze_many(self, items: list) -> list:
+    def _analyze_many(self, items: list, segmented: Callable[[], None] | None = None) -> list:
         """모음통이 부르는 묶음 분석. 현재 _analyzer·batch_analyzer로 그때그때 고른다."""
-        return _batch_analyzer_for(self._analyzer, self._batch_analyzer, self._model_dir)(items)
+        return _batch_analyzer_for(self._analyzer, self._batch_analyzer, self._model_dir)(items, segmented=segmented)
 
     def enqueue(self, tx: ScopedTransaction, *, client_run_id: str, photo_id: str,
                 config_id: str, vehicle_profile_id: str, incident_id: str | None = None,

@@ -382,6 +382,29 @@ def test_batch_uses_one_exchange_when_the_worker_takes_many_photos(workers, monk
         hashlib.sha256(photo).hexdigest() for photo in photos]
 
 
+def test_batch_reports_segmentation_done_before_any_width_measurement(workers, monkeypatch):
+    """분할이 끝난 직후 한 번 알린다. 그 시점에는 폭 계산이 아직 한 장도 시작되지 않았다(PR #475 리뷰)."""
+    many_worker(workers, monkeypatch)
+    photos = [b"photo one", b"photo two"]
+    seen: list = []
+
+    outcomes = analysis_runtime.analyze_photos(
+        [(photo, 6.0, False) for photo in photos],
+        segmented=lambda: seen.append((list(workers.many_calls), len(workers.calls))))
+
+    assert seen == [([photos], 0)], "작업자 교환 뒤·폭 계산 전에 한 번"
+    assert [outcome.status for outcome in outcomes] == ["estimated", "estimated"] and len(workers.calls) == 2
+
+
+def test_batch_does_not_report_segmentation_when_no_photo_reaches_the_worker(workers, monkeypatch):
+    many_worker(workers, monkeypatch)
+    seen: list = []
+
+    outcomes = analysis_runtime.analyze_photos([(b"", 6.0, False)], segmented=lambda: seen.append(True))
+
+    assert seen == [] and workers.many_calls == [] and outcomes[0].reason_code == "internal_error"
+
+
 def test_batch_falls_back_to_one_photo_at_a_time_without_analyze_many(workers):
     photos = [b"photo one", b"photo two"]
 
