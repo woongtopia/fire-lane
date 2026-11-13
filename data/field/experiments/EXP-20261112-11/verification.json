@@ -1,0 +1,21 @@
+{
+  "independent_review": "check_width_context",
+  "method": "Pose reconstructed from config heading/tilt/HFOV; all valid road polygons unioned by lift, without the 3m filter",
+  "probe_count": 9,
+  "max_probe_coordinate_difference_m": 0,
+  "probe_rgb_gt_and_membership_match": true,
+  "roi_counts_match": true,
+  "roi_forward_depth_m": [
+    7.7283,
+    8.7964
+  ],
+  "input_hashes_verified": 6,
+  "geometry_source_hashes_match": true,
+  "overlay_visually_checked": true,
+  "unexplained_pixels": 66,
+  "unexplained_membership": "outside abio and outside confirmed roads; cause not established",
+  "not_performed": [
+    "GPU nearest-object render",
+    "field validation"
+  ]
+}

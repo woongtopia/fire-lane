@@ -1,0 +1,121 @@
+{
+  "valid": true,
+  "checked_at": "2026-11-12T14:30:54+09:00",
+  "cases": [
+    {
+      "camera": "3-1",
+      "variant": "neutral",
+      "capture_url": "http://127.0.0.1:8023/scene3d/integrated/?groundExperiment=neutral",
+      "photo": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV3\\GCTV3-1_0001.png",
+      "gt": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV3\\GCTV3-1_0001_road_mask.png",
+      "metadata": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV3\\GCTV3-1_0001.json",
+      "photo_sha256": "0fff448eb2edfc5b83e25afc5b9cdc6c347e0879e18722e2d94dc5045fb1018e",
+      "gt_sha256": "b130a591628e4d1537b530ebc76fc9d4f4dc18d3ae3c26c8829449685ee39150",
+      "metadata_sha256": "87c2b8c8201218e9100e27203a8e6337bb402b6c27682d3d669a380503cea491",
+      "rgb_pixels_sha256": "4a1f561b4e1cb435dbbe9fe835c403efefe2abf416df638257d866ee67e77457",
+      "gt_pixels_sha256": "fb167b29130cc9c0dcbfea2102ba0ccf248391b94b8ce438b50b55637996f08a"
+    },
+    {
+      "camera": "4-4",
+      "variant": "neutral",
+      "capture_url": "http://127.0.0.1:8023/scene3d/integrated/?groundExperiment=neutral",
+      "photo": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV4\\GCTV4-4_0001.png",
+      "gt": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV4\\GCTV4-4_0001_road_mask.png",
+      "metadata": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV4\\GCTV4-4_0001.json",
+      "photo_sha256": "686707f23aff1556e17849becf1e1a5208b4f784a99d94b1ffdfcdff92aece3e",
+      "gt_sha256": "778a3d806f73af2d424d87af5a940c52fd11de6dce88ff5b0508ceb32fb578a7",
+      "metadata_sha256": "f58daff5bd77a5abc0f91bafdda11f9a52956434e98b5cd95d29165fe072b2e9",
+      "rgb_pixels_sha256": "cd469abac8a248c92e5e37b9bce905bf0fd9d135baa9b5aa3443c80793c0d718",
+      "gt_pixels_sha256": "0b5bce37d1d28bf3fc711c8c1d58438167c494f6ee90414947d4120e1e6d0716"
+    },
+    {
+      "camera": "3-1",
+      "variant": "soil",
+      "capture_url": "http://127.0.0.1:8023/scene3d/integrated/?groundExperiment=soil",
+      "photo": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV3\\GCTV3-1_0002.png",
+      "gt": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV3\\GCTV3-1_0002_road_mask.png",
+      "metadata": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV3\\GCTV3-1_0002.json",
+      "photo_sha256": "10c66cc4ee61e9b5f34c1c75e1342158584916b70371b4311cffb8e97f746262",
+      "gt_sha256": "b130a591628e4d1537b530ebc76fc9d4f4dc18d3ae3c26c8829449685ee39150",
+      "metadata_sha256": "6848e94a01c09b45db4428eef645d0d457f6daa020084eaf6d3a647e9e751973",
+      "rgb_pixels_sha256": "5810cbabf28eb50d981450a08433b9161056442f354687c3a642c3643215e36f",
+      "gt_pixels_sha256": "fb167b29130cc9c0dcbfea2102ba0ccf248391b94b8ce438b50b55637996f08a"
+    },
+    {
+      "camera": "4-4",
+      "variant": "soil",
+      "capture_url": "http://127.0.0.1:8023/scene3d/integrated/?groundExperiment=soil",
+      "photo": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV4\\GCTV4-4_0002.png",
+      "gt": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV4\\GCTV4-4_0002_road_mask.png",
+      "metadata": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV4\\GCTV4-4_0002.json",
+      "photo_sha256": "8f0dd97df7dea51c1c16b5fcbcf0d3aedc73d153b9083c2694b273775a156d92",
+      "gt_sha256": "778a3d806f73af2d424d87af5a940c52fd11de6dce88ff5b0508ceb32fb578a7",
+      "metadata_sha256": "66b967e533c9f7ace56ef7ec639f6d4d046497a237c58348e05d34dec2e30414",
+      "rgb_pixels_sha256": "9b5d682504cbacc4dbd24b646bc78d3891c3a4988fad8f6601872b94d43c28ce",
+      "gt_pixels_sha256": "0b5bce37d1d28bf3fc711c8c1d58438167c494f6ee90414947d4120e1e6d0716"
+    },
+    {
+      "camera": "3-1",
+      "variant": "grass",
+      "capture_url": "http://127.0.0.1:8023/scene3d/integrated/?groundExperiment=grass",
+      "photo": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV3\\GCTV3-1_0003.png",
+      "gt": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV3\\GCTV3-1_0003_road_mask.png",
+      "metadata": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV3\\GCTV3-1_0003.json",
+      "photo_sha256": "32f6aa880d3184248e0c264fb39d9edcd91786897b3ab26ebd62e7422cd81ce7",
+      "gt_sha256": "b130a591628e4d1537b530ebc76fc9d4f4dc18d3ae3c26c8829449685ee39150",
+      "metadata_sha256": "184dc6f031b5922c216a8756f3c76da4d36fb0906dd3b7f5825cfb66d1779c13",
+      "rgb_pixels_sha256": "2ba482bb9b324a22e51349be2555e6b0efdff02710da47a580d6ff37e4568b61",
+      "gt_pixels_sha256": "fb167b29130cc9c0dcbfea2102ba0ccf248391b94b8ce438b50b55637996f08a"
+    },
+    {
+      "camera": "4-4",
+      "variant": "grass",
+      "capture_url": "http://127.0.0.1:8023/scene3d/integrated/?groundExperiment=grass",
+      "photo": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV4\\GCTV4-4_0003.png",
+      "gt": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV4\\GCTV4-4_0003_road_mask.png",
+      "metadata": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV4\\GCTV4-4_0003.json",
+      "photo_sha256": "3754e056dc911d51ab08d3590869a0e55a77059e8b1fc33fee1d199bbdabd15c",
+      "gt_sha256": "778a3d806f73af2d424d87af5a940c52fd11de6dce88ff5b0508ceb32fb578a7",
+      "metadata_sha256": "f7d19c827cd951664c23bcbd51ab706abfef7670b5794bb1e6c5f239b18f7d33",
+      "rgb_pixels_sha256": "61e29673326bd8b753a3a6725d7f6a05c36c3e7bc215f6f7edf17a268d8bd181",
+      "gt_pixels_sha256": "0b5bce37d1d28bf3fc711c8c1d58438167c494f6ee90414947d4120e1e6d0716"
+    }
+  ],
+  "comparisons": [
+    {
+      "camera": "3-1",
+      "variant": "soil",
+      "metadata_invariants_equal": true,
+      "ground_truth_pixels_equal": true,
+      "changed_rgb_pixels": 889116,
+      "changed_rgb_share": 0.4287789351851852
+    },
+    {
+      "camera": "3-1",
+      "variant": "grass",
+      "metadata_invariants_equal": true,
+      "ground_truth_pixels_equal": true,
+      "changed_rgb_pixels": 889116,
+      "changed_rgb_share": 0.4287789351851852
+    },
+    {
+      "camera": "4-4",
+      "variant": "soil",
+      "metadata_invariants_equal": true,
+      "ground_truth_pixels_equal": true,
+      "changed_rgb_pixels": 637133,
+      "changed_rgb_share": 0.30725935570987656
+    },
+    {
+      "camera": "4-4",
+      "variant": "grass",
+      "metadata_invariants_equal": true,
+      "ground_truth_pixels_equal": true,
+      "changed_rgb_pixels": 637133,
+      "changed_rgb_share": 0.30725935570987656
+    }
+  ],
+  "segmentation_file_sha256": "cbe497efc56b4e5ec1596aa0219e2216bdf71532b9d92ee42b176ef9b7674928",
+  "analysis_script_sha256": "288103d3eef6247ef6e906b8f43c554ed2235941033fa97c084f301f42f9addb",
+  "unmodified_dev_segmentation_source": true
+}

@@ -1,0 +1,25 @@
+{
+  "valid": true,
+  "independent_checks": [
+    {
+      "camera": "3-1",
+      "metrics_exact": true,
+      "raw_tile_logits_reconstruct_labels_exact": true,
+      "max_road_score_difference": 0.0,
+      "input_hashes_unchanged": true,
+      "coverage_min": 1,
+      "coverage_max": 3
+    },
+    {
+      "camera": "4-4",
+      "metrics_exact": true,
+      "raw_tile_logits_reconstruct_labels_exact": true,
+      "max_road_score_difference": 0.0,
+      "input_hashes_unchanged": true,
+      "coverage_min": 1,
+      "coverage_max": 3
+    }
+  ],
+  "model_calls": 6,
+  "width_analysis": false
+}

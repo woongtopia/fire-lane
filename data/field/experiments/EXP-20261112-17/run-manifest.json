@@ -1,0 +1,117 @@
+{
+  "dev_commit": "1c20c7f729f8445886e8a31bc1c7029dc57492e1",
+  "source_worktree": "C:/Users/aica_/AppData/Local/Temp/firelane-exp440-ground-20261112",
+  "python": "C:/Users/aica_/AppData/Local/FireLane/photo-ai-venv/Scripts/python.exe",
+  "model": "C:/Users/aica_/AppData/Local/FireLane/models/segformer-b2-cityscapes",
+  "weights_sha256": "9da37afadcec53d31c5f5c5c8a4eedd6b9d04f89bd1a31c7794c56599a97a550",
+  "cpu_threads": 4,
+  "cases": [
+    {
+      "camera": "3-1",
+      "photo": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV3\\GCTV3-1_0003.png",
+      "gt": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV3\\GCTV3-1_0003_road_mask.png",
+      "metadata": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV3\\GCTV3-1_0003.json",
+      "photo_sha256": "32f6aa880d3184248e0c264fb39d9edcd91786897b3ab26ebd62e7422cd81ce7",
+      "gt_sha256": "b130a591628e4d1537b530ebc76fc9d4f4dc18d3ae3c26c8829449685ee39150",
+      "metadata_sha256": "184dc6f031b5922c216a8756f3c76da4d36fb0906dd3b7f5825cfb66d1779c13",
+      "baseline_preview": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\3-1_grass.preview.json",
+      "baseline_preview_sha256": "b345a98ad348104d18bafbf435dbb68a5e54f5ed0d1bf5432f0598af9664d5f8"
+    },
+    {
+      "camera": "4-4",
+      "photo": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV4\\GCTV4-4_0003.png",
+      "gt": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV4\\GCTV4-4_0003_road_mask.png",
+      "metadata": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV4\\GCTV4-4_0003.json",
+      "photo_sha256": "3754e056dc911d51ab08d3590869a0e55a77059e8b1fc33fee1d199bbdabd15c",
+      "gt_sha256": "778a3d806f73af2d424d87af5a940c52fd11de6dce88ff5b0508ceb32fb578a7",
+      "metadata_sha256": "f7d19c827cd951664c23bcbd51ab706abfef7670b5794bb1e6c5f239b18f7d33",
+      "baseline_preview": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\4-4_grass.preview.json",
+      "baseline_preview_sha256": "edc8b9402edfa3c8dc080f06a87f1d36b6c91dce9912316816dc85021dd0e92e"
+    }
+  ],
+  "experiment": "EXP-20261112-17",
+  "status": "completed",
+  "registered_at": "2026-11-12T15:01:42.525168+09:00",
+  "classification": "진단·튜닝용·KPI 없음",
+  "candidates": [
+    "whole_1820x1024",
+    "whole_sliding_equal_probability"
+  ],
+  "inference_repeats": 1,
+  "warmup_repeats": 0,
+  "expected_forward_calls": 2,
+  "recipe": {
+    "resize_wh": [
+      1820,
+      1024
+    ],
+    "resize_backend": "PIL BILINEAR; same pixels as EXP16",
+    "output_wh": [
+      1024,
+      576
+    ],
+    "whole": "current dev infer_label_batch; only shape guard expanded in memory",
+    "ensemble": "19-class softmax probabilities on common grid, whole and EXP16 sliding each 0.5; argmax afterward",
+    "whole_output_interpolation": "Verify original direct-to-evaluation argmax first; candidate logits use low->native1024x1820->evaluation576x1024, bilinear align_corners=False, matching EXP16 two-stage reconstruction."
+  },
+  "limits": [
+    "Two reused empty synthetic grass scenes; tuning only, no independent performance validation.",
+    "No camera-specific selector/weight, geometry/ROI input, GT-derived mask or RGB exclusion rule.",
+    "Whole/sliding comparison holds resized RGB and model fixed; pooling positions and visible context still vary together.",
+    "Experimental output schema; product segmentation contract remains 512."
+  ],
+  "ground_truth_use": "scoring_only",
+  "width_analysis": false,
+  "criteria": {
+    "3-1": {
+      "min_iou": 0.9810104459622339,
+      "min_recall": 0.9886953758948203,
+      "fp_less_than": 144457
+    },
+    "4-4": {
+      "min_iou": 0.9363090057360809,
+      "min_recall": 0.9746892074688926,
+      "fp_less_than": 16540
+    }
+  },
+  "comparison_references": {
+    "EXP15_results": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-15\\results.json",
+    "EXP16_results": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-16\\results.json",
+    "EXP16_manifest": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-16\\run-manifest.json"
+  },
+  "reference_sha256": {
+    "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-15\\results.json": "303fabe82f762c6c652adfe6a94e5d76e716b1adbb5a3e01dfd141e5da61df62",
+    "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-16\\results.json": "959f5636be4d51070b583078188af98f2ba1a10cd4b5703a225d8f9635ba8459",
+    "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-16\\run-manifest.json": "e59ae72c4bfb1fd5b67514c8583b3667ef9cceb94e19f727ee6014729bc63861"
+  },
+  "pre_execution_amendment": {
+    "at": "2026-11-12T15:05:10.687956+09:00",
+    "reason": "Control interpolation staging as well as input pixels when comparing whole with sliding",
+    "criteria_unchanged": true,
+    "forward_calls_unchanged": 2
+  },
+  "finished_at": "2026-11-12T15:08:12+09:00",
+  "diagnostic_expectation_met": false,
+  "independent_verification": "verification.json",
+  "pre_execution_driver_review_sha256": "66b9596fab5e8ca891b1b2d7f9cce6b215b07b02608df71bab21d55507d692ba",
+  "visual_review": "07comparison.png inspected",
+  "artifacts": {
+    "07comparison.png": "ccc3a44c56b42a17a32f14af03532e65646f1b6c26182c0316cf3d99146c16e9",
+    "3-1_whole.scores.npz": "fc93567e3e8fa9d221cbadcca44e8f73b00ca42a57a75e0b1b6632e56e8ab8dd",
+    "3-1_whole_1820x1024.labels.json": "617e6c8e348e811314824f3e7873273f1601b69bedba35977c53df74216953d1",
+    "3-1_whole_sliding_equal_probability.labels.json": "f624dcae0008aefa958aab804cffca6d74ad2446ffc27a4edc02dc0f458374bb",
+    "3-1_whole_sliding_equal_probability.scores.npz": "427d5d58cb34a4e784d4f2125e7fb86c5f9511c6ff070ce7098a325864ba3bc9",
+    "4-4_whole.scores.npz": "ede86edb583f04443f939f542cb16eab7dcbfe452409be44c41e24369cf6d760",
+    "4-4_whole_1820x1024.labels.json": "431d543af158e3e6ddc7f59d028ebc1f32b53cda79e7d8d97a638f462e212bd4",
+    "4-4_whole_sliding_equal_probability.labels.json": "2fada951aa8a72054d615443866a4063a74ad39d20fc681de0683f4203a3dddd",
+    "4-4_whole_sliding_equal_probability.scores.npz": "a62e042d43380c1f7d37027cdbc5f729e5f593a668d77073e8b4c8949cf8f91d",
+    "EXP-20261112-17-diagnose.py": "f5ee0dc3c55995e9d0348e8c76065d401ec65d7e52cb518c6f0f3b4803f47512",
+    "EXP-20261112-17-figure.py": "4e30a6bdee94464006b5d9862b4eb7531d01abe73b92bb42b484a18e7a5eac72",
+    "EXP-20261112-17-segment.py": "66b9596fab5e8ca891b1b2d7f9cce6b215b07b02608df71bab21d55507d692ba",
+    "infer-label-batch-shape-only.patch": "3ef2bd2cc40e00d34e30090bd9bf73560ae8b0de8cd18a6c79954ca054e36612",
+    "inputs.md": "21770e74b7d6e862ae1e3854696352e1fff03fcc8c60051599632cb0d2fb1709",
+    "pre-run-diagnosis.json": "b58e1520af6730e3960c9463effdc6a6a37bdab0e5cdfec6254e627e823081fb",
+    "results.json": "fd74c3d857d491342a6c63a7c06bfbc3c56cc1217902d1afa5662367d24bccff",
+    "verification.json": "8ecaecf6beb3d4556b605245dc6871e1b2b0b548f901a1acf8fe08ec9d12cd97"
+  }
+}

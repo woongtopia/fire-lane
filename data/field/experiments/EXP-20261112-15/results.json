@@ -1,0 +1,1113 @@
+{
+  "experiment": "EXP-20261112-15",
+  "dev_commit": "1c20c7f729f8445886e8a31bc1c7029dc57492e1",
+  "started_at": "2026-11-12T14:45:56+09:00",
+  "classification": "진단·튜닝용·KPI 없음",
+  "width_analysis": false,
+  "source_sha256": "cbe497efc56b4e5ec1596aa0219e2216bdf71532b9d92ee42b176ef9b7674928",
+  "script_sha256": "f8b9a5660d6f8d37bab8cf72bd5359cae7c8dff70a843edd5631c577ecb79629",
+  "environment": {
+    "torch": "2.5.1+cpu",
+    "transformers": "4.57.3",
+    "cpu_threads": 4
+  },
+  "argmax_rows": [
+    {
+      "camera": "3-1",
+      "input_size": 512,
+      "status": "completed",
+      "tp": 177223,
+      "fp": 144457,
+      "fn": 606,
+      "tn": 267538,
+      "precision": 0.5509294951504601,
+      "recall": 0.9965922318631945,
+      "iou": 0.5498935727893858,
+      "fp_nonroad_rate": 0.35062804160244665,
+      "predicted_road_share": 0.5453830295138888,
+      "gt_road_share": 0.3014950222439236,
+      "inference_seconds": 1.85947570001008,
+      "timing_note": "single unwarmed observation including logit hook; not a speed comparison",
+      "original_argmax_reproduced": true,
+      "exp04_baseline_equal": true,
+      "label_pixels_sha256": "892e2a1613cc272cad4cd661bd302826b53733763d1fe9874a37c1f3c3d5b0af",
+      "label_file": "3-1_512.preview.json",
+      "score_file": "3-1_512.scores.npz",
+      "photo_sha256": "32f6aa880d3184248e0c264fb39d9edcd91786897b3ab26ebd62e7422cd81ce7"
+    },
+    {
+      "camera": "4-4",
+      "input_size": 512,
+      "status": "completed",
+      "tp": 315200,
+      "fp": 16540,
+      "fn": 4901,
+      "tn": 253183,
+      "precision": 0.9501416772170977,
+      "recall": 0.9846892074688927,
+      "iou": 0.9363090057360809,
+      "fp_nonroad_rate": 0.061322171264593675,
+      "predicted_road_share": 0.56243896484375,
+      "gt_road_share": 0.5427059597439237,
+      "inference_seconds": 2.04742640000768,
+      "timing_note": "single unwarmed observation including logit hook; not a speed comparison",
+      "original_argmax_reproduced": true,
+      "exp04_baseline_equal": true,
+      "label_pixels_sha256": "fec09a7666b1da94e818c66c4e303a766cc4659dca5a4fd854855c503a1ae3ab",
+      "label_file": "4-4_512.preview.json",
+      "score_file": "4-4_512.scores.npz",
+      "photo_sha256": "3754e056dc911d51ab08d3590869a0e55a77059e8b1fc33fee1d199bbdabd15c"
+    },
+    {
+      "camera": "3-1",
+      "input_size": 768,
+      "status": "completed",
+      "tp": 177725,
+      "fp": 109368,
+      "fn": 104,
+      "tn": 302627,
+      "precision": 0.619050272908082,
+      "recall": 0.9994151685045746,
+      "iou": 0.6188261019439618,
+      "fp_nonroad_rate": 0.26545953227587715,
+      "predicted_road_share": 0.4867435031467014,
+      "gt_road_share": 0.3014950222439236,
+      "inference_seconds": 3.8808412999933353,
+      "timing_note": "single unwarmed observation including logit hook; not a speed comparison",
+      "original_argmax_reproduced": true,
+      "exp04_baseline_equal": null,
+      "label_pixels_sha256": "e5f633d44d25fabeed88317d69da20f7c3613ce06098e63eae8095cdd01e39cf",
+      "label_file": "3-1_768.labels.json",
+      "score_file": "3-1_768.scores.npz",
+      "photo_sha256": "32f6aa880d3184248e0c264fb39d9edcd91786897b3ab26ebd62e7422cd81ce7"
+    },
+    {
+      "camera": "4-4",
+      "input_size": 768,
+      "status": "completed",
+      "tp": 316464,
+      "fp": 16535,
+      "fn": 3637,
+      "tn": 253188,
+      "precision": 0.9503451962318206,
+      "recall": 0.9886379611435141,
+      "iou": 0.9400777100488361,
+      "fp_nonroad_rate": 0.061303633727935694,
+      "predicted_road_share": 0.5645734998914931,
+      "gt_road_share": 0.5427059597439237,
+      "inference_seconds": 3.9729411999869626,
+      "timing_note": "single unwarmed observation including logit hook; not a speed comparison",
+      "original_argmax_reproduced": true,
+      "exp04_baseline_equal": null,
+      "label_pixels_sha256": "55aee20a7a865c3815b58f00fe7df2a272ab5bdb6208c3936710ca3cf5892563",
+      "label_file": "4-4_768.labels.json",
+      "score_file": "4-4_768.scores.npz",
+      "photo_sha256": "3754e056dc911d51ab08d3590869a0e55a77059e8b1fc33fee1d199bbdabd15c"
+    },
+    {
+      "camera": "3-1",
+      "input_size": 1024,
+      "status": "completed",
+      "tp": 177743,
+      "fp": 56507,
+      "fn": 86,
+      "tn": 355488,
+      "precision": 0.7587748132337246,
+      "recall": 0.9995163893403213,
+      "iou": 0.758496347125495,
+      "fp_nonroad_rate": 0.13715457711865436,
+      "predicted_road_share": 0.3971523708767361,
+      "gt_road_share": 0.3014950222439236,
+      "inference_seconds": 8.015076999989105,
+      "timing_note": "single unwarmed observation including logit hook; not a speed comparison",
+      "original_argmax_reproduced": true,
+      "exp04_baseline_equal": null,
+      "label_pixels_sha256": "6b6528a7b9fdbdbe8629e76fbe741f8055a3400d1219593ac612635d8dacb158",
+      "label_file": "3-1_1024.labels.json",
+      "score_file": "3-1_1024.scores.npz",
+      "photo_sha256": "32f6aa880d3184248e0c264fb39d9edcd91786897b3ab26ebd62e7422cd81ce7"
+    },
+    {
+      "camera": "4-4",
+      "input_size": 1024,
+      "status": "completed",
+      "tp": 312358,
+      "fp": 16026,
+      "fn": 7743,
+      "tn": 253697,
+      "precision": 0.9511973786786202,
+      "recall": 0.9758107597289606,
+      "iou": 0.929285656909442,
+      "fp_nonroad_rate": 0.05941651249615346,
+      "predicted_road_share": 0.5567491319444444,
+      "gt_road_share": 0.5427059597439237,
+      "inference_seconds": 7.499050899990834,
+      "timing_note": "single unwarmed observation including logit hook; not a speed comparison",
+      "original_argmax_reproduced": true,
+      "exp04_baseline_equal": null,
+      "label_pixels_sha256": "c5b07162e206f9dad845afc3f8b280eab68f06ccc703c0742dda9780c095a55e",
+      "label_file": "4-4_1024.labels.json",
+      "score_file": "4-4_1024.scores.npz",
+      "photo_sha256": "3754e056dc911d51ab08d3590869a0e55a77059e8b1fc33fee1d199bbdabd15c"
+    }
+  ],
+  "threshold_rows": [
+    {
+      "camera": "3-1",
+      "input_size": 512,
+      "threshold": 0.5,
+      "status": "completed",
+      "tp": 177173,
+      "fp": 140581,
+      "fn": 656,
+      "tn": 271414,
+      "precision": 0.5575791335435588,
+      "recall": 0.9963110628750091,
+      "iou": 0.5564303884928237,
+      "fp_nonroad_rate": 0.3412201604388403,
+      "predicted_road_share": 0.538726806640625,
+      "gt_road_share": 0.3014950222439236,
+      "mask_file": "3-1_threshold_0.5.binary.json",
+      "road_mask_pixels_sha256": "f6b4439f204d4595c2020eed1894c073ab2945332e995882d2c4063ecf7675da",
+      "inference_executed": false,
+      "score_file": "3-1_512.scores.npz",
+      "source_preview": "3-1_512.preview.json"
+    },
+    {
+      "camera": "3-1",
+      "input_size": 512,
+      "threshold": 0.7,
+      "status": "completed",
+      "tp": 176861,
+      "fp": 119765,
+      "fn": 968,
+      "tn": 292230,
+      "precision": 0.5962424062624315,
+      "recall": 0.994556568388733,
+      "iou": 0.5943029765385055,
+      "fp_nonroad_rate": 0.29069527542809986,
+      "predicted_road_share": 0.5029059516059028,
+      "gt_road_share": 0.3014950222439236,
+      "mask_file": "3-1_threshold_0.7.binary.json",
+      "road_mask_pixels_sha256": "040f938a9caa7e66faa9aafe35799ced8b307cbc86e0e58434d7936ae9b519fa",
+      "inference_executed": false,
+      "score_file": "3-1_512.scores.npz",
+      "source_preview": "3-1_512.preview.json"
+    },
+    {
+      "camera": "3-1",
+      "input_size": 512,
+      "threshold": 0.9,
+      "status": "completed",
+      "tp": 176279,
+      "fp": 93744,
+      "fn": 1550,
+      "tn": 318251,
+      "precision": 0.6528295737770486,
+      "recall": 0.9912837613662564,
+      "iou": 0.6491035559499656,
+      "fp_nonroad_rate": 0.22753674195075183,
+      "predicted_road_share": 0.4578026665581597,
+      "gt_road_share": 0.3014950222439236,
+      "mask_file": "3-1_threshold_0.9.binary.json",
+      "road_mask_pixels_sha256": "458112c5567782efb3240272ef79fe50828475623fbe16969798108578e114be",
+      "inference_executed": false,
+      "score_file": "3-1_512.scores.npz",
+      "source_preview": "3-1_512.preview.json"
+    },
+    {
+      "camera": "4-4",
+      "input_size": 512,
+      "threshold": 0.5,
+      "status": "completed",
+      "tp": 313862,
+      "fp": 16100,
+      "fn": 6239,
+      "tn": 253623,
+      "precision": 0.9512065025669623,
+      "recall": 0.9805092767595228,
+      "iou": 0.9335546295222203,
+      "fp_nonroad_rate": 0.059690868038691544,
+      "predicted_road_share": 0.5594245062934028,
+      "gt_road_share": 0.5427059597439237,
+      "mask_file": "4-4_threshold_0.5.binary.json",
+      "road_mask_pixels_sha256": "a8d7833ca9d376fb66e93af61924f68b235d64d1bd2c112613bd8a23ea47e8a1",
+      "inference_executed": false,
+      "score_file": "4-4_512.scores.npz",
+      "source_preview": "4-4_512.preview.json"
+    },
+    {
+      "camera": "4-4",
+      "input_size": 512,
+      "threshold": 0.7,
+      "status": "completed",
+      "tp": 308788,
+      "fp": 15563,
+      "fn": 11313,
+      "tn": 254160,
+      "precision": 0.9520180298503781,
+      "recall": 0.9646580298093415,
+      "iou": 0.9199318365985033,
+      "fp_nonroad_rate": 0.05769993660162463,
+      "predicted_road_share": 0.5499114990234375,
+      "gt_road_share": 0.5427059597439237,
+      "mask_file": "4-4_threshold_0.7.binary.json",
+      "road_mask_pixels_sha256": "b293e930405e21f7bc1407b2c1d1bb2af069ccc9ae8b9615c5106a25f65f1425",
+      "inference_executed": false,
+      "score_file": "4-4_512.scores.npz",
+      "source_preview": "4-4_512.preview.json"
+    },
+    {
+      "camera": "4-4",
+      "input_size": 512,
+      "threshold": 0.9,
+      "status": "completed",
+      "tp": 301423,
+      "fp": 15115,
+      "fn": 18678,
+      "tn": 254608,
+      "precision": 0.9522490190751189,
+      "recall": 0.9416496668239087,
+      "iou": 0.8991903727745693,
+      "fp_nonroad_rate": 0.05603897331706974,
+      "predicted_road_share": 0.5366651746961806,
+      "gt_road_share": 0.5427059597439237,
+      "mask_file": "4-4_threshold_0.9.binary.json",
+      "road_mask_pixels_sha256": "92841ad029f5c63132f9d1a62e6f6c646219f4afa3bf8ff94cdd720c2f16af21",
+      "inference_executed": false,
+      "score_file": "4-4_512.scores.npz",
+      "source_preview": "4-4_512.preview.json"
+    }
+  ],
+  "score_distributions": [
+    {
+      "camera": "3-1",
+      "input_size": 512,
+      "true_positive": {
+        "count": 177223,
+        "mean": 0.9979068636894226,
+        "quantiles": {
+          "0": 0.3524633049964905,
+          "0.1": 0.9999690055847168,
+          "0.25": 0.9999998807907104,
+          "0.5": 1.0,
+          "0.75": 1.0,
+          "0.9": 1.0,
+          "1": 1.0
+        },
+        "histogram_edges": [
+          0.0,
+          0.1,
+          0.2,
+          0.30000000000000004,
+          0.4,
+          0.5,
+          0.6000000000000001,
+          0.7000000000000001,
+          0.8,
+          0.9,
+          1.0
+        ],
+        "histogram_counts": [
+          0,
+          0,
+          0,
+          8,
+          42,
+          158,
+          154,
+          200,
+          382,
+          176279
+        ]
+      },
+      "false_positive": {
+        "count": 144457,
+        "mean": 0.8805577754974365,
+        "quantiles": {
+          "0": 0.30457228422164917,
+          "0.1": 0.6114273071289062,
+          "0.25": 0.787634015083313,
+          "0.5": 0.9744278788566589,
+          "0.75": 0.9934635162353516,
+          "0.9": 0.9979726672172546,
+          "1": 0.9999419450759888
+        },
+        "histogram_edges": [
+          0.0,
+          0.1,
+          0.2,
+          0.30000000000000004,
+          0.4,
+          0.5,
+          0.6000000000000001,
+          0.7000000000000001,
+          0.8,
+          0.9,
+          1.0
+        ],
+        "histogram_counts": [
+          0,
+          0,
+          0,
+          705,
+          3171,
+          9327,
+          11489,
+          12954,
+          13067,
+          93744
+        ]
+      },
+      "false_negative": {
+        "count": 606,
+        "mean": 0.29705706238746643,
+        "quantiles": {
+          "0": 0.01550691481679678,
+          "0.1": 0.07100620865821838,
+          "0.25": 0.21202991902828217,
+          "0.5": 0.31500738859176636,
+          "0.75": 0.3903418183326721,
+          "0.9": 0.443362832069397,
+          "1": 0.4925649166107178
+        },
+        "histogram_edges": [
+          0.0,
+          0.1,
+          0.2,
+          0.30000000000000004,
+          0.4,
+          0.5,
+          0.6000000000000001,
+          0.7000000000000001,
+          0.8,
+          0.9,
+          1.0
+        ],
+        "histogram_counts": [
+          74,
+          52,
+          151,
+          194,
+          135,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "score_note": "uncalibrated softmax road score after logit interpolation"
+    },
+    {
+      "camera": "4-4",
+      "input_size": 512,
+      "true_positive": {
+        "count": 315200,
+        "mean": 0.9850890040397644,
+        "quantiles": {
+          "0": 0.19070623815059662,
+          "0.1": 0.9958245158195496,
+          "0.25": 0.9996484518051147,
+          "0.5": 0.9999598264694214,
+          "0.75": 0.9999957084655762,
+          "0.9": 0.9999992847442627,
+          "1": 1.0
+        },
+        "histogram_edges": [
+          0.0,
+          0.1,
+          0.2,
+          0.30000000000000004,
+          0.4,
+          0.5,
+          0.6000000000000001,
+          0.7000000000000001,
+          0.8,
+          0.9,
+          1.0
+        ],
+        "histogram_counts": [
+          0,
+          1,
+          59,
+          253,
+          1025,
+          2307,
+          2767,
+          3249,
+          4116,
+          301423
+        ]
+      },
+      "false_positive": {
+        "count": 16540,
+        "mean": 0.9652674198150635,
+        "quantiles": {
+          "0": 0.19305583834648132,
+          "0.1": 0.9999973773956299,
+          "0.25": 0.9999998807907104,
+          "0.5": 1.0,
+          "0.75": 1.0,
+          "0.9": 1.0,
+          "1": 1.0
+        },
+        "histogram_edges": [
+          0.0,
+          0.1,
+          0.2,
+          0.30000000000000004,
+          0.4,
+          0.5,
+          0.6000000000000001,
+          0.7000000000000001,
+          0.8,
+          0.9,
+          1.0
+        ],
+        "histogram_counts": [
+          0,
+          1,
+          53,
+          117,
+          269,
+          334,
+          203,
+          206,
+          242,
+          15115
+        ]
+      },
+      "false_negative": {
+        "count": 4901,
+        "mean": 0.21964459121227264,
+        "quantiles": {
+          "0": 0.003289776388555765,
+          "0.1": 0.04373318701982498,
+          "0.25": 0.0945553332567215,
+          "0.5": 0.21149462461471558,
+          "0.75": 0.33562424778938293,
+          "0.9": 0.4194831848144531,
+          "1": 0.4989115595817566
+        },
+        "histogram_edges": [
+          0.0,
+          0.1,
+          0.2,
+          0.30000000000000004,
+          0.4,
+          0.5,
+          0.6000000000000001,
+          0.7000000000000001,
+          0.8,
+          0.9,
+          1.0
+        ],
+        "histogram_counts": [
+          1317,
+          1018,
+          974,
+          923,
+          669,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "score_note": "uncalibrated softmax road score after logit interpolation"
+    },
+    {
+      "camera": "3-1",
+      "input_size": 768,
+      "true_positive": {
+        "count": 177725,
+        "mean": 0.9990034699440002,
+        "quantiles": {
+          "0": 0.293034166097641,
+          "0.1": 0.9999966621398926,
+          "0.25": 0.9999998807907104,
+          "0.5": 1.0,
+          "0.75": 1.0,
+          "0.9": 1.0,
+          "1": 1.0
+        },
+        "histogram_edges": [
+          0.0,
+          0.1,
+          0.2,
+          0.30000000000000004,
+          0.4,
+          0.5,
+          0.6000000000000001,
+          0.7000000000000001,
+          0.8,
+          0.9,
+          1.0
+        ],
+        "histogram_counts": [
+          0,
+          0,
+          1,
+          12,
+          21,
+          26,
+          48,
+          109,
+          264,
+          177244
+        ]
+      },
+      "false_positive": {
+        "count": 109368,
+        "mean": 0.7759497165679932,
+        "quantiles": {
+          "0": 0.2751877009868622,
+          "0.1": 0.500910222530365,
+          "0.25": 0.6326361894607544,
+          "0.5": 0.8116930723190308,
+          "0.75": 0.9430029392242432,
+          "0.9": 0.9759400486946106,
+          "1": 0.9998750686645508
+        },
+        "histogram_edges": [
+          0.0,
+          0.1,
+          0.2,
+          0.30000000000000004,
+          0.4,
+          0.5,
+          0.6000000000000001,
+          0.7000000000000001,
+          0.8,
+          0.9,
+          1.0
+        ],
+        "histogram_counts": [
+          0,
+          0,
+          6,
+          1655,
+          9150,
+          12429,
+          13155,
+          16228,
+          17517,
+          39228
+        ]
+      },
+      "false_negative": {
+        "count": 104,
+        "mean": 0.09302018582820892,
+        "quantiles": {
+          "0": 0.0018784967251121998,
+          "0.1": 0.004897012375295162,
+          "0.25": 0.01300642266869545,
+          "0.5": 0.031379636377096176,
+          "0.75": 0.10132522881031036,
+          "0.9": 0.30912163853645325,
+          "1": 0.4259284734725952
+        },
+        "histogram_edges": [
+          0.0,
+          0.1,
+          0.2,
+          0.30000000000000004,
+          0.4,
+          0.5,
+          0.6000000000000001,
+          0.7000000000000001,
+          0.8,
+          0.9,
+          1.0
+        ],
+        "histogram_counts": [
+          78,
+          6,
+          9,
+          8,
+          3,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "score_note": "uncalibrated softmax road score after logit interpolation"
+    },
+    {
+      "camera": "4-4",
+      "input_size": 768,
+      "true_positive": {
+        "count": 316464,
+        "mean": 0.9788807034492493,
+        "quantiles": {
+          "0": 0.2107914239168167,
+          "0.1": 0.9561799764633179,
+          "0.25": 0.9991747736930847,
+          "0.5": 0.9999897480010986,
+          "0.75": 0.999997615814209,
+          "0.9": 0.999998927116394,
+          "1": 1.0
+        },
+        "histogram_edges": [
+          0.0,
+          0.1,
+          0.2,
+          0.30000000000000004,
+          0.4,
+          0.5,
+          0.6000000000000001,
+          0.7000000000000001,
+          0.8,
+          0.9,
+          1.0
+        ],
+        "histogram_counts": [
+          0,
+          0,
+          46,
+          266,
+          788,
+          1730,
+          3356,
+          6388,
+          9589,
+          294301
+        ]
+      },
+      "false_positive": {
+        "count": 16535,
+        "mean": 0.9688261151313782,
+        "quantiles": {
+          "0": 0.2425834983587265,
+          "0.1": 0.9999812245368958,
+          "0.25": 0.9999990463256836,
+          "0.5": 0.9999997615814209,
+          "0.75": 0.9999998807907104,
+          "0.9": 1.0,
+          "1": 1.0
+        },
+        "histogram_edges": [
+          0.0,
+          0.1,
+          0.2,
+          0.30000000000000004,
+          0.4,
+          0.5,
+          0.6000000000000001,
+          0.7000000000000001,
+          0.8,
+          0.9,
+          1.0
+        ],
+        "histogram_counts": [
+          0,
+          0,
+          1,
+          21,
+          103,
+          524,
+          342,
+          268,
+          101,
+          15175
+        ]
+      },
+      "false_negative": {
+        "count": 3637,
+        "mean": 0.23864059150218964,
+        "quantiles": {
+          "0": 0.001937980530783534,
+          "0.1": 0.047009486705064774,
+          "0.25": 0.14141935110092163,
+          "0.5": 0.24440090358257294,
+          "0.75": 0.34139153361320496,
+          "0.9": 0.41320765018463135,
+          "1": 0.49732506275177
+        },
+        "histogram_edges": [
+          0.0,
+          0.1,
+          0.2,
+          0.30000000000000004,
+          0.4,
+          0.5,
+          0.6000000000000001,
+          0.7000000000000001,
+          0.8,
+          0.9,
+          1.0
+        ],
+        "histogram_counts": [
+          628,
+          849,
+          901,
+          805,
+          454,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "score_note": "uncalibrated softmax road score after logit interpolation"
+    },
+    {
+      "camera": "3-1",
+      "input_size": 1024,
+      "true_positive": {
+        "count": 177743,
+        "mean": 0.9996622800827026,
+        "quantiles": {
+          "0": 0.26858383417129517,
+          "0.1": 0.9999992847442627,
+          "0.25": 1.0,
+          "0.5": 1.0,
+          "0.75": 1.0,
+          "0.9": 1.0,
+          "1": 1.0
+        },
+        "histogram_edges": [
+          0.0,
+          0.1,
+          0.2,
+          0.30000000000000004,
+          0.4,
+          0.5,
+          0.6000000000000001,
+          0.7000000000000001,
+          0.8,
+          0.9,
+          1.0
+        ],
+        "histogram_counts": [
+          0,
+          0,
+          1,
+          9,
+          5,
+          6,
+          12,
+          21,
+          68,
+          177621
+        ]
+      },
+      "false_positive": {
+        "count": 56507,
+        "mean": 0.8652347326278687,
+        "quantiles": {
+          "0": 0.22997330129146576,
+          "0.1": 0.5719753503799438,
+          "0.25": 0.7927526235580444,
+          "0.5": 0.9483750462532043,
+          "0.75": 0.9842194318771362,
+          "0.9": 0.9948951601982117,
+          "1": 0.999931812286377
+        },
+        "histogram_edges": [
+          0.0,
+          0.1,
+          0.2,
+          0.30000000000000004,
+          0.4,
+          0.5,
+          0.6000000000000001,
+          0.7000000000000001,
+          0.8,
+          0.9,
+          1.0
+        ],
+        "histogram_counts": [
+          0,
+          0,
+          7,
+          291,
+          2660,
+          3670,
+          3606,
+          4265,
+          6978,
+          35030
+        ]
+      },
+      "false_negative": {
+        "count": 86,
+        "mean": 0.048170022666454315,
+        "quantiles": {
+          "0": 0.0005422301474027336,
+          "0.1": 0.0013184460112825036,
+          "0.25": 0.005466518923640251,
+          "0.5": 0.012627560645341873,
+          "0.75": 0.05207318067550659,
+          "0.9": 0.1549995243549347,
+          "1": 0.32871246337890625
+        },
+        "histogram_edges": [
+          0.0,
+          0.1,
+          0.2,
+          0.30000000000000004,
+          0.4,
+          0.5,
+          0.6000000000000001,
+          0.7000000000000001,
+          0.8,
+          0.9,
+          1.0
+        ],
+        "histogram_counts": [
+          71,
+          9,
+          5,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "score_note": "uncalibrated softmax road score after logit interpolation"
+    },
+    {
+      "camera": "4-4",
+      "input_size": 1024,
+      "true_positive": {
+        "count": 312358,
+        "mean": 0.9787044525146484,
+        "quantiles": {
+          "0": 0.23570547997951508,
+          "0.1": 0.9743255376815796,
+          "0.25": 0.999915361404419,
+          "0.5": 0.9999957084655762,
+          "0.75": 0.9999983310699463,
+          "0.9": 0.9999990463256836,
+          "1": 1.0
+        },
+        "histogram_edges": [
+          0.0,
+          0.1,
+          0.2,
+          0.30000000000000004,
+          0.4,
+          0.5,
+          0.6000000000000001,
+          0.7000000000000001,
+          0.8,
+          0.9,
+          1.0
+        ],
+        "histogram_counts": [
+          0,
+          0,
+          22,
+          436,
+          935,
+          2870,
+          3769,
+          5564,
+          7538,
+          291224
+        ]
+      },
+      "false_positive": {
+        "count": 16026,
+        "mean": 0.9833187460899353,
+        "quantiles": {
+          "0": 0.330405592918396,
+          "0.1": 0.9999856352806091,
+          "0.25": 0.9999974966049194,
+          "0.5": 0.9999990463256836,
+          "0.75": 0.9999996423721313,
+          "0.9": 0.9999997615814209,
+          "1": 1.0
+        },
+        "histogram_edges": [
+          0.0,
+          0.1,
+          0.2,
+          0.30000000000000004,
+          0.4,
+          0.5,
+          0.6000000000000001,
+          0.7000000000000001,
+          0.8,
+          0.9,
+          1.0
+        ],
+        "histogram_counts": [
+          0,
+          0,
+          0,
+          4,
+          75,
+          193,
+          157,
+          219,
+          145,
+          15233
+        ]
+      },
+      "false_negative": {
+        "count": 7743,
+        "mean": 0.27246394753456116,
+        "quantiles": {
+          "0": 0.005936084780842066,
+          "0.1": 0.10528485476970673,
+          "0.25": 0.17054244875907898,
+          "0.5": 0.273393452167511,
+          "0.75": 0.37716957926750183,
+          "0.9": 0.448872834444046,
+          "1": 0.49980637431144714
+        },
+        "histogram_edges": [
+          0.0,
+          0.1,
+          0.2,
+          0.30000000000000004,
+          0.4,
+          0.5,
+          0.6000000000000001,
+          0.7000000000000001,
+          0.8,
+          0.9,
+          1.0
+        ],
+        "histogram_counts": [
+          696,
+          1863,
+          1823,
+          1754,
+          1607,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "score_note": "uncalibrated softmax road score after logit interpolation"
+    }
+  ],
+  "forward_calls": 6,
+  "forward_attempts": 6,
+  "candidate_comparisons": [
+    {
+      "candidate": "input_768",
+      "improved_on_both_cameras": true,
+      "comparisons": [
+        {
+          "camera": "3-1",
+          "comparable": true,
+          "improved": true,
+          "fp_change": -35089,
+          "iou_change": 0.06893252915457604,
+          "recall_change": 0.002822936641380114
+        },
+        {
+          "camera": "4-4",
+          "comparable": true,
+          "improved": true,
+          "fp_change": -5,
+          "iou_change": 0.0037687043127552222,
+          "recall_change": 0.003948753674621441
+        }
+      ]
+    },
+    {
+      "candidate": "input_1024",
+      "improved_on_both_cameras": false,
+      "comparisons": [
+        {
+          "camera": "3-1",
+          "comparable": true,
+          "improved": true,
+          "fp_change": -87950,
+          "iou_change": 0.2086027743361092,
+          "recall_change": 0.002924157477126821
+        },
+        {
+          "camera": "4-4",
+          "comparable": true,
+          "improved": false,
+          "fp_change": -514,
+          "iou_change": -0.007023348826638909,
+          "recall_change": -0.008878447739932072
+        }
+      ]
+    },
+    {
+      "candidate": "threshold_0.5",
+      "improved_on_both_cameras": false,
+      "comparisons": [
+        {
+          "camera": "3-1",
+          "comparable": true,
+          "improved": true,
+          "fp_change": -3876,
+          "iou_change": 0.006536815703437893,
+          "recall_change": -0.00028116898818530967
+        },
+        {
+          "camera": "4-4",
+          "comparable": true,
+          "improved": false,
+          "fp_change": -440,
+          "iou_change": -0.002754376213860543,
+          "recall_change": -0.004179930709369839
+        }
+      ]
+    },
+    {
+      "candidate": "threshold_0.7",
+      "improved_on_both_cameras": false,
+      "comparisons": [
+        {
+          "camera": "3-1",
+          "comparable": true,
+          "improved": true,
+          "fp_change": -24692,
+          "iou_change": 0.044409403749119725,
+          "recall_change": -0.002035663474461491
+        },
+        {
+          "camera": "4-4",
+          "comparable": true,
+          "improved": false,
+          "fp_change": -977,
+          "iou_change": -0.016377169137577585,
+          "recall_change": -0.020031177659551203
+        }
+      ]
+    },
+    {
+      "candidate": "threshold_0.9",
+      "improved_on_both_cameras": false,
+      "comparisons": [
+        {
+          "camera": "3-1",
+          "comparable": true,
+          "improved": true,
+          "fp_change": -50713,
+          "iou_change": 0.09920998316057983,
+          "recall_change": -0.005308470496938056
+        },
+        {
+          "camera": "4-4",
+          "comparable": true,
+          "improved": false,
+          "fp_change": -1425,
+          "iou_change": -0.03711863296151163,
+          "recall_change": -0.04303954064498394
+        }
+      ]
+    }
+  ],
+  "finished_at": "2026-11-12T14:46:31+09:00"
+}

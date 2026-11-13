@@ -1,0 +1,50 @@
+{
+  "schema": "firelane.photo-width.v2",
+  "source": {
+    "sha256": "b085adf273d49fdb28a60be535d99f8b532e2ed4cf263553274ac000b4a01a22",
+    "width": 1920,
+    "height": 1080
+  },
+  "reference_width_m": 12.94,
+  "status": "unavailable",
+  "width_m": null,
+  "ratio": null,
+  "reason": "가까운 쪽 출발 통로가 불명확해 전체 영역의 최소 폭을 산출하지 않았습니다.",
+  "method": "connected-road-minimum-v1",
+  "measurement_kind": "image_roi_minimum",
+  "selection_policy": "widest_complete_corridor",
+  "scan": {
+    "mask_y_start": 36,
+    "mask_y_end": 165,
+    "rows_checked": 130,
+    "roi_points": [
+      {
+        "x": 592.5,
+        "y": 68.4375
+      },
+      {
+        "x": 933.75,
+        "y": 68.4375
+      },
+      {
+        "x": 1721.25,
+        "y": 310.3125
+      },
+      {
+        "x": 628.125,
+        "y": 310.3125
+      }
+    ]
+  },
+  "bottleneck": null,
+  "diagnostics": {
+    "branch_rows": 0,
+    "dead_end_runs": 0,
+    "far_endpoint_count": 0,
+    "multiple_complete_paths": false
+  },
+  "human_confirmed": false,
+  "review_required": true,
+  "whole_road_minimum_width_m": null,
+  "passability": null
+}

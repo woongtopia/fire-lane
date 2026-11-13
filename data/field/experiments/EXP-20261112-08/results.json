@@ -1,0 +1,1535 @@
+{
+  "experiment": "EXP-20261112-08",
+  "status": "completed",
+  "started_at": "2026-11-12T15:13:26+09:00",
+  "classification": "진단·튜닝용·KPI 없음",
+  "width_analysis": false,
+  "manifest_sha256": "efb69a896343085aa2e2969347af3e373ca7c031afba33d974cc478b07d57259",
+  "driver_sha256": "b1e1a3c435526f7ac976a854439d095accb0f5d4da9defc04c5e70b870e9a261",
+  "helper07_sha256": "66b9596fab5e8ca891b1b2d7f9cce6b215b07b02608df71bab21d55507d692ba",
+  "helper05_sha256": "f8b9a5660d6f8d37bab8cf72bd5359cae7c8dff70a843edd5631c577ecb79629",
+  "environment": {
+    "torch": "2.5.1+cpu",
+    "transformers": "4.57.3",
+    "cpu_threads": 4
+  },
+  "forward_attempts": 4,
+  "forward_calls": 4,
+  "rows": [
+    {
+      "camera": "3-1",
+      "candidate": "whole_half",
+      "scale": "half",
+      "input_wh": [
+        910,
+        512
+      ],
+      "status": "completed",
+      "tp": 176006,
+      "fp": 5709,
+      "fn": 1823,
+      "tn": 406286,
+      "precision": 0.9685826706656028,
+      "recall": 0.9897485786907647,
+      "iou": 0.9589621767699332,
+      "fp_nonroad_rate": 0.01385696428354713,
+      "predicted_road_share": 0.3080834282769097,
+      "gt_road_share": 0.3014950222439236,
+      "baseline_512": {
+        "tp": 177223,
+        "fp": 144457,
+        "fn": 606,
+        "tn": 267538,
+        "precision": 0.5509294951504601,
+        "recall": 0.9965922318631945,
+        "iou": 0.5498935727893858,
+        "fp_nonroad_rate": 0.35062804160244665,
+        "predicted_road_share": 0.5453830295138888,
+        "gt_road_share": 0.3014950222439236
+      },
+      "acceptance": {
+        "passed": false,
+        "checks": {
+          "iou": false,
+          "recall": true,
+          "fp": true
+        },
+        "criteria": {
+          "min_iou": 0.9810104459622339,
+          "min_recall": 0.9886953758948203,
+          "fp_less_than": 144457
+        },
+        "fp_limit_exclusive": 144457
+      },
+      "label_file": "3-1_whole_half.labels.json",
+      "score_file": "3-1_whole_half.scores.npz",
+      "photo_sha256": "32f6aa880d3184248e0c264fb39d9edcd91786897b3ab26ebd62e7422cd81ce7",
+      "label_pixels_sha256": "a2bfdaef3567923ff0a37cd5c8cf877e9aa3744655cf48041b87020391c3c7cf",
+      "inference_executed": true,
+      "direct_hook_original_argmax_equal": true,
+      "direct_output_wh": [
+        910,
+        512
+      ],
+      "inference_seconds": 2.488716799998656,
+      "timing_note": "Single unwarmed whole forward with hook; not an end-to-end or speed KPI",
+      "interpolation": "low_logits_to_native_then_576x1024_bilinear_align_corners_false",
+      "resized_rgb_sha256": "cebf62523675e39bab19877d2f279ccee3d31c3f4032d4665e21e622d7b2f5cc"
+    },
+    {
+      "camera": "3-1",
+      "candidate": "half_sliding_equal_probability",
+      "scale": "half",
+      "input_wh": [
+        910,
+        512
+      ],
+      "status": "completed",
+      "tp": 177316,
+      "fp": 1434,
+      "fn": 513,
+      "tn": 410561,
+      "precision": 0.9919776223776223,
+      "recall": 0.9971152061812191,
+      "iou": 0.9891388630113297,
+      "fp_nonroad_rate": 0.0034806247648636515,
+      "predicted_road_share": 0.3030565049913194,
+      "gt_road_share": 0.3014950222439236,
+      "baseline_512": {
+        "tp": 177223,
+        "fp": 144457,
+        "fn": 606,
+        "tn": 267538,
+        "precision": 0.5509294951504601,
+        "recall": 0.9965922318631945,
+        "iou": 0.5498935727893858,
+        "fp_nonroad_rate": 0.35062804160244665,
+        "predicted_road_share": 0.5453830295138888,
+        "gt_road_share": 0.3014950222439236
+      },
+      "acceptance": {
+        "passed": true,
+        "checks": {
+          "iou": true,
+          "recall": true,
+          "fp": true
+        },
+        "criteria": {
+          "min_iou": 0.9810104459622339,
+          "min_recall": 0.9886953758948203,
+          "fp_less_than": 144457
+        },
+        "fp_limit_exclusive": 144457
+      },
+      "label_file": "3-1_half_sliding_equal_probability.labels.json",
+      "score_file": "3-1_half_sliding_equal_probability.scores.npz",
+      "photo_sha256": "32f6aa880d3184248e0c264fb39d9edcd91786897b3ab26ebd62e7422cd81ce7",
+      "label_pixels_sha256": "45f71d356597b75650b78fed49761b1a879bbaa76e8c3991e884f7c0b9c60d29",
+      "inference_executed": false,
+      "weights": [
+        0.5,
+        0.5
+      ],
+      "aggregation": "mean_of_19_class_softmax_probabilities_on_1024x576_grid",
+      "whole_score_file": "3-1_whole_half.scores.npz",
+      "whole_uses_two_stage_interpolation": true,
+      "sliding_source": "EXP-20261112-16",
+      "exp06_argmax_reproduced": true
+    },
+    {
+      "camera": "4-4",
+      "candidate": "whole_half",
+      "scale": "half",
+      "input_wh": [
+        910,
+        512
+      ],
+      "status": "completed",
+      "tp": 288793,
+      "fp": 15963,
+      "fn": 31308,
+      "tn": 253760,
+      "precision": 0.9476203913950833,
+      "recall": 0.9021933702175251,
+      "iou": 0.8593392925157113,
+      "fp_nonroad_rate": 0.05918293953426293,
+      "predicted_road_share": 0.5166897243923612,
+      "gt_road_share": 0.5427059597439237,
+      "baseline_512": {
+        "tp": 315200,
+        "fp": 16540,
+        "fn": 4901,
+        "tn": 253183,
+        "precision": 0.9501416772170977,
+        "recall": 0.9846892074688927,
+        "iou": 0.9363090057360809,
+        "fp_nonroad_rate": 0.061322171264593675,
+        "predicted_road_share": 0.56243896484375,
+        "gt_road_share": 0.5427059597439237
+      },
+      "acceptance": {
+        "passed": false,
+        "checks": {
+          "iou": false,
+          "recall": false,
+          "fp": true
+        },
+        "criteria": {
+          "min_iou": 0.9363090057360809,
+          "min_recall": 0.9746892074688926,
+          "fp_less_than": 16540
+        },
+        "fp_limit_exclusive": 16540
+      },
+      "label_file": "4-4_whole_half.labels.json",
+      "score_file": "4-4_whole_half.scores.npz",
+      "photo_sha256": "3754e056dc911d51ab08d3590869a0e55a77059e8b1fc33fee1d199bbdabd15c",
+      "label_pixels_sha256": "70377bfeae1c3396c5768ed21a3eab74f954582a8747a4fc8af7c7edd26cbbe5",
+      "inference_executed": true,
+      "direct_hook_original_argmax_equal": true,
+      "direct_output_wh": [
+        910,
+        512
+      ],
+      "inference_seconds": 2.815256399990176,
+      "timing_note": "Single unwarmed whole forward with hook; not an end-to-end or speed KPI",
+      "interpolation": "low_logits_to_native_then_576x1024_bilinear_align_corners_false",
+      "resized_rgb_sha256": "7fb43fa22cf752b80b688d4afa366f63a4f9d1cbb27c66a1bc0ac0be271dbf1f"
+    },
+    {
+      "camera": "4-4",
+      "candidate": "half_sliding_equal_probability",
+      "scale": "half",
+      "input_wh": [
+        910,
+        512
+      ],
+      "status": "completed",
+      "tp": 304979,
+      "fp": 15431,
+      "fn": 15122,
+      "tn": 254292,
+      "precision": 0.9518398302175338,
+      "recall": 0.9527586605477646,
+      "iou": 0.9089416210674391,
+      "fp_nonroad_rate": 0.05721054563385399,
+      "predicted_road_share": 0.5432298448350694,
+      "gt_road_share": 0.5427059597439237,
+      "baseline_512": {
+        "tp": 315200,
+        "fp": 16540,
+        "fn": 4901,
+        "tn": 253183,
+        "precision": 0.9501416772170977,
+        "recall": 0.9846892074688927,
+        "iou": 0.9363090057360809,
+        "fp_nonroad_rate": 0.061322171264593675,
+        "predicted_road_share": 0.56243896484375,
+        "gt_road_share": 0.5427059597439237
+      },
+      "acceptance": {
+        "passed": false,
+        "checks": {
+          "iou": false,
+          "recall": false,
+          "fp": true
+        },
+        "criteria": {
+          "min_iou": 0.9363090057360809,
+          "min_recall": 0.9746892074688926,
+          "fp_less_than": 16540
+        },
+        "fp_limit_exclusive": 16540
+      },
+      "label_file": "4-4_half_sliding_equal_probability.labels.json",
+      "score_file": "4-4_half_sliding_equal_probability.scores.npz",
+      "photo_sha256": "3754e056dc911d51ab08d3590869a0e55a77059e8b1fc33fee1d199bbdabd15c",
+      "label_pixels_sha256": "bea0991b250b3b681d1ea552cc5d96fc4dd622905a7b1ea515549fa5bf7ec25c",
+      "inference_executed": false,
+      "weights": [
+        0.5,
+        0.5
+      ],
+      "aggregation": "mean_of_19_class_softmax_probabilities_on_1024x576_grid",
+      "whole_score_file": "4-4_whole_half.scores.npz",
+      "whole_uses_two_stage_interpolation": true,
+      "sliding_source": "EXP-20261112-16",
+      "exp06_argmax_reproduced": true
+    },
+    {
+      "camera": "3-1",
+      "candidate": "whole_three_quarter",
+      "scale": "three_quarter",
+      "input_wh": [
+        1365,
+        768
+      ],
+      "status": "completed",
+      "tp": 176415,
+      "fp": 4306,
+      "fn": 1414,
+      "tn": 407689,
+      "precision": 0.9761732172796742,
+      "recall": 0.9920485410141203,
+      "iou": 0.9685947236939633,
+      "fp_nonroad_rate": 0.01045158315028095,
+      "predicted_road_share": 0.3063981797960069,
+      "gt_road_share": 0.3014950222439236,
+      "baseline_512": {
+        "tp": 177223,
+        "fp": 144457,
+        "fn": 606,
+        "tn": 267538,
+        "precision": 0.5509294951504601,
+        "recall": 0.9965922318631945,
+        "iou": 0.5498935727893858,
+        "fp_nonroad_rate": 0.35062804160244665,
+        "predicted_road_share": 0.5453830295138888,
+        "gt_road_share": 0.3014950222439236
+      },
+      "acceptance": {
+        "passed": false,
+        "checks": {
+          "iou": false,
+          "recall": true,
+          "fp": true
+        },
+        "criteria": {
+          "min_iou": 0.9810104459622339,
+          "min_recall": 0.9886953758948203,
+          "fp_less_than": 144457
+        },
+        "fp_limit_exclusive": 144457
+      },
+      "label_file": "3-1_whole_three_quarter.labels.json",
+      "score_file": "3-1_whole_three_quarter.scores.npz",
+      "photo_sha256": "32f6aa880d3184248e0c264fb39d9edcd91786897b3ab26ebd62e7422cd81ce7",
+      "label_pixels_sha256": "ad8af8e061edc5a0120f50ea80516d17b66f6012e6fbee1fff48ec99d170c52f",
+      "inference_executed": true,
+      "direct_hook_original_argmax_equal": true,
+      "direct_output_wh": [
+        1024,
+        576
+      ],
+      "inference_seconds": 6.839763500000117,
+      "timing_note": "Single unwarmed whole forward with hook; not an end-to-end or speed KPI",
+      "interpolation": "low_logits_to_native_then_576x1024_bilinear_align_corners_false",
+      "resized_rgb_sha256": "dec8fa337c7decb07acaa2998f996f4efe452a3b4a49f7ebfdee7d0e4d4c8a03"
+    },
+    {
+      "camera": "3-1",
+      "candidate": "three_quarter_sliding_equal_probability",
+      "scale": "three_quarter",
+      "input_wh": [
+        1365,
+        768
+      ],
+      "status": "completed",
+      "tp": 177378,
+      "fp": 1698,
+      "fn": 451,
+      "tn": 410297,
+      "precision": 0.9905179923607854,
+      "recall": 0.9974638557265688,
+      "iou": 0.988029655706384,
+      "fp_nonroad_rate": 0.004121409240403403,
+      "predicted_road_share": 0.3036092122395833,
+      "gt_road_share": 0.3014950222439236,
+      "baseline_512": {
+        "tp": 177223,
+        "fp": 144457,
+        "fn": 606,
+        "tn": 267538,
+        "precision": 0.5509294951504601,
+        "recall": 0.9965922318631945,
+        "iou": 0.5498935727893858,
+        "fp_nonroad_rate": 0.35062804160244665,
+        "predicted_road_share": 0.5453830295138888,
+        "gt_road_share": 0.3014950222439236
+      },
+      "acceptance": {
+        "passed": true,
+        "checks": {
+          "iou": true,
+          "recall": true,
+          "fp": true
+        },
+        "criteria": {
+          "min_iou": 0.9810104459622339,
+          "min_recall": 0.9886953758948203,
+          "fp_less_than": 144457
+        },
+        "fp_limit_exclusive": 144457
+      },
+      "label_file": "3-1_three_quarter_sliding_equal_probability.labels.json",
+      "score_file": "3-1_three_quarter_sliding_equal_probability.scores.npz",
+      "photo_sha256": "32f6aa880d3184248e0c264fb39d9edcd91786897b3ab26ebd62e7422cd81ce7",
+      "label_pixels_sha256": "b9db3f3ef370866903b2512f6c4f2450d7156451d7282072fb6fe0f015009884",
+      "inference_executed": false,
+      "weights": [
+        0.5,
+        0.5
+      ],
+      "aggregation": "mean_of_19_class_softmax_probabilities_on_1024x576_grid",
+      "whole_score_file": "3-1_whole_three_quarter.scores.npz",
+      "whole_uses_two_stage_interpolation": true,
+      "sliding_source": "EXP-20261112-16",
+      "exp06_argmax_reproduced": true
+    },
+    {
+      "camera": "4-4",
+      "candidate": "whole_three_quarter",
+      "scale": "three_quarter",
+      "input_wh": [
+        1365,
+        768
+      ],
+      "status": "completed",
+      "tp": 268644,
+      "fp": 15509,
+      "fn": 51457,
+      "tn": 254214,
+      "precision": 0.9454202489503895,
+      "recall": 0.8392476124723134,
+      "iou": 0.8004648252435863,
+      "fp_nonroad_rate": 0.05749973120571846,
+      "predicted_road_share": 0.4817589653862847,
+      "gt_road_share": 0.5427059597439237,
+      "baseline_512": {
+        "tp": 315200,
+        "fp": 16540,
+        "fn": 4901,
+        "tn": 253183,
+        "precision": 0.9501416772170977,
+        "recall": 0.9846892074688927,
+        "iou": 0.9363090057360809,
+        "fp_nonroad_rate": 0.061322171264593675,
+        "predicted_road_share": 0.56243896484375,
+        "gt_road_share": 0.5427059597439237
+      },
+      "acceptance": {
+        "passed": false,
+        "checks": {
+          "iou": false,
+          "recall": false,
+          "fp": true
+        },
+        "criteria": {
+          "min_iou": 0.9363090057360809,
+          "min_recall": 0.9746892074688926,
+          "fp_less_than": 16540
+        },
+        "fp_limit_exclusive": 16540
+      },
+      "label_file": "4-4_whole_three_quarter.labels.json",
+      "score_file": "4-4_whole_three_quarter.scores.npz",
+      "photo_sha256": "3754e056dc911d51ab08d3590869a0e55a77059e8b1fc33fee1d199bbdabd15c",
+      "label_pixels_sha256": "687c7527fe7e5622cc295992e7ee12f11d6fcb73ca47a432665bbe61e412fc2f",
+      "inference_executed": true,
+      "direct_hook_original_argmax_equal": true,
+      "direct_output_wh": [
+        1024,
+        576
+      ],
+      "inference_seconds": 6.765785600000527,
+      "timing_note": "Single unwarmed whole forward with hook; not an end-to-end or speed KPI",
+      "interpolation": "low_logits_to_native_then_576x1024_bilinear_align_corners_false",
+      "resized_rgb_sha256": "07c0d9d6b9b524437722aa229a45b945d0ebc0bb12b1b8105f0ac6a46c9900c5"
+    },
+    {
+      "camera": "4-4",
+      "candidate": "three_quarter_sliding_equal_probability",
+      "scale": "three_quarter",
+      "input_wh": [
+        1365,
+        768
+      ],
+      "status": "completed",
+      "tp": 289016,
+      "fp": 15207,
+      "fn": 31085,
+      "tn": 254516,
+      "precision": 0.9500136413091712,
+      "recall": 0.9028900253357534,
+      "iou": 0.861941856442435,
+      "fp_nonroad_rate": 0.056380063991576544,
+      "predicted_road_share": 0.5157860649956597,
+      "gt_road_share": 0.5427059597439237,
+      "baseline_512": {
+        "tp": 315200,
+        "fp": 16540,
+        "fn": 4901,
+        "tn": 253183,
+        "precision": 0.9501416772170977,
+        "recall": 0.9846892074688927,
+        "iou": 0.9363090057360809,
+        "fp_nonroad_rate": 0.061322171264593675,
+        "predicted_road_share": 0.56243896484375,
+        "gt_road_share": 0.5427059597439237
+      },
+      "acceptance": {
+        "passed": false,
+        "checks": {
+          "iou": false,
+          "recall": false,
+          "fp": true
+        },
+        "criteria": {
+          "min_iou": 0.9363090057360809,
+          "min_recall": 0.9746892074688926,
+          "fp_less_than": 16540
+        },
+        "fp_limit_exclusive": 16540
+      },
+      "label_file": "4-4_three_quarter_sliding_equal_probability.labels.json",
+      "score_file": "4-4_three_quarter_sliding_equal_probability.scores.npz",
+      "photo_sha256": "3754e056dc911d51ab08d3590869a0e55a77059e8b1fc33fee1d199bbdabd15c",
+      "label_pixels_sha256": "ea35f742baecd8c1898076111ece980623791d955a70a17001574db518ed209d",
+      "inference_executed": false,
+      "weights": [
+        0.5,
+        0.5
+      ],
+      "aggregation": "mean_of_19_class_softmax_probabilities_on_1024x576_grid",
+      "whole_score_file": "4-4_whole_three_quarter.scores.npz",
+      "whole_uses_two_stage_interpolation": true,
+      "sliding_source": "EXP-20261112-16",
+      "exp06_argmax_reproduced": true
+    }
+  ],
+  "reconstructions": [
+    {
+      "camera": "3-1",
+      "source_results_sha256": "959f5636be4d51070b583078188af98f2ba1a10cd4b5703a225d8f9635ba8459",
+      "saved_labels_sha256": "64b9d9b3d5fe074a0c5c81fb0352e525b64175f713f7905ee2ae84c4e47250b6",
+      "label_pixels_sha256": "4d6bed8869fe0fbbf6d9d1b70d825061cac310ae6b91090f49c6d0d8a8e56310",
+      "original_argmax_equal": true,
+      "original_road_scores_equal": true,
+      "tile_files": [
+        {
+          "file": "3-1_tile_0.npz",
+          "sha256": "b710fae837564f9199b9fa69a0ea9d4971c4a313bc12f08175dc3fe0f5a8a84e"
+        },
+        {
+          "file": "3-1_tile_1.npz",
+          "sha256": "b46c9977947304efb75c9786b1b7b50904631accd9aed81ba6a3cbeae6f8d09b"
+        },
+        {
+          "file": "3-1_tile_2.npz",
+          "sha256": "7218a6e8e8a3653d50bb171846b956f1acd76f559ea91a486326ecf0bea51fcd"
+        }
+      ]
+    },
+    {
+      "camera": "4-4",
+      "source_results_sha256": "959f5636be4d51070b583078188af98f2ba1a10cd4b5703a225d8f9635ba8459",
+      "saved_labels_sha256": "ea24eec4d0618411d84c986aa7750a16822c656b0585d7a70d4422e31be074f3",
+      "label_pixels_sha256": "ec3dbd342774f3795391d120e0e12cef7b7bda10c098112cf368eaca0f7f7abe",
+      "original_argmax_equal": true,
+      "original_road_scores_equal": true,
+      "tile_files": [
+        {
+          "file": "4-4_tile_0.npz",
+          "sha256": "2314ed12ca5377305e272d8f8629fc03eeaf7d68340d16ee50b4ff1aa803ce39"
+        },
+        {
+          "file": "4-4_tile_1.npz",
+          "sha256": "e47e22cc9551f644bdfdc0ba86f0a851343334cc4c77c82443fadd99c88b9e7e"
+        },
+        {
+          "file": "4-4_tile_2.npz",
+          "sha256": "94a144b5df74a028a0d5600c4f4a46f086fe1e94de47830d44d27f0556792cf6"
+        }
+      ]
+    }
+  ],
+  "score_distributions": [
+    {
+      "camera": "3-1",
+      "candidate": "whole_half",
+      "true_positive": {
+        "count": 176006,
+        "mean": 0.9958207011222839,
+        "quantiles": {
+          "0": 0.27748820185661316,
+          "0.1": 0.999988317489624,
+          "0.25": 1.0,
+          "0.5": 1.0,
+          "0.75": 1.0,
+          "0.9": 1.0,
+          "1": 1.0
+        },
+        "histogram_edges": [
+          0.0,
+          0.1,
+          0.2,
+          0.30000000000000004,
+          0.4,
+          0.5,
+          0.6000000000000001,
+          0.7000000000000001,
+          0.8,
+          0.9,
+          1.0
+        ],
+        "histogram_counts": [
+          0,
+          0,
+          5,
+          16,
+          34,
+          356,
+          369,
+          515,
+          940,
+          173771
+        ]
+      },
+      "false_positive": {
+        "count": 5709,
+        "mean": 0.692238450050354,
+        "quantiles": {
+          "0": 0.27185723185539246,
+          "0.1": 0.5067449808120728,
+          "0.25": 0.5665628910064697,
+          "0.5": 0.6776565313339233,
+          "0.75": 0.817683756351471,
+          "0.9": 0.9137350916862488,
+          "1": 0.9938644766807556
+        },
+        "histogram_edges": [
+          0.0,
+          0.1,
+          0.2,
+          0.30000000000000004,
+          0.4,
+          0.5,
+          0.6000000000000001,
+          0.7000000000000001,
+          0.8,
+          0.9,
+          1.0
+        ],
+        "histogram_counts": [
+          0,
+          0,
+          5,
+          67,
+          376,
+          1436,
+          1219,
+          1011,
+          898,
+          697
+        ]
+      },
+      "false_negative": {
+        "count": 1823,
+        "mean": 0.20935198664665222,
+        "quantiles": {
+          "0": 0.0004231313068885356,
+          "0.1": 0.03469427675008774,
+          "0.25": 0.08090882748365402,
+          "0.5": 0.1875433623790741,
+          "0.75": 0.32863903045654297,
+          "0.9": 0.42676910758018494,
+          "1": 0.4986737370491028
+        },
+        "histogram_edges": [
+          0.0,
+          0.1,
+          0.2,
+          0.30000000000000004,
+          0.4,
+          0.5,
+          0.6000000000000001,
+          0.7000000000000001,
+          0.8,
+          0.9,
+          1.0
+        ],
+        "histogram_counts": [
+          555,
+          402,
+          327,
+          285,
+          254,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "score_note": "Uncalibrated class probability or fixed mixture; GT is scoring only"
+    },
+    {
+      "camera": "3-1",
+      "candidate": "half_sliding_equal_probability",
+      "true_positive": {
+        "count": 177316,
+        "mean": 0.9941262006759644,
+        "quantiles": {
+          "0": 0.33709433674812317,
+          "0.1": 0.9999839663505554,
+          "0.25": 0.9999998807907104,
+          "0.5": 1.0,
+          "0.75": 1.0,
+          "0.9": 1.0,
+          "1": 1.0
+        },
+        "histogram_edges": [
+          0.0,
+          0.1,
+          0.2,
+          0.30000000000000004,
+          0.4,
+          0.5,
+          0.6000000000000001,
+          0.7000000000000001,
+          0.8,
+          0.9,
+          1.0
+        ],
+        "histogram_counts": [
+          0,
+          0,
+          0,
+          4,
+          27,
+          635,
+          604,
+          758,
+          1203,
+          174085
+        ]
+      },
+      "false_positive": {
+        "count": 1434,
+        "mean": 0.6230729222297668,
+        "quantiles": {
+          "0": 0.30097097158432007,
+          "0.1": 0.5141187310218811,
+          "0.25": 0.5420149564743042,
+          "0.5": 0.6038963794708252,
+          "0.75": 0.6939650774002075,
+          "0.9": 0.7701462507247925,
+          "1": 0.9331373572349548
+        },
+        "histogram_edges": [
+          0.0,
+          0.1,
+          0.2,
+          0.30000000000000004,
+          0.4,
+          0.5,
+          0.6000000000000001,
+          0.7000000000000001,
+          0.8,
+          0.9,
+          1.0
+        ],
+        "histogram_counts": [
+          0,
+          0,
+          0,
+          6,
+          27,
+          662,
+          401,
+          259,
+          76,
+          3
+        ]
+      },
+      "false_negative": {
+        "count": 513,
+        "mean": 0.34211990237236023,
+        "quantiles": {
+          "0": 0.005472749471664429,
+          "0.1": 0.06665807217359543,
+          "0.25": 0.2494962215423584,
+          "0.5": 0.4036398231983185,
+          "0.75": 0.4676262438297272,
+          "0.9": 0.4886338710784912,
+          "1": 0.4997010827064514
+        },
+        "histogram_edges": [
+          0.0,
+          0.1,
+          0.2,
+          0.30000000000000004,
+          0.4,
+          0.5,
+          0.6000000000000001,
+          0.7000000000000001,
+          0.8,
+          0.9,
+          1.0
+        ],
+        "histogram_counts": [
+          92,
+          17,
+          51,
+          91,
+          262,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "score_note": "Uncalibrated class probability or fixed mixture; GT is scoring only"
+    },
+    {
+      "camera": "4-4",
+      "candidate": "whole_half",
+      "true_positive": {
+        "count": 288793,
+        "mean": 0.9504980444908142,
+        "quantiles": {
+          "0": 0.17110460996627808,
+          "0.1": 0.8169975876808167,
+          "0.25": 0.9685035347938538,
+          "0.5": 0.9966393709182739,
+          "0.75": 0.9998102784156799,
+          "0.9": 0.9999521970748901,
+          "1": 0.9999979734420776
+        },
+        "histogram_edges": [
+          0.0,
+          0.1,
+          0.2,
+          0.30000000000000004,
+          0.4,
+          0.5,
+          0.6000000000000001,
+          0.7000000000000001,
+          0.8,
+          0.9,
+          1.0
+        ],
+        "histogram_counts": [
+          0,
+          7,
+          239,
+          464,
+          1285,
+          5917,
+          8539,
+          10604,
+          14944,
+          246794
+        ]
+      },
+      "false_positive": {
+        "count": 15963,
+        "mean": 0.9649344682693481,
+        "quantiles": {
+          "0": 0.17686760425567627,
+          "0.1": 0.9757688045501709,
+          "0.25": 0.9954657554626465,
+          "0.5": 0.9998307228088379,
+          "0.75": 0.9999735355377197,
+          "0.9": 0.9999874830245972,
+          "1": 0.9999974966049194
+        },
+        "histogram_edges": [
+          0.0,
+          0.1,
+          0.2,
+          0.30000000000000004,
+          0.4,
+          0.5,
+          0.6000000000000001,
+          0.7000000000000001,
+          0.8,
+          0.9,
+          1.0
+        ],
+        "histogram_counts": [
+          0,
+          3,
+          109,
+          92,
+          181,
+          289,
+          207,
+          150,
+          225,
+          14707
+        ]
+      },
+      "false_negative": {
+        "count": 31308,
+        "mean": 0.20694974064826965,
+        "quantiles": {
+          "0": 6.922866305103526e-05,
+          "0.1": 0.024603985249996185,
+          "0.25": 0.08922331035137177,
+          "0.5": 0.19126829504966736,
+          "0.75": 0.3077576160430908,
+          "0.9": 0.4200075566768646,
+          "1": 0.4999648928642273
+        },
+        "histogram_edges": [
+          0.0,
+          0.1,
+          0.2,
+          0.30000000000000004,
+          0.4,
+          0.5,
+          0.6000000000000001,
+          0.7000000000000001,
+          0.8,
+          0.9,
+          1.0
+        ],
+        "histogram_counts": [
+          8672,
+          7624,
+          6820,
+          4214,
+          3978,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "score_note": "Uncalibrated class probability or fixed mixture; GT is scoring only"
+    },
+    {
+      "camera": "4-4",
+      "candidate": "half_sliding_equal_probability",
+      "true_positive": {
+        "count": 304979,
+        "mean": 0.9337710738182068,
+        "quantiles": {
+          "0": 0.2102184295654297,
+          "0.1": 0.6930509209632874,
+          "0.25": 0.9592635631561279,
+          "0.5": 0.9978145360946655,
+          "0.75": 0.9998852014541626,
+          "0.9": 0.9999693632125854,
+          "1": 0.999997079372406
+        },
+        "histogram_edges": [
+          0.0,
+          0.1,
+          0.2,
+          0.30000000000000004,
+          0.4,
+          0.5,
+          0.6000000000000001,
+          0.7000000000000001,
+          0.8,
+          0.9,
+          1.0
+        ],
+        "histogram_counts": [
+          0,
+          0,
+          58,
+          361,
+          1551,
+          15921,
+          13423,
+          11205,
+          15589,
+          246871
+        ]
+      },
+      "false_positive": {
+        "count": 15431,
+        "mean": 0.9799371361732483,
+        "quantiles": {
+          "0": 0.24047806859016418,
+          "0.1": 0.9948110580444336,
+          "0.25": 0.9981962442398071,
+          "0.5": 0.9999196529388428,
+          "0.75": 0.9999827146530151,
+          "0.9": 0.9999901056289673,
+          "1": 0.9999980926513672
+        },
+        "histogram_edges": [
+          0.0,
+          0.1,
+          0.2,
+          0.30000000000000004,
+          0.4,
+          0.5,
+          0.6000000000000001,
+          0.7000000000000001,
+          0.8,
+          0.9,
+          1.0
+        ],
+        "histogram_counts": [
+          0,
+          0,
+          3,
+          72,
+          145,
+          111,
+          182,
+          97,
+          114,
+          14707
+        ]
+      },
+      "false_negative": {
+        "count": 15122,
+        "mean": 0.2816636860370636,
+        "quantiles": {
+          "0": 0.0018250758294016123,
+          "0.1": 0.07630632072687149,
+          "0.25": 0.1538487821817398,
+          "0.5": 0.2957172989845276,
+          "0.75": 0.4153383672237396,
+          "0.9": 0.4769023060798645,
+          "1": 0.4997643828392029
+        },
+        "histogram_edges": [
+          0.0,
+          0.1,
+          0.2,
+          0.30000000000000004,
+          0.4,
+          0.5,
+          0.6000000000000001,
+          0.7000000000000001,
+          0.8,
+          0.9,
+          1.0
+        ],
+        "histogram_counts": [
+          2261,
+          2785,
+          2643,
+          3238,
+          4195,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "score_note": "Uncalibrated class probability or fixed mixture; GT is scoring only"
+    },
+    {
+      "camera": "3-1",
+      "candidate": "whole_three_quarter",
+      "true_positive": {
+        "count": 176415,
+        "mean": 0.997498631477356,
+        "quantiles": {
+          "0": 0.28435418009757996,
+          "0.1": 0.9999985694885254,
+          "0.25": 1.0,
+          "0.5": 1.0,
+          "0.75": 1.0,
+          "0.9": 1.0,
+          "1": 1.0
+        },
+        "histogram_edges": [
+          0.0,
+          0.1,
+          0.2,
+          0.30000000000000004,
+          0.4,
+          0.5,
+          0.6000000000000001,
+          0.7000000000000001,
+          0.8,
+          0.9,
+          1.0
+        ],
+        "histogram_counts": [
+          0,
+          0,
+          1,
+          5,
+          21,
+          207,
+          240,
+          314,
+          548,
+          175079
+        ]
+      },
+      "false_positive": {
+        "count": 4306,
+        "mean": 0.7500863075256348,
+        "quantiles": {
+          "0": 0.1864541471004486,
+          "0.1": 0.5292770862579346,
+          "0.25": 0.6115302443504333,
+          "0.5": 0.7641220092773438,
+          "0.75": 0.9008194804191589,
+          "0.9": 0.9586288928985596,
+          "1": 0.995344340801239
+        },
+        "histogram_edges": [
+          0.0,
+          0.1,
+          0.2,
+          0.30000000000000004,
+          0.4,
+          0.5,
+          0.6000000000000001,
+          0.7000000000000001,
+          0.8,
+          0.9,
+          1.0
+        ],
+        "histogram_counts": [
+          0,
+          9,
+          32,
+          29,
+          92,
+          830,
+          691,
+          720,
+          819,
+          1084
+        ]
+      },
+      "false_negative": {
+        "count": 1414,
+        "mean": 0.21416476368904114,
+        "quantiles": {
+          "0": 0.00021714899048674852,
+          "0.1": 0.04906098544597626,
+          "0.25": 0.09902379661798477,
+          "0.5": 0.19100570678710938,
+          "0.75": 0.3196224272251129,
+          "0.9": 0.4208756387233734,
+          "1": 0.4981621503829956
+        },
+        "histogram_edges": [
+          0.0,
+          0.1,
+          0.2,
+          0.30000000000000004,
+          0.4,
+          0.5,
+          0.6000000000000001,
+          0.7000000000000001,
+          0.8,
+          0.9,
+          1.0
+        ],
+        "histogram_counts": [
+          359,
+          372,
+          292,
+          199,
+          192,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "score_note": "Uncalibrated class probability or fixed mixture; GT is scoring only"
+    },
+    {
+      "camera": "3-1",
+      "candidate": "three_quarter_sliding_equal_probability",
+      "true_positive": {
+        "count": 177378,
+        "mean": 0.9956964254379272,
+        "quantiles": {
+          "0": 0.3796958923339844,
+          "0.1": 0.9999963641166687,
+          "0.25": 0.9999998807907104,
+          "0.5": 1.0,
+          "0.75": 1.0,
+          "0.9": 1.0,
+          "1": 1.0
+        },
+        "histogram_edges": [
+          0.0,
+          0.1,
+          0.2,
+          0.30000000000000004,
+          0.4,
+          0.5,
+          0.6000000000000001,
+          0.7000000000000001,
+          0.8,
+          0.9,
+          1.0
+        ],
+        "histogram_counts": [
+          0,
+          0,
+          0,
+          3,
+          17,
+          466,
+          436,
+          534,
+          892,
+          175030
+        ]
+      },
+      "false_positive": {
+        "count": 1698,
+        "mean": 0.6435443162918091,
+        "quantiles": {
+          "0": 0.3228810727596283,
+          "0.1": 0.5177397131919861,
+          "0.25": 0.5501326322555542,
+          "0.5": 0.6222137212753296,
+          "0.75": 0.7237236499786377,
+          "0.9": 0.8087375164031982,
+          "1": 0.9533833265304565
+        },
+        "histogram_edges": [
+          0.0,
+          0.1,
+          0.2,
+          0.30000000000000004,
+          0.4,
+          0.5,
+          0.6000000000000001,
+          0.7000000000000001,
+          0.8,
+          0.9,
+          1.0
+        ],
+        "histogram_counts": [
+          0,
+          0,
+          0,
+          4,
+          11,
+          720,
+          458,
+          317,
+          167,
+          21
+        ]
+      },
+      "false_negative": {
+        "count": 451,
+        "mean": 0.3272106349468231,
+        "quantiles": {
+          "0": 0.005369758233428001,
+          "0.1": 0.06499902158975601,
+          "0.25": 0.21487292647361755,
+          "0.5": 0.38701337575912476,
+          "0.75": 0.45913928747177124,
+          "0.9": 0.4866296648979187,
+          "1": 0.49953320622444153
+        },
+        "histogram_edges": [
+          0.0,
+          0.1,
+          0.2,
+          0.30000000000000004,
+          0.4,
+          0.5,
+          0.6000000000000001,
+          0.7000000000000001,
+          0.8,
+          0.9,
+          1.0
+        ],
+        "histogram_counts": [
+          78,
+          29,
+          50,
+          92,
+          202,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "score_note": "Uncalibrated class probability or fixed mixture; GT is scoring only"
+    },
+    {
+      "camera": "4-4",
+      "candidate": "whole_three_quarter",
+      "true_positive": {
+        "count": 268644,
+        "mean": 0.9498221278190613,
+        "quantiles": {
+          "0": 0.19005723297595978,
+          "0.1": 0.8083352446556091,
+          "0.25": 0.9740272760391235,
+          "0.5": 0.9979799389839172,
+          "0.75": 0.9994827508926392,
+          "0.9": 0.9997518658638,
+          "1": 0.999976396560669
+        },
+        "histogram_edges": [
+          0.0,
+          0.1,
+          0.2,
+          0.30000000000000004,
+          0.4,
+          0.5,
+          0.6000000000000001,
+          0.7000000000000001,
+          0.8,
+          0.9,
+          1.0
+        ],
+        "histogram_counts": [
+          0,
+          1,
+          51,
+          473,
+          1537,
+          6745,
+          7259,
+          9703,
+          15973,
+          226902
+        ]
+      },
+      "false_positive": {
+        "count": 15509,
+        "mean": 0.9642948508262634,
+        "quantiles": {
+          "0": 0.2390156239271164,
+          "0.1": 0.956241250038147,
+          "0.25": 0.9800307154655457,
+          "0.5": 0.99100261926651,
+          "0.75": 0.9965403079986572,
+          "0.9": 0.9983553886413574,
+          "1": 0.9997441172599792
+        },
+        "histogram_edges": [
+          0.0,
+          0.1,
+          0.2,
+          0.30000000000000004,
+          0.4,
+          0.5,
+          0.6000000000000001,
+          0.7000000000000001,
+          0.8,
+          0.9,
+          1.0
+        ],
+        "histogram_counts": [
+          0,
+          0,
+          67,
+          129,
+          183,
+          131,
+          89,
+          65,
+          154,
+          14691
+        ]
+      },
+      "false_negative": {
+        "count": 51457,
+        "mean": 0.1583261340856552,
+        "quantiles": {
+          "0": 0.00029338838066905737,
+          "0.1": 0.014495709910988808,
+          "0.25": 0.03492971509695053,
+          "0.5": 0.11143437027931213,
+          "0.75": 0.2632000148296356,
+          "0.9": 0.3864947557449341,
+          "1": 0.499784916639328
+        },
+        "histogram_edges": [
+          0.0,
+          0.1,
+          0.2,
+          0.30000000000000004,
+          0.4,
+          0.5,
+          0.6000000000000001,
+          0.7000000000000001,
+          0.8,
+          0.9,
+          1.0
+        ],
+        "histogram_counts": [
+          24371,
+          9937,
+          6840,
+          5845,
+          4464,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "score_note": "Uncalibrated class probability or fixed mixture; GT is scoring only"
+    },
+    {
+      "camera": "4-4",
+      "candidate": "three_quarter_sliding_equal_probability",
+      "true_positive": {
+        "count": 289016,
+        "mean": 0.9411601424217224,
+        "quantiles": {
+          "0": 0.21470943093299866,
+          "0.1": 0.7513558268547058,
+          "0.25": 0.9703376293182373,
+          "0.5": 0.9986484050750732,
+          "0.75": 0.9997149705886841,
+          "0.9": 0.9998688697814941,
+          "1": 0.9999878406524658
+        },
+        "histogram_edges": [
+          0.0,
+          0.1,
+          0.2,
+          0.30000000000000004,
+          0.4,
+          0.5,
+          0.6000000000000001,
+          0.7000000000000001,
+          0.8,
+          0.9,
+          1.0
+        ],
+        "histogram_counts": [
+          0,
+          0,
+          45,
+          238,
+          933,
+          15577,
+          7880,
+          9345,
+          14120,
+          240878
+        ]
+      },
+      "false_positive": {
+        "count": 15207,
+        "mean": 0.9849259853363037,
+        "quantiles": {
+          "0": 0.24191707372665405,
+          "0.1": 0.9811714887619019,
+          "0.25": 0.9904705882072449,
+          "0.5": 0.995631217956543,
+          "0.75": 0.9983037710189819,
+          "0.9": 0.9991849064826965,
+          "1": 0.9998714923858643
+        },
+        "histogram_edges": [
+          0.0,
+          0.1,
+          0.2,
+          0.30000000000000004,
+          0.4,
+          0.5,
+          0.6000000000000001,
+          0.7000000000000001,
+          0.8,
+          0.9,
+          1.0
+        ],
+        "histogram_counts": [
+          0,
+          0,
+          20,
+          4,
+          63,
+          26,
+          66,
+          95,
+          88,
+          14845
+        ]
+      },
+      "false_negative": {
+        "count": 31085,
+        "mean": 0.26369068026542664,
+        "quantiles": {
+          "0": 0.0019993302412331104,
+          "0.1": 0.04510674625635147,
+          "0.25": 0.12847957015037537,
+          "0.5": 0.26821285486221313,
+          "0.75": 0.4007435739040375,
+          "0.9": 0.47279465198516846,
+          "1": 0.49996981024742126
+        },
+        "histogram_edges": [
+          0.0,
+          0.1,
+          0.2,
+          0.30000000000000004,
+          0.4,
+          0.5,
+          0.6000000000000001,
+          0.7000000000000001,
+          0.8,
+          0.9,
+          1.0
+        ],
+        "histogram_counts": [
+          6145,
+          5384,
+          5927,
+          5816,
+          7813,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "score_note": "Uncalibrated class probability or fixed mixture; GT is scoring only"
+    }
+  ],
+  "source_sha256": "cbe497efc56b4e5ec1596aa0219e2216bdf71532b9d92ee42b176ef9b7674928",
+  "dev_commit": "1c20c7f729f8445886e8a31bc1c7029dc57492e1",
+  "exp06_results_sha256": "959f5636be4d51070b583078188af98f2ba1a10cd4b5703a225d8f9635ba8459",
+  "runtime_extension": {
+    "patch_file": "infer-label-batch-shape-only.patch",
+    "patch_sha256": "3ef2bd2cc40e00d34e30090bd9bf73560ae8b0de8cd18a6c79954ca054e36612",
+    "changed_lines": 2,
+    "original_function_sha256": "7f113fbafbc1f3cd2bf5dc32f72b3669b6678b8b6d032d06b4463ae6fe5bd2d9",
+    "runtime_function_sha256": "ce9db8381284202d0f56fc5db762ddda7acbe58ccaecbf3ac24133b7b89f0525",
+    "reverse_replacement_reproduces_original": true
+  },
+  "candidate_comparisons": [
+    {
+      "candidate": "whole_half",
+      "completed": true,
+      "passed_both_cameras": false
+    },
+    {
+      "candidate": "half_sliding_equal_probability",
+      "completed": true,
+      "passed_both_cameras": false
+    },
+    {
+      "candidate": "whole_three_quarter",
+      "completed": true,
+      "passed_both_cameras": false
+    },
+    {
+      "candidate": "three_quarter_sliding_equal_probability",
+      "completed": true,
+      "passed_both_cameras": false
+    }
+  ],
+  "completed": true,
+  "finished_at": "2026-11-12T15:13:56+09:00"
+}
