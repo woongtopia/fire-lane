@@ -47,6 +47,26 @@ test("새 사진은 파일·설명·연결 도로·가림 확인의 필드 오�
   ui.submit();assert.equal(ui.saves.length,1,"성공 후 추가 등록을 반복하지 않는다");
 });
 
+test("촬영 방향은 로컬 저장에서만 필수로 받고 방위각 숫자로 보낸다(§434)",async t=>{
+  const ui=setup(t,undefined,{supportsViewBearing:async()=>true}),field=()=>ui.find(".cctv-photo-editor-bearing");
+  ui.editor.open({group});assert.equal(field().hidden,true,"저장소 확인 전에는 숨긴다");await tick();
+  assert.equal(field().hidden,false);
+  assert.deepEqual([...ui.input("viewBearingDeg").options].map(option=>option.textContent),
+    ["촬영 방향 선택","북","북동","동","남동","남","남서","서","북서"]);
+  ui.fill();ui.choose(ui.file());ui.submit();await tick();
+  assert.equal(ui.find('[data-field-error="viewBearingDeg"]').hidden,false,"방향을 고르지 않으면 저장하지 않는다");
+  assert.equal(ui.saves.length,0);
+  ui.input("viewBearingDeg").value="225";ui.submit();await tick();
+  assert.equal(ui.saves.length,1);assert.equal(ui.saves[0].viewBearingDeg,225);
+  ui.editor.open({group,photo:{url:"./assets/demo/cctv/photo-1.jpg",label:"기존",viewBearingDeg:180}});await tick();
+  assert.equal(ui.input("viewBearingDeg").value,"180","기록된 방향을 미리 채운다");
+  const server=setup(t,undefined,{supportsViewBearing:async()=>false});
+  server.editor.open({group});await tick();
+  assert.equal(server.find(".cctv-photo-editor-bearing").hidden,true,"서버 저장에서는 방향을 받지 않는다");
+  server.fill();server.choose(server.file());server.submit();await tick();
+  assert.equal(server.saves.length,1);assert.equal("viewBearingDeg" in server.saves[0],false);
+});
+
 test("파일 형식과 크기를 검사하고 미리보기 교체·취소 때 생성 URL을 해제한다",t=>{
   const ui=setup(t);ui.editor.open({group});ui.fill();
   for(const [type,size] of [["image/gif",5],["image/jpeg",20*1024*1024+1],["image/png",0]]){

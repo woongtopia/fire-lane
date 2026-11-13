@@ -35,11 +35,16 @@ function sectionInDirection(a, b, origins, [east, north]) {
   return start < end;
 }
 
-export function createRouteDirectionMatcher(route, destination) {
+// wholeRoute는 도착지 반경으로 자르지 않고 경로 전체를 대조한다(노랑 구간 판단 창, DECISIONS §433).
+export function createRouteDirectionMatcher(route, destination, {wholeRoute = false} = {}) {
   const roads = new Map();
-  if (route?.ok && coordinate(destination)) {
-    const nearby = clipRoadsToCctvRadius(route.features, destination, CAPTURE_RADIUS_M);
-    for (const feature of nearby.features) {
+  if (route?.ok && (wholeRoute || coordinate(destination))) {
+    const lines = wholeRoute
+      ? (route.features || []).filter(feature => feature?.geometry?.type === "LineString"
+        && Array.isArray(feature.geometry.coordinates) && feature.geometry.coordinates.length > 1
+        && feature.geometry.coordinates.every(coordinate))
+      : clipRoadsToCctvRadius(route.features, destination, CAPTURE_RADIUS_M).features;
+    for (const feature of lines) {
       const roadId = evidenceRoadId(route, feature.properties);
       if (typeof roadId !== "string" || !roadId) continue;
       if (!roads.has(roadId)) roads.set(roadId, []);
@@ -60,7 +65,8 @@ export function createRouteDirectionMatcher(route, destination) {
       if (!photo || photo.dataset === "simulation" || !Number.isFinite(photo.viewBearingDeg)
           || photo.viewBearingDeg < 0 || photo.viewBearingDeg >= 360
           || typeof photo.viewBearingBasis !== "string" || !photo.viewBearingBasis.trim()
-          || (photo.shared && (!photo.sourcePhotoRef || !/^[a-f0-9]{64}$/.test(photo.sha256 ?? "")
+          // 로컬 등록 사진은 원본 참조 없이도 자기 파일에 기록한 방향을 쓴다. 어느 쪽이든 방향을 기록한 파일과 현재 파일이 같아야 한다.
+          || (photo.shared && ((!photo.sourcePhotoRef && !photo.local) || !/^[a-f0-9]{64}$/.test(photo.sha256 ?? "")
             || photo.sha256 !== photo.viewBearingSha256))) return false;
       const radians = photo.viewBearingDeg * Math.PI / 180;
       axis = bearings[photo.viewBearingDeg / 90] ?? [Math.sin(radians), Math.cos(radians)];

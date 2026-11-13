@@ -15,12 +15,16 @@ const {collectYellowRoads,createRouteReview} = await import("../web/js/ui/route-
 const {JSDOM} = createRequire(import.meta.url)("jsdom");
 const flush = async () => {for(let i=0;i<6;i++) await Promise.resolve();};
 
+// 합성 경로는 경도 0에서 위도 0→1로 북쪽을 향하고, 합성 CCTV는 모두 그 가운데([0,0.5])에 둔다.
+// 그래서 북쪽(0°)·남쪽(180°) 사진 모두 경로 구간을 비춘다. 방향이 어긋나는 경우는 아래 전용 검사에서 따로 만든다.
+const facing = deg => ({viewBearingDeg:deg,viewBearingBasis:"합성 촬영 방향"});
 const groups = [
-  {siteId:"site-a",label:"합성 A 지점",photos:[{url:"./a-north.jpg",label:"북쪽"},{url:"./a-south.jpg",label:"남쪽"}]},
-  {siteId:"site-b",label:"합성 B 지점",photos:[{url:"./b-east.jpg",label:"동쪽"}]},
+  {siteId:"site-a",label:"합성 A 지점",photos:[{url:"./a-north.jpg",label:"북쪽",...facing(0)},{url:"./a-south.jpg",label:"남쪽",...facing(180)}]},
+  {siteId:"site-b",label:"합성 B 지점",photos:[{url:"./b-east.jpg",label:"동쪽",...facing(0)}]},
 ];
+const cctvAt = (siteId,coordinates=[0,0.5]) => ({type:"Feature",properties:{cctv_site_id:siteId},geometry:{type:"Point",coordinates}});
 const roadLinks = new Map([["./a-north.jpg","road-a"],["./a-south.jpg","road-a"],["./b-east.jpg","road-b"]]);
-const catalog = {status:"ready",groups,roadLinks};
+const catalog = {status:"ready",dataset:"real",groups,roadLinks};
 const feature = (id,verdict,extra={}) => ({type:"Feature",geometry:{type:"LineString",coordinates:[[0,0],[0,1]]},
   properties:{seg_uid:id,road_name:`${id}번길`,demo_verdict:verdict,demo_effective_verdict:verdict,demo_margin_m:0.12,
     demo_width_source:"photo",...extra}});
@@ -65,12 +69,13 @@ function reviewStub(){
   };
 }
 
-function setup(t,{support=photoSupport(),review=reviewStub(),resolvePhotoSource=null}={}){
+function setup(t,{support=photoSupport(),review=reviewStub(),resolvePhotoSource=null,
+  getCctvFeatures=()=>(support.getCatalog().groups || []).map(group=>cctvAt(group.siteId))}={}){
   const dom = new JSDOM("<!doctype html><body></body>",{url:"https://example.test/index.html"});
   const previousDocument = globalThis.document;
   globalThis.document = dom.window.document;
   const changes = [];
-  const popup = createRouteReview({photos:support,review,resolvePhotoSource,onChange:() => changes.push(popup.count())});
+  const popup = createRouteReview({photos:support,review,resolvePhotoSource,getCctvFeatures,onChange:() => changes.push(popup.count())});
   const find = selector => document.querySelector(selector);
   const findAll = selector => [...document.querySelectorAll(selector)];
   const dialog = () => find(".route-review-dialog");
@@ -183,30 +188,38 @@ test("통행 가능 판단은 초록 관제자 확인 안내를 보여 주고 �
   assert.equal(ui.card("road-a").querySelector('input[value="passable"]').checked,true);
 });
 
-test("경로 사진의 사유 초안을 통지 중 보존하고 다른 사진에 판단을 자동 복사하지 않는다",async t=>{
+test("경로 검토 카드에는 사유 입력이 없고(#474) 다른 사진에 판단을 자동 복사하지 않는다",async t=>{
   const ui=setup(t);ui.popup.setRoute(result(feature("road-a","needs_cv")),"od-1");
-  const card=ui.card("road-a"),input=card.querySelector('[name="reason"]');
+  const card=ui.card("road-a");
+  assert.equal(card.querySelector('[name="reason"],[data-review-reason],.cctv-photo-review-reason'),null,"사유 버튼·입력칸을 두지 않는다");
   ui.choose("road-a","passable");await flush();
-  assert.equal(ui.review.records.get("road-a").reason,"관제자 확인");
+  assert.equal(ui.review.records.get("road-a").reason,"관제자 확인","사유는 기본값으로 저장한다");
   assert.match(card.querySelector(".cctv-photo-review-original").textContent,/AI 원본: 노랑/);
-  input.value="공사 종료 사진 확인";
-  input.dispatchEvent(new ui.window.Event("input",{bubbles:true}));
-  ui.review.enabled=true;
-  assert.equal(input.value,"공사 종료 사진 확인","저장소 통지가 편집 중인 사유를 덮지 않는다");
-  input.dispatchEvent(new ui.window.Event("change",{bubbles:true}));await flush();
-  assert.equal(ui.review.saves.length,1,"blur는 이전 판단을 다시 저장하지 않는다");
+  assert.doesNotMatch(card.querySelector(".route-review-summary").textContent,/사유/,"저장 요약에 사유를 적지 않는다");
   card.querySelector('input[value="impassable"]').click();await flush();
   assert.equal(ui.review.records.get("road-a").decision,"impassable");
-  assert.equal(ui.review.records.get("road-a").reason,"공사 종료 사진 확인");
-  card.querySelector('[data-review-reason="주차 차량"]').click();await flush();
-  assert.equal(ui.review.records.get("road-a").reason,"주차 차량");
-  input.value="";input.dispatchEvent(new ui.window.Event("input",{bubbles:true}));
-  card.querySelector('input[value="impassable"]').click();await flush();
-  assert.equal(ui.review.records.get("road-a").reason,"관제자 확인");
   ui.click(card.querySelector('[data-review-pick="./a-south.jpg"]'));
-  assert.equal(input.value,"");assert.equal(card.querySelector('input:checked'),null);
+  assert.equal(card.querySelector('input:checked'),null);
   card.querySelector('input[value="impassable"]').click();await flush();
   assert.equal(ui.review.records.get("road-a").photoUrl,"./a-south.jpg","새 사진에서 같은 판단도 명시적으로 저장할 수 있다");
+});
+
+test("경로 구간을 비추는 방향의 사진만 붙이고 방향을 모르는 사진·좌표 없는 CCTV는 붙이지 않는다(§433)",t=>{
+  // CCTV가 경로 선분의 북쪽 끝에 있으면 북쪽을 보는 사진은 경로를 등지고, 남쪽을 보는 사진만 경로를 비춘다.
+  let features=[cctvAt("site-a",[0,1])];
+  const ui=setup(t,{getCctvFeatures:()=>features});
+  ui.popup.setRoute(result(feature("road-a","needs_cv")),"od-1");
+  assert.deepEqual(ui.findAll(".route-review-photo").map(f=>f.dataset.photoUrl),["./a-south.jpg"],"경로를 등진 북쪽 사진은 뺀다");
+  // 촬영 방향 기록이 없는 사진은 경로 방향인지 알 수 없으므로 붙이지 않는다.
+  ui.support.publish({...catalog,groups:[{siteId:"site-a",label:"합성 A 지점",photos:[{url:"./a-north.jpg",label:"북쪽"},groups[0].photos[1]]}]});
+  features=[cctvAt("site-a")];
+  ui.support.publish({...catalog,groups:[{siteId:"site-a",label:"합성 A 지점",photos:[{url:"./a-north.jpg",label:"북쪽"},groups[0].photos[1]]}]});
+  assert.deepEqual(ui.findAll(".route-review-photo").map(f=>f.dataset.photoUrl),["./a-south.jpg"],"방향 기록이 없는 사진은 뺀다");
+  // CCTV 설치 좌표를 찾지 못하면 방향을 대조할 수 없다.
+  features=[];ui.support.publish({...catalog});
+  assert.equal(ui.findAll(".route-review-photo").length,0);
+  assert.match(ui.card("road-a").querySelector(".route-review-summary").textContent,/경로 방향을 찍은 연결 사진이 없어/);
+  assert.equal(ui.card("road-a").querySelector(".cctv-photo-review-decisions").disabled,true);
 });
 
 test("근거 준비 전에는 저장을 막고 저장소 통지로 다시 연다",async t => {
@@ -301,8 +314,9 @@ test("사진 자료가 늦게 오면 현재 목록에 사진을 붙이고 공유
   const ui = setup(t,{support,resolvePhotoSource});
   ui.popup.setRoute(result(feature("road-a","needs_cv")),"od-1");
   assert.match(ui.card("road-a").querySelector(".route-review-empty").textContent,/확인하고 있습니다/);
-  const shared = {siteId:"site-s",label:"공유 지점",photos:[{url:"/api/photos/p1/content",photoId:"p1",shared:true,label:"서쪽"}]};
-  support.publish({status:"ready",groups:[...groups,shared],roadLinks:new Map([...roadLinks,["/api/photos/p1/content","road-a"]])});
+  const shared = {siteId:"site-s",label:"공유 지점",photos:[{url:"/api/photos/p1/content",photoId:"p1",shared:true,label:"서쪽",
+    sourcePhotoRef:"a-north.jpg",sha256:"a".repeat(64),viewBearingSha256:"a".repeat(64),...facing(0)}]};
+  support.publish({status:"ready",dataset:"real",groups:[...groups,shared],roadLinks:new Map([...roadLinks,["/api/photos/p1/content","road-a"]])});
   assert.equal(ui.findAll(".route-review-photo").length,3);
   const sharedImage = ui.card("road-a").querySelector('[data-photo-url="/api/photos/p1/content"] img');
   assert.equal(sharedImage.hidden,true,"blob 준비 전에는 비워 둔다");
@@ -322,8 +336,8 @@ test("확인 구간은 4개씩 쪽을 나눠 보여 주고 판단한 쪽을 유�
   const ui = setup(t);
   const roads = ["r1","r2","r3","r4","r5","r6"];
   const links = new Map(roads.map(id => [`./${id}.jpg`,id]));
-  ui.support.publish({status:"ready",roadLinks:links,
-    groups:roads.map(id => ({siteId:`site-${id}`,label:`지점 ${id}`,photos:[{url:`./${id}.jpg`,label:"북쪽"}]}))});
+  ui.support.publish({status:"ready",dataset:"real",roadLinks:links,
+    groups:roads.map(id => ({siteId:`site-${id}`,label:`지점 ${id}`,photos:[{url:`./${id}.jpg`,label:"북쪽",...facing(0)}]}))});
   ui.popup.setRoute(result(...roads.map(id => feature(id,"needs_cv"))),"od-1");
   const ids = () => ui.findAll(".route-review-road").map(li => li.dataset.roadId);
   const status = () => ui.find(".route-review-page-status").textContent;

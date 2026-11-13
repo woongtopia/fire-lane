@@ -1,14 +1,18 @@
 /* CCTV 사진 편집 입력. 저장과 분석 요청은 호출자가 제공한 onSave 계약에 맡긴다. */
 const MAX_FILE_BYTES = 20*1024*1024;
 const IMAGE_TYPES = new Set(["image/jpeg","image/png","image/webp"]);
-const FIELDS = ["file","label","capturedAt","roadId","maskingStatus","privacyReviewRef"];
+const FIELDS = ["file","label","capturedAt","viewBearingDeg","roadId","maskingStatus","privacyReviewRef"];
+// 촬영 방향은 8방위로 받는다. 값은 북쪽 0°에서 시계 방향 방위각이다.
+const BEARINGS = [["0","북"],["45","북동"],["90","동"],["135","남동"],["180","남"],["225","남서"],["270","서"],["315","북서"]];
 let editorNumber = 0;
 
 export const validDate = value => /^\d{4}-\d{2}-\d{2}$/.test(value)
   && Number.isFinite(Date.parse(`${value}T00:00:00Z`))
   && new Date(`${value}T00:00:00Z`).toISOString().slice(0,10) === value;
 
-export function createCctvPhotoEditor({host,onSave,getRoads=()=>[],resolvePhotoSource=null,getStorageNotice=null}={}){
+// supportsViewBearing이 참을 돌려주는 저장소(브라우저 로컬 저장)에서만 촬영 방향을 받는다(DECISIONS §434).
+export function createCctvPhotoEditor({host,onSave,getRoads=()=>[],resolvePhotoSource=null,getStorageNotice=null,
+  supportsViewBearing=null}={}){
   if(!host?.ownerDocument || typeof onSave !== "function")
     throw new TypeError("사진 편집 영역과 저장 함수가 필요합니다.");
   const document=host.ownerDocument, win=document.defaultView;
@@ -39,6 +43,12 @@ export function createCctvPhotoEditor({host,onSave,getRoads=()=>[],resolvePhotoS
         <label for="${prefix}-capturedAt">촬영일 (미상은 비워 두세요)</label>
         <input id="${prefix}-capturedAt" name="capturedAt" type="date" aria-describedby="${prefix}-capturedAt-error">
         <p id="${prefix}-capturedAt-error" data-field-error="capturedAt" hidden></p>
+        <div class="cctv-photo-editor-bearing" hidden>
+          <label for="${prefix}-viewBearingDeg">촬영 방향 (사진이 바라보는 쪽) <span aria-hidden="true">*</span></label>
+          <select id="${prefix}-viewBearingDeg" name="viewBearingDeg" aria-describedby="${prefix}-viewBearingDeg-error"><option value="">촬영 방향 선택</option>${
+            BEARINGS.map(([value,label])=>`<option value="${value}">${label}</option>`).join("")}</select>
+          <p id="${prefix}-viewBearingDeg-error" data-field-error="viewBearingDeg" hidden></p>
+        </div>
         <label for="${prefix}-roadId">연결 도로 <span aria-hidden="true">*</span></label>
         <select id="${prefix}-roadId" name="roadId" required aria-describedby="${prefix}-roadId-error"></select>
         <p id="${prefix}-roadId-error" data-field-error="roadId" hidden></p>
@@ -64,6 +74,7 @@ export function createCctvPhotoEditor({host,onSave,getRoads=()=>[],resolvePhotoS
   const cancelButton=find(".cctv-photo-editor-cancel"), feedback=find(".cctv-photo-editor-feedback");
   const retryButton=find(".cctv-photo-editor-retry");
   const preview=find(".cctv-photo-editor-preview"), previewNote=find(".cctv-photo-editor-preview-note");
+  const bearingField=find(".cctv-photo-editor-bearing");
   let context=null, selectedFile=null, previewUrl=null, currentImage=null;
   let pending=null, destroyed=false, completed=false;
   let previewRequest=null,releaseSharedSource=null,retryAnalysis=null;
@@ -177,6 +188,8 @@ export function createCctvPhotoEditor({host,onSave,getRoads=()=>[],resolvePhotoS
     const roadId=inputs.roadId.value;
     const maskingStatus=inputs.maskingStatus.value,privacyReviewRef=inputs.privacyReviewRef.value.trim();
     const problems={file:fileError(selectedFile)};
+    const withBearing=!bearingField.hidden,bearingValue=inputs.viewBearingDeg.value;
+    if(withBearing && !BEARINGS.some(([value])=>value===bearingValue))problems.viewBearingDeg="사진이 바라보는 방향을 선택해 주세요.";
     if(!label) problems.label="사진 설명을 입력해 주세요.";
     if(!["masked","not_required"].includes(maskingStatus))problems.maskingStatus="식별정보 처리 상태를 선택해 주세요.";
     if(!privacyReviewRef)problems.privacyReviewRef="사진을 확인한 근거를 입력해 주세요.";
@@ -194,6 +207,7 @@ export function createCctvPhotoEditor({host,onSave,getRoads=()=>[],resolvePhotoS
     try {
       result=await onSave({siteId:active.siteId,photoId:active.photoId,expectedVersion:active.expectedVersion,
         file:selectedFile,label,capturedAt,roadId,maskingStatus,privacyReviewRef,
+        ...(withBearing ? {viewBearingDeg:Number(bearingValue)} : {}),
         capturedTimestamp:!selectedFile && active.photo?.capturedTimestamp?.slice(0,10)===capturedAt ? active.photo.capturedTimestamp : null,
         sourceKind:active.photo?.sourceKind || "field_photo",
         sourcePhotoRef:active.photo?.sourcePhotoRef || (!active.photo?.shared ? active.photo?.url?.replace(/^\.\//,"") : null),
@@ -264,6 +278,13 @@ export function createCctvPhotoEditor({host,onSave,getRoads=()=>[],resolvePhotoS
       inputs.roadId.value=roadId || "";
       panel.hidden=false;
       const active=context,storageNote=find(".cctv-photo-editor-storage");
+      // 기존에 기록한 방향이 8방위 값이면 미리 채운다. 저장소가 방향을 받는지 확인되기 전에는 숨겨 둔다.
+      bearingField.hidden=true;inputs.viewBearingDeg.required=false;
+      inputs.viewBearingDeg.value=BEARINGS.some(([value])=>value===String(photo?.viewBearingDeg)) ? String(photo.viewBearingDeg) : "";
+      if(supportsViewBearing)Promise.resolve().then(supportsViewBearing).then(supported=>{
+        if(destroyed || context!==active || supported!==true)return;
+        bearingField.hidden=false;inputs.viewBearingDeg.required=true;
+      }).catch(()=>{ /* 확인하지 못하면 방향을 받지 않는다. */ });
       storageNote.textContent="";
       if(getStorageNotice)Promise.resolve().then(getStorageNotice).then(message=>{
         if(!destroyed && context===active)storageNote.textContent=message;

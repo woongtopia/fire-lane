@@ -223,6 +223,7 @@ await startMap({
     }),
     // 선택 경로의 노랑 구간 사진을 모아 보고 판단하는 창. 저장 뒤 재계산은 assessment의 판단 구독이 맡는다.
     routeReview:context => createRouteReview({...context,photos,review:manualReview,
+      getCctvFeatures:() => S.DATA.cctv?.features,
       resolvePhotoSource:photos.resolvePhotoSource ?? null})}); },
   onMapReady:() => {
     if (jisanComparison) {

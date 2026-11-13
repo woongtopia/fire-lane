@@ -11,12 +11,34 @@
 .vehicle-assessment-rule p{margin:6px 0}
 #shared-incident{margin:10px 0;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:var(--panel-up);font-size:12px}
 #shared-incident p{margin:5px 0;color:var(--dim);line-height:1.5}
-#shared-incident button,.shared-review-question button{padding:5px 8px;border:1px solid var(--line);border-radius:5px;background:var(--panel);color:var(--text);cursor:pointer}
+#shared-incident button{padding:5px 8px;border:1px solid var(--line);border-radius:5px;background:var(--panel);color:var(--text);cursor:pointer}
 #shared-incident [data-review]{margin-top:8px;border-top:1px solid var(--line);padding-top:7px}
 #shared-incident ul{list-style:none;margin:5px 0 0;padding:0}
 #shared-incident [data-link]{box-sizing:border-box;width:100%}
-.shared-review-question{box-sizing:border-box;width:min(720px,94vw);max-height:90dvh;overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--text);font:inherit;padding:18px}
+/* 재확인 창은 관제 사진창(cctv-photos.css)과 같은 틀·사진 영역·사진 아래 요약·O·X 판단 모양을 쓴다(2026-11-13 사용자 요청).
+   안쪽 요소는 cctv-photo-* 클래스를 그대로 쓰고, 여기에는 창 틀과 버튼 규칙만 둔다. 화면 가운데 모달인 점만 다르다. */
+.shared-review-question{box-sizing:border-box;margin:auto;width:min(760px,94vw);max-width:none;height:min(640px,calc(100dvh - 60px));max-height:none;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--text);box-shadow:0 12px 40px #0005;overflow:hidden auto;font:inherit}
+.shared-review-question[open]{display:flex;flex-direction:column;gap:12px}
 .shared-review-question::backdrop{background:#0008}
-.shared-review-question img{max-width:100%;max-height:52dvh;object-fit:contain}
-.shared-review-question fieldset{margin:10px 0;border:1px solid var(--line)}
-.shared-review-question label input{max-width:100%}
+.shared-review-question [hidden]{display:none!important}
+.shared-review-question h2{margin:0;font-size:17px;letter-spacing:-.03em;font-weight:750}
+.shared-review-question button{font:inherit;color:var(--text);background:var(--panel-up);border:1px solid var(--line);border-radius:8px;min-height:40px;padding:8px 12px;cursor:pointer;white-space:nowrap}
+.shared-review-question button:hover:not(:disabled){border-color:var(--dim)}
+.shared-review-question button:disabled{opacity:.4;cursor:default}
+.shared-review-question button:focus-visible{outline:2px solid #439bff;outline-offset:3px}
+.shared-review-question .cctv-photo-close{flex:0 0 40px;width:40px;height:40px;padding:0;font-size:20px}
+.shared-review-question .cctv-photo-body{min-height:160px}
+/* 제목은 가운데에 두고 닫기 버튼은 오른쪽 끝에 둔다. 왼쪽 빈 칸이 닫기 버튼과 같은 너비라 제목이 밀리지 않는다. */
+.shared-review-question .cctv-photo-toolbar{display:grid;grid-template-columns:40px minmax(0,1fr) 40px;gap:8px}
+.shared-review-question h2{grid-column:2;text-align:center}
+.shared-review-question .cctv-photo-close{grid-column:3}
+.shared-review-question [data-status]:empty{display:none}
+/* 사진창의 O·X 라디오와 같은 모양이지만 여기서는 누르면 바로 저장하는 버튼이다. 글자를 위에, 표시를 아래에 둔다. */
+.shared-review-question .cctv-photo-review-decisions button{display:flex;flex-direction:column-reverse;align-items:center;gap:4px;min-height:32px;padding:0;border:0;border-radius:8px;background:transparent;font-weight:650}
+.shared-review-question .cctv-photo-review-decisions .cctv-photo-decision-passable{color:var(--clear,#4ad18f)}
+.shared-review-question .cctv-photo-review-decisions .cctv-photo-decision-impassable{color:var(--blocked,#ff4d3d)}
+.shared-review-question .cctv-photo-review-decisions button:disabled{opacity:1}
+.shared-review-question .cctv-photo-review-decisions button:hover:not(:disabled) .cctv-photo-decision-mark{background:currentColor}
+.shared-review-question .cctv-photo-review-decisions button:hover:not(:disabled) .cctv-photo-decision-mark :is(circle,path){stroke:var(--panel)}
+/* 확대·축소 버튼이 없으므로 반영 알림을 사진 아래쪽에 바로 둔다. */
+.shared-review-question .cctv-photo-review-toast{bottom:16px}

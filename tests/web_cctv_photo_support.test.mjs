@@ -2419,6 +2419,7 @@ test("로컬 사진 보관함을 다시 열면 CCTV 클릭 전 경로 창에 저
   const input={roadId,label:"복원할 사진",capturedAt:"2026-10-23",file:new File(["synthetic photo"],"photo.jpg",{type:"image/jpeg"})};
   const added=await writer.save({...input,siteId:site});
   const replaced=await writer.save({...input,siteId:group.siteId,sourcePhotoRef:original.url.replace(/^\.\//,"")});
+  const directed=await writer.save({...input,siteId:group.siteId,label:"방향을 기록한 사진",viewBearingDeg:original.viewBearingDeg});
   assert.equal(added.ok,true);assert.equal(replaced.ok,true);writer.destroy();
   const gate=sharedDeferred(),read=store.list;t.after(()=>gate.resolve());
   store.list=async()=>{await gate.promise;return read();};
@@ -2430,18 +2431,21 @@ test("로컬 사진 보관함을 다시 열면 CCTV 클릭 전 경로 창에 저
   assert.equal(ui.photos.getCatalog().status,"loading","보관함 읽기가 끝날 때까지 사진 없음으로 표시하지 않는다");
   gate.resolve();await restoring;
   const catalog=ui.photos.getCatalog(),photos=catalog.groups.flatMap(item=>item.photos);
-  assert.equal(catalog.status,"ready");assert.equal(photos.length,gallery.length+1);
+  assert.equal(catalog.status,"ready");assert.equal(photos.length,gallery.length+2);
   assert.ok(photos.some(photo=>photo.photoId===added.photo.photoId));
   assert.ok(photos.some(photo=>photo.photoId===replaced.photo.photoId));
   assert.equal(photos.some(photo=>photo.url===original.url),false,"배포 원본은 해당 로컬 교체본 한 장으로 바뀐다");
   assert.equal(catalog.roadLinks.get(added.photo.url),roadId);
   assert.equal(catalog.roadLinks.get(replaced.photo.url),roadId);
-  assert.equal((await access.readWidths("/catalog")).roads.flatMap(road=>road.observations).length,2);
-  route=createRouteReview({photos:ui.photos,resolvePhotoSource:ui.photos.resolvePhotoSource,
+  assert.equal((await access.readWidths("/catalog")).roads.flatMap(road=>road.observations).length,3);
+  route=createRouteReview({photos:ui.photos,resolvePhotoSource:ui.photos.resolvePhotoSource,getCctvFeatures:()=>cctvs.features,
     review:{getState:()=>({enabled:false,message:"합성 경로 검사"}),subscribe:()=>()=>{}}});
   const feature=segments.find(item=>item.properties.seg_uid===roadId);
   route.setRoute({ok:true,features:[{...feature,properties:{...feature.properties,demo_verdict:"needs_cv"}}]},"restored-route");
-  assert.equal(route.roads()[0].photoCount,gallery.filter(({photo})=>roadByPhoto.get(photo.url)===roadId).length+1);
+  // 노랑 구간 창은 경로 구간을 비추는 방향이 확인된 사진만 붙인다(DECISIONS §433). 촬영 방향 기록이 없는 새 로컬 사진과,
+  // 원본과 파일이 달라 원본의 방향 기록을 쓸 수 없는 교체본은 붙지 않는다. 방향이 기록된 배포 사진 한 장과,
+  // 등록할 때 방향을 기록한 로컬 사진(§434)이 남는다.
+  assert.equal(directed.ok,true);assert.equal(route.roads()[0].photoCount,2);
   assert.equal(ui.photos.getSelectedSiteId(),null);assert.equal(ui.flights.length,0,"복원을 위해 CCTV를 선택하거나 지도를 이동하지 않는다");
 });
 
@@ -3101,7 +3105,6 @@ test("#459 경로 밖 CCTV를 누르면 3D에 지금 화면을 요청하고 받�
   assert.match(first,/^blob:/);
   assert.equal(ui.find(".cctv-photo-count").textContent,"사진 1 / 2");
   assert.equal(ui.find(".cctv-photo-fact-status").textContent,"3D 지금 화면 · 분석하지 않음");
-  assert.equal(ui.find(".cctv-photo-fact-judgment").textContent,"판단 대상 아님");
   assert.equal(ui.find(".cctv-photo-review-panel")?.hidden ?? true,true,"보기 전용이라 가능·불가 버튼을 두지 않는다");
   assert.deepEqual(catalogPhotos(ui).map(item=>item.photoId),[ui.photo.photoId],"3D 지금 화면은 회차 목록·판단 근거에 넣지 않는다");
   assert.equal(ui.rig.calls.source.some(item=>item.live),false,"서버에서 사진을 읽지 않는다");

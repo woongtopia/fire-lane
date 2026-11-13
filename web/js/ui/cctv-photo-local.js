@@ -90,9 +90,13 @@ export function createLocalCctvPhotoApi({getRoads=()=>[],fetchImpl=(...args)=>fe
       return {...analysis,status:"failed",result:null,reason:"이전 분석이 중단됐습니다. 사진을 다시 분석해 주세요."};
     return analysis || {status:"not_requested",result:null,reason:"사진 분석 대기 중입니다."};
   }
+  // 촬영 방향은 등록·수정할 때 그 파일을 보고 입력한 값이라 현재 파일의 해시와 함께 내보낸다(DECISIONS §434).
+  // 방향이 없는 행은 키를 넣지 않는다. 배포 사진의 교체본이 원본의 방향 기록을 null로 덮지 않게 하기 위해서다.
+  const bearingOf=row=>Number.isFinite(row.viewBearingDeg)
+    ? {viewBearingDeg:row.viewBearingDeg,viewBearingBasis:"로컬 등록 때 입력한 촬영 방향",viewBearingSha256:row.sha256 ?? null} : {};
   function photo(row){
     const analysis=analysisFor(row);
-    return {photoId:row.photoId,siteId:row.siteId,roadId:row.roadId,version:row.version,
+    return {...bearingOf(row),photoId:row.photoId,siteId:row.siteId,roadId:row.roadId,version:row.version,
       label:row.label || "설명 없음",capturedAt:row.capturedDate ?? row.capturedTimestamp ?? null,
       capturedDate:row.capturedDate,capturedTimestamp:row.capturedTimestamp,sourceKind:row.sourceKind,
       maskingStatus:row.maskingStatus,privacyReviewRef:row.privacyReviewRef,sourcePhotoRef:row.sourcePhotoRef,sha256:row.sha256 ?? null,
@@ -133,9 +137,12 @@ export function createLocalCctvPhotoApi({getRoads=()=>[],fetchImpl=(...args)=>fe
     const sourcePhotoRef=input.sourcePhotoRef ?? null;
     if(sourcePhotoRef!==null && (typeof sourcePhotoRef!=="string" || !/^assets\/demo\/cctv\/photo-[a-zA-Z0-9_-]+\.(?:jpg|jpeg|png|webp)$/.test(sourcePhotoRef)))
       throw new Error("기존 배포 사진의 연결 정보를 확인해 주세요.");
+    const viewBearingDeg=input.viewBearingDeg ?? null;
+    if(viewBearingDeg!==null && (!Number.isFinite(viewBearingDeg) || viewBearingDeg<0 || viewBearingDeg>=360))
+      throw new Error("촬영 방향은 0 이상 360 미만의 방위각이어야 합니다.");
     return {siteId:input.siteId,roadId:input.roadId,label:input.label,capturedDate:date,
       capturedTimestamp:input.capturedTimestamp || null,sourceKind:input.sourceKind || "field_photo",
-      maskingStatus:input.maskingStatus || null,privacyReviewRef:input.privacyReviewRef || null,sourcePhotoRef};
+      maskingStatus:input.maskingStatus || null,privacyReviewRef:input.privacyReviewRef || null,sourcePhotoRef,viewBearingDeg};
   }
   async function importedFile(source,signal){
     const page=new URL(pageUrl()),url=new URL(source,page);
@@ -160,6 +167,8 @@ export function createLocalCctvPhotoApi({getRoads=()=>[],fetchImpl=(...args)=>fe
     const previous=values.find(row=>row.photoId===id);
     if(input.photoId && (!Number.isSafeInteger(input.expectedVersion) || previous?.version!==input.expectedVersion))throw conflict();
     if(previous && previous.siteId!==details.siteId)throw conflict();
+    // 방향을 따로 보내지 않은 저장은 파일이 그대로일 때만 앞서 기록한 방향을 유지한다.
+    if(input.viewBearingDeg===undefined && !input.file && Number.isFinite(previous?.viewBearingDeg))details.viewBearingDeg=previous.viewBearingDeg;
     const blob=input.file || previous?.blob || (input.sourcePhotoUrl ? await importedFile(input.sourcePhotoUrl,controller.signal) : null);
     if(!(blob instanceof Blob) || !MEDIA.has(blob.type) || blob.size<1 || blob.size>MAX_PHOTO_BYTES)
       throw new Error("40 MiB 이하의 JPG·PNG·WebP 사진을 선택해 주세요.");

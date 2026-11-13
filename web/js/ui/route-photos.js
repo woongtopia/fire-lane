@@ -172,7 +172,7 @@ export function routePhotosHTML(evidence,{iconUrl="",selectedIconUrl=iconUrl,get
   </section>`;
 }
 
-function matchesDestinationPhoto(site,photo,catalog,matches){
+export function matchesDestinationPhoto(site,photo,catalog,matches){
   if(!photo?.url || !catalog || (photo.siteId && photo.siteId!==site.siteId))return false;
   if(catalog.dataset==="simulation"){
     const scope=catalog.captureScope;

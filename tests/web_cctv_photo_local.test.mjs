@@ -299,3 +299,20 @@ test("IndexedDB 사용 불가를 메모리 저장 성공으로 바꾸지 않는�
   await assert.rejects(api.ready,/저장/);await assert.rejects(api.save(input()),/저장/);
   assert.match((await api.snapshot()).error,/저장소/);
 });
+
+test("촬영 방향을 사진 파일과 함께 기록하고 파일이 바뀌면 다시 입력한 방향만 쓴다(§434)",async t=>{
+  const rig=fixture(t),saved=await rig.api.save(input({viewBearingDeg:180}));
+  assert.equal(saved.photo.viewBearingDeg,180);assert.match(saved.photo.viewBearingBasis,/로컬 등록/);
+  assert.equal(saved.photo.viewBearingSha256,saved.photo.sha256,"방향은 지금 저장한 파일의 것이다");
+  const restored=fixture(t,{store:rig.store});await restored.api.ready;
+  assert.equal((await restored.api.list("camera-a"))[0].viewBearingDeg,180,"다시 열어도 방향이 남는다");
+  const edited=await rig.api.save(input({photoId:saved.photo.photoId,expectedVersion:1,file:null,label:"설명만 수정"}));
+  assert.equal(edited.photo.viewBearingDeg,180,"파일을 그대로 두고 방향을 보내지 않으면 기록한 방향을 유지한다");
+  const replaced=await rig.api.save(input({photoId:saved.photo.photoId,expectedVersion:2,
+    file:new File(["another photo"],"other.jpg",{type:"image/jpeg"})}));
+  assert.equal("viewBearingDeg" in replaced.photo,false,"파일을 바꾸면서 방향을 보내지 않으면 이전 방향을 물려받지 않는다");
+  const plain=await rig.api.save(input({siteId:"camera-b"}));
+  assert.equal("viewBearingDeg" in plain.photo,false,"방향이 없으면 키를 내보내지 않아 배포 원본의 방향 기록을 덮지 않는다");
+  for(const bad of [-1,360,Number.NaN,"90"])
+    await assert.rejects(rig.api.save(input({siteId:"camera-c",viewBearingDeg:bad})),/촬영 방향/);
+});

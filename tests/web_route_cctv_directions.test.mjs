@@ -100,3 +100,12 @@ test("현장 검수 7장과 실제 GCTV 4지점 13방향을 GIS 도로 자료에
   // 실제 서북쪽을 보는 방향. 'west' 표기에 가상의 90도 화각을 씌우면 이 구간을 놓친다.
   assert.ok(linked.has("gis-cctv-site-52:DM-193296-283454-GO22:west"));
 });
+
+test("로컬 등록 사진은 원본 참조 없이도 자기 파일에 기록한 방향으로 대조한다(§434)", () => {
+  const path = route(feature("road", start, point(24, 0))), sha = "b".repeat(64);
+  const local = {shared:true, local:true, sha256:sha, viewBearingSha256:sha};
+  assert.equal(match(path, 90, local), true);
+  assert.equal(match(path, 270, local), false, "경로를 등진 방향은 뺀다");
+  assert.equal(match(path, 90, {...local, viewBearingSha256:"c".repeat(64)}), false, "방향을 기록한 파일과 현재 파일이 다르면 쓰지 않는다");
+  assert.equal(match(path, 90, {...local, local:false}), false, "서버 사진은 기존처럼 원본 참조가 있어야 한다");
+});

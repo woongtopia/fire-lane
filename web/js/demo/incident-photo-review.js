@@ -115,7 +115,7 @@ export function createIncidentPhotoReview({frames,api,photoStore,notify,dispatch
           : record ? "이 판단이 공용 신고 경로에 적용 중입니다." : "선택하면 이 신고를 연 다른 화면에도 반영됩니다.";
         return {shared:true,authoritative:true,directionObservation:t.directionObservation,enabled:Boolean(entry.result) && !t.readOnly && !entry.result.writeError,
           revocable:Boolean(canCancel),cancelId:canCancel ? row.judgment_id : null,
-          contextKey:JSON.stringify([keyOf(t),row?.judgment_id,row?.version]),history:row ? `이 신고 · ${row.reason} · ${row.updated_at}` : "",
+          contextKey:JSON.stringify([keyOf(t),row?.judgment_id,row?.version]),history:row ? `이 신고 · ${row.updated_at}` : "",
           message:writeErrors.get(keyOf(t)) || entry.error || t.readOnly || entry.result?.writeError ||
             (!entry.result ? "사진과 도로의 서버 버전을 확인하고 있습니다." : message)};
       }

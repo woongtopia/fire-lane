@@ -841,6 +841,8 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
       item.photoId===photo.photoId && item.version===photo.version),
     loadSegmentation:photo=>sharedApi.fetchSegmentation(photo),
     getStorageNotice:sharedApi.storageNotice,
+    // 촬영 방향은 브라우저 로컬 저장에만 기록한다. 공통 서버 사진 API에는 그 항목이 없다.
+    supportsViewBearing:async()=>(await sharedApi.connection()).mode==="local",
     reload:siteId=>loadSharedSite(siteId,{force:true}),
     // 사진창의 AI 다시 분석 버튼은 2026-10-29 사용자 요청으로 뺐다. 사진창은 직접 분석을 접수하지 않는다.
     async onSave(input){
