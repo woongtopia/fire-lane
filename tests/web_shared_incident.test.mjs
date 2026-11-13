@@ -57,6 +57,25 @@ const row={judgment_id:"judgment-one",road_segment_id:"road-a",vehicle_profile_i
   version:1,status:"active",decision:"passable",reason:"관제자 확인",created_at:"2026-11-06T00:00:00Z",updated_at:"2026-11-06T00:00:00Z"};
 const deferred=()=>{let resolve;const promise=new Promise(done=>{resolve=done;});return {promise,resolve};};
 
+test("회차와 신고·버전이 일치해야 확정 도로색을 경로 계측에 넘긴다",async()=>{
+  const ref={capture_request_id:"capture-1",context_id:id,version:3};
+  const round={...ref,incident_id:id},signal=new AbortController().signal;
+  const current={...base,dataset:"simulation",scenario_id:"scene",direction_observations:[],confirmed_roads:[],latest_capture:ref};
+  let reply={...current,latest_capture:null};
+  const store=createSharedIncident({request:async()=>reply});
+  await store.open(id,"simulation");
+  for(const updated of [{...ref,version:2},{...ref,version:"3"},{...ref,context_id:"other"},{...ref,capture_request_id:"capture-2"}]){
+    reply={...current,latest_capture:updated};
+    await assert.rejects(store.refreshForRound(round,signal),/도로 확정 판정/);
+  }
+  const pending=deferred();
+  reply=pending.promise;
+  const delayed=store.refreshForRound(round,signal);
+  store.reset();pending.resolve(current);
+  await assert.rejects(delayed,/현재 공용 신고/);
+  assert.equal(store.state().snapshot,null);
+});
+
 test("상황 종료 전에 접수한 늦은 신고 조회는 재개 후의 도로 확정을 되돌리지 않는다",async()=>{
   const late=deferred(),start={...base,confirmed_roads:[],direction_observations:[]};
   const closed={...start,confirmed_roads:[{road_segment_id:"road-a",color:"red"}]};

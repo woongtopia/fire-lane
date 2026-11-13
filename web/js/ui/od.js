@@ -81,8 +81,10 @@ let ROUTE_PHOTOS = null; // 기본 GIS의 현재 선택 경로 CCTV 조회. 경�
 let ROUTE_BREAKDOWN_OPEN = false; // 요약 카드의 「N구간」을 눌러 판정별 길이를 펼친 상태. 경로를 다시 계산해도 유지한다.
 let ROUTE_OPTIONS = () => ({}); // 현재 차량·사진·유효 판단의 평가 함수.
 let ON_ENDPOINTS_CHANGE = () => {}; // 사용자 입력 변경만 전달한다. 분석 뒤 경로 재계산과 구분한다.
+let ON_ROUTE_SHOWN = () => {}; // 경로를 다시 그릴 때마다 전달한다(#462 G1 응답시간 계측).
 let ENDPOINTS_KEY = "";
 let reviewTimer=null, routeGeneration=0, historyContext=null;
+let renderedEvidence=null; // 마지막 경로 계산에 사용한 공용 신고 응답.
 let lastJudgments=null, heldGuide=null;
 const priorRoadRoutes=new Map();
 let PICK_ERROR = "";    // 도로 지정 중 자료가 없으면 이전 지점을 보존한다
@@ -427,6 +429,7 @@ function recompute(){
     const saveRoute=choices=>{
       ROUTE_CHOICES={...choices,vehicle:options.vehicle ? {...options.vehicle} : null};
       ROUTE=choices[ROUTE_POLICY];showRoute(ROUTE);
+      renderedEvidence=options.incidentEvidence ?? null;
     };
     const normal=()=>computeRouteChoices(OD.from,OD.to,{...options,previousRoute:previous,
       preferredRoute:priorRoadRoutes.get(options.reviewedRoad?.roadId),deferReview:true});
@@ -454,6 +457,7 @@ function recompute(){
     remember(choices.safe);
     if(finishReview){
       reviewTimer=setTimeout(()=>{
+        reviewTimer=null;
         if(routeGeneration!==revision)return;
         const current=ROUTE_OPTIONS().reviewedRoad;
         if(current?.judgmentId!==options.reviewedRoad.judgmentId || current?.roadId!==options.reviewedRoad.roadId){
@@ -465,11 +469,17 @@ function recompute(){
         syncRoutePhotos();
         const summary=HOST?.querySelector("[data-route-summary]");
         if(summary)summary.innerHTML=routeHTML();
+        routeShown();
       },0);
     }
-  } else { ROUTE = null; ROUTE_CHOICES=null; priorRoadRoutes.clear();historyContext=null;lastJudgments=null;heldGuide=null;clearRoute(); }
+  } else { ROUTE = null; ROUTE_CHOICES=null; renderedEvidence=null;priorRoadRoutes.clear();historyContext=null;lastJudgments=null;heldGuide=null;clearRoute(); }
   syncRoutePhotos();
+  routeShown();
 }
+
+/* 경로를 다시 그렸다고 알린다(#462 G1 응답시간 계측). 알림 오류는 경로 표시를 막지 않는다.
+   미룬 검토(reviewTimer)가 남아 있으면 그 검토가 끝날 때 한 번 더 알린다. */
+function routeShown(){ try { ON_ROUTE_SHOWN(); } catch { /* 계측만 건너뛴다. */ } }
 
 function syncRoutePhotos(){
   // 출발·도착이 바뀌면 새 목록을 만들고, 선택한 도착지 좌표를 전달한다.
@@ -560,8 +570,8 @@ function swap(){
 }
 
 function reset(){
-  ++routeGeneration;clearTimeout(reviewTimer);priorRoadRoutes.clear();historyContext=null;
-  OD.from = OD.to = null; OD.incidentAt = null; OD.incidentManual = false; ROUTE = null; ROUTE_CHOICES = null;
+  ++routeGeneration;clearTimeout(reviewTimer);reviewTimer=null;priorRoadRoutes.clear();historyContext=null;
+  OD.from = OD.to = null; OD.incidentAt = null; OD.incidentManual = false; ROUTE = null; ROUTE_CHOICES = null;renderedEvidence=null;
   refreshClock();
   endPick(); closeDrop(); redraw(); clearRoute(); syncRoutePhotos(); render();
   notifyEndpoints();
@@ -735,9 +745,11 @@ function readStations(){
   });
 }
 
-export function initOD({routePhotos=null,routeReview=null,routeOptions=() => ({}),onEndpointsChange=() => {}}={}){
+export function initOD({routePhotos=null,routeReview=null,routeOptions=() => ({}),onEndpointsChange=() => {},
+  onRouteShown=() => {}}={}){
   HOST = $("#od");
   ROUTE_OPTIONS = routeOptions;
+  ON_ROUTE_SHOWN = onRouteShown;
   ON_ENDPOINTS_CHANGE = onEndpointsChange;
   const refresh = ({frame=false}={}) => {
     // 사진 조회·만료 갱신은 사용자가 입력 중인 검색어와 초점을 지우지 않는다.
@@ -756,6 +768,36 @@ export function initOD({routePhotos=null,routeReview=null,routeOptions=() => ({}
     }
     if(frame) frameBoth();
   };
+  // setData는 비동기다. 현재 회차의 확정색으로 계산한 경로가 지도 프레임에 반영될 때 끝낸다.
+  async function waitForRoundRender(snapshot,signal){
+    signal.throwIfAborted();
+    if(renderedEvidence!==snapshot)refresh();
+    signal.throwIfAborted();
+    const map=S.map;
+    const ref=snapshot.latest_capture;
+    const sources=["od-route","od-route-arrows","od-access","od-road-points"];
+    await new Promise((resolve,reject)=>{
+      function end(error){
+        map.off("render",onRender);map.off("remove",onRemove);map.off("error",onError);
+        signal.removeEventListener("abort",onAbort);
+        if(error)reject(error);else resolve();
+      }
+      function onRender(){
+        const current=renderedEvidence?.latest_capture;
+        if(renderedEvidence?.incident_id!==snapshot.incident_id || current?.capture_request_id!==ref.capture_request_id
+          || current.context_id!==ref.context_id || current.version<ref.version){
+          end(new Error("지도 경로가 다른 촬영 회차로 바뀌었습니다."));return;
+        }
+        if(reviewTimer===null && sources.every(id=>map.isSourceLoaded(id)))end();
+      }
+      function onAbort(){end(signal.reason);}
+      function onRemove(){end(new Error("촬영 경로를 표시하기 전에 지도가 닫혔습니다."));}
+      function onError(event){if(sources.includes(event.sourceId))end(event.error || new Error("지도에 촬영 경로를 그리지 못했습니다."));}
+      map.on("render",onRender);map.on("remove",onRemove);map.on("error",onError);
+      signal.addEventListener("abort",onAbort,{once:true});
+      try {map.triggerRepaint();} catch(error){end(error);}
+    });
+  }
   readStations();
   if(!INITIALIZED && !OD.from){
     const index=STATIONS.findIndex(station=>station.kind==="station" && station.fullName==="동부소방서");
@@ -790,7 +832,7 @@ export function initOD({routePhotos=null,routeReview=null,routeOptions=() => ({}
   if(ROUTE_PHOTOS)syncRoutePhotos();
   const currentPhotos=ROUTE_PHOTOS,currentReview=ROUTE_REVIEW;
   S.map.on("remove",()=>{
-    ++routeGeneration;clearTimeout(reviewTimer);priorRoadRoutes.clear();
+    ++routeGeneration;clearTimeout(reviewTimer);reviewTimer=null;priorRoadRoutes.clear();
     if(ROUTE_REVIEW===currentReview) ROUTE_REVIEW=null;
     if(ROUTE_PHOTOS===currentPhotos) ROUTE_PHOTOS=null;
     currentReview?.destroy();currentPhotos?.destroy();
@@ -820,5 +862,5 @@ export function initOD({routePhotos=null,routeReview=null,routeOptions=() => ({}
     bindPanel();
     render();
   }
-  return {refresh,setDestination,restoreEndpoints,getRoute:()=>ROUTE};
+  return {refresh,setDestination,restoreEndpoints,waitForRoundRender,getRoute:()=>ROUTE,isRoutePending:()=>reviewTimer!==null};
 }

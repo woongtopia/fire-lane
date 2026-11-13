@@ -455,13 +455,18 @@ test("종료 중 도착지가 바뀌면 재개(openSituation 뒤 갱신) 때 새
   assert.equal(f.photoScopes.at(-1)?.contextId,f.panel.getState().contextId);
 });
 
-test("공개 촬영은 데이터셋 설정으로 요청하고 real 전환의 이전 회차 취소도 simulation에 보낸다",async t=>{
-  const api=createCaptureExample(structuredClone(data)),fetches=[];
+test("real 전환 뒤에도 이전 촬영의 취소·표시 보고·재전송은 simulation에 보낸다",async t=>{
+  const api=createCaptureExample(structuredClone(data)),fetches=[],reports=[];
   let selected="simulation";
   const f=await setup(t,{dataset:"simulation",session:()=>({public:true,dataset:selected}),
     connect:async()=>({mode:"shared",serverSession:false,dataset:selected,publicAccess:{access_mode:"public",datasets:["real","simulation"]}}),
     read:async(path,options)=>options.storage ? apiFetch(path,{...options,fetchImpl:async(url,init)=>{
       fetches.push({url,...init});
+      if(url.endsWith("/display")){
+        reports.push(init);
+        if(reports.length===1)return Response.json({error:{code:"unavailable",message:"다시 시도"}},{status:503});
+        return Response.json({capture_request_id:url.split("/").at(-2),outcome:"cancelled",recorded:true});
+      }
       return Response.json(await api.request(path,options));
     }}) : api.request(path,options)});
   await f.change("scenario",data.scenario_id);
@@ -473,6 +478,37 @@ test("공개 촬영은 데이터셋 설정으로 요청하고 real 전환의 이
   const cancel=fetches.find(call=>call.method==="PUT" && JSON.parse(call.body).status==="cancelled");
   assert.ok(cancel,"전환 전에 열려 있던 요청을 취소한다");
   assert.equal(cancel.headers["X-Dataset-Id"],"simulation");
+  assert.equal(reports.length,1);
+  await f.advance(2000);
+  assert.equal(reports.length,2);
+  assert.equal(JSON.parse(reports[0].body).outcome,"cancelled");
+  assert.equal(reports[1].body,reports[0].body);
+  assert.ok(reports[0].headers["Idempotency-Key"]);
+  assert.equal(reports[1].headers["Idempotency-Key"],reports[0].headers["Idempotency-Key"]);
+  assert.deepEqual(reports.map(call=>call.headers["X-Dataset-Id"]),["simulation","simulation"]);
   assert.ok(fetches.every(call=>call.credentials==="omit" && call.headers.Authorization===undefined));
   assert.match(f.find("status").textContent,/real 모드는 등록 사진/);
+});
+
+test("서버가 토큰을 보관하는 연결은 탭 세션 없이 촬영과 표시 보고를 같은 프록시로 보낸다",async t=>{
+  const api=createCaptureExample(structuredClone(data)),reports=[];
+  const f=await setup(t,{dataset:"simulation",session:()=>null,read:async(path,options)=>{
+    if(!path.endsWith("/display"))return api.request(path,options);
+    return apiFetch(path,{...options,fetchImpl:async(url,init)=>{
+      reports.push({url,...init});
+      return Response.json({capture_request_id:url.split("/").at(-2),outcome:"displayed",recorded:true});
+    }});
+  }});
+  await f.change("scenario",data.scenario_id);
+  await f.panel.updateDestination({c:[data.destination.lon,data.destination.lat]});
+  await f.advance(2000);
+  assert.equal(reports.length,1);
+  const [report]=reports;
+  assert.equal(report.url,`/api/v1/capture-requests/${f.panel.getState().requestId}/display`);
+  assert.equal(JSON.parse(report.body).outcome,"displayed");
+  assert.equal(report.method,"POST");
+  assert.equal(report.credentials,"same-origin");
+  assert.equal(report.headers.Authorization,undefined);
+  assert.equal(report.headers["X-Dataset-Id"],undefined,"프록시가 회차의 simulation 헤더를 붙인다");
+  assert.equal(report.headers["Idempotency-Key"],`display-${f.panel.getState().requestId}`);
 });

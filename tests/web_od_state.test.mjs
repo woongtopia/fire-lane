@@ -12,6 +12,7 @@ globalThis.CONFIG = vm.runInNewContext(
   readFileSync(new URL("../web/config.js", import.meta.url), "utf8") + "\nCONFIG;");
 const { S } = await import("../web/js/state.js");
 const { createRoutePhotos } = await import("../web/js/ui/route-photos.js");
+const { createSharedIncident, incidentRoadColors } = await import("../web/js/shared-incident.js");
 const { createCctvPhotoViewer } = await import("../web/js/ui/cctv-photos.js");
 let caseId = 0;
 
@@ -123,6 +124,47 @@ async function routeChoiceFixture(){
   initRoute({"short-yellow":{passable:1,cost:200},"long-green":{passable:1,cost:160},
     "blocked-red":{passable:0,cost:null}});
 }
+
+test("공용 촬영 회차는 확정 차단이 반영된 우회 경로가 그려진 프레임까지 기다린다",async t=>{
+  const incidentId="3adbd430-d917-4996-883f-b5b287292e59";
+  const from={name:"센터",c:[126.9208,35.1501]},to={name:"신고",c:[126.92,35.15]};
+  const round={incident_id:incidentId,capture_request_id:"capture-b",context_id:incidentId,version:3};
+  const snapshot={incident_id:incidentId,dataset:"simulation",origin:from.c,destination:to.c,
+    vehicle_profile_id:"team",scenario_id:"s",judgments:[],direction_observations:[],
+    latest_capture:{capture_request_id:"capture-a",context_id:incidentId,version:3},
+    confirmed_roads:[{road_segment_id:"short-yellow",color:"green"}]};
+  let finishPoll,finishRefresh;
+  const replies=[snapshot,new Promise(done=>{finishPoll=done;}),new Promise(done=>{finishRefresh=done;})];
+  const store=createSharedIncident({request:async()=>replies.shift()});
+  await store.open(incidentId,"simulation",{observer:false});
+  const ui=await setup(t,{beforeInit:routeChoiceFixture,routeOptions:()=>{
+    const incidentEvidence=store.state().snapshot,colors=incidentRoadColors(incidentEvidence);
+    return {incidentEvidence,edgePolicy:p=>({cost:p.length_m,properties:{},
+      denied:p.seg_uid==="blocked-red" || colors.get(p.seg_uid)==="red"})};
+  }});
+  ui.routing.restoreEndpoints(from,to);
+  const route=()=>ui.sources.get("od-route").data.features.map(f=>f.properties.seg_uid);
+  let sourceReady=false,done=false,requestedFrame=false;
+  S.map.isSourceLoaded=()=>sourceReady;
+  S.map.triggerRepaint=()=>{requestedFrame=true;};
+  const signal=new AbortController().signal;
+  const earlierPoll=store.refresh();
+  const display=store.refreshForRound(round,signal).then(value=>ui.routing.waitForRoundRender(value,signal)).then(()=>{done=true;});
+  finishPoll(snapshot);await earlierPoll;
+  assert.deepEqual(route(),["short-yellow"]);assert.equal(done,false);
+  finishRefresh({...snapshot,latest_capture:{...round},confirmed_roads:[{road_segment_id:"short-yellow",color:"red"}]});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(route(),["long-green"]);assert.equal(requestedFrame,true);assert.equal(done,false);
+  S.map.fire("render");await Promise.resolve();
+  assert.equal(done,false,"경로 자료를 아직 불러오는 중인 프레임은 표시 완료가 아니다");
+  sourceReady=true;S.map.fire("render");await display;
+  assert.equal(done,true);assert.equal(replies.length,0);
+  // 동일한 종료 버전은 추가 조회하지 않고, 상황을 끝내면 프레임 대기도 해제한다.
+  const abort=new AbortController();
+  const reused=await store.refreshForRound(round,abort.signal);
+  const cancelled=ui.routing.waitForRoundRender(reused,abort.signal);
+  abort.abort();await assert.rejects(cancelled,{name:"AbortError"});
+});
 
 test("공유 신고 복원은 두 장소를 한 번에 알리고 허용 구간 계산 중 새 신고는 이전 완료를 받지 않는다",async t=>{
   const from={name:"센터",c:[126.9208,35.1501]}, to={name:"신고",c:[126.92,35.15]};

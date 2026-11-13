@@ -3,9 +3,11 @@ import {apiFetch,readSession,ANALYSIS_DEFAULTS} from "../api-client.js";
 import {createDestinationCapture,DEFAULT_EXECUTOR_TAB_ID,validateObservedRound} from "./destination-capture.js";
 import {createCaptureResults} from "./capture-results.js";
 import {createCaptureExample} from "./capture-example.js";
+import {createCaptureRoundTiming,createDisplayReporter} from "./capture-round-timing.js";
 
 export function createCapturePanel({host,photos,roadWidths,access,getCctvs,getCaptureRoads,distance,getVehicleProfileId,onJudgmentRound,onJudgmentContext,
-  setDestination,onConnection,onScenarioChange,onScenarioRefresh,getIncidentId,isIncidentObserver=()=>false,hasPendingIncidentLink=()=>false,
+  setDestination,onConnection,onScenarioChange,onScenarioRefresh,isRoutePending,refreshRoundRoute,
+  getIncidentId,isIncidentObserver=()=>false,hasPendingIncidentLink=()=>false,
   fetchImpl=(...args)=>fetch(...args),request=apiFetch,session=readSession,
   loadExample=async()=>{const response=await fetchImpl("./data/capture-request-example.json");
     if(!response.ok)throw new Error("촬영 예시 JSON을 불러오지 못했습니다.");return response.json();}}){
@@ -29,6 +31,7 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,getCa
   host.after(section);
   const find=name=>section.querySelector(`[data-capture="${name}"]`),mode=find("mode"),scenario=find("scenario"),executor=find("executor"),config=find("config");
   let controller=null,results=null,example=null,catalog=null,connection=null,destination=null,enabled=true,suspended=false,destroyed=false,epoch=0;
+  let roundTiming=null;
   let situationKey=null;
   let ended=false; // 관제팀이 상황을 종료한 상태. 반복 요청은 멈추고 사진·도로 근거는 남긴다.
   let entries=[],obstacle=false,serverScenario="",configuring=Promise.resolve();
@@ -178,6 +181,7 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,getCa
     clearChoices();
     stopObserverRead();observerContext=null;observerIncident=null;readShared=null;
     const leavingExample=Boolean(example);
+    roundTiming=null;
     controller?.destroy();controller=null;results?.clear();results=null;onJudgmentContext?.(null);
     showEntries([]);find("retry").hidden=true;
     find("status").textContent="촬영 연결을 확인하고 있습니다.";
@@ -224,6 +228,8 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,getCa
         : catalog.analysis_configs.some(value=>value.id===ANALYSIS_DEFAULTS.configId) ? ANALYSIS_DEFAULTS.configId : config.options[0]?.value || "";
       results=createCaptureResults({photos,roadWidths,request:read,catalog,onItems:showEntries,allowSavedPhotos:!isExample,
         onJudgmentRound:isExample ? undefined : onJudgmentRound});
+      // 이전 회차의 취소·재전송도 그 회차를 접수한 연결로 보낸다.
+      if(!isExample)roundTiming=createCaptureRoundTiming({isRoutePending,onRecord:createDisplayReporter({request:read})});
       controller=createDestinationCapture({request:read,getCctvs,distance,getCaptureRoads:isExample ? undefined : getCaptureRoads,
         onContext:context=>{if(revision===epoch){
           if(!isExample)onJudgmentContext?.(context ?? null);
@@ -231,6 +237,7 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,getCa
           if(!context && isExample)results.beginRound(null);else results.begin(context);
         }},
         onRound:(round,scope)=>revision===epoch ? results.apply(round,scope) : undefined,
+        timing:roundTiming,refreshRoundRoute:isExample ? undefined : refreshRoundRoute,
         onState:state=>{
           if(revision!==epoch || destroyed)return;
           if(state.contextId && (state.status==="submitting" || state.requestId))results.beginRound(state.requestId);
@@ -273,6 +280,7 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,getCa
   });
   void connect();
   return {element:section,observeSharedIncident,
+    routeShown(){roundTiming?.routeShown();},
     setVirtualStatus(state){
       const label=find("virtual-status");
       label.hidden=!state?.scenarioId;

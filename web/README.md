@@ -167,7 +167,13 @@ GIS는 simulation에서 공통 API `/api/v1/capture-requests`로 도착지 150m 
 
 공통 서버 모드의 촬영 패널 `끝내기`는 마지막 도로 상태를 한 번 조회한 뒤 반복 조회를 멈춘다. 데이터셋 전환의 연결 응답을 기다리는 중에 눌러도 이 중단 상태를 유지하며, 늦게 완료된 연결이 15초 주기 조회를 다시 켜지 않는다.
 
-코드는 `js/ui/destination-capture.js`(대상·반복·취소), `capture-results.js`(회차 근거 확인), `capture-panel.js`(화면 연결)에 있다. `data/capture-request-example.json`과 `capture-example.js`는 명시적으로 고른 예시 모드에서만 사용한다. `node --test tests/web_destination_capture.test.mjs tests/web_capture_results.test.mjs tests/web_capture_example.test.mjs tests/web_capture_panel.test.mjs`는 합성 API·DOM 회귀이며 실제 3D·DB·AI 전체 실행은 별도다.
+촬영 회차의 GIS 표시 보고(#462 G1·G2, API 명세 09 §7.2)는 `js/ui/destination-capture.js`(회차 수명), `capture-results.js`(근거 반영), `capture-panel.js`(화면·인증 연결), `capture-round-timing.js`(시간·전송)가 맡는다.
+
+- 촬영 요청을 보낸 순간부터 패널에 종료 결과가 반영될 때까지를 `results_ms`로 기록한다. 공용 신고에서는 해당 회차 ID·버전이 반영된 도로 확정색을 확인하고, 그 판정의 추천 경로 갱신이 끝날 때까지 기다린다. `elapsed_ms`는 결과와 경로 중 늦은 시점까지다. 촬영이 실패해도 GIS가 그 결과와 경로를 표시하면 `displayed`다.
+- 패널이나 경로 반영 실패는 `failed`, 만료는 `expired`, 표시 전 취소는 `cancelled`, 새 회차로 교체되면 `superseded`로 보고한다. 취소 후 접수 응답이 늦게 도착해도 중단 시각을 쓴다. 새로고침 뒤 복원한 회차도 만료·취소는 보고하고 원래 요청부터 잰 시간은 `null`로 둔다. 예시 JSON과 관찰 전용 탭은 표시 보고를 보내지 않는다.
+- `POST /capture-requests/{capture_request_id}/display`는 촬영 때의 인증과 simulation 데이터셋을 사용한다. 본문은 `outcome`, `gis_displayed_at`, `elapsed_ms`, `results_ms`, `route_ms` 다섯 키이며 값이 없으면 `null`이다. 연결 실패·408·429·5xx는 같은 키와 본문으로 2초·5초 뒤 재시도한다. 화면에는 보고 실패와 관계없이 촬영 상태가 계속 반영된다. 브라우저 콘솔의 `event=capture_round_display`는 GIS 기록이고, 전송 오류는 `event=capture_display_report`에 남는다. 탭이 먼저 닫히거나 접수 여부를 끝내 확인할 수 없으면 보고가 누락될 수 있다.
+
+로컬 공통 API 프록시는 이 주소의 POST를 전달한다. 실제 서버 수신 구현은 `part/infra`의 `3e50eb04`에 있다. 실제 3D 촬영부터 EC2 수신까지의 검수와 5초 KPI 측정은 별도다. `data/capture-request-example.json`과 `capture-example.js`는 명시적으로 고른 예시 모드에서만 사용한다.
 
 주소·차량·설정은 [CONNECT §1~6](../docs/CONNECT.md)을 따르며
 [API 실행 안내](../infra/api/README.md#cctv-사진-추가수정과-자동-ai-분석)에 실행 순서를 둔다.
@@ -477,7 +483,7 @@ dispatch: { clearWidthScale: 1.6, dimAlpha: 102, pulseMs: 1200 }
 
 ## 모듈 구조
 
-2026-08-21의 지도 모듈 분리 이후 출발·도착과 경로 등을 추가했다. `app.js`는 진입점의 초기화 순서만 담당하며 로직을 합치지 않는다. 현재 95개 모듈이며 모듈 수의 정본은 `node tools/js_graph_check.mjs` 출력이다.
+2026-08-21의 지도 모듈 분리 이후 출발·도착과 경로 등을 추가했다. `app.js`는 진입점의 초기화 순서만 담당하며 로직을 합치지 않는다. 현재 96개 모듈이며 모듈 수의 정본은 `node tools/js_graph_check.mjs` 출력이다.
 
 ```
 js/
