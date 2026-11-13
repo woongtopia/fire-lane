@@ -1293,6 +1293,67 @@ def test_simulation_reuse_does_not_cross_scenarios(scoped_capture_reuse, automat
     assert len(test.analyzed) == 2 and test.compared == []
 
 
+@pytest.mark.parametrize("case", ["first-photo", "latest", "newer-input", "changed-version"])
+def test_failure_invalidation_is_separate_from_cross_scenario_reuse(pg, monkeypatch, case):
+    """다른 시나리오의 RGB/폭은 쓰지 않아도 기존 실패 무효화와 경합 보호는 유지한다."""
+    analyzed, compared = [], []
+
+    def analyze(data, reference_width_m, *, model_dir=None):
+        analyzed.append(data)
+        if data == image_bytes() and case != "first-photo":
+            return WidthEstimate("estimated", 3.5, 0.5, "synthetic", PREVIEW)
+        # _claim 뒤 다른 입력/판단이 앞선 경우를 전용 DB에서 재현한다.
+        column = {"newer-input": "latest_input_sequence", "changed-version": "version"}.get(case)
+        if column:
+            with psycopg.connect(pg.admin_dsn) as admin:
+                admin.execute(sql.SQL("UPDATE simulation.road_status SET {c}={c}+1 WHERE road_segment_id=%s").format(
+                    c=sql.Identifier(column)), (ROAD_ID,))
+        return WidthEstimate("unavailable", None, None, "synthetic missing road")
+
+    service, api = two_vehicle_api(pg, analyze)
+
+    def compare(before, after):
+        compared.append((before, after))
+        return {"action": "reuse", "code": "synthetic_unchanged"}
+
+    monkeypatch.setattr(service, "_comparer", compare)
+    stream = io.BytesIO()
+    Image.new("RGB", (8, 6), (100, 40, 60)).save(stream, "PNG")
+    changed = stream.getvalue()
+
+    def run(key, scenario, content):
+        args = upload(photo=content, info=metadata() | {"scenario_id": scenario})
+        args["headers"] = HEADERS | {"Idempotency-Key": f"photo-{key}"}
+        photo = api.post("/api/v1/photos", **args)
+        assert photo.status_code == 201, photo.text
+        queued = api.post("/api/v1/analysis-jobs",
+            headers=HEADERS | {"Idempotency-Key": f"job-{key}"},
+            json={"client_run_id": f"run-{key}", "photo_id": photo.json()["photo_id"],
+                  "config_id": CONFIG_ID, "vehicle_profile_id": VEHICLE_ID})
+        assert queued.status_code == 202, queued.text
+        return api.get(queued.json()["status_path"], headers=HEADERS).json()
+
+    with api:
+        if case != "first-photo":
+            assert run("a", "scenario-a", image_bytes())["status"] == "succeeded"
+        failed = run("b", "scenario-b", changed)
+        assert failed["status"] == "failed" and failed["reason_code"] == "width_unavailable"
+        expected = "observation_cleared" if case == "latest" else "observation_kept"
+        assert failed["result"]["publication_reason_code"] == expected
+        assert failed["result"]["raw_free_width_m"] is None
+        # 다른 시나리오 기준은 비교기에도 넘기지 않으며 B는 반드시 직접 분석한다.
+        assert compared == []
+        assert analyzed == ([changed] if case == "first-photo" else [image_bytes(), changed])
+        states = team_states(api)
+        for state in states.values():
+            if case in ("first-photo", "latest"):
+                assert state["observation_state"] == "missing" and state["analysis_result_id"] is None
+                assert state["version"] == (0 if case == "first-photo" else 2)
+            else:
+                assert state["observation_state"] == "current" and state["analysis_result_id"] is not None
+                assert state["version"] == (2 if case == "changed-version" else 1)
+
+
 @pytest.mark.parametrize("automatic_first", [False, True])
 def test_manual_and_automatic_simulation_photos_do_not_mix_reuse(scoped_capture_reuse, automatic_first):
     test = scoped_capture_reuse
