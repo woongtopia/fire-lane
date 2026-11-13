@@ -21,7 +21,8 @@ function fixture(t, methods = {}) {
   const win = dom.window, doc = win.document;
   win.HTMLDialogElement.prototype.showModal = function () { this.open = true; };
   win.HTMLDialogElement.prototype.close = function () { this.open = false; this.dispatchEvent(new win.Event('close')); };
-  const urls = [], revoked = [], busy = [], statuses = [], calls = [], restored = [], registrations = [], storedRegistrations = [];
+  const urls = [], revoked = [], busy = [], statuses = [], calls = [], restored = [], registrations = [], storedRegistrations = [], deleted = [], confirmations = [];
+  win.confirm = text => { confirmations.push(text); return true; };
   let value = document(), allowed = true, captures = 0, stored = 0;
   const png = new Blob(['synthetic PNG'], { type: 'image/png' });
   win.URL.createObjectURL = blob => { assert.equal(blob, png); const url = `blob:preview-${urls.length}`; urls.push(url); return url; };
@@ -31,6 +32,7 @@ function fixture(t, methods = {}) {
     async list(options) { calls.push({ kind: 'list', options }); return { items: [item()], next_cursor: null }; },
     async document(id, options) { calls.push({ kind: 'document', id, options }); return document(); },
     async thumbnail(id, options) { calls.push({ kind: 'thumbnail', id, options }); return png; },
+    async remove(id, options) { calls.push({ kind: 'remove', id, options }); return { scenario_id: id }; },
     ...methods,
   };
   const ui = bindScenarioLibrary({ root: doc.body, client, fingerprint,
@@ -40,10 +42,11 @@ function fixture(t, methods = {}) {
       restored.push(readScenario(text, fingerprint)); registrations.push(registration);
     }, canUse: () => allowed,
     onBusy: next => busy.push(next), onStatus: (message, kind) => statuses.push({ message, kind }), onStored: (_item, _document, registration) => { stored++; storedRegistrations.push(registration); },
+    onDeleted: id => deleted.push(id),
   });
   const dialog = doc.querySelector('dialog');
   t.after(() => { ui.dispose(); dom.window.close(); });
-  return { ui, client, win, doc, dialog, urls, revoked, busy, statuses, calls, restored, registrations, storedRegistrations, png,
+  return { ui, client, win, doc, dialog, urls, revoked, busy, statuses, calls, restored, registrations, storedRegistrations, png, deleted, confirmations,
     click(name) { dialog.querySelector(`[data-action="${name}"]`).click(); },
     button(name) { return dialog.querySelector(`[data-action="${name}"]`); },
     get message() { return dialog.querySelector('[role="status"]').textContent; },
@@ -266,4 +269,133 @@ test('modal 안 단축키는 장면으로 전파하지 않고 dispose는 요청�
   f.ui.dispose();
   assert.equal(f.doc.querySelector('dialog'), null); assert.equal(f.ui.isBusy(), false);
   assert.deepEqual(f.revoked, f.urls); assert.deepEqual(f.busy, [true, false]);
+});
+
+test('시나리오 삭제는 이름·삭제 범위를 확인하고 성공한 카드·미리보기만 정리한다', async t => {
+  const f = fixture(t, { async list() { return { items: [item(), item('other')], next_cursor: 'page-2' }; } });
+  await f.ui.open(); await tick();
+  const cards = [...f.dialog.querySelectorAll('article')];
+  cards[0].querySelector('[data-action="delete"]').click(); await tick();
+  assert.match(f.confirmations[0], /시나리오 1.*삭제[\s\S]*가상 CCTV·사진·분석 결과가 모두 지워집니다/);
+  const sent = f.calls.find(call => call.kind === 'remove');
+  assert.equal(sent.id, 'scenario-1'); assert.match(sent.options.idempotencyKey, /^[\da-f-]{36}$/);
+  assert.deepEqual(f.deleted, ['scenario-1']); assert.equal(cards[0].isConnected, false);
+  assert.equal(cards[1].isConnected, true); assert.deepEqual(f.revoked, [f.urls[0]]);
+  assert.equal(f.button('more').hidden, false); assert.equal(f.button('more').disabled, false);
+  assert.match(f.message, /삭제했습니다.*GIS.*새로고침/); assert.equal(f.restored.length, 0);
+  assert.equal(f.doc.activeElement, cards[1].querySelector('[data-action="delete"]'));
+});
+
+test('삭제 확인을 취소하면 API·목록·장면·서버 연결을 변경하지 않는다', async t => {
+  const f = fixture(t); f.win.confirm = () => false;
+  await f.ui.open(); await tick(); const card = f.dialog.querySelector('article');
+  f.click('delete'); await tick();
+  assert.equal(f.calls.filter(call => call.kind === 'remove').length, 0);
+  assert.equal(card.isConnected, true); assert.deepEqual(f.deleted, []); assert.deepEqual(f.revoked, []);
+  assert.equal(f.restored.length, 0);
+});
+
+test('삭제 실패는 목록과 미리보기를 보존하고 재개방한 재시도에도 같은 키를 쓴다', async t => {
+  const sent = []; const f = fixture(t, { async remove(id, options) {
+    sent.push({ id, ...options }); if (sent.length === 1) throw new Error('simulation 권한이 없습니다.');
+    return { scenario_id: id };
+  } });
+  await f.ui.open(); await tick(); const card = f.dialog.querySelector('article');
+  f.click('delete'); await tick();
+  assert.equal(card.isConnected, true); assert.match(f.message, /권한.*목록을 유지/);
+  assert.deepEqual(f.revoked, []); assert.deepEqual(f.deleted, []);
+  assert.equal(f.button('delete').disabled, false);
+  f.click('close'); await f.ui.open(); f.click('delete'); await tick();
+  assert.equal(sent[0].idempotencyKey, sent[1].idempotencyKey);
+  assert.equal(f.dialog.querySelectorAll('article').length, 0);
+  assert.equal(f.doc.activeElement, f.button('close'));
+});
+
+test('다른 장면 버전은 불러오기만 막고 서버 삭제는 허용한다', async t => {
+  const f = fixture(t, { async list() { return { items: [item('old', { scene_fingerprint: 'b'.repeat(64) })], next_cursor: null }; } });
+  await f.ui.open();
+  assert.equal(f.dialog.querySelector('article button').disabled, true);
+  assert.equal(f.button('delete').disabled, false);
+  f.click('delete'); await tick(); assert.deepEqual(f.deleted, ['old']);
+});
+
+test('삭제 전송 중 중복 요청·불러오기·더 보기·닫기·Escape는 결과 확인까지 막는다', async t => {
+  const pending = deferred(), f = fixture(t); let calls = 0;
+  f.client.remove = () => { calls++; return pending.promise; };
+  await f.ui.open(); f.click('delete'); f.click('delete'); f.click('close');
+  f.dialog.dispatchEvent(new f.win.Event('cancel', { cancelable: true }));
+  assert.equal(calls, 1); assert.equal(f.dialog.open, true);
+  assert.equal(f.dialog.querySelector('article button').disabled, true);
+  pending.resolve({ scenario_id: 'scenario-1' }); await tick();
+  assert.equal(f.button('close').disabled, false); f.click('close'); assert.equal(f.dialog.open, false);
+});
+
+test('삭제된 카드의 늦은 미리보기는 URL을 만들지 않으며 종료 후 삭제 응답은 무시한다', async t => {
+  const preview = deferred(), f = fixture(t, { thumbnail: () => preview.promise });
+  await f.ui.open(); f.click('delete'); await tick(); preview.resolve(f.png); await tick();
+  assert.equal(f.urls.length, 0);
+  const deletion = deferred(), g = fixture(t); let signal;
+  g.client.remove = (_id, options) => { signal = options.signal; return deletion.promise; };
+  await g.ui.open(); g.click('delete'); g.ui.dispose();
+  assert.equal(signal.aborted, true); deletion.resolve({ scenario_id: 'scenario-1' }); await tick();
+  assert.deepEqual(g.deleted, []);
+});
+
+test('편집·촬영이 시작됐으면 삭제 확인과 요청을 보내지 않는다', async t => {
+  const f = fixture(t); await f.ui.open(); f.setAllowed(false); f.click('delete'); await tick();
+  assert.equal(f.confirmations.length, 0); assert.equal(f.calls.some(call => call.kind === 'remove'), false);
+  assert.match(f.message, /편집·촬영.*삭제/);
+});
+
+test('서버 삭제 뒤 응답이 유실돼 카드가 없어져도 재개방 후 같은 요청으로 결과를 확정한다', async t => {
+  let removed = false; const sent = [];
+  const f = fixture(t, {
+    async list() { return { items: removed ? [] : [item()], next_cursor: null }; },
+    async remove(id, options) {
+      sent.push({ id, key: options.idempotencyKey });
+      if (!removed) { removed = true; throw new Error('서버 응답 대기 시간이 지났습니다.'); }
+      return { scenario_id: id };
+    },
+  });
+  await f.ui.open(); f.click('delete'); await tick();
+  assert.deepEqual(f.deleted, []); assert.equal(f.button('delete-retry').hidden, false);
+  f.click('close'); await f.ui.open();
+  assert.equal(f.dialog.querySelectorAll('article').length, 0);
+  assert.match(f.message, /삭제 결과 다시 확인/); assert.equal(f.button('delete-retry').hidden, false);
+  f.click('delete-retry'); await tick();
+  assert.deepEqual(sent[0], sent[1]); assert.deepEqual(f.deleted, ['scenario-1']);
+  assert.equal(f.button('delete-retry'), null); assert.match(f.message, /삭제했습니다/);
+});
+
+test('먼저 거절된 삭제가 있어도 다른 시나리오의 유실된 응답을 따로 확인한다', async t => {
+  const a = item('a', { name: '거절된 장면' }), b = item('b', { name: '응답 유실 장면' });
+  let removed = false; const sent = [];
+  const f = fixture(t, {
+    async list() { return { items: removed ? [a] : [a, b], next_cursor: null }; },
+    async remove(id, options) {
+      sent.push({ id, key: options.idempotencyKey });
+      if (id === 'a') throw new Error('관제 판단 이력이 참조하고 있어 삭제할 수 없습니다.');
+      if (!removed) { removed = true; throw new Error('응답 연결 끊김'); }
+      return { scenario_id: id };
+    },
+  });
+  await f.ui.open(); f.click('delete'); await tick();
+  f.dialog.querySelectorAll('article [data-action="delete"]')[1].click(); await tick();
+  f.click('close'); await f.ui.open();
+  const buttons = [...f.dialog.querySelectorAll('[data-action="delete-retry"]')];
+  assert.equal(buttons.length, 2);
+  buttons.find(button => button.textContent.includes(b.name)).click(); await tick();
+  assert.deepEqual(sent.map(call => call.id), ['a', 'b', 'b']);
+  assert.equal(sent[1].key, sent[2].key); assert.deepEqual(f.deleted, ['b']);
+  assert.match(f.button('delete-retry').textContent, /거절된 장면/);
+});
+
+test('다시 연 보관함에는 이전 닫기의 늦은 네이티브 close 이벤트를 적용하지 않는다', async t => {
+  const f = fixture(t);
+  f.win.HTMLDialogElement.prototype.close = function () { this.open = false; };
+  await f.ui.open(); f.click('close'); await f.ui.open();
+  f.dialog.dispatchEvent(new f.win.Event('close'));
+  assert.equal(f.dialog.open, true); assert.equal(f.ui.isBusy(), true);
+  assert.equal(f.dialog.querySelectorAll('article').length, 1);
+  f.click('delete'); await tick(); assert.deepEqual(f.deleted, ['scenario-1']);
 });

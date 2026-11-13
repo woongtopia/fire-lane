@@ -215,6 +215,51 @@ test('서버 보관함의 선택 항목도 기존 JSON 검사·장면 복원·�
   assert.deepEqual(f.identityDocuments, [loaded]);
 });
 
+test('현재 시나리오 삭제는 서버 연결만 해제하고 다른 항목 삭제·실패·취소는 연결을 유지한다', async t => {
+  for (const mode of ['current', 'other', 'failure', 'cancel']) {
+    const selectedId = 'server-current', deletedId = mode === 'other' ? 'server-other' : selectedId;
+    const loaded = JSON.parse(encoded()), sent = [];
+    const f = fixture(t, { libraryClient: {
+      async list() { return { items: [{ scenario_id: deletedId, name: '시험 시나리오',
+        scene_fingerprint: FINGERPRINT }], next_cursor: null }; },
+      async create() { return { scenario_id: selectedId, name: '현재 시나리오' }; },
+      async thumbnail() { return new Blob(['preview'], { type: 'image/png' }); },
+      async document() { return loaded; },
+      async remove(id) { sent.push(id); if (mode === 'failure') throw new Error('권한 없음'); return { scenario_id: id }; },
+    } });
+    const tick = () => new Promise(resolve => setImmediate(resolve));
+    f.click('scenario-save'); await tick();
+    f.doc.querySelector('[data-action="close"]').click();
+    const before = f.state, saved = f.storage.get(SCENARIO_STORAGE_KEY);
+    f.click('scenario-load'); await tick();
+    f.setConfirmation(mode !== 'cancel');
+    f.doc.querySelector('[data-action="delete"]').click(); await tick();
+    assert.deepEqual(sent, mode === 'cancel' ? [] : [deletedId]);
+    assert.deepEqual(f.identities, mode === 'current' ? [selectedId, null] : [selectedId]);
+    assert.deepEqual(f.state, before); assert.equal(f.restores.length, 0);
+    assert.equal(f.storage.get(SCENARIO_STORAGE_KEY), saved);
+    if (mode === 'current') {
+      assert.equal(f.identityDocuments.at(-1), undefined);
+      assert.equal(f.identityRegistrations.at(-1), undefined);
+    }
+  }
+});
+
+test('불러온 서버 시나리오의 삭제도 촬영 연결을 해제한다', async t => {
+  const f = fixture(t, { libraryClient: {
+    async list() { return { items: [{ scenario_id: 'loaded', name: '불러온 시나리오',
+      scene_fingerprint: FINGERPRINT }], next_cursor: null }; },
+    async document() { return JSON.parse(encoded()); },
+    async thumbnail() { return new Blob(['preview'], { type: 'image/png' }); },
+    async remove() { return { scenario_id: 'loaded' }; },
+  } });
+  const tick = () => new Promise(resolve => setImmediate(resolve));
+  f.click('scenario-load'); await tick(); f.doc.querySelector('#scenario-library-dialog article button').click(); await tick();
+  f.click('scenario-load'); await tick(); f.setConfirmation(true);
+  f.doc.querySelector('[data-action="delete"]').click(); await tick();
+  assert.deepEqual(f.identities, ['loaded', null]); assert.equal(f.restores.length, 1);
+});
+
 test('서버 조회의 등록 근거는 현재 세션에만 전달하고 저장 파일이나 자동 복원에 넣지 않는다', async t => {
   const loaded = JSON.parse(encoded());
   const proof = { scenario_id: 'scenario-load', api_base: 'https://firelane.example/api/v1',

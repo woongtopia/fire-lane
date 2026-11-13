@@ -3,7 +3,7 @@ const PERIODS = { morning: '아침', day: '낮', evening: '저녁', night: '밤'
 const WEATHER = { clear: '맑음', overcast: '흐림', rain: '비', snow: '눈', fog: '안개' };
 
 export function bindScenarioLibrary({ root, client, fingerprint, getDocument, getThumbnail,
-  restoreDocument, canUse = () => true, onBusy = () => {}, onStatus = () => {}, onStored = () => {} }) {
+  restoreDocument, canUse = () => true, onBusy = () => {}, onStatus = () => {}, onStored = () => {}, onDeleted = () => {} }) {
   const doc = root.ownerDocument, win = doc.defaultView;
   const dialog = doc.createElement('dialog');
   dialog.id = 'scenario-library-dialog'; dialog.className = 'scenario-library';
@@ -11,13 +11,14 @@ export function bindScenarioLibrary({ root, client, fingerprint, getDocument, ge
   dialog.innerHTML = `<header><h2 id="scenario-library-title">서버 시나리오</h2><button type="button" data-action="close">닫기</button></header>
     <p class="scenario-library-message" role="status" aria-live="polite"></p>
     <div class="scenario-library-list"></div>
-    <footer><button type="button" data-action="retry" hidden>같은 장면 재시도</button><button type="button" data-action="fresh" hidden>현재 장면 새로 저장</button><button type="button" data-action="more" hidden>더 보기</button></footer>`;
+    <footer><button type="button" data-action="retry" hidden>같은 장면 재시도</button><button type="button" data-action="fresh" hidden>현재 장면 새로 저장</button><div class="scenario-library-actions" data-deletion-retries hidden></div><button type="button" data-action="more" hidden>더 보기</button></footer>`;
   root.append(dialog);
   const message = dialog.querySelector('.scenario-library-message'), list = dialog.querySelector('.scenario-library-list');
   const action = name => dialog.querySelector(`[data-action="${name}"]`);
-  const urls = new Set(), thumbnailRequests = new Set(), cleanups = [];
+  const deletionRetries = dialog.querySelector('[data-deletion-retries]');
+  const urls = new Set(), thumbnailRequests = new Set(), deletionKeys = new Map(), cleanups = [];
   let disposed = false, opened = false, generation = 0, request = null, pending = null, nextCursor = null;
-  let working = false, mode = null, locked = false;
+  let working = false, deleting = false, mode = null, locked = false;
   const listen = (node, type, handler) => { node.addEventListener(type, handler); cleanups.push(() => node.removeEventListener(type, handler)); };
   function report(text, error = false) {
     message.textContent = text; message.dataset.state = error ? 'error' : 'ready';
@@ -28,7 +29,24 @@ export function bindScenarioLibrary({ root, client, fingerprint, getDocument, ge
     for (const url of urls) win.URL.revokeObjectURL(url); urls.clear();
   }
   function lock(value) { if (locked !== value) { locked = value; onBusy(value); } }
-  function hideActions() { for (const name of ['retry', 'fresh', 'more']) action(name).hidden = true; }
+  function hideActions() {
+    for (const name of ['retry', 'fresh', 'more']) action(name).hidden = true;
+    deletionRetries.hidden = true;
+  }
+  function deletionRetry() {
+    deletionRetries.replaceChildren();
+    deletionRetries.hidden = mode !== 'list' || !deletionKeys.size;
+    // 한 항목이 계속 거절돼도 다른 응답 미확인 삭제의 결과를 확인할 수 있다.
+    for (const { item } of deletionKeys.values()) {
+      const button = doc.createElement('button'); button.type = 'button'; button.dataset.action = 'delete-retry';
+      button.textContent = `${item.name} · 삭제 결과 다시 확인`;
+      button.addEventListener('click', () => {
+        const node = [...list.children].find(card => card.dataset.scenarioId === item.scenario_id);
+        void remove(item, node);
+      });
+      deletionRetries.append(button);
+    }
+  }
   function begin(nextMode) {
     if (disposed || opened) return false;
     if (!canUse()) { onStatus('진행 중인 편집·촬영을 마친 뒤 시나리오를 사용해 주세요.', 'error'); return false; }
@@ -39,8 +57,9 @@ export function bindScenarioLibrary({ root, client, fingerprint, getDocument, ge
     catch (error) { opened = false; dialog.close(); onStatus(error.message, 'error'); return false; }
     return true;
   }
-  function end() {
-    if (!opened) return;
+  function end(force = false) {
+    // 전송한 삭제는 창을 닫아도 취소되지 않는다. 결과 확인까지 중복 조작과 닫기를 막는다.
+    if (!opened || (deleting && !force)) return;
     opened = false; generation++; request?.abort(); request = null; working = false;
     clearImages(); list.replaceChildren();
     if (dialog.open) dialog.close();
@@ -128,8 +147,43 @@ export function bindScenarioLibrary({ root, client, fingerprint, getDocument, ge
         : `불러오기 실패 · ${error.message} 현재 장면은 유지합니다.`, true);
     }
   }
+  async function remove(item, node) {
+    if (working || disposed || !opened || (!node?.isConnected && !deletionKeys.has(item.scenario_id))) return;
+    if (!canUse()) { report('진행 중인 편집·촬영을 마친 뒤 삭제해 주세요.', true); return; }
+    if (!win.confirm(`${item.name} 시나리오를 삭제할까요?\n이 시나리오의 가상 CCTV·사진·분석 결과가 모두 지워집니다.\n되돌릴 수 없습니다.`)) return;
+    if (disposed || !opened || !canUse()) return;
+    // 응답을 받지 못한 재시도는 닫았다 다시 열어도 같은 키로 서버 결과를 확인한다.
+    if (!deletionKeys.has(item.scenario_id)) deletionKeys.set(item.scenario_id, { item, key: win.crypto.randomUUID() });
+    const operation = startRequest(), disabled = new Map();
+    deleting = true;
+    for (const button of dialog.querySelectorAll('button')) { disabled.set(button, button.disabled); button.disabled = true; }
+    report(`${item.name} 삭제 중 · 서버 결과를 확인하고 있습니다.`);
+    try {
+      await client.remove(item.scenario_id, { idempotencyKey: deletionKeys.get(item.scenario_id).key, signal: operation.signal });
+      if (!operation.current()) return;
+      deletionKeys.delete(item.scenario_id);
+      const url = node?.querySelector('img')?.getAttribute('src');
+      if (urls.delete(url)) win.URL.revokeObjectURL(url);
+      node?.remove();
+      onDeleted(item.scenario_id);
+      report(`${item.name} · 서버 시나리오를 삭제했습니다.${list.children.length ? '' : ' 표시할 시나리오가 없습니다.'} GIS에서는 시나리오·카메라 새로고침으로 목록을 갱신하세요.`);
+    } catch (error) {
+      if (operation.current()) report(`삭제를 확인하지 못했습니다. ${error.message} 목록을 유지합니다. 다시 삭제를 누르면 같은 요청으로 확인합니다.`, true);
+    } finally {
+      if (operation.current()) {
+        deleting = false; working = false; deletionRetry();
+        for (const [button, value] of disabled) button.disabled = value;
+        // 제거된 버튼에 키보드 포커스를 남기지 않는다.
+        if (!node?.isConnected) {
+          const next = list.querySelector('[data-action="delete"]') ?? (action('more').hidden ? action('close') : action('more'));
+          next.focus();
+        }
+      }
+    }
+  }
   function card(item) {
     const node = doc.createElement('article'); node.className = 'scenario-library-card';
+    node.dataset.scenarioId = item.scenario_id;
     const image = doc.createElement('img'); image.alt = `${item.name} 저장 장면`; image.loading = 'lazy';
     const info = doc.createElement('div'), title = doc.createElement('h3'), date = doc.createElement('p');
     title.textContent = item.name; date.textContent = item.created_at;
@@ -138,7 +192,11 @@ export function bindScenarioLibrary({ root, client, fingerprint, getDocument, ge
     const compatible = item.scene_fingerprint === fingerprint;
     button.disabled = !compatible;
     button.addEventListener('click', () => { void restore(item, button); });
-    info.append(title, date, details, button);
+    const removeButton = doc.createElement('button'); removeButton.type = 'button'; removeButton.textContent = '삭제';
+    removeButton.dataset.action = 'delete'; removeButton.setAttribute('aria-label', `${item.name} 삭제`);
+    removeButton.addEventListener('click', () => { void remove(item, node); });
+    const actions = doc.createElement('div'); actions.className = 'scenario-library-actions'; actions.append(button, removeButton);
+    info.append(title, date, details, actions);
     if (!compatible) { const warning = doc.createElement('p'); warning.className = 'scenario-library-warning'; warning.textContent = '도로·카메라·차량·고정 환경 자료 버전이 달라 불러올 수 없습니다.'; info.append(warning); }
     node.append(image, info); list.append(node);
     return { image, item };
@@ -155,6 +213,7 @@ export function bindScenarioLibrary({ root, client, fingerprint, getDocument, ge
         try {
           const blob = await client.thumbnail(item.scenario_id, { signal: controller.signal });
           if (!current()) return;
+          if (!image.isConnected) continue;
           const url = win.URL.createObjectURL(blob); urls.add(url); image.src = url;
         } catch { if (current()) image.alt = `${item.name} · 미리보기를 불러오지 못했습니다`; }
       }
@@ -170,24 +229,26 @@ export function bindScenarioLibrary({ root, client, fingerprint, getDocument, ge
       if (!operation.current()) return;
       if (!cursor) { clearImages(); list.replaceChildren(); }
       const entries = result.items.map(card); nextCursor = result.next_cursor;
-      working = false; action('more').hidden = !nextCursor;
+      working = false; action('more').hidden = !nextCursor; deletionRetry();
       report(list.children.length ? `저장된 시나리오 ${list.children.length}개 · 미리보기를 확인하고 불러오세요.` : '서버에 저장된 시나리오가 없습니다.');
+      if (deletionKeys.size) report(`${message.textContent} 결과를 확인하지 못한 삭제 요청이 있습니다. 삭제 결과 다시 확인을 눌러 주세요.`, true);
       void thumbnails(entries);
     } catch (error) {
       if (!operation.current()) return;
-      working = false; retryActions(); report(`목록 조회 실패 · ${error.message} 현재 장면은 유지합니다.`, true);
+      working = false; retryActions(); deletionRetry(); report(`목록 조회 실패 · ${error.message} 현재 장면은 유지합니다.`, true);
     }
   }
   async function open() { if (begin('list')) await refresh(); }
-  listen(action('close'), 'click', end);
+  listen(action('close'), 'click', () => end());
   listen(dialog, 'cancel', event => { event.preventDefault(); end(); });
-  listen(dialog, 'close', end);
+  // 네이티브 close 이벤트는 늦게 도착할 수 있다. 이미 다시 연 보관함을 닫지 않는다.
+  listen(dialog, 'close', () => { if (!dialog.open) end(); });
   listen(dialog, 'keydown', event => event.stopPropagation());
   listen(action('retry'), 'click', () => { void (mode === 'save' ? upload() : refresh()); });
   listen(action('fresh'), 'click', () => { void saveFresh(); });
   listen(action('more'), 'click', () => { void refresh(nextCursor); });
   return { save, open, isBusy: () => opened, dispose() {
-    if (disposed) return; end(); disposed = true; pending = null;
+    if (disposed) return; end(true); disposed = true; pending = null; deletionKeys.clear();
     for (const cleanup of cleanups.splice(0)) cleanup(); dialog.remove();
   } };
 }
