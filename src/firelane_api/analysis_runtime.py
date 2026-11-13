@@ -15,7 +15,7 @@ import json
 import os
 import sys
 import threading
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
@@ -168,7 +168,7 @@ def analyze_photo(
 
 def analyze_photos(
     items: Sequence[tuple[bytes, float | None, bool]], *, model_dir: Path | None = None,
-    tools_dir: Path | None = None,
+    tools_dir: Path | None = None, segmented: Callable[[], None] | None = None,
 ) -> list[WidthEstimate | AnalysisRuntimeError]:
     """Analyze several stored photos, segmenting them in one worker exchange when possible.
 
@@ -182,6 +182,11 @@ def analyze_photos(
     Width measurement and DaCUP stay per photo. tools/serve.py's analyze_many sends the
     photos to the worker in exchanges of up to four (§425); a service without analyze_many
     (an older serve or a test double) gets them one by one.
+
+    segmented, when given, is called once as soon as the worker exchange for this call is
+    over and before any width measurement or DaCUP starts. The batcher uses it to send the
+    next photos to the now free worker while these are still being measured (PR #475 리뷰,
+    DECISIONS §417). It is not called when no photo reaches the worker.
     """
     tools_dir = tools_dir or resolve_tools_dir()
     segment_photo, road_width_service, serve = _load_pipeline(tools_dir)
@@ -211,6 +216,8 @@ def analyze_photos(
     except Exception:
         raise AnalysisRuntimeError("dependency_unavailable") from None
     previews = _segment_photos(serve, service, model_dir, [items[index][0] for index in pending])
+    if segmented is not None:
+        segmented()
     for index, preview in zip(pending, previews, strict=True):
         if isinstance(preview, AnalysisRuntimeError):
             outcomes[index] = preview
