@@ -527,3 +527,43 @@ test("종료 중 바뀐 도착지는 재개 때 이전 문맥을 정리하고 �
   assert.equal(rig.contexts.at(-1)?.contextId,rig.api.getState().contextId,"새 문맥을 통지한다");
   assert.equal(rig.respond("/capture-requests/request-1").status,"cancelled");
 });
+
+test("경로 도로를 찍지 않아 건너뛴 CCTV는 실패로 세지 않고 실제 분석 실패만 패널 문구에 남긴다",async t=>{
+  const rig=fixture(t,{getCctvs:()=>[camera("CCTV-a"),camera("CCTV-b"),camera("CCTV-c")],getCaptureRoads:()=>({route:guide(["road-a"])})});
+  await rig.api.update(config());
+  assert.equal(rig.api.getState().cameras,null,"항목이 없는 회차는 집계가 없다");
+  const skipped=item({camera_id:"CCTV-b",client_run_id:uid(901),direction_id:null,road_segment_id:null,
+    analysis_status:"failed",reason_code:"no_requested_road",reason_message:"요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다."});
+  const third=(extra={})=>({camera_id:"CCTV-c",client_run_id:uid(902),direction_id:"CCTV-c:road-a:south",...extra});
+  Object.assign(rig.latest(),{status:"running",version:2,items:[item(),skipped,item(third())]});
+  await rig.advance(2000);
+  assert.equal(rig.api.getState().message,"촬영·분석 진행 중 · 경로 위 CCTV 2곳 · 경로 밖 1곳은 찍지 않음");
+  // 경로 위 사진이 모두 정상이면 서버 상태가 partial이어도 "실패"라고 쓰지 않는다.
+  Object.assign(rig.latest(),{status:"partial",version:3,items:[success(),skipped,success(third({photo_id:"photo-c",analysis_photo_id:"photo-c",job_id:"job-c",analysis_result_id:"result-c"}))]});
+  await rig.advance(2000);
+  assert.equal(rig.api.getState().status,"partial");
+  assert.equal(rig.api.getState().message,"경로 위 2곳 확인 완료 · 경로 밖 1곳은 찍지 않음");
+  assert.deepEqual(rig.api.getState().cameras,{total:3,checked:2,failed:0,skipped:1,pending:0});
+  // 실제 분석 실패는 그 수만큼만 실패로 보인다.
+  await rig.advance(CAPTURE_INTERVAL_MS-4000);
+  assert.equal(rig.api.getState().requestId,"request-2");
+  Object.assign(rig.latest(),{status:"partial",version:2,items:[success(),skipped,
+    item(third({analysis_status:"failed",road_segment_id:null,reason_code:"analysis_failed",reason_message:"AI 분석 실패"}))]});
+  await rig.advance(2000);
+  assert.equal(rig.api.getState().message,"일부 촬영·분석 실패 · 경로 위 1곳 확인 완료 · 1곳 촬영·분석 실패 · 경로 밖 1곳은 찍지 않음");
+  assert.deepEqual(rig.api.getState().cameras,{total:3,checked:1,failed:1,skipped:1,pending:0});
+  // 모든 CCTV가 경로 도로를 찍지 못하면 원인을 드러내고 실패로 세지 않는다.
+  await rig.advance(CAPTURE_INTERVAL_MS-2000);
+  assert.equal(rig.api.getState().requestId,"request-3");
+  Object.assign(rig.latest(),{status:"failed",version:2,items:[item({direction_id:null,road_segment_id:null,analysis_status:"failed",reason_code:"no_requested_road",reason_message:"없음"}),
+    skipped,item({camera_id:"CCTV-c",client_run_id:uid(902),direction_id:null,road_segment_id:null,analysis_status:"failed",reason_code:"no_requested_road",reason_message:"없음"})]});
+  await rig.advance(2000);
+  assert.equal(rig.api.getState().status,"failed");
+  assert.equal(rig.api.getState().message,"경로 위 도로를 찍는 CCTV 없음 · 경로 밖 3곳은 찍지 않음");
+  // 사진 등록 전 전체 실패(빈 항목)는 서버 상태 문구를 유지한다.
+  await rig.advance(CAPTURE_INTERVAL_MS-2000);
+  Object.assign(rig.latest(),{status:"failed",version:2,items:[]});
+  await rig.advance(2000);
+  assert.equal(rig.api.getState().message,"이번 촬영 실패");
+  assert.equal(rig.api.getState().cameras,null);
+});

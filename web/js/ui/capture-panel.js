@@ -33,6 +33,7 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,getCa
   let ended=false; // 관제팀이 상황을 종료한 상태. 반복 요청은 멈추고 사진·도로 근거는 남긴다.
   let entries=[],obstacle=false,serverScenario="",configuring=Promise.resolve();
   let readShared=null,observerContext=null,observerIncident=null,observedKey=null,observerRead=null;
+  let observedExpiresAt=null;
   const choices=section.querySelector("datalist"),details=section.querySelector("details");
   let choiceRead=null,choicesLoaded=false,choiceLoading=null;
   // 마지막으로 고른 시나리오는 이 브라우저에 남겨 다음 신고의 자동 선택에 쓴다.
@@ -101,7 +102,7 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,getCa
     choicesLoaded=false;void loadChoices();onScenarioRefresh?.();
   };
   function stopObserverRead(){
-    observerRead?.abort();observerRead=null;observedKey=null;
+    observerRead?.abort();observerRead=null;observedKey=null;observedExpiresAt=null;
   }
   async function observeSharedIncident(incident){
     await configuring;
@@ -110,7 +111,8 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,getCa
     const ref=incident.latest_capture;
     if(!ref){stopObserverRead();if(observerContext)results.clear();observerContext=null;observerIncident=null;return;}
     const key=JSON.stringify([incident.incident_id,ref.capture_request_id,ref.version]);
-    if(key===observedKey)return;
+    // 만료는 서버가 조회할 때 판정하므로, 같은 버전이어도 기한을 지난 첫 신고 조회에서 다시 읽는다.
+    if(key===observedKey && (observedExpiresAt===null || Date.now()<observedExpiresAt))return;
     stopObserverRead();observedKey=key;observerIncident=incident.incident_id;
     const waiter=new AbortController();observerRead=waiter;
     const signal=AbortSignal.any([waiter.signal,AbortSignal.timeout(15000)]);
@@ -128,7 +130,10 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,getCa
       }
       results.beginRound(ref.capture_request_id);
       await results.apply(round,{contextId:round.context_id,signal});
-      if(!waiter.signal.aborted)find("status").textContent="공유 신고의 촬영 사진과 진행 상태를 표시합니다.";
+      if(waiter.signal.aborted)return;
+      const expiresAt=Date.parse(round.expires_at);
+      if(["pending","running"].includes(round.status) && Number.isFinite(expiresAt))observedExpiresAt=expiresAt;
+      find("status").textContent="공유 신고의 촬영 사진과 진행 상태를 표시합니다.";
     } catch(error){
       if(!waiter.signal.aborted){observedKey=null;find("status").textContent=error.message;}
     }
@@ -217,7 +222,7 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,getCa
       }));
       config.value=catalog.analysis_configs.some(value=>value.id===selected) ? selected
         : catalog.analysis_configs.some(value=>value.id===ANALYSIS_DEFAULTS.configId) ? ANALYSIS_DEFAULTS.configId : config.options[0]?.value || "";
-      results=createCaptureResults({photos,roadWidths,request:read,catalog,onItems:showEntries,
+      results=createCaptureResults({photos,roadWidths,request:read,catalog,onItems:showEntries,allowSavedPhotos:!isExample,
         onJudgmentRound:isExample ? undefined : onJudgmentRound});
       controller=createDestinationCapture({request:read,getCctvs,distance,getCaptureRoads:isExample ? undefined : getCaptureRoads,
         onContext:context=>{if(revision===epoch){
@@ -229,7 +234,8 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,getCa
         onState:state=>{
           if(revision!==epoch || destroyed)return;
           if(state.contextId && (state.status==="submitting" || state.requestId))results.beginRound(state.requestId);
-          find("status").textContent=`${state.message}${state.cameraIds.length ? ` · 대상 CCTV ${state.cameraIds.length}곳` : ""}${state.cancellationError ? ` · 이전 요청 취소 확인 실패: ${state.cancellationError}` : ""}`;
+          // 회차 항목이 있으면 message가 CCTV별 집계를 포함하므로 반경 안 CCTV 전체 수를 덧붙이지 않는다(#416 G8).
+          find("status").textContent=`${state.message}${state.cameraIds.length && !state.cameras ? ` · 대상 CCTV ${state.cameraIds.length}곳` : ""}${state.cancellationError ? ` · 이전 요청 취소 확인 실패: ${state.cancellationError}` : ""}`;
           find("retry").hidden=state.status!=="error";
         }});
       await autoSelectScenario(revision);

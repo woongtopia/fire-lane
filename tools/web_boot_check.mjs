@@ -170,4 +170,6 @@ if (document.querySelector('#roi-photo-panel,.roi-photo-entry,link[href*="roi-ph
   console.error("\n★ GIS에 제거한 사진 분석 메뉴·화면·후보 레이어가 생성됐다");
   process.exit(1);
 }
+// 지도를 닫을 때 등록된 정리 핸들러가 탭 통신 채널과 구독을 해제한다.
+globalThis.__maps[0].fire("remove");
 console.log(`\nOK  ${LEGACY_PHOTO_URL ? "기본 GIS (옛 사진 분석 주소)" : "기본 GIS"} 부팅 · 필수 레이어 ${expectedLayers.length}개 전부 생성`);

@@ -13,6 +13,8 @@ const captureClock = new Intl.DateTimeFormat("sv-SE", {
   hour:"2-digit", minute:"2-digit", second:"2-digit", hourCycle:"h23",
 });
 const unknownCaptureTime = "촬영 시각 미확인";
+// 사진창 다섯 줄(#345, DECISIONS §415)의 상태 줄에 쓰는 색 이름. 색 값은 CSS의 판정 4색 변수를 쓴다.
+const factColors = {clear:"초록",needs_cv:"노랑",blocked:"빨강",unknown:"회색"};
 
 function captureTimeText(timestamp){
   // 날짜만 있거나 시간대가 빠진 값을 브라우저의 현지 시각으로 해석하지 않는다.
@@ -102,6 +104,11 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
   function clearImageSource(){
     sourceRequest=null;releaseSource?.();releaseSource=null;renderedPhotoKey=null;
   }
+  function clearImage(){
+    imageReady=false;zoom.setImage(null);
+    currentImage?.remove();currentImage=null;
+    clearImageSource();
+  }
   let reviewPending = null;
   let reviewToastTimer = null;
 
@@ -127,7 +134,8 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
     currentGroup = null;
     reviewPending = null;
     clearReviewToast();
-    editor?.hide();clearImageSource();
+    // 별도 사진창의 DOM을 지도 창으로 되돌리기 전에 원본을 떼어 만료된 blob 주소의 재조회를 막는다.
+    editor?.hide();clearImage();
     renderRoadInfo(null);
     refs.scope.textContent = "";
     refs.scope.hidden = true;
@@ -156,7 +164,7 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
     if(photoWindow.hosts?.(dialog)){ photoWindow.focus?.(); return; }
     unhost();
     const mounted = photoWindow.mount(dialog,{onClosed(){
-      // 사용자가 창을 닫았다. 요소는 이미 본 화면으로 돌아왔으므로 사진창 닫기 처리만 한다.
+      // 브라우저가 창을 닫을 때 이미지부터 정리하면 호스트가 빈 사진창을 본 화면으로 되돌린다.
       if(dialog?.open) close();
     }});
     if(!mounted) return;
@@ -305,6 +313,12 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
           <p class="cctv-photo-note cctv-photo-keys-note">휠로 확대·축소 · 확대 후 드래그로 이동 · ← / → 키로 사진 넘기기</p>
         </aside>
       </div>
+      <dl class="cctv-photo-facts" aria-label="사진 판정 요약">
+        <div><dt>촬영 시각</dt><dd class="cctv-photo-fact-time"></dd></div>
+        <div><dt>AI 추정 폭</dt><dd class="cctv-photo-fact-width"></dd></div>
+        <div><dt>상태</dt><dd class="cctv-photo-fact-status" data-verdict="unknown"></dd></div>
+        <div><dt>관제자 판단</dt><dd class="cctv-photo-fact-judgment"></dd></div>
+      </dl>
       ${review ? `<section class="cctv-photo-review-panel" aria-label="통행 판단">
         <div class="cctv-photo-review-controls">
           <fieldset class="cctv-photo-review-decisions" disabled>
@@ -334,10 +348,13 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
       camera.src = selectedIconUrl;
       camera.hidden = false;
     }
-    refs = {back:find(".cctv-photo-back"), keysNote:find(".cctv-photo-keys-note"), site:find(".cctv-photo-site"), road:find(".cctv-photo-road"), scope:find(".cctv-photo-scope"),
+    refs = {title:find("h2"),sourceLabel:find(".cctv-photo-eyebrow"),sourceNote:find(`#${noteId}`),
+      back:find(".cctv-photo-back"), keysNote:find(".cctv-photo-keys-note"), site:find(".cctv-photo-site"), road:find(".cctv-photo-road"), scope:find(".cctv-photo-scope"),
       info:find(".cctv-photo-info"), infoToggle:find(".cctv-photo-info-toggle"),
       stage:find(".cctv-photo-stage"), message:find(".cctv-photo-message"),
       timestamp:find(".cctv-photo-timestamp"),
+      factTime:find(".cctv-photo-fact-time"), factWidth:find(".cctv-photo-fact-width"),
+      factStatus:find(".cctv-photo-fact-status"), factJudgment:find(".cctv-photo-fact-judgment"),
       navigation:find(".cctv-photo-navigation"), select:find(".cctv-photo-navigation select"),
       arrows:[...dialog.querySelectorAll("[data-photo-step]")],
       count:find(".cctv-photo-count"), direction:find(".cctv-photo-direction"),
@@ -443,10 +460,47 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
     refs.reviewSummary.hidden = !message;
   }
 
-  function renderReview(){
-    if(!refs?.reviewSummary) return null;
+  /* 다섯 줄 가운데 AI 추정 폭·상태·관제자 판단을 적는다(#345). 사진과 촬영 시각은 사진 영역과 renderTimestamp 가 맡는다.
+     어느 CCTV를 열어도 같은 자리에 같은 줄이 있고, 분석하지 않는 사진은 값 대신 그 이유를 적는다.
+     색·폭은 판단 adapter 가 넘긴 도로 상태를 그대로 쓰며 여기서 다시 계산하지 않는다. */
+  function renderFacts(state,savedDecision=""){
+    if(!refs?.factWidth) return;
     const photo = currentGroup && gallery[photoIndex]?.photo;
-    const scenarioAlbum=Boolean(currentGroup?.virtualCamera);
+    const item = photo?.captureItem;
+    const skipped = currentGroup?.missedCapture ? (photo ? "새 사진 미수신 · 마지막 저장 사진" : "새 사진 미수신")
+      : !photo ? "사진 없음"
+      : photo.live ? "3D 지금 화면 · 분석하지 않음"
+      : currentGroup.offRoute ? "경로 밖 CCTV · 분석하지 않음"
+      : photo.example ? "예시 사진 · 분석하지 않음"
+      : currentGroup.virtualCamera ? "시나리오 사진 · 분석하지 않음" : "";
+    let width = "미산출", verdict = "unknown", status;
+    if(skipped) status = skipped;
+    else if(item?.analysis_status === "pending") status = "회색 · 분석 대기";
+    else if(item?.analysis_status === "failed")
+      status = `회색 · 분석 실패 · ${item.reason_message || photo.captureVerificationMessage || "사유 미제공"}`;
+    else {
+      if(Object.hasOwn(factColors,state?.originalVerdict)) verdict = state.originalVerdict;
+      if(Number.isFinite(state?.originalWidthM)) width = `${state.originalWidthM.toFixed(2)} m`;
+      status = verdict === "unknown" ? `회색 · 미확인 · ${state?.originalReason || "분석 결과 없음"}`
+        : `${factColors[verdict]} · ${state.originalPassability}${state.originalSource === "gis" ? " · 도면 폭 비교" : ""}`;
+    }
+    refs.factWidth.textContent = width;
+    refs.factStatus.textContent = status;
+    refs.factStatus.dataset.verdict = verdict;
+    const record = skipped ? null : state?.record;
+    const decided = savedDecision || record?.decision;
+    refs.factJudgment.textContent = skipped ? photo ? "판단 대상 아님" : "판단할 사진 없음"
+      : !decided ? "판단 없음"
+      : `${decided === "passable" ? "통행 가능" : "통행 불가"} · ${savedDecision ? record?.reason || DEFAULT_MANUAL_REASON : "다른 사진을 근거로 한 판단"}`;
+    if(decided) refs.factJudgment.dataset.decision = decided;
+    else delete refs.factJudgment.dataset.decision;
+  }
+
+  function renderReview(){
+    if(!refs?.reviewSummary){ renderFacts(null); return null; }
+    const photo = currentGroup && gallery[photoIndex]?.photo;
+    // 가상 CCTV 앨범과 경로 밖 CCTV 사진은 보기만 하고 판단·분석을 붙이지 않는다.
+    const scenarioAlbum=Boolean(currentGroup?.virtualCamera || currentGroup?.offRoute || currentGroup?.missedCapture);
     refs.reviewPanel.hidden = Boolean(photo?.example) || scenarioAlbum;
     let state;
     // 예시 사진은 서버의 판단 근거가 아니므로 getState 안의 원본 검증 요청도 시작하지 않는다.
@@ -506,6 +560,7 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
       }
     }
     setReviewSummary([summary,state.history,newValue].filter(Boolean).join(" · "));
+    renderFacts(state,savedDecision);
     renderVerdictCaption(state);
     return {...state,canSave,canReset};
   }
@@ -593,6 +648,8 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
     const verified = imageReady && photo && !photo.example && !management?.hasPhotoListError?.(photo);
     const text = verified ? captureTimeText(photo.capturedTimestamp) : unknownCaptureTime;
     if(refs.timestamp.textContent !== text) refs.timestamp.textContent = text;
+    // 다섯 줄의 촬영 시각은 사진 위 표시와 같은 값을 쓴다(#345·#417).
+    refs.factTime.textContent = verified && text !== unknownCaptureTime ? text.replace(/^촬영 시각 /,"") : "미확인";
   }
 
   function renderRoadInfo(photo){
@@ -636,6 +693,9 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
   function setCurrentGroup(group){
     if(currentGroup && currentGroup.siteId !== group.siteId) onClose(currentGroup);
     currentGroup = group;
+    refs.title.textContent = group.missedCapture ? "CCTV 저장 사진" : "현장 촬영 사진";
+    refs.sourceLabel.textContent = group.missedCapture ? "3D 가상 촬영" : "공개용 가림 처리 사진";
+    refs.sourceNote.textContent = group.missedCapture ? "선택한 시나리오에 저장된 사진입니다." : "현장 촬영 사진 · 실시간 CCTV 영상이 아닙니다.";
     refs.site.textContent = group.label || "CCTV 촬영 지점";
     refs.siteAddress.textContent = group.address || "주소 미제공";
     refs.siteLocation.textContent = coordinateText(group.coordinates);
@@ -648,14 +708,16 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
   }
 
   function photoAlt(photo){
-    const type=currentGroup.virtualCamera ? "가상 촬영 사진" : "현장 촬영 사진";
+    const type=photo.live ? "3D 지금 화면" : currentGroup.missedCapture ? "마지막 저장 사진"
+      : currentGroup.virtualCamera ? "가상 촬영 사진" : "현장 촬영 사진";
     return `${currentGroup.label || "CCTV 지점"} · ${photo.label || `사진 ${photoIndex + 1}`} ${type}`;
   }
 
   function renderPhoto({preserveImage=false}={}){
     const photo = gallery[photoIndex]?.photo;
     // 분석 그림은 simulation 검증용이다. 데이터셋 없는 기존 현장 사진도 원본만 표시한다.
-    const showAnalysis = Boolean(analysis && photo?.dataset === "simulation" && !photo.example && !currentGroup?.virtualCamera);
+    const showAnalysis = Boolean(analysis && photo?.dataset === "simulation" && !photo.example && !currentGroup?.virtualCamera
+      && !currentGroup?.offRoute && !currentGroup?.missedCapture);
     if(!showAnalysis) analysisMode = "original";
     dialog.classList.toggle("has-analysis",showAnalysis);
     for(const button of dialog.querySelectorAll("[data-evidence]")){
@@ -675,11 +737,7 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
     const keepImage=preserveImage && key!==null && key===renderedPhotoKey;
     if(!keepImage){
       dismissPointer = null;
-      imageReady = false;
-      zoom.setImage(null);
-      currentImage?.remove();
-      currentImage = null;
-      clearImageSource();
+      clearImage();
       renderedPhotoKey=key;
     }
     renderRoadInfo(photo);
@@ -700,7 +758,8 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
     const captureBasis = capturePosition === "좌표 미제공" ? "현장 촬영" : `현장 촬영 · GPS 추정${accuracyText}`;
     refs.captureLocation.textContent = capturePosition;
     const captureItem=photo?.captureItem;
-    refs.captureBasis.textContent = currentGroup?.virtualCamera
+    refs.captureBasis.textContent = currentGroup?.missedCapture ? (photo ? "3D 가상 촬영 · 마지막 저장 사진" : "새 사진 미수신")
+      : photo?.live ? "3D 지금 화면 · 저장·분석하지 않음" : currentGroup?.virtualCamera
       ? `가상 CCTV · 시나리오 ${currentGroup.virtualCamera.scenario_id}${photo?.sceneVersion ? ` · 장면 ${photo.sceneVersion}` : ""}`
       : captureItem
       ? `가상 촬영 · 방향 ${captureItem.direction_id} · 장면 ${captureItem.scene_version ?? "미제공"}`
@@ -715,7 +774,14 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
       if(currentGroup?.virtualCamera){
         showMessage(currentGroup.listError || (currentGroup.listStatus==="loading"
           ? "선택한 시나리오의 가상 CCTV 사진을 확인하고 있습니다." : "이 시나리오의 가상 CCTV에 등록된 사진이 없습니다."));
-      }else showMessage("이 지점에 연결된 현장 사진이 없습니다.");
+      }else showMessage(currentGroup?.emptyMessage || "이 지점에 연결된 현장 사진이 없습니다.");
+      return;
+    }
+    if(photo.live){
+      // 3D 탭이 보낸 그림 파일(#459). 이 탭이 만든 blob 주소만 받고 서버에서 읽지 않는다.
+      if(!photo.url?.startsWith("blob:")){renderedPhotoKey=null;showMessage("3D 화면을 표시하지 못했습니다.");return;}
+      showMessage("3D 화면을 불러오는 중입니다.");
+      displayImage(photo,photo.url);
       return;
     }
     if(photo.shared && management?.resolvePhotoSource){
