@@ -68,6 +68,7 @@ MAX_OUTSTANDING_JOBS = 4
 # 한 묶음의 상한은 한 데이터셋의 접수 한도와 같게 시작한다. 모음통은 real·simulation이 함께 쓰므로
 # 그보다 많이 들어오면 다음 묶음으로 넘긴다. 대기 한도는 같은 회차의 다른 사진이 비교를 마치고
 # 도착할 시간이다. 두 숫자는 EC2 측정 뒤 확정한다(DECISIONS §417).
+# 앞 묶음이 도는 동안에는 이 대기 한도와 관계없이 다음 묶음을 꺼내지 않는다(같은 절 2026-11-13 보완).
 BATCH_MAX_PHOTOS = MAX_OUTSTANDING_JOBS
 BATCH_WAIT_SECONDS = 0.4
 MAX_ATTEMPTS = 3
@@ -230,6 +231,12 @@ class AnalysisBatcher:
     (no other queued or running job can join), or when wait_seconds have passed since it
     arrived. Every thread then finishes its own job with its own outcome, so publication,
     stale-attempt and failure handling stay exactly as they were for one photo.
+
+    Only one batch runs at a time. The segmentation worker handles one exchange at a time,
+    so a second batch taken while the first is still running would only wait for the worker
+    with whatever it held at that moment. Photos that arrive meanwhile keep joining the
+    waiting list instead, and the next leader takes them together when the worker is free
+    (EXP-20261113-08: four photos 0.67 s apart ran as 1 + 2 + 1, DECISIONS §417).
     """
 
     def __init__(self, analyze_many: Callable[[list], list], *, max_size: int = BATCH_MAX_PHOTOS,
@@ -245,6 +252,7 @@ class AnalysisBatcher:
         self._condition = threading.Condition()
         self._waiting: list[_BatchEntry] = []
         self._hurry = False
+        self._running = False
 
     def submit(self, item, *, alone: bool = False):
         """Return this photo's WidthEstimate, or raise what the analyzer raised for it."""
@@ -257,17 +265,20 @@ class AnalysisBatcher:
             self._condition.notify_all()
             while not entry.done:
                 first = self._waiting[0] if self._waiting else None
-                if first is entry and (len(self._waiting) >= self._max or self._hurry
-                                       or self._clock() >= deadline):
+                # 앞 묶음이 도는 동안에는 꺼내지 않는다. 그 사이 도착한 사진이 계속 모인다.
+                if first is entry and not self._running and (
+                        len(self._waiting) >= self._max or self._hurry or self._clock() >= deadline):
                     batch = self._waiting[:self._max]
                     del self._waiting[:len(batch)]
                     self._hurry = False
+                    self._running = True
                     # 남은 대기자 중 맨 앞이 새 선두가 되어 자기 기한을 다시 본다.
                     self._condition.notify_all()
                     break
-                if first is entry:
+                if first is entry and not self._running:
                     self._condition.wait(max(deadline - self._clock(), 0.0))
                 else:
+                    # 선두가 아니거나 앞 묶음이 도는 중이다. 묶음이 끝나면 notify_all로 깨운다.
                     self._condition.wait()
             else:
                 return self._deliver(entry)
@@ -277,6 +288,11 @@ class AnalysisBatcher:
                 raise AnalysisRuntimeError("internal_error")
         except Exception as exc:  # 묶음 전체의 실패는 묶인 작업 모두의 실패다.
             outcomes = [exc] * len(batch)
+        finally:
+            # BaseException으로 빠져나가도 다음 묶음이 영영 기다리지 않게 먼저 푼다.
+            with self._condition:
+                self._running = False
+                self._condition.notify_all()
         with self._condition:
             for waiting, outcome in zip(batch, outcomes, strict=True):
                 waiting.outcome = outcome

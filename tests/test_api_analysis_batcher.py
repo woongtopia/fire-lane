@@ -107,6 +107,55 @@ def test_more_photos_than_the_limit_form_a_second_batch():
     assert sorted(result.width_m for result in results) == [1.0, 2.0, 3.0]
 
 
+def test_photos_arriving_while_a_batch_runs_wait_and_go_together():
+    """앞 묶음이 도는 동안 대기 한도를 넘겨 띄엄띄엄 온 사진도 다음 한 묶음으로 간다.
+
+    EXP-20261113-08: 4장이 0.67초에 걸쳐 왔고 첫 장이 약 2초 분석되는 동안 나머지가 1 + 2 + 1로 갈렸다.
+    작업자는 한 번에 한 묶음만 처리하므로, 그동안 온 사진은 모아 두었다가 함께 보낸다.
+    """
+    calls: list = []
+    first_started, release_first = threading.Event(), threading.Event()
+
+    def analyze_many(items):
+        calls.append([data for data, _ref, _dacup in items])
+        if len(calls) == 1:
+            first_started.set()
+            assert release_first.wait(timeout=5)
+        return [estimate(data) for data, _ref, _dacup in items]
+
+    batcher = AnalysisBatcher(analyze_many, max_size=4, wait_seconds=0.05)
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        first = pool.submit(batcher.submit, (b"1", 6.0, False), alone=True)
+        assert first_started.wait(timeout=5)
+        later = []
+        for data in (b"22", b"333", b"4444"):
+            later.append(pool.submit(batcher.submit, (data, 6.0, False)))
+            threading.Event().wait(0.15)  # 대기 한도(0.05초)보다 긴 간격으로 도착한다.
+        assert calls == [[b"1"]], "앞 묶음이 끝나기 전에는 다음 묶음을 꺼내지 않는다"
+        release_first.set()
+        widths = [first.result(timeout=5).width_m] + [job.result(timeout=5).width_m for job in later]
+
+    assert [sorted(call) for call in calls] == [[b"1"], [b"22", b"333", b"4444"]]
+    assert widths == [1.0, 2.0, 3.0, 4.0], "작업마다 자기 사진의 결과를 받는다"
+
+
+def test_a_failed_batch_does_not_block_the_next_one():
+    """묶음 전체가 실패해도 뒤에 온 사진은 다음 묶음으로 분석된다."""
+    calls: list = []
+
+    def analyze_many(items):
+        calls.append([data for data, _ref, _dacup in items])
+        if len(calls) == 1:
+            raise AnalysisRuntimeError("dependency_unavailable")
+        return [estimate(data) for data, _ref, _dacup in items]
+
+    batcher = AnalysisBatcher(analyze_many, max_size=4, wait_seconds=0.0)
+    with pytest.raises(AnalysisRuntimeError):
+        batcher.submit((b"a", 6.0, False), alone=True)
+    assert batcher.submit((b"bb", 6.0, False), alone=True).width_m == 2.0
+    assert calls == [[b"a"], [b"bb"]]
+
+
 def test_wrong_sized_reply_is_an_execution_error_for_the_batch():
     batcher = AnalysisBatcher(lambda items: [estimate(b"x")], max_size=4, wait_seconds=2.0)
 
