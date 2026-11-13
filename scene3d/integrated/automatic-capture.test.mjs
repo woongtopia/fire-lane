@@ -276,11 +276,11 @@ test('촬영 중 중단·종료는 장면 잠금을 해제하고 늦은 프레�
   }
 });
 
-function analysisTransport({events=[],failureRoad=null}={}) {
+function analysisTransport({events=[],failureRoad=null,publicationReasonFor=()=>null}={}) {
   const photos=new Map(),jobs=new Map(),requests=[];
   const response=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json'}});
   const resultFor=(job)=>({analysis_result_id:`result-${job.job_id}`,status:'succeeded',publication_status:'published',
-    publication_reason_code:null,road_segment_id:photos.get(job.photo_id).road_segment_id,
+    publication_reason_code:publicationReasonFor(job),road_segment_id:photos.get(job.photo_id).road_segment_id,
     vehicle_profile_id:job.vehicle_profile_id,config_id:job.config_id,raw_free_width_m:2,
     passage_deduction_m:0.3,passage_deduction_state:'applied',free_width_m:1.7,vehicle_width_m:2.5,
     vehicle_width_state:'confirmed',margin_m:-0.8,color:'red',road_status_version:2,reason_code:null});
@@ -326,8 +326,10 @@ for(const session of [false,true]) test(`분석 모드는 ${session?'로그인 �
   const ids=claims[0].items.map(item=>item.client_run_id);
   assert.equal(new Set(ids).size,2);assert.ok(ids.every(value=>/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value)));
   assert.ok(claims[0].items.every(item=>item.analysis_status==='pending' && item.photo_id===null));
+  assert.ok(claims[0].items.every(item=>item.publication_reason_code===null));
   for(const [i,item] of result.items.entries()) {
     assert.equal(item.analysis_status,'succeeded');assert.equal(item.analysis_photo_id,item.photo_id);
+    assert.equal(item.publication_reason_code,null);
     assert.equal(item.captured_at,'2026-10-29T03:00:00.000Z');assert.equal(item.scene_version,'scene-one');
     assert.equal(transport.jobs.get(item.job_id).client_run_id,ids[i]);
     assert.equal(item.analysis_result_id,`result-${item.job_id}`);
@@ -389,13 +391,15 @@ test('수령 거절·수령 대기 중 중단은 사진을 생성하지 않고 �
   assert.deepEqual(g.busy,[true,false]);
 });
 
-test('분석 완료 보고 재시도 뒤 다음 방향은 이전 PNG나 분석 작업을 재사용하지 않는다',async()=>{
-  const transport=analysisTransport();let failures=1;
+test('분석 완료 보고 재시도는 서버 재사용 사유를 보존하고 다음 방향은 새 사진·작업으로 연결한다',async()=>{
+  const reasons=['same_frame','frame_unchanged'];
+  const transport=analysisTransport({publicationReasonFor:job=>reasons[Number(job.job_id.split('-')[1])-1]});let failures=1;
   const f=fixture({createAnalysis:options=>createAnalysisRun({...options,fetcher:transport.fetcher,pollIntervalMs:0})});
   const paused=await f.controller.start(request(),{...settings(),analyze:true},{onProgress:snapshot=>{
     if(snapshot.items[0].analysis_status==='succeeded' && snapshot.items[1].photo_id===null && failures-->0)throw new Error('보고 응답 유실');
   }});
   assert.equal(paused.status,'paused');assert.equal(transport.photos.size,1);assert.equal(transport.jobs.size,1);
+  assert.equal(paused.items[0].publication_reason_code,'same_frame');
   const completed=await f.controller.retry();
   assert.equal(completed.status,'completed');assert.equal(f.frames.length,2);assert.equal(f.analyses.length,2);
   assert.equal(transport.photos.size,2);assert.equal(transport.jobs.size,2);
@@ -403,6 +407,13 @@ test('분석 완료 보고 재시도 뒤 다음 방향은 이전 PNG나 분석 �
   assert.notEqual(completed.items[0].job_id,completed.items[1].job_id);
   assert.equal(transport.photos.get(completed.items[1].photo_id).road_segment_id,'road-b');
   assert.equal(transport.jobs.get(completed.items[1].job_id).client_run_id,completed.items[1].client_run_id);
+  assert.deepEqual(completed.items.map(item=>item.publication_reason_code),reasons);
+  for(const item of completed.items) {
+    assert.equal(item.analysis_status,'succeeded');assert.equal(item.analysis_photo_id,item.photo_id);
+    assert.equal(item.analysis_result_id,`result-${item.job_id}`);assert.equal(item.reason_code,null);
+  }
+  const exported=JSON.parse(JSON.stringify(f.controller.snapshot()));
+  assert.deepEqual(exported.items,completed.items,'saved automatic-capture JSON keeps reasons and current photo provenance');
 });
 
 test('자동 분석은 4개까지 기다림을 겹치고 250ms 조회·120초 한도·서버 수용량 대기를 설정한다',async()=>{

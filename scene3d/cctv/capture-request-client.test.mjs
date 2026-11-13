@@ -89,7 +89,8 @@ test('명시적 토큰은 로그인 쿠키와 섞지 않으며 잘못된 토큰�
 });
 
 test('PUT 응답 유실·503 재전송은 같은 키와 본문이며 UI 필드를 보내지 않는다',async()=>{
-  const calls=[],body={expected_version:1,executor_tab_id:'tab-demo-1',status:'running',items:[{...item(),status:'pending',site_id:'local'}]};
+  const calls=[],body={expected_version:1,executor_tab_id:'tab-demo-1',status:'running',items:[{...item(),status:'pending',site_id:'local',
+    publication_reason_code:'same_frame'}]};
   const client=createCaptureRequestClient({...options(),fetcher:async(url,init)=>{
     calls.push({url,init});if(calls.length===1)throw new TypeError('secret-network-detail test-private-token');
     if(calls.length===2)return response({},503);
@@ -100,6 +101,8 @@ test('PUT 응답 유실·503 재전송은 같은 키와 본문이며 UI 필드�
   assert.equal(new Set(calls.map(call=>call.init.body)).size,1);
   assert.ok(calls.every(call=>call.init.headers['Idempotency-Key']===UUID));
   assert.equal(Object.hasOwn(JSON.parse(calls[0].init.body).items[0],'site_id'),false);
+  assert.equal(Object.hasOwn(JSON.parse(calls[0].init.body).items[0],'publication_reason_code'),false);
+  assert.equal(body.items[0].publication_reason_code,'same_frame');
   assert.equal(body.items[0].site_id,'local');client.dispose();
 });
 
@@ -174,9 +177,13 @@ test('등록 사진만 있는 항목은 분석 완료로 보고할 수 없고 �
 
 test('정상 통행불가 red의 분석 성공은 회차 성공으로 표현할 수 있다',()=>{
   const success={...item(),analysis_status:'succeeded',photo_id:'p1',captured_at:'2026-10-30T00:00:00Z',scene_version:'scene-1',
-    job_id:'j1',analysis_photo_id:'p1',analysis_result_id:'r1',color:'red'};
+    job_id:'j1',analysis_photo_id:'p1',analysis_result_id:'r1',color:'red',publication_reason_code:'frame_unchanged'};
   const validated=validateCaptureRequest({...round(),status:'completed',version:4,items:[success]});
   assert.equal(validated.items[0].analysis_status,'succeeded');assert.equal(Object.hasOwn(validated.items[0],'color'),false);
+  const [reported]=captureReportItems([success]);
+  assert.equal(Object.hasOwn(reported,'publication_reason_code'),false);
+  assert.equal(reported.analysis_status,'succeeded');assert.equal(reported.analysis_photo_id,'p1');
+  assert.equal(success.publication_reason_code,'frame_unchanged');
 });
 
 test('PUT 응답이 잘못된 버전 또는 사진을 반환하면 진행하지 않는다',async()=>{

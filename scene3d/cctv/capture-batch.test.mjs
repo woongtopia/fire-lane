@@ -508,6 +508,29 @@ test('reused success preserves current photo and prior analysis provenance and c
     const item=done.items[index];assert.equal(item.photo_id,`current-photo-${index+1}`);
     assert.equal(item.analysis_photo_id,`original-photo-${index+1}`);
     assert.equal(item.job_id,`job-${index+1}`);assert.equal(item.analysis_result_id,`result-${index+1}`);
+    assert.equal(item.publication_reason_code,null,'legacy reused provenance does not invent a publication reason');
+  }
+});
+
+test('publication reasons are recorded without changing succeeded analysis or inferring reuse from unrelated values',async()=>{
+  for(const reason of [null,undefined,'superseded_frame',42,'invalid reason',{}]) {
+    const f=fixture({capture:frame,register:(input,number)=>{
+      const finish=async()=>{
+        await input.onRegistered({photo_id:`photo-${number}`});
+        const value=analyzed(number);
+        if(reason!==undefined)value.result.publication_reason_code=reason;
+        return value;
+      };
+      return {start:finish,retry:finish,stop(){},dispose(){}};
+    }});
+    const done=await f.batch.start(request(),{...settings(),analyze:true});
+    assert.equal(done.status,'completed');
+    for(const [index,item] of done.items.entries()) {
+      assert.equal(item.publication_reason_code,reason==='superseded_frame'?reason:null);
+      assert.equal(item.analysis_status,'succeeded');assert.equal(item.analysis_photo_id,`photo-${index+1}`);
+      assert.equal(item.photo_id,item.analysis_photo_id);assert.equal(item.analysis_result_id,`result-${index+1}`);
+      assert.equal(item.reason_code,null,'publication metadata is not a capture failure');
+    }
   }
 });
 
@@ -516,11 +539,19 @@ test('terminal report retry retains the successful result without recapture or r
   const f=pipelineFixture({count:1}),running=f.batch.start(f.input,f.options,{onProgress:snapshot=>{
     if(failReport && snapshot.items[0].analysis_status==='succeeded'){failReport=false;throw new Error('report lost');}
   }});
-  await tick();f.runs[0].completion.resolve(analyzed(1));
-  assert.equal((await running).status,'paused');
+  await tick();
+  const value=analyzed(1);value.result.publication_reason_code='same_frame';
+  f.runs[0].completion.resolve(value);
+  const paused=await running;
+  assert.equal(paused.status,'paused');assert.equal(paused.items[0].publication_reason_code,'same_frame');
   const done=await f.batch.retry();
   assert.equal(done.status,'completed');assert.equal(f.captures.length,1);
   assert.equal(f.runs[0].retries,0);assert.equal(done.items[0].analysis_result_id,'result-1');
+  assert.equal(done.items[0].publication_reason_code,'same_frame');
+  assert.equal(done.items[0].analysis_status,'succeeded');
+  assert.equal(done.items[0].photo_id,paused.items[0].photo_id);
+  assert.equal(done.items[0].analysis_photo_id,done.items[0].photo_id);
+  assert.equal(JSON.parse(JSON.stringify(f.batch.snapshot())).items[0].publication_reason_code,'same_frame');
 });
 
 test('local monotonic timing includes registration retry wait and freezes the completed elapsed value',async()=>{
