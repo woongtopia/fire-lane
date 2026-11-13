@@ -1,0 +1,173 @@
+{
+  "experiment_id": "EXP-20261113-07",
+  "date": "2026-11-13",
+  "time_kst": "11:03~11:10",
+  "time_server_utc": "02:03:41Z~02:09:55Z",
+  "operator": "재웅(diyon13)·Claude",
+  "kind": "진단",
+  "kpi": "처리시간",
+  "kpi_sample": false,
+  "kpi_sample_note": "진단이므로 #350 처리시간 표본으로 세지 않는다. 참고값이다",
+  "record_source": "서버 기록과 화면에서 읽은 값을 실행 뒤에 옮겨 적은 요약이다. 서버 응답 원본·사진·화면 캡처는 내려받지 않았다.",
+  "related_issues": [416, 396, 412, 350],
+  "environment": {
+    "server": "팀 서버(EC2, dev 자동 배포판)",
+    "deployed_commit": null,
+    "deployed_commit_note": "확인하지 않음",
+    "browser": "한 PC의 브라우저에 GIS 탭과 3D 통합 화면 탭. 3D 탭을 앞에 두었고 GIS 탭은 배경 탭"
+  },
+  "inputs": {
+    "scenario_id": "scenario-bfd72ddc861e42d4807801821297bdd3",
+    "scenario_label": "시나리오 3",
+    "scene": "빈 장면(배치 0개)만 사용",
+    "blocked_scene": null,
+    "blocked_scene_note": "막힘 장면(차량 추가)은 따로 만들지 않음. 빈 장면에서 AI가 장동로43번길 북쪽 방향을 불가로 판정해 막힘·우회가 저절로 일어났기 때문",
+    "analysis_config_id": "cfg-segformer-b2-corridor-v1",
+    "config_changed": false,
+    "vehicle_profile_id": "vehicle-midsize-pumper-team-v1",
+    "incident_id": "c20d431a-731e-4b14-8228-fa39c997bca5",
+    "origin": "동부소방서",
+    "destination_search": "장동로43번길 11",
+    "destination_search_note": "원룸 후보",
+    "destination_stored": {
+      "lon": 126.9262255,
+      "lat": 35.1485643
+    },
+    "destination_planned": {
+      "lon": 126.92676,
+      "lat": 35.14899
+    },
+    "destination_offset_m_approx": 70,
+    "destination_offset_note": "화면에서 좌표를 직접 넣는 방법이 없었음",
+    "measured_span": "서버 기록의 회차 접수 created_at → 종료 updated_at. GIS 화면 표시 시각은 재지 못함(DECISIONS §427 측정 구간의 끝점과 다름)"
+  },
+  "ground_truth": {
+    "source": "없음",
+    "note": "시간과 개수를 관찰한다"
+  },
+  "expected": {
+    "written_before_run": true,
+    "written_where": "index.csv의 기대값 열과 inputs.md의 \"실행 전 기대값\"",
+    "items": {
+      "round_time": "방향 3개 이상인 회차는 15초 초과(미달)·10회차 평균 12~22초",
+      "kpi_5s": "전 회차 미달",
+      "direction_count": "150m 안에서 경로가 지나는 방향은 21방향보다 훨씬 적은 2~6방향",
+      "server_batch": "한 번도 만들어지지 않음(분석 시작·종료 시각이 겹치지 않음)",
+      "blocking": "경로 위 도로가 불가로 확정되면 다음 회차의 요청 도로 목록이 새 경로로 바뀌고 막힌 도로는 계속 다시 찍힘(단 AI가 차를 놓아도 불가를 내지 않을 수 있음·EXP-20261113-06)",
+      "same_road_two_directions": "더 나쁜 결과가 적용됨"
+    }
+  },
+  "rounds": [
+    {"order": 1, "capture_request_id_suffix": "1c4500", "created_at_utc": "02:03:41", "status": "partial", "created_to_end_s": 22.9, "counted": true},
+    {"order": 2, "capture_request_id_suffix": "d2ff89", "created_at_utc": "02:04:11", "status": "partial", "created_to_end_s": 29.2, "counted": true},
+    {"order": 3, "capture_request_id_suffix": "3993b3", "created_at_utc": "02:04:56", "status": "partial", "created_to_end_s": 29.1, "counted": true},
+    {"order": 4, "capture_request_id_suffix": "712f22", "created_at_utc": "02:05:41", "status": "partial", "created_to_end_s": 29.5, "counted": true},
+    {"order": 5, "capture_request_id_suffix": "f2540c", "created_at_utc": "02:06:26", "status": "partial", "created_to_end_s": 22.7, "counted": true},
+    {"order": 6, "capture_request_id_suffix": "d47143", "created_at_utc": "02:06:56", "status": "partial", "created_to_end_s": 18.9, "counted": true},
+    {"order": 7, "capture_request_id_suffix": "272d5c", "created_at_utc": "02:07:26", "status": "partial", "created_to_end_s": 16.6, "counted": true},
+    {"order": 8, "capture_request_id_suffix": "589a5f", "created_at_utc": "02:07:57", "status": "partial", "created_to_end_s": 26.7, "counted": true},
+    {"order": 9, "capture_request_id_suffix": "4d0f7a", "created_at_utc": "02:08:41", "status": "partial", "created_to_end_s": 26.4, "counted": true},
+    {"order": 10, "capture_request_id_suffix": "157ec1", "created_at_utc": "02:09:26", "status": "cancelled", "created_to_end_s": 28.8, "counted": false, "note": "상황 종료로 취소. 집계에서 제외"}
+  ],
+  "rounds_note": "회차 ID는 끝 6자리만 기록했다",
+  "summary": {
+    "rounds_total": 10,
+    "rounds_counted": 9,
+    "rounds_cancelled": 1,
+    "sum_s": 222.0,
+    "mean_s": 24.7,
+    "min_s": 16.6,
+    "max_s": 29.5,
+    "within_15s": 0,
+    "within_5s": 0,
+    "partial_reason": "150m 안 CCTV 6곳 중 4곳이 경로 도로를 찍는 방향이 없어 건너뛰어짐(no_requested_road). 분석 실패 1방향도 포함"
+  },
+  "every_round": {
+    "requested_road_segment_ids": [
+      "DM-193141-283638-JFYG",
+      "DM-193208-283602-JFYG",
+      "DM-193267-283624-JFYG",
+      "DM-193292-283547-YR44"
+    ],
+    "target_cctv_count": 6,
+    "captured_cctv_ids": ["gis-cctv-site-46", "gis-cctv-site-51"],
+    "skipped_cctv_count": 4,
+    "skipped_reason": "no_requested_road",
+    "captured_direction_count": 4,
+    "all_direction_count_for_comparison": 21,
+    "directions": [
+      {"cctv_id": "gis-cctv-site-46", "direction": "서쪽", "road": "JFYG-193141", "color": "초록", "width_before_deduction_m": 8.76},
+      {"cctv_id": "gis-cctv-site-46", "direction": "동쪽", "road": "JFYG-193208", "color": null, "width_before_deduction_m": null, "status": "분석 실패", "publish_reason": "observation_kept"},
+      {"cctv_id": "gis-cctv-site-51", "direction": "북쪽", "road": "YR44", "color": "빨강", "width_before_deduction_m": 2.17},
+      {"cctv_id": "gis-cctv-site-51", "direction": "남쪽", "road": "YR44", "color": "초록", "width_before_deduction_m": 3.72}
+    ],
+    "reuse_from_round_2": "site-46 서쪽은 same_frame 재사용. site-51은 회차에 따라 frame_unchanged·superseded_input 표기"
+  },
+  "timing_structure": {
+    "representative_round": 3,
+    "zero": "회차 접수",
+    "capture_at_s": [0.8, 9.7, 17.8, 22.3],
+    "analysis_start_end_s": [
+      {"start": 10.1, "end": 10.1, "note": "재사용"},
+      {"start": 18.3, "end": 20.6},
+      {"start": 22.7, "end": 24.9},
+      {"start": 26.6, "end": 28.7}
+    ],
+    "all_rounds": "첫 방향 촬영(약 1초) 뒤 둘째 방향 촬영까지 약 8.5~10초가 걸림(둘째 촬영은 9.1~11.3초 시점)",
+    "server_analysis_per_photo_s": "새로 돌 때 약 2.0~2.3",
+    "clock_note": "촬영 시각은 PC 시계, 나머지는 서버 시계",
+    "overlap": {
+      "rounds_with_overlap": 4,
+      "rounds_total": 10,
+      "detail": "회차마다 한 번씩, 연속한 두 분석의 시작·끝이 겹침",
+      "server_batch_created": null,
+      "server_batch_note": "서버 로그를 보지 못해 묶음이 실제로 만들어졌는지는 미확인"
+    }
+  },
+  "blocking_observation": {
+    "placed_objects": 0,
+    "blocked_road": "DM-193292-283547-YR44",
+    "first_red_round": 1,
+    "confirmed_round": 2,
+    "confirm_basis": "같은 화면·같은 판정",
+    "red_width_before_deduction_m": 2.17,
+    "gis_width_m": 4.47,
+    "confirmed_roads": {"YR44": "red", "JFYG-193141": "green"},
+    "route_length_km_before": 1.42,
+    "route_length_km_after": 1.37,
+    "route_cctv_list_after": "경로 위 CCTV 목록이 6곳으로 바뀜",
+    "requested_roads_after_confirm": "같은 4개. 막힌 YR44가 매 회차 다시 촬영됨. 새 경로의 다른 도로가 요청에 추가되지는 않음",
+    "unverified": "150m 안에서 새 경로가 같은 JFYG 도로들을 지나는 것으로 보이나 확인하지 않음",
+    "caution": "이 빨강은 차가 없는 빈 골목에서 나온 AI 판정이다"
+  },
+  "same_road_two_directions": {
+    "road": "DM-193292-283547-YR44",
+    "north": {"color": "빨강", "width_before_deduction_m": 2.17},
+    "south": {"color": "초록", "width_before_deduction_m": 3.72},
+    "applied": "빨강(더 나쁜 쪽)"
+  },
+  "checks": [
+    {"item": "round_time", "matches_expected": false, "note": "4방향 회차가 15초를 넘은 것은 맞음. 평균은 24.7초로 예상 12~22초보다 김"},
+    {"item": "kpi_5s", "matches_expected": true, "note": "전 회차 미달"},
+    {"item": "direction_count", "matches_expected": true, "note": "4방향"},
+    {"item": "server_batch", "matches_expected": null, "note": "일부 회차에서 분석 구간이 겹쳐 \"겹치지 않는다\"는 근거는 틀림. 묶음 생성 여부는 미확인"},
+    {"item": "blocking", "matches_expected": false, "note": "막힌 도로 재촬영은 맞음. 요청 도로 목록 변화는 관찰되지 않음"},
+    {"item": "same_road_two_directions", "matches_expected": true, "note": "더 나쁜 쪽(빨강) 적용"}
+  ],
+  "verdict": "실패",
+  "verdict_reason": "기대와 일부 다름. 평균이 24.7초로 예상 12~22초보다 길고, 분석 구간이 겹친 회차가 있어 묶음이 없다는 근거가 틀렸으며(묶음 여부는 미확인), 막힘 확정 뒤 요청 도로 목록 변화가 관찰되지 않음. 나머지 항목은 기대대로",
+  "kpi_result": "처리시간 미달. 완료 9회차 중 15초 이내 0회, 5초 이내 0회",
+  "limits": [
+    "GIS 화면 표시 시각은 재지 못함(서버 접수→종료만)",
+    "GIS 탭이 배경 탭",
+    "도착 좌표가 계획 좌표와 약 70m 차이",
+    "막힘 장면을 따로 만들지 않음",
+    "묶음 생성 여부는 서버 로그를 보지 못해 미확인",
+    "회차 ID는 끝 6자리만 기록",
+    "원자료(사진·분석 결과)는 팀 서버에 있고 내려받지 않음",
+    "배포 커밋을 확인하지 않음",
+    "조건 통제 약함(네트워크·PC 성능 미고정)",
+    "정답 없음(시간·개수 관찰)"
+  ],
+  "photo_ids": []
+}
