@@ -1,7 +1,7 @@
 // 픽셀 방향·크기와 실패 복원을 검사한다. 실제 WebGL 색상·PNG는 브라우저에서 별도 확인한다.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { captureCctvFrame, CCTV_FRAME_SIZE, flipRgbaRows } from "./capture-frame.js";
+import { captureCctvFrame, createCctvFrameSession, CCTV_FRAME_SIZE, flipRgbaRows } from "./capture-frame.js";
 import { describeCctvFault, LENS_OBSCURATION_REGIONS } from "./fault-simulation.js";
 import { describeWeather } from "../weather/weather.js";
 
@@ -12,8 +12,11 @@ function harness({ failAt = null, deferBlob = false, tagsOnly = false, includeRo
   const alreadyHidden = { visible: false, userData: { excludeFromCctvCapture: true } };
   const extra = { visible: true, userData: {} };
   const obstacle = { visible: true, userData: { role: "obstruction" } };
-  const originalMaterial = { side: 2, visible: true, transparent: true, opacity: 0.7, map: { texture: true } };
-  const mesh = (role, visible = true) => ({ isMesh: true, visible, userData: { role }, material: originalMaterial });
+  const originalMaterial = { side: 2, visible: true, transparent: true, opacity: 0.7,
+    map: { texture: true, dispose() { assert.fail("shared texture disposed"); } },
+    dispose() { assert.fail("shared material disposed"); } };
+  const mesh = (role, visible = true) => ({ isMesh: true, visible, userData: { role }, material: originalMaterial,
+    geometry: { dispose() { assert.fail("shared geometry disposed"); } } });
   const road = mesh("gis_min_width_band"), hiddenRoad = mesh("gis_min_width_band", false);
   const paint = mesh("gis_road_marking"), building = mesh("gis_building"), car = mesh("vehicle");
   const ground = mesh("gis_presentation_ground");
@@ -84,7 +87,7 @@ function harness({ failAt = null, deferBlob = false, tagsOnly = false, includeRo
   class Renderer {
     constructor(options) {
       step("createRenderer");
-      this.options = options; this.domElement = options.canvas; this.shadowMap = {};
+      this.options = options; this.domElement = options.canvas; this.shadowMap = {}; this.rgbStates = [];
       renderers.push(this);
     }
     setPixelRatio(value) { this.pixelRatio = value; }
@@ -122,6 +125,10 @@ function harness({ failAt = null, deferBlob = false, tagsOnly = false, includeRo
         this.maskCamera = camera;
         step("maskRender");
       } else {
+        this.rgbStates.push({ colorSpace: this.outputColorSpace, toneMapping: this.toneMapping,
+          exposure: this.toneMappingExposure, shadows: this.shadowMap.enabled, shadowType: this.shadowMap.type,
+          localClipping: this.localClippingEnabled, planes: this.clippingPlanes.slice(),
+          sortObjects: this.sortObjects, clear: [...this.clear] });
         assert.equal(road.material, originalMaterial);
         assert.equal(unknownJunction.material, originalMaterial, "RGB에는 원래 표시 보완면을 보존한다");
         assert.equal(unknownJunction.visible, junctionDisplayVisible);
@@ -175,7 +182,7 @@ function harness({ failAt = null, deferBlob = false, tagsOnly = false, includeRo
     background: scene.background, fog: scene.fog, overrideMaterial: scene.overrideMaterial,
     physical: physical.map((object) => ({ material: object.material, visible: object.visible })) });
   return { input, calls, renderers, canvases, failure, state, before: state(), image: () => renderedImage,
-    images, maskMaterials, targets, rainLines, snowDots,
+    images, maskMaterials, targets, rainLines, snowDots, setFailure: value => { failAt = value; },
     finishBlob: () => finishBlob(), finishAllBlobs: () => finishBlobs.forEach((fn) => fn()) };
 }
 
@@ -207,6 +214,85 @@ test("scene visibility and GPU resources are restored before asynchronous PNG en
   assert.ok(h.calls.includes("forceContextLoss"));
   h.finishBlob();
   await pending;
+});
+
+test("one capture session reuses only its GPU renderer and refreshes RGB settings after a mask", async () => {
+  const h = harness({ includeRoadMask: true }), captureSession = createCctvFrameSession();
+  const first = await captureCctvFrame({ ...h.input, captureSession });
+  const firstPixels = h.images[0].data.slice();
+  assert.equal(h.renderers.length, 1);
+  assert.equal(h.calls.includes("dispose"), false);
+  assert.deepEqual(h.state(), h.before);
+  Object.assign(h.input.renderer, { outputColorSpace: "new-space", toneMapping: "new-tone", toneMappingExposure: 0.7,
+    localClippingEnabled: true, clippingPlanes: ["clip"], sortObjects: false });
+  Object.assign(h.input.renderer.shadowMap, { enabled: true, type: "hard" });
+  const second = await captureCctvFrame({ ...h.input, includeRoadMask: false, captureSession });
+  assert.notEqual(second.blob, first.blob, "each direction owns its PNG");
+  assert.equal(h.renderers.length, 1);
+  assert.deepEqual(h.image().data, firstPixels, "mock GPU pixel transport is unchanged");
+  assert.deepEqual(h.renderers[0].rgbStates[1], { colorSpace: "new-space", toneMapping: "new-tone", exposure: 0.7,
+    shadows: true, shadowType: "hard", localClipping: true, planes: ["clip"], sortObjects: false, clear: ["sky", 1] });
+  assert.notEqual(h.renderers[0].clippingPlanes, h.input.renderer.clippingPlanes);
+  assert.ok(h.canvases.filter(canvas => canvas !== h.renderers[0].domElement)
+    .every(canvas => canvas.width === 0 && canvas.height === 0));
+  assert.ok(h.targets.every(target => target.disposed));
+  assert.ok(h.maskMaterials.every(material => material.disposed));
+  captureSession.dispose(); captureSession.dispose();
+  assert.equal(h.calls.filter(call => call === "dispose").length, 1);
+  assert.equal(h.calls.filter(call => call === "forceContextLoss").length, 1);
+  assert.ok(h.canvases.every(canvas => canvas.width === 0 && canvas.height === 0));
+  await assert.rejects(captureCctvFrame({ ...h.input, captureSession }), /종료된/);
+  assert.equal(h.renderers.length, 1);
+});
+
+test("disposing a session during PNG encoding leaves its copied pixels intact and cannot dispose the next session", async () => {
+  const h = harness({ deferBlob: true }), firstSession = createCctvFrameSession();
+  const first = captureCctvFrame({ ...h.input, captureSession: firstSession });
+  const firstPixels = h.image().data.slice();
+  firstSession.dispose();
+  assert.deepEqual(h.state(), h.before);
+  assert.equal(h.canvases[0].width, 1920, "the pending PNG owns its independent output canvas");
+  const secondSession = createCctvFrameSession();
+  const second = captureCctvFrame({ ...h.input, captureSession: secondSession });
+  h.finishAllBlobs();
+  const frames = await Promise.all([first, second]);
+  assert.ok(frames.every(frame => frame.blob.type === "image/png"));
+  assert.notEqual(frames[0].blob, frames[1].blob);
+  assert.deepEqual(h.images[0].data, firstPixels);
+  assert.equal(h.calls.filter(call => call === "dispose").length, 1);
+  assert.equal(h.renderers[1].domElement.width, 1920);
+  secondSession.dispose();
+  assert.equal(h.calls.filter(call => call === "dispose").length, 2);
+  assert.ok(h.canvases.every(canvas => canvas.width === 0 && canvas.height === 0));
+});
+
+test("session capture failures release the renderer, preserve scene state and allow a fresh renderer for the next direction", async () => {
+  for (const failAt of ["render", "readPixels", "readError", "captureLost", "putImageData", "toBlob", "emptyBlob", "maskRender"]) {
+    const h = harness({ failAt, includeRoadMask: true }), captureSession = createCctvFrameSession();
+    await assert.rejects(captureCctvFrame({ ...h.input, captureSession }));
+    assert.deepEqual(h.state(), h.before, failAt);
+    assert.equal(h.calls.filter(call => call === "dispose").length, 1, failAt);
+    assert.equal(h.calls.filter(call => call === "forceContextLoss").length, 1, failAt);
+    assert.ok(h.canvases.every(canvas => canvas.width === 0 && canvas.height === 0), failAt);
+    h.setFailure(null);
+    await captureCctvFrame({ ...h.input, captureSession });
+    assert.equal(h.renderers.length, 2, failAt);
+    captureSession.dispose();
+    assert.equal(h.calls.filter(call => call === "dispose").length, 2, failAt);
+    assert.deepEqual(h.state(), h.before, failAt);
+  }
+});
+
+test("session cleanup tries every owned resource once even when dispose and context loss fail", async () => {
+  const h = harness(), captureSession = createCctvFrameSession();
+  await captureCctvFrame({ ...h.input, captureSession });
+  h.setFailure(["dispose", "forceContextLoss"]);
+  assert.throws(() => captureSession.dispose(), AggregateError);
+  captureSession.dispose();
+  assert.equal(h.calls.filter(call => call === "dispose").length, 1);
+  assert.equal(h.calls.filter(call => call === "forceContextLoss").length, 1);
+  assert.ok(h.canvases.every(canvas => canvas.width === 0 && canvas.height === 0));
+  assert.deepEqual(h.state(), h.before);
 });
 
 test("the main caller can omit hiddenObjects because tagged CCTV and editing groups are excluded automatically", async () => {

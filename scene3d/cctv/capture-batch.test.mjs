@@ -354,9 +354,9 @@ const analyzed = number => ({status:'succeeded',photo_id:`photo-${number}`,job_i
   result:{status:'succeeded',analysis_result_id:`result-${number}`}});
 const frame = target => ({blob:new Blob([target.direction.id]),filename:'capture.png',
   metadata:{captured_at:'2026-11-05T00:00:00.000Z'}});
-function pipelineFixture({count=6, upload, onChange, monotonicNow}={}) {
+function pipelineFixture({count=6, capture, upload, onChange, monotonicNow}={}) {
   const runs=[],events=[];
-  const f=fixture({capture:target=>{events.push(`capture:${target.directionNumber}`);return frame(target);},
+  const f=fixture({capture:target=>{events.push(`capture:${target.directionNumber}`);return capture ? capture(target) : frame(target);},
     onChange,monotonicNow,
     register:(input,number)=>{
       const run={input,number,completion:deferred(),stops:0,disposes:0,retries:0};runs.push(run);
@@ -396,32 +396,44 @@ test("안내 경로의 네 방향을 먼저 접수하고 분석 자리가 나면
   assert.equal((await running).status,"completed");
 });
 
-test('analysis pipeline awaits each upload and photo report, overlaps analysis, and caps outstanding directions at four',async()=>{
-  const uploadGates=Array.from({length:6},deferred),reportGate=deferred();
-  let uploads=0,maxUploads=0,firstReport=true;
-  const f=pipelineFixture({upload:async run=>{
+test('serial rendering overlaps uploads while each analysis awaits its photo report and unfinished directions stay capped at four',async()=>{
+  const captureGates=Array.from({length:6},deferred),uploadGates=Array.from({length:6},deferred),reportGate=deferred();
+  let renders=0,maxRenders=0,uploads=0,maxUploads=0,firstReport=true;
+  const f=pipelineFixture({capture:async target=>{
+    renders++;maxRenders=Math.max(maxRenders,renders);
+    await captureGates[target.directionNumber-1].promise;renders--;return frame(target);
+  },upload:async run=>{
     uploads++;maxUploads=Math.max(maxUploads,uploads);
     await uploadGates[run.number-1].promise;uploads--;
   }});
   const running=f.batch.start(f.input,f.options,{onProgress:async snapshot=>{
     if(firstReport && snapshot.items[0].photo_id){firstReport=false;await reportGate.promise;}
   }});
-  await tick();assert.equal(f.captures.length,1);
-  uploadGates[0].resolve();await tick();assert.equal(f.captures.length,1);
+  await tick();assert.equal(f.captures.length,1);assert.equal(f.runs.length,0);
+  for(let index=0;index<3;index++){
+    captureGates[index].resolve();await tick();
+    assert.equal(f.captures.length,index+2);assert.equal(f.runs.length,index+1);
+  }
+  captureGates[3].resolve();await tick();
+  assert.equal(f.captures.length,4);assert.equal(f.runs.length,4);
+  assert.equal(uploads,4,'pending photo uploads do not block the next render');
+  uploadGates[0].resolve();await tick();assert.equal(f.captures.length,4);
   assert.equal(f.events.includes('analysis:1'),false);
-  reportGate.resolve();await tick();assert.equal(f.captures.length,2);
+  reportGate.resolve();await tick();assert.equal(f.captures.length,4);
   for(let index=1;index<4;index++){uploadGates[index].resolve();await tick();}
   assert.equal(f.captures.length,4);assert.equal(f.runs.length,4);
   assert.equal(f.batch.snapshot().items.filter(item=>item.status==='analyzing').length,4);
   f.runs[2].completion.resolve(analyzed(3));await tick();
   assert.equal(f.captures.length,5);assert.equal(f.runs[2].disposes,1);
+  captureGates[4].resolve();await tick();
   assert.equal(f.runs[0].disposes,0);assert.equal(f.runs[1].disposes,0);
   uploadGates[4].resolve();await tick();assert.equal(f.captures.length,5);
   f.runs[0].completion.resolve(analyzed(1));await tick();assert.equal(f.captures.length,6);
+  captureGates[5].resolve();await tick();
   uploadGates[5].resolve();await tick();
   for(const run of f.runs)run.completion.resolve(analyzed(run.number));
   const done=await running;
-  assert.equal(done.status,'completed');assert.equal(maxUploads,1);
+  assert.equal(done.status,'completed');assert.equal(maxRenders,1);assert.equal(maxUploads,4);
   assert.deepEqual(done.items.map(item=>item.analysis_result_id),['result-1','result-2','result-3','result-4','result-5','result-6']);
   assert.ok(f.runs.every(run=>run.disposes===1));
 });
@@ -477,19 +489,22 @@ test('stopping the pipeline cancels all local runs and ignores their late result
   assert.ok(done.items.every(item=>item.analysis_result_id===null));
 });
 
-test('a late photo report from a paused attempt cannot release a retried registration barrier',async()=>{
-  const f=pipelineFixture({count:3}),oldReport=deferred(),retryReport=deferred();let reports=0;
+test('a late photo report from a paused attempt cannot start retried analysis or release an unfinished slot',async()=>{
+  const f=pipelineFixture({count:5}),oldReport=deferred(),retryReport=deferred();let retrying=false;
   const running=f.batch.start(f.input,f.options,{onProgress:async snapshot=>{
-    const photos=snapshot.items.filter(item=>item.photo_id).length;
-    if(photos===2){reports++;await (reports===1?oldReport.promise:retryReport.promise);}
+    if(snapshot.items[1].photo_id)await (retrying?retryReport.promise:oldReport.promise);
   }});
-  await tick();assert.equal(f.captures.length,2);
+  await tick();assert.equal(f.captures.length,4);
+  assert.deepEqual(f.events.filter(event=>event.startsWith('analysis:')),['analysis:1']);
   f.runs[0].completion.resolve({status:'error',error:{message:'lost'}});
   assert.equal((await running).status,'paused');
   for(const run of f.runs)run.completion=deferred();
-  const resumed=f.batch.retry();await tick();assert.equal(f.captures.length,2);
-  oldReport.resolve();await tick();assert.equal(f.captures.length,2);
-  retryReport.resolve();await tick();assert.equal(f.captures.length,3);
+  retrying=true;
+  const resumed=f.batch.retry();await tick();assert.equal(f.captures.length,4);
+  oldReport.resolve();await tick();assert.equal(f.captures.length,4);
+  assert.deepEqual(f.events.filter(event=>event.startsWith('analysis:')),['analysis:1']);
+  retryReport.resolve();await tick();assert.equal(f.captures.length,4);
+  f.runs[0].completion.resolve(analyzed(1));await tick();assert.equal(f.captures.length,5);
   for(const run of f.runs)run.completion.resolve(analyzed(run.number));
   assert.equal((await resumed).status,'completed');
 });
@@ -531,6 +546,43 @@ test('publication reasons are recorded without changing succeeded analysis or in
       assert.equal(item.photo_id,item.analysis_photo_id);assert.equal(item.analysis_result_id,`result-${index+1}`);
       assert.equal(item.reason_code,null,'publication metadata is not a capture failure');
     }
+  }
+});
+
+test('failed analysis keeps the server diagnosis and removes authentication text from the reported reason',async()=>{
+  for(const nested of [false,true]){
+    const text='분석 도구 시간 제한: original-secret';
+    const f=fixture({capture:frame,register:(input,number)=>{
+      const finish=async()=>{
+        await input.onRegistered({photo_id:`photo-${number}`});
+        return {status:'failed',photo_id:`photo-${number}`,job_id:`job-${number}`,reason_code:'width_unavailable',
+          outcome:'analysis_unavailable',...(nested?{result:{reason_message:text}}:{reason_message:text})};
+      };
+      return {start:finish,retry:finish,stop(){},dispose(){}};
+    }});
+    const done=await f.batch.start(request(),{...settings(),analyze:true,analysisConcurrency:4});
+    assert.equal(done.status,'failed');
+    assert.ok(done.items.every(item=>item.reason_code==='width_unavailable'
+      && item.reason_message==='분석 도구 시간 제한: [인증 정보 제거]' && item.reason===item.reason_message));
+    assert.ok(done.items.every(item=>item.photo_id && item.job_id));
+    assert.equal(JSON.stringify(done).includes('original-secret'),false);
+  }
+});
+
+test('missing or invalid server diagnosis uses the existing fallback within the capture report contract',async()=>{
+  for(const reason_message of [undefined,null,{},'', '   ','bad\0message','x'.repeat(501)]){
+    const f=fixture({capture:frame,register:(input,number)=>{
+      const finish=async()=>{
+        await input.onRegistered({photo_id:`photo-${number}`});
+        return {status:'failed',photo_id:`photo-${number}`,job_id:`job-${number}`,reason_code:'width_unavailable',
+          outcome:'analysis_unavailable',reason_message};
+      };
+      return {start:finish,retry:finish,stop(){},dispose(){}};
+    }});
+    const done=await f.batch.start(request(),{...settings(),analyze:true,analysisConcurrency:4});
+    assert.equal(done.status,'failed');
+    assert.ok(done.items.every(item=>item.reason_message==='해당 사진에서 통행 폭을 산출하지 못했습니다.'
+      && item.reason_code==='width_unavailable' && item.analysis_status==='failed'));
   }
 });
 
@@ -605,9 +657,9 @@ test('pause and immediate retry share unfinished run construction and dispose a 
     return {start:finish,retry:finish,stop(){},dispose(){}};
   }});
   const running=f.batch.start(request(),{...settings(),analyze:true,analysisConcurrency:4});
-  await tick();assert.equal(f.registrations.length,2);
+  await tick();assert.equal(f.registrations.length,3,'run construction can overlap the next captured direction');
   firstResult.resolve({status:'error',error:{message:'offline'}});assert.equal((await running).status,'paused');
-  const retried=f.batch.retry();await tick();assert.equal(f.registrations.length,2);
+  const retried=f.batch.retry();await tick();assert.equal(f.registrations.length,3,'retry keeps the pending factory and the completed third direction');
   const finish=async()=>{await secondInput.onRegistered({photo_id:'photo-2'});return analyzed(2);};
   setup.resolve({start:finish,retry:finish,stop(){},dispose(){disposed++;}});
   resumedResult.resolve(analyzed(1));
@@ -617,7 +669,7 @@ test('pause and immediate retry share unfinished run construction and dispose a 
   const g=fixture({capture:frame,register:()=>late.promise});
   const stopped=g.batch.start(request(),{...settings(),analyze:true,analysisConcurrency:4});await tick();
   g.batch.stop();late.resolve({start(){throw new Error('must not start');},retry(){},dispose(){lateDisposed++;}});
-  assert.equal((await stopped).status,'cancelled');await tick();assert.equal(lateDisposed,1);
+  assert.equal((await stopped).status,'cancelled');await tick();assert.equal(lateDisposed,3);
 });
 
 test('a retained factory applies the replacement token before its first upload after retry',async()=>{

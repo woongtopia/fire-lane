@@ -3,14 +3,20 @@ import { createCaptureBatch } from '../cctv/capture-batch.js';
 import { createPhotoRegistration, createAnalysisRun, normalizeAnalysisApiBase } from '../cctv/analysis-api.js';
 import { buildAnalysisInput, EXPECTED_ANALYSIS_OUTCOMES } from '../cctv/analysis-input.js';
 import { buildCaptureMetadata } from '../cctv/capture-client.js';
-import { captureCctvFrame } from '../cctv/capture-frame.js';
+import { captureCctvFrame, createCctvFrameSession } from '../cctv/capture-frame.js';
 
 export function createAutomaticCapture({ THREE, view, display, site, cameraData, roadSites, cameraOptions,
   state, faultSimulation, appearanceRevision, getWeather, canStart, onBusy = () => {}, onChange = () => {},
   renderFrame = captureCctvFrame, createRegistration = createPhotoRegistration, createAnalysis = createAnalysisRun,
+  createFrameSession = createCctvFrameSession,
   now = () => new Date().toISOString(),
   pageUrl = globalThis.location?.href }) {
-  let scene = null, busy = false, disposed = false;
+  let scene = null, busy = false, disposed = false, frameSession = null;
+  const releaseFrameSession = () => {
+    const previous = frameSession;
+    frameSession = null;
+    previous?.dispose();
+  };
   const setBusy = next => {
     if (busy === next) return;
     busy = next;
@@ -34,9 +40,11 @@ export function createAutomaticCapture({ THREE, view, display, site, cameraData,
         roadsideWalls:scene.roadsideWalls,
         lighting:view.getLightingSnapshot(selection.camera), capturedAt:now()});
       // 공통 사진 API는 RGB와 실험 JSON을 받는다. 수동 촬영의 로컬 마스크 저장은 그대로 둔다.
+      const sceneVersion = scene.version;
+      frameSession ??= createFrameSession();
       const frame = await renderFrame({THREE, renderer:view.renderer, scene:view.scene, camera:selection.camera,
-        includeRoadMask:false, faultSimulation:fault, weather:scene.weather});
-      return {blob:frame.blob, metadata, sceneVersion:scene.version,
+        includeRoadMask:false, faultSimulation:fault, weather:scene.weather, captureSession:frameSession});
+      return {blob:frame.blob, metadata, sceneVersion,
         filename:`GCTV${option.number}-${option.directionNumber}_${metadata.captured_at.replace(/[^0-9]/g,'')}.png`};
     },
     async createRegistration({capture, target, settings, request, item, onChange:changed, beforeStep, onRegistered}) {
@@ -54,8 +62,12 @@ export function createAutomaticCapture({ THREE, view, display, site, cameraData,
       return createRegistration({input, apiBase:settings.apiBase, token:settings.token, onChange:changed, pageUrl});
     },
     onChange(next) {
-      setBusy(next.status === 'running' || next.status === 'paused');
-      onChange(next);
+      try {
+        if (next.status !== 'running') releaseFrameSession();
+      } finally {
+        setBusy(next.status === 'running' || next.status === 'paused');
+        onChange(next);
+      }
     },
   });
   return {
@@ -96,12 +108,14 @@ export function createAutomaticCapture({ THREE, view, display, site, cameraData,
       return batch.start(request, config, hooks);
     },
     retry: options => batch.retry(options),
-    stop: () => batch.stop(),
+    stop() { try { return batch.stop(); } finally { releaseFrameSession(); } },
     snapshot: () => batch.snapshot(),
     dispose() {
       if (disposed) return;
       disposed = true;
-      try { batch.dispose(); } finally { setBusy(false); scene = null; }
+      try { batch.dispose(); } finally {
+        try { releaseFrameSession(); } finally { setBusy(false); scene = null; }
+      }
     },
   };
 }

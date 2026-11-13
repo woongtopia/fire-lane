@@ -1,0 +1,948 @@
+{
+  "experiment": "EXP-20261113-02",
+  "baseline_experiment": "EXP-20261113-01",
+  "commit": "aa2e0330b2bb23d615fdbcc4598a2044f4380d69",
+  "source_unchanged_during_run": true,
+  "rounds": [
+    {
+      "number": 1,
+      "baseline_request_to_terminal_ms": 80440,
+      "request_to_terminal_ms": 60352,
+      "executor_elapsed_ms": 58126.5,
+      "statuses": {
+        "failed": 4,
+        "succeeded": 17
+      },
+      "publication_reasons": {
+        "observation_kept": 4,
+        "None": 15,
+        "superseded_input": 2
+      },
+      "capture_ms_count": 21,
+      "registration_ms_count": 21,
+      "reduction_percent": 24.972650422675287,
+      "capture_ms_sum_not_round_elapsed": 9251.39999999851,
+      "capture_ms_median": 433.6000000014901,
+      "registration_ms_sum_not_round_elapsed": 22196.600000003353,
+      "registration_ms_median": 871,
+      "analysis_ms_sum_not_round_elapsed": 176958.29999999888,
+      "analysis_ms_median": 6629.699999999255
+    },
+    {
+      "number": 2,
+      "baseline_request_to_terminal_ms": 34801,
+      "request_to_terminal_ms": 27106,
+      "executor_elapsed_ms": 24892,
+      "statuses": {
+        "failed": 4,
+        "succeeded": 17
+      },
+      "publication_reasons": {
+        "observation_kept": 4,
+        "same_frame": 13,
+        "superseded_input": 2,
+        "frame_unchanged": 2
+      },
+      "capture_ms_count": 21,
+      "registration_ms_count": 21,
+      "reduction_percent": 22.11143357949484,
+      "capture_ms_sum_not_round_elapsed": 9301.400000007823,
+      "capture_ms_median": 436.7999999988824,
+      "registration_ms_sum_not_round_elapsed": 23039.300000002608,
+      "registration_ms_median": 1035.0999999996275,
+      "analysis_ms_sum_not_round_elapsed": 43576.5,
+      "analysis_ms_median": 1355.0999999996275
+    }
+  ],
+  "photo_comparisons": [
+    {
+      "round": 1,
+      "direction": "gis-cctv-site-63:DM-193450-283667-JFYG:north",
+      "baseline_photo_id": "photo-3701d8a67e6540cb8a3decc5137410c6",
+      "fixed_photo_id": "photo-533e299a2c804b68a7425bb2bb141948",
+      "sha256_identical": true
+    },
+    {
+      "round": 1,
+      "direction": "gis-cctv-site-63:DM-193462-283645-JFYG:east",
+      "baseline_photo_id": "photo-32ea56d783804ba1aa156a204c99db08",
+      "fixed_photo_id": "photo-5a6ba551e59544f595f90430e09cd8d6",
+      "sha256_identical": true
+    },
+    {
+      "round": 1,
+      "direction": "gis-cctv-site-63:DM-193434-283634-JFYG:west",
+      "baseline_photo_id": "photo-7cbdc193b60f4afa8e558f2cef6428be",
+      "fixed_photo_id": "photo-301e1b2919184aa1ac0e6e5a898aedae",
+      "sha256_identical": true
+    },
+    {
+      "round": 1,
+      "direction": "gis-cctv-site-51:DM-193292-283547-YR44:north",
+      "baseline_photo_id": "photo-5aede39972424e099673d8d98e59f099",
+      "fixed_photo_id": "photo-1159951ef1c34034ab718976d9875e01",
+      "sha256_identical": true
+    },
+    {
+      "round": 1,
+      "direction": "gis-cctv-site-51:DM-193292-283547-YR44:south",
+      "baseline_photo_id": "photo-42300f9ba0064a22b61a6089e285014a",
+      "fixed_photo_id": "photo-39070ea2ace64a8bacc67cf059862308",
+      "sha256_identical": true
+    },
+    {
+      "round": 1,
+      "direction": "gis-cctv-site-56:DM-193314-283654-JFYG:north",
+      "baseline_photo_id": "photo-b200a8ec17c14aa29daf40aae19c9df8",
+      "fixed_photo_id": "photo-7e28c2346979411294bb9417196f0a22",
+      "sha256_identical": true
+    },
+    {
+      "round": 1,
+      "direction": "gis-cctv-site-56:DM-193333-283645-JFYG:east",
+      "baseline_photo_id": "photo-7a91f6cb70744add8f6db6312196ace5",
+      "fixed_photo_id": "photo-b59390d620bc463b90c60671fe244c5d",
+      "sha256_identical": true
+    },
+    {
+      "round": 1,
+      "direction": "gis-cctv-site-56:DM-193325-283628-1GLE:south",
+      "baseline_photo_id": "photo-aef3f7d1a15c4471b7b3eefac913ce04",
+      "fixed_photo_id": "photo-0ddc1de5cd1042869a3af9c3fdf3be9a",
+      "sha256_identical": true
+    },
+    {
+      "round": 1,
+      "direction": "gis-cctv-site-56:DM-193304-283639-JFYG:west",
+      "baseline_photo_id": "photo-ad26fbd574c343e0a500d2c2a3046f7f",
+      "fixed_photo_id": "photo-f1efbe35e5524d0d9282bbdd12891b8b",
+      "sha256_identical": true
+    },
+    {
+      "round": 1,
+      "direction": "gis-cctv-site-54:DM-193322-283550-1GLE:north",
+      "baseline_photo_id": "photo-93ca4593b163463384fdbc1d338354b0",
+      "fixed_photo_id": "photo-a109686b9ee146ad99ef02952321a450",
+      "sha256_identical": true
+    },
+    {
+      "round": 1,
+      "direction": "gis-cctv-site-54:DM-193327-283490-U9HZ:east",
+      "baseline_photo_id": "photo-29c9b243cb764cc6af35dcd746143ee0",
+      "fixed_photo_id": "photo-4d825d4bb0634b8889ab7f0c2934ab67",
+      "sha256_identical": true
+    },
+    {
+      "round": 1,
+      "direction": "gis-cctv-site-54:DM-193315-283468-1GLE:south",
+      "baseline_photo_id": "photo-3d50aa2a4bef4bbc945ef85f7adb0f94",
+      "fixed_photo_id": "photo-818faabe61e2416ab517a00df6dc1505",
+      "sha256_identical": true
+    },
+    {
+      "round": 1,
+      "direction": "gis-cctv-site-65:DM-193450-283667-JFYG:north",
+      "baseline_photo_id": "photo-f7de9276282c46c985db06d99f49693d",
+      "fixed_photo_id": "photo-dd4059a23137465fb2a917cc65a3f0ec",
+      "sha256_identical": true
+    },
+    {
+      "round": 1,
+      "direction": "gis-cctv-site-65:DM-193450-283667-JFYG:south",
+      "baseline_photo_id": "photo-a07928c29303488c960fd3bda94d998f",
+      "fixed_photo_id": "photo-dff7542935304634be5ecb0cd06464a0",
+      "sha256_identical": true
+    },
+    {
+      "round": 1,
+      "direction": "gis-cctv-site-49:DM-193282-283751-367J:north",
+      "baseline_photo_id": "photo-fdba81f986a24d6c89f1c13727aba229",
+      "fixed_photo_id": "photo-6ca643d1b722400b909e6f24d7ac5e37",
+      "sha256_identical": true
+    },
+    {
+      "round": 1,
+      "direction": "gis-cctv-site-49:DM-193324-283715-367J:east",
+      "baseline_photo_id": "photo-6c0be20eae0b46da9d1b867b2196ed91",
+      "fixed_photo_id": "photo-6c6604a39c6c4b1ca681ff19cd3cdfbf",
+      "sha256_identical": true
+    },
+    {
+      "round": 1,
+      "direction": "gis-cctv-site-49:DM-193299-283699-JFYG:south",
+      "baseline_photo_id": "photo-817337c845cb413589505ac080b4159f",
+      "fixed_photo_id": "photo-e8bb4505e01f449eb586fdc42dba4bcc",
+      "sha256_identical": true
+    },
+    {
+      "round": 1,
+      "direction": "gis-cctv-site-49:DM-193243-283727-367J:west",
+      "baseline_photo_id": "photo-9a94353abf0f427ebf2cf8fb727dd205",
+      "fixed_photo_id": "photo-771db77a1d3141deb84eb0d4f3ec2d90",
+      "sha256_identical": true
+    },
+    {
+      "round": 1,
+      "direction": "gis-cctv-site-58:DM-193345-283801-N84A:north",
+      "baseline_photo_id": "photo-9f7c2009807341bbac3c0259a7ad8064",
+      "fixed_photo_id": "photo-261e57a2d6bb48899c917ee104ddba25",
+      "sha256_identical": true
+    },
+    {
+      "round": 1,
+      "direction": "gis-cctv-site-58:DM-193360-283767-N84A:east",
+      "baseline_photo_id": "photo-7fe1450d6b094b4a9fa064fc14884984",
+      "fixed_photo_id": "photo-2a91a13799c548a08b7cc7149935be7f",
+      "sha256_identical": true
+    },
+    {
+      "round": 1,
+      "direction": "gis-cctv-site-58:DM-193306-283778-N84A:west",
+      "baseline_photo_id": "photo-345cf48a0ea8409998e4e506f2d5ea1a",
+      "fixed_photo_id": "photo-a0c90acf5efd4e53a0db926be2ab77a8",
+      "sha256_identical": true
+    },
+    {
+      "round": 2,
+      "direction": "gis-cctv-site-63:DM-193450-283667-JFYG:north",
+      "baseline_photo_id": "photo-7c417ac8723448929365b6fedebd6bf2",
+      "fixed_photo_id": "photo-83f1e3a6402344bdb72f60cc13ccf371",
+      "sha256_identical": true
+    },
+    {
+      "round": 2,
+      "direction": "gis-cctv-site-63:DM-193462-283645-JFYG:east",
+      "baseline_photo_id": "photo-756e340f70ca455683faa2b7d29e2480",
+      "fixed_photo_id": "photo-d225a197aa0f4ce1a45bf2cb2ecf3e89",
+      "sha256_identical": true
+    },
+    {
+      "round": 2,
+      "direction": "gis-cctv-site-63:DM-193434-283634-JFYG:west",
+      "baseline_photo_id": "photo-476102622468417789bc3df5a15714a5",
+      "fixed_photo_id": "photo-c044a9f8e70d4f61bdd2d38fc0f350db",
+      "sha256_identical": true
+    },
+    {
+      "round": 2,
+      "direction": "gis-cctv-site-51:DM-193292-283547-YR44:north",
+      "baseline_photo_id": "photo-158fb75b11c943cca98259c011611f00",
+      "fixed_photo_id": "photo-3375808e6a5e40f8bcc4e716989c5c46",
+      "sha256_identical": true
+    },
+    {
+      "round": 2,
+      "direction": "gis-cctv-site-51:DM-193292-283547-YR44:south",
+      "baseline_photo_id": "photo-0da1812444ef42d58c2936dd14d5c8ef",
+      "fixed_photo_id": "photo-1990dc76c0b04ca18fc16ba31450a3ab",
+      "sha256_identical": true
+    },
+    {
+      "round": 2,
+      "direction": "gis-cctv-site-56:DM-193314-283654-JFYG:north",
+      "baseline_photo_id": "photo-e07528957ac94ed89751468e24b484cb",
+      "fixed_photo_id": "photo-1b5157ba72d941e786f1ba44c2ac8120",
+      "sha256_identical": true
+    },
+    {
+      "round": 2,
+      "direction": "gis-cctv-site-56:DM-193333-283645-JFYG:east",
+      "baseline_photo_id": "photo-07849050a1d048c8a3987125eb8dc931",
+      "fixed_photo_id": "photo-c11f4bebd125492c85b8eeffe31c31f2",
+      "sha256_identical": true
+    },
+    {
+      "round": 2,
+      "direction": "gis-cctv-site-56:DM-193325-283628-1GLE:south",
+      "baseline_photo_id": "photo-536586e555494a96b86a8432be420ead",
+      "fixed_photo_id": "photo-a445e8fc70c44d5c92852f4c83c2270c",
+      "sha256_identical": true
+    },
+    {
+      "round": 2,
+      "direction": "gis-cctv-site-56:DM-193304-283639-JFYG:west",
+      "baseline_photo_id": "photo-dcc59a42fa434841a810ad9644dd8dd5",
+      "fixed_photo_id": "photo-0ce959062d4848c881acf4a12eb90d5a",
+      "sha256_identical": true
+    },
+    {
+      "round": 2,
+      "direction": "gis-cctv-site-54:DM-193322-283550-1GLE:north",
+      "baseline_photo_id": "photo-a1ac6b7bcdf9468cbc1bdcc07c8a2e08",
+      "fixed_photo_id": "photo-bb5165958bc741ffa0b8204fabc666c9",
+      "sha256_identical": true
+    },
+    {
+      "round": 2,
+      "direction": "gis-cctv-site-54:DM-193327-283490-U9HZ:east",
+      "baseline_photo_id": "photo-56f90a7e39a040ccba3c9ecd08d294dc",
+      "fixed_photo_id": "photo-177246ca8d87436da82e660902670fb4",
+      "sha256_identical": true
+    },
+    {
+      "round": 2,
+      "direction": "gis-cctv-site-54:DM-193315-283468-1GLE:south",
+      "baseline_photo_id": "photo-22fd73b286094b44959e208d2ce96015",
+      "fixed_photo_id": "photo-825ec69d3f854f3bbd202575ece94668",
+      "sha256_identical": true
+    },
+    {
+      "round": 2,
+      "direction": "gis-cctv-site-65:DM-193450-283667-JFYG:north",
+      "baseline_photo_id": "photo-ea6af561dc8d4e2090d67d8d4bfadbfd",
+      "fixed_photo_id": "photo-292b4f473bd8457cb7a10eb3dfe09147",
+      "sha256_identical": true
+    },
+    {
+      "round": 2,
+      "direction": "gis-cctv-site-65:DM-193450-283667-JFYG:south",
+      "baseline_photo_id": "photo-3c728477777e4580b8c016e8d91f3b6c",
+      "fixed_photo_id": "photo-8fd85d30f6134b9fb3998cd4ee7663c9",
+      "sha256_identical": true
+    },
+    {
+      "round": 2,
+      "direction": "gis-cctv-site-49:DM-193282-283751-367J:north",
+      "baseline_photo_id": "photo-b3fdd4b2d1874d779224dfdc88ed9207",
+      "fixed_photo_id": "photo-40487eb5317f414da190847d70670983",
+      "sha256_identical": true
+    },
+    {
+      "round": 2,
+      "direction": "gis-cctv-site-49:DM-193324-283715-367J:east",
+      "baseline_photo_id": "photo-0b0821c8b3a1477689fdf9e7dc7e3248",
+      "fixed_photo_id": "photo-d82162b8e21a490d9292603eed9bcc7b",
+      "sha256_identical": true
+    },
+    {
+      "round": 2,
+      "direction": "gis-cctv-site-49:DM-193299-283699-JFYG:south",
+      "baseline_photo_id": "photo-25f43b97303a452e991b93f07bf06b5e",
+      "fixed_photo_id": "photo-f2e775c1b3f54ce2a8901529bb0263f8",
+      "sha256_identical": true
+    },
+    {
+      "round": 2,
+      "direction": "gis-cctv-site-49:DM-193243-283727-367J:west",
+      "baseline_photo_id": "photo-cc6d4c83e94141528aff5677f00f6e27",
+      "fixed_photo_id": "photo-f3466c17e68246fbb0cbd99f04c02e04",
+      "sha256_identical": true
+    },
+    {
+      "round": 2,
+      "direction": "gis-cctv-site-58:DM-193345-283801-N84A:north",
+      "baseline_photo_id": "photo-3fbf98fe4a484bf5b54916d575a36ad5",
+      "fixed_photo_id": "photo-fab6585f7908442f9b98942af245afd3",
+      "sha256_identical": true
+    },
+    {
+      "round": 2,
+      "direction": "gis-cctv-site-58:DM-193360-283767-N84A:east",
+      "baseline_photo_id": "photo-5b141b4113a54a6cb9027d83374da80a",
+      "fixed_photo_id": "photo-351dee1ce5e847e3987915d0072c149f",
+      "sha256_identical": true
+    },
+    {
+      "round": 2,
+      "direction": "gis-cctv-site-58:DM-193306-283778-N84A:west",
+      "baseline_photo_id": "photo-673b5b738bb2496bb8ee7931cb3432f7",
+      "fixed_photo_id": "photo-99fa39d97f544be58d85efd1906d8142",
+      "sha256_identical": true
+    }
+  ],
+  "result_comparisons": [
+    {
+      "round": 1,
+      "direction": "gis-cctv-site-63:DM-193450-283667-JFYG:north",
+      "status_identical": true,
+      "reason_code_identical": true,
+      "raw_width_identical": true,
+      "free_width_identical": true,
+      "baseline_status": "failed",
+      "fixed_status": "failed",
+      "baseline_raw_width_m": null,
+      "fixed_raw_width_m": null
+    },
+    {
+      "round": 1,
+      "direction": "gis-cctv-site-63:DM-193462-283645-JFYG:east",
+      "status_identical": true,
+      "reason_code_identical": true,
+      "raw_width_identical": true,
+      "free_width_identical": true,
+      "baseline_status": "succeeded",
+      "fixed_status": "succeeded",
+      "baseline_raw_width_m": 10.007397273,
+      "fixed_raw_width_m": 10.007397273
+    },
+    {
+      "round": 1,
+      "direction": "gis-cctv-site-63:DM-193434-283634-JFYG:west",
+      "status_identical": true,
+      "reason_code_identical": true,
+      "raw_width_identical": true,
+      "free_width_identical": true,
+      "baseline_status": "succeeded",
+      "fixed_status": "succeeded",
+      "baseline_raw_width_m": 10.316422622,
+      "fixed_raw_width_m": 10.316422622
+    },
+    {
+      "round": 1,
+      "direction": "gis-cctv-site-51:DM-193292-283547-YR44:north",
+      "status_identical": true,
+      "reason_code_identical": true,
+      "raw_width_identical": true,
+      "free_width_identical": true,
+      "baseline_status": "succeeded",
+      "fixed_status": "succeeded",
+      "baseline_raw_width_m": 2.171919514,
+      "fixed_raw_width_m": 2.171919514
+    },
+    {
+      "round": 1,
+      "direction": "gis-cctv-site-51:DM-193292-283547-YR44:south",
+      "status_identical": true,
+      "reason_code_identical": true,
+      "raw_width_identical": true,
+      "free_width_identical": true,
+      "baseline_status": "succeeded",
+      "fixed_status": "succeeded",
+      "baseline_raw_width_m": 3.719762014,
+      "fixed_raw_width_m": 3.719762014
+    },
+    {
+      "round": 1,
+      "direction": "gis-cctv-site-56:DM-193314-283654-JFYG:north",
+      "status_identical": true,
+      "reason_code_identical": true,
+      "raw_width_identical": true,
+      "free_width_identical": true,
+      "baseline_status": "succeeded",
+      "fixed_status": "succeeded",
+      "baseline_raw_width_m": 6.191121704,
+      "fixed_raw_width_m": 6.191121704
+    },
+    {
+      "round": 1,
+      "direction": "gis-cctv-site-56:DM-193333-283645-JFYG:east",
+      "status_identical": true,
+      "reason_code_identical": true,
+      "raw_width_identical": true,
+      "free_width_identical": true,
+      "baseline_status": "succeeded",
+      "fixed_status": "succeeded",
+      "baseline_raw_width_m": 12.752502698,
+      "fixed_raw_width_m": 12.752502698
+    },
+    {
+      "round": 1,
+      "direction": "gis-cctv-site-56:DM-193325-283628-1GLE:south",
+      "status_identical": true,
+      "reason_code_identical": true,
+      "raw_width_identical": true,
+      "free_width_identical": true,
+      "baseline_status": "succeeded",
+      "fixed_status": "succeeded",
+      "baseline_raw_width_m": 2.885739325,
+      "fixed_raw_width_m": 2.885739325
+    },
+    {
+      "round": 1,
+      "direction": "gis-cctv-site-56:DM-193304-283639-JFYG:west",
+      "status_identical": true,
+      "reason_code_identical": true,
+      "raw_width_identical": true,
+      "free_width_identical": true,
+      "baseline_status": "succeeded",
+      "fixed_status": "succeeded",
+      "baseline_raw_width_m": 11.499031723,
+      "fixed_raw_width_m": 11.499031723
+    },
+    {
+      "round": 1,
+      "direction": "gis-cctv-site-54:DM-193322-283550-1GLE:north",
+      "status_identical": true,
+      "reason_code_identical": true,
+      "raw_width_identical": true,
+      "free_width_identical": true,
+      "baseline_status": "succeeded",
+      "fixed_status": "succeeded",
+      "baseline_raw_width_m": 4.128712695,
+      "fixed_raw_width_m": 4.128712695
+    },
+    {
+      "round": 1,
+      "direction": "gis-cctv-site-54:DM-193327-283490-U9HZ:east",
+      "status_identical": true,
+      "reason_code_identical": true,
+      "raw_width_identical": true,
+      "free_width_identical": true,
+      "baseline_status": "failed",
+      "fixed_status": "failed",
+      "baseline_raw_width_m": null,
+      "fixed_raw_width_m": null
+    },
+    {
+      "round": 1,
+      "direction": "gis-cctv-site-54:DM-193315-283468-1GLE:south",
+      "status_identical": true,
+      "reason_code_identical": true,
+      "raw_width_identical": true,
+      "free_width_identical": true,
+      "baseline_status": "succeeded",
+      "fixed_status": "succeeded",
+      "baseline_raw_width_m": 2.191039396,
+      "fixed_raw_width_m": 2.191039396
+    },
+    {
+      "round": 1,
+      "direction": "gis-cctv-site-65:DM-193450-283667-JFYG:north",
+      "status_identical": true,
+      "reason_code_identical": true,
+      "raw_width_identical": true,
+      "free_width_identical": true,
+      "baseline_status": "succeeded",
+      "fixed_status": "succeeded",
+      "baseline_raw_width_m": 0.950941338,
+      "fixed_raw_width_m": 0.950941338
+    },
+    {
+      "round": 1,
+      "direction": "gis-cctv-site-65:DM-193450-283667-JFYG:south",
+      "status_identical": true,
+      "reason_code_identical": true,
+      "raw_width_identical": true,
+      "free_width_identical": true,
+      "baseline_status": "succeeded",
+      "fixed_status": "succeeded",
+      "baseline_raw_width_m": 0.469898539,
+      "fixed_raw_width_m": 0.469898539
+    },
+    {
+      "round": 1,
+      "direction": "gis-cctv-site-49:DM-193282-283751-367J:north",
+      "status_identical": true,
+      "reason_code_identical": true,
+      "raw_width_identical": true,
+      "free_width_identical": true,
+      "baseline_status": "succeeded",
+      "fixed_status": "succeeded",
+      "baseline_raw_width_m": 4.328441947,
+      "fixed_raw_width_m": 4.328441947
+    },
+    {
+      "round": 1,
+      "direction": "gis-cctv-site-49:DM-193324-283715-367J:east",
+      "status_identical": true,
+      "reason_code_identical": true,
+      "raw_width_identical": true,
+      "free_width_identical": true,
+      "baseline_status": "succeeded",
+      "fixed_status": "succeeded",
+      "baseline_raw_width_m": 2.718813104,
+      "fixed_raw_width_m": 2.718813104
+    },
+    {
+      "round": 1,
+      "direction": "gis-cctv-site-49:DM-193299-283699-JFYG:south",
+      "status_identical": true,
+      "reason_code_identical": true,
+      "raw_width_identical": true,
+      "free_width_identical": true,
+      "baseline_status": "succeeded",
+      "fixed_status": "succeeded",
+      "baseline_raw_width_m": 6.245998497,
+      "fixed_raw_width_m": 6.245998497
+    },
+    {
+      "round": 1,
+      "direction": "gis-cctv-site-49:DM-193243-283727-367J:west",
+      "status_identical": true,
+      "reason_code_identical": true,
+      "raw_width_identical": true,
+      "free_width_identical": true,
+      "baseline_status": "succeeded",
+      "fixed_status": "succeeded",
+      "baseline_raw_width_m": 2.776878362,
+      "fixed_raw_width_m": 2.776878362
+    },
+    {
+      "round": 1,
+      "direction": "gis-cctv-site-58:DM-193345-283801-N84A:north",
+      "status_identical": true,
+      "reason_code_identical": true,
+      "raw_width_identical": true,
+      "free_width_identical": true,
+      "baseline_status": "failed",
+      "fixed_status": "failed",
+      "baseline_raw_width_m": null,
+      "fixed_raw_width_m": null
+    },
+    {
+      "round": 1,
+      "direction": "gis-cctv-site-58:DM-193360-283767-N84A:east",
+      "status_identical": true,
+      "reason_code_identical": true,
+      "raw_width_identical": true,
+      "free_width_identical": true,
+      "baseline_status": "failed",
+      "fixed_status": "failed",
+      "baseline_raw_width_m": null,
+      "fixed_raw_width_m": null
+    },
+    {
+      "round": 1,
+      "direction": "gis-cctv-site-58:DM-193306-283778-N84A:west",
+      "status_identical": true,
+      "reason_code_identical": true,
+      "raw_width_identical": true,
+      "free_width_identical": true,
+      "baseline_status": "succeeded",
+      "fixed_status": "succeeded",
+      "baseline_raw_width_m": 4.236592292,
+      "fixed_raw_width_m": 4.236592292
+    },
+    {
+      "round": 2,
+      "direction": "gis-cctv-site-63:DM-193450-283667-JFYG:north",
+      "status_identical": true,
+      "reason_code_identical": true,
+      "raw_width_identical": true,
+      "free_width_identical": true,
+      "baseline_status": "failed",
+      "fixed_status": "failed",
+      "baseline_raw_width_m": null,
+      "fixed_raw_width_m": null
+    },
+    {
+      "round": 2,
+      "direction": "gis-cctv-site-63:DM-193462-283645-JFYG:east",
+      "status_identical": true,
+      "reason_code_identical": true,
+      "raw_width_identical": true,
+      "free_width_identical": true,
+      "baseline_status": "succeeded",
+      "fixed_status": "succeeded",
+      "baseline_raw_width_m": 10.007397273,
+      "fixed_raw_width_m": 10.007397273
+    },
+    {
+      "round": 2,
+      "direction": "gis-cctv-site-63:DM-193434-283634-JFYG:west",
+      "status_identical": true,
+      "reason_code_identical": true,
+      "raw_width_identical": true,
+      "free_width_identical": true,
+      "baseline_status": "succeeded",
+      "fixed_status": "succeeded",
+      "baseline_raw_width_m": 10.316422622,
+      "fixed_raw_width_m": 10.316422622
+    },
+    {
+      "round": 2,
+      "direction": "gis-cctv-site-51:DM-193292-283547-YR44:north",
+      "status_identical": true,
+      "reason_code_identical": true,
+      "raw_width_identical": true,
+      "free_width_identical": true,
+      "baseline_status": "succeeded",
+      "fixed_status": "succeeded",
+      "baseline_raw_width_m": 2.171919514,
+      "fixed_raw_width_m": 2.171919514
+    },
+    {
+      "round": 2,
+      "direction": "gis-cctv-site-51:DM-193292-283547-YR44:south",
+      "status_identical": true,
+      "reason_code_identical": true,
+      "raw_width_identical": true,
+      "free_width_identical": true,
+      "baseline_status": "succeeded",
+      "fixed_status": "succeeded",
+      "baseline_raw_width_m": 3.719762014,
+      "fixed_raw_width_m": 3.719762014
+    },
+    {
+      "round": 2,
+      "direction": "gis-cctv-site-56:DM-193314-283654-JFYG:north",
+      "status_identical": true,
+      "reason_code_identical": true,
+      "raw_width_identical": true,
+      "free_width_identical": true,
+      "baseline_status": "succeeded",
+      "fixed_status": "succeeded",
+      "baseline_raw_width_m": 6.191121704,
+      "fixed_raw_width_m": 6.191121704
+    },
+    {
+      "round": 2,
+      "direction": "gis-cctv-site-56:DM-193333-283645-JFYG:east",
+      "status_identical": true,
+      "reason_code_identical": true,
+      "raw_width_identical": true,
+      "free_width_identical": true,
+      "baseline_status": "succeeded",
+      "fixed_status": "succeeded",
+      "baseline_raw_width_m": 12.752502698,
+      "fixed_raw_width_m": 12.752502698
+    },
+    {
+      "round": 2,
+      "direction": "gis-cctv-site-56:DM-193325-283628-1GLE:south",
+      "status_identical": true,
+      "reason_code_identical": true,
+      "raw_width_identical": true,
+      "free_width_identical": true,
+      "baseline_status": "succeeded",
+      "fixed_status": "succeeded",
+      "baseline_raw_width_m": 2.885739325,
+      "fixed_raw_width_m": 2.885739325
+    },
+    {
+      "round": 2,
+      "direction": "gis-cctv-site-56:DM-193304-283639-JFYG:west",
+      "status_identical": true,
+      "reason_code_identical": true,
+      "raw_width_identical": true,
+      "free_width_identical": true,
+      "baseline_status": "succeeded",
+      "fixed_status": "succeeded",
+      "baseline_raw_width_m": 11.499031723,
+      "fixed_raw_width_m": 11.499031723
+    },
+    {
+      "round": 2,
+      "direction": "gis-cctv-site-54:DM-193322-283550-1GLE:north",
+      "status_identical": true,
+      "reason_code_identical": true,
+      "raw_width_identical": true,
+      "free_width_identical": true,
+      "baseline_status": "succeeded",
+      "fixed_status": "succeeded",
+      "baseline_raw_width_m": 4.128712695,
+      "fixed_raw_width_m": 4.128712695
+    },
+    {
+      "round": 2,
+      "direction": "gis-cctv-site-54:DM-193327-283490-U9HZ:east",
+      "status_identical": true,
+      "reason_code_identical": true,
+      "raw_width_identical": true,
+      "free_width_identical": true,
+      "baseline_status": "failed",
+      "fixed_status": "failed",
+      "baseline_raw_width_m": null,
+      "fixed_raw_width_m": null
+    },
+    {
+      "round": 2,
+      "direction": "gis-cctv-site-54:DM-193315-283468-1GLE:south",
+      "status_identical": true,
+      "reason_code_identical": true,
+      "raw_width_identical": true,
+      "free_width_identical": true,
+      "baseline_status": "succeeded",
+      "fixed_status": "succeeded",
+      "baseline_raw_width_m": 2.191039396,
+      "fixed_raw_width_m": 2.191039396
+    },
+    {
+      "round": 2,
+      "direction": "gis-cctv-site-65:DM-193450-283667-JFYG:north",
+      "status_identical": true,
+      "reason_code_identical": true,
+      "raw_width_identical": true,
+      "free_width_identical": true,
+      "baseline_status": "succeeded",
+      "fixed_status": "succeeded",
+      "baseline_raw_width_m": 0.950941338,
+      "fixed_raw_width_m": 0.950941338
+    },
+    {
+      "round": 2,
+      "direction": "gis-cctv-site-65:DM-193450-283667-JFYG:south",
+      "status_identical": true,
+      "reason_code_identical": true,
+      "raw_width_identical": true,
+      "free_width_identical": true,
+      "baseline_status": "succeeded",
+      "fixed_status": "succeeded",
+      "baseline_raw_width_m": 0.469898539,
+      "fixed_raw_width_m": 0.469898539
+    },
+    {
+      "round": 2,
+      "direction": "gis-cctv-site-49:DM-193282-283751-367J:north",
+      "status_identical": true,
+      "reason_code_identical": true,
+      "raw_width_identical": true,
+      "free_width_identical": true,
+      "baseline_status": "succeeded",
+      "fixed_status": "succeeded",
+      "baseline_raw_width_m": 4.328441947,
+      "fixed_raw_width_m": 4.328441947
+    },
+    {
+      "round": 2,
+      "direction": "gis-cctv-site-49:DM-193324-283715-367J:east",
+      "status_identical": true,
+      "reason_code_identical": true,
+      "raw_width_identical": true,
+      "free_width_identical": true,
+      "baseline_status": "succeeded",
+      "fixed_status": "succeeded",
+      "baseline_raw_width_m": 2.718813104,
+      "fixed_raw_width_m": 2.718813104
+    },
+    {
+      "round": 2,
+      "direction": "gis-cctv-site-49:DM-193299-283699-JFYG:south",
+      "status_identical": true,
+      "reason_code_identical": true,
+      "raw_width_identical": true,
+      "free_width_identical": true,
+      "baseline_status": "succeeded",
+      "fixed_status": "succeeded",
+      "baseline_raw_width_m": 6.245998497,
+      "fixed_raw_width_m": 6.245998497
+    },
+    {
+      "round": 2,
+      "direction": "gis-cctv-site-49:DM-193243-283727-367J:west",
+      "status_identical": true,
+      "reason_code_identical": true,
+      "raw_width_identical": true,
+      "free_width_identical": true,
+      "baseline_status": "succeeded",
+      "fixed_status": "succeeded",
+      "baseline_raw_width_m": 2.776878362,
+      "fixed_raw_width_m": 2.776878362
+    },
+    {
+      "round": 2,
+      "direction": "gis-cctv-site-58:DM-193345-283801-N84A:north",
+      "status_identical": true,
+      "reason_code_identical": true,
+      "raw_width_identical": true,
+      "free_width_identical": true,
+      "baseline_status": "failed",
+      "fixed_status": "failed",
+      "baseline_raw_width_m": null,
+      "fixed_raw_width_m": null
+    },
+    {
+      "round": 2,
+      "direction": "gis-cctv-site-58:DM-193360-283767-N84A:east",
+      "status_identical": true,
+      "reason_code_identical": true,
+      "raw_width_identical": true,
+      "free_width_identical": true,
+      "baseline_status": "failed",
+      "fixed_status": "failed",
+      "baseline_raw_width_m": null,
+      "fixed_raw_width_m": null
+    },
+    {
+      "round": 2,
+      "direction": "gis-cctv-site-58:DM-193306-283778-N84A:west",
+      "status_identical": true,
+      "reason_code_identical": true,
+      "raw_width_identical": true,
+      "free_width_identical": true,
+      "baseline_status": "succeeded",
+      "fixed_status": "succeeded",
+      "baseline_raw_width_m": 4.236592292,
+      "fixed_raw_width_m": 4.236592292
+    }
+  ],
+  "failure_reason_comparisons": [
+    {
+      "job_id": "job-d4850444226d4589bb4fc35e632b31cd",
+      "photo_id": "photo-533e299a2c804b68a7425bb2bb141948",
+      "api_reason_code": "width_unavailable",
+      "ui_reason_code": "width_unavailable",
+      "api_reason_message": "사진 가장자리에서 잘리지 않은 도로 경계 단서가 부족합니다. 전체 도로 영역을 직접 지정해 주세요.",
+      "ui_reason_message": "사진 가장자리에서 잘리지 않은 도로 경계 단서가 부족합니다. 전체 도로 영역을 직접 지정해 주세요.",
+      "message_matches": true
+    },
+    {
+      "job_id": "job-c4410d9818db46c28995e4918d8319bd",
+      "photo_id": "photo-4d825d4bb0634b8889ab7f0c2934ab67",
+      "api_reason_code": "width_unavailable",
+      "ui_reason_code": "width_unavailable",
+      "api_reason_message": "멀고 가까운 위치를 비교할 도로 영역의 길이가 부족합니다.",
+      "ui_reason_message": "멀고 가까운 위치를 비교할 도로 영역의 길이가 부족합니다.",
+      "message_matches": true
+    },
+    {
+      "job_id": "job-11a12df3301c4c6da9bfc5206c4d7057",
+      "photo_id": "photo-261e57a2d6bb48899c917ee104ddba25",
+      "api_reason_code": "width_unavailable",
+      "ui_reason_code": "width_unavailable",
+      "api_reason_message": "사진 가장자리에서 잘리지 않은 도로 경계 단서가 부족합니다. 전체 도로 영역을 직접 지정해 주세요.",
+      "ui_reason_message": "사진 가장자리에서 잘리지 않은 도로 경계 단서가 부족합니다. 전체 도로 영역을 직접 지정해 주세요.",
+      "message_matches": true
+    },
+    {
+      "job_id": "job-8c292ade34f548919ae8dbdd71c70dfd",
+      "photo_id": "photo-2a91a13799c548a08b7cc7149935be7f",
+      "api_reason_code": "width_unavailable",
+      "ui_reason_code": "width_unavailable",
+      "api_reason_message": "사진 가장자리에서 잘리지 않은 도로 경계 단서가 부족합니다. 전체 도로 영역을 직접 지정해 주세요.",
+      "ui_reason_message": "사진 가장자리에서 잘리지 않은 도로 경계 단서가 부족합니다. 전체 도로 영역을 직접 지정해 주세요.",
+      "message_matches": true
+    },
+    {
+      "job_id": "job-21d10a4a24ff46a3b298ffdf4e3a6216",
+      "photo_id": "photo-83f1e3a6402344bdb72f60cc13ccf371",
+      "api_reason_code": "width_unavailable",
+      "ui_reason_code": "width_unavailable",
+      "api_reason_message": "사진 가장자리에서 잘리지 않은 도로 경계 단서가 부족합니다. 전체 도로 영역을 직접 지정해 주세요.",
+      "ui_reason_message": "사진 가장자리에서 잘리지 않은 도로 경계 단서가 부족합니다. 전체 도로 영역을 직접 지정해 주세요.",
+      "message_matches": true
+    },
+    {
+      "job_id": "job-437fc93b515c49f8989a3ec44a2a128e",
+      "photo_id": "photo-177246ca8d87436da82e660902670fb4",
+      "api_reason_code": "width_unavailable",
+      "ui_reason_code": "width_unavailable",
+      "api_reason_message": "멀고 가까운 위치를 비교할 도로 영역의 길이가 부족합니다.",
+      "ui_reason_message": "멀고 가까운 위치를 비교할 도로 영역의 길이가 부족합니다.",
+      "message_matches": true
+    },
+    {
+      "job_id": "job-8830451d3c1a407a999ae937be939be3",
+      "photo_id": "photo-fab6585f7908442f9b98942af245afd3",
+      "api_reason_code": "width_unavailable",
+      "ui_reason_code": "width_unavailable",
+      "api_reason_message": "사진 가장자리에서 잘리지 않은 도로 경계 단서가 부족합니다. 전체 도로 영역을 직접 지정해 주세요.",
+      "ui_reason_message": "사진 가장자리에서 잘리지 않은 도로 경계 단서가 부족합니다. 전체 도로 영역을 직접 지정해 주세요.",
+      "message_matches": true
+    },
+    {
+      "job_id": "job-e11699e1a79348b2b3d855b8fb213f17",
+      "photo_id": "photo-351dee1ce5e847e3987915d0072c149f",
+      "api_reason_code": "width_unavailable",
+      "ui_reason_code": "width_unavailable",
+      "api_reason_message": "사진 가장자리에서 잘리지 않은 도로 경계 단서가 부족합니다. 전체 도로 영역을 직접 지정해 주세요.",
+      "ui_reason_message": "사진 가장자리에서 잘리지 않은 도로 경계 단서가 부족합니다. 전체 도로 영역을 직접 지정해 주세요.",
+      "message_matches": true
+    }
+  ],
+  "browser_checks": {
+    "pass": 9,
+    "fail": 6
+  },
+  "page_errors": [],
+  "network_failures": [],
+  "http_failures": [],
+  "server_stopped": true,
+  "model_workers_closed": 1,
+  "container_cleanup": "succeeded",
+  "all_detailed_evidence_present": true,
+  "paired_png_matches": 42,
+  "failure_reasons_matched": 8,
+  "all_result_statuses_and_widths_identical": true,
+  "same_scene_between_rounds": true
+}

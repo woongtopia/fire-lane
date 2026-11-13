@@ -1,0 +1,13 @@
+........................................................................ [ 38%]
+....F................................................................... [ 76%]
+............................................                             [100%]
+================================== FAILURES ===================================
+________ test_legacy_real_photo_reuse_keeps_existing_non_capture_path _________
+tests\test_api_photo_analysis.py:1355: in test_legacy_real_photo_reuse_keeps_existing_non_capture_path
+    assert photo.status_code == 201, photo.text
+E   AssertionError: {"error":{"code":"invalid_input","message":"실험 manifest는 가상 장면 사진에만 붙입니다.","fields":{"experiment_manifest":"현장 사진에는 보내지 않습니다."},"request_id":"req-24a7cd3d24ef4390856b87c65ea99290"}}
+E   assert 422 == 201
+E    +  where 422 = <Response [422 Unprocessable Content]>.status_code
+=========================== short test summary info ===========================
+FAILED tests/test_api_photo_analysis.py::test_legacy_real_photo_reuse_keeps_existing_non_capture_path
+1 failed, 187 passed in 68.80s (0:01:08)

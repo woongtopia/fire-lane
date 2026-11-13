@@ -1,0 +1,15 @@
+{
+  "commit": "aa2e0330b2bb23d615fdbcc4598a2044f4380d69",
+  "tracked_changes": [
+    " M scene3d/cctv/analysis-api.js",
+    " M scene3d/cctv/analysis-api.test.mjs",
+    " M scene3d/cctv/capture-batch.js",
+    " M scene3d/cctv/capture-batch.test.mjs",
+    " M scene3d/integrated/automatic-capture.test.mjs"
+  ],
+  "product_sha256": {
+    "scene3d/cctv/capture-batch.js": "f16246ac1c6fae3553ffc1e3e4b6251db3538a7b18fd540b6d63b115f7f44e8e",
+    "scene3d/cctv/analysis-api.js": "fae14cc968f68582aa226bfee442a98bb606d9e119a5c2a00584dc1cfa474880",
+    "scene3d/integrated/automatic-capture.js": "ee90381ef808f3c4b344a3bea1eb8543c4347a84a0e666b4a23abd9e6e0fa7c5"
+  }
+}

@@ -5,6 +5,7 @@ import hashlib
 import io
 import json
 import threading
+import uuid
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
@@ -1175,6 +1176,256 @@ def test_explicit_old_photo_reanalysis_runs_ai_after_identical_new_photo(pg):
         assert repeated["publication_reason_code"] is None
         assert repeated["raw_free_width_m"] == 3.5
         assert all(state["version"] == 3 for state in team_states(api).values())
+
+
+@pytest.fixture
+def scoped_capture_reuse(pg, monkeypatch):
+    """기존 회차·사진 HTTP 경로와 실제 PostgreSQL. 모델/비교기만 합성 입력을 사용한다."""
+    from tests import test_api_capture_requests as capture
+
+    analyzed, compared = [], []
+    comparison = {"action": "reuse", "code": "synthetic_unchanged"}
+    frames = []
+    for red in (20, 70, 120):
+        stream = io.BytesIO()
+        Image.new("RGB", (8, 6), (red, 40, 60)).save(stream, "PNG")
+        frames.append(stream.getvalue())
+
+    def analyze(data, reference_width_m, *, model_dir=None):
+        analyzed.append(data)
+        preview = segment_photo.build_preview(
+            {"sha256": hashlib.sha256(data).hexdigest(), "width": 8, "height": 6},
+            [13] * 24 + [0] * 24, 0.01)
+        width = {1: 2.0, 2: 5.0}.get(len(analyzed), 3.0)
+        measurement = MEASUREMENT | {"source": preview["source"], "width_m": width}
+        return WidthEstimate("estimated", width, 0.5, "synthetic", preview, measurement=measurement)
+
+    def compare(before, after):
+        compared.append((before, after))
+        return comparison.copy()
+
+    with capture.api(pg) as api:
+        service = api.app.state.photo_analysis_service
+        monkeypatch.setattr(service, "_analyzer", analyze)
+        monkeypatch.setattr(service, "_comparer", compare)
+
+        def run_round(frames, *, scenario="scenario-test", corrupt=None):
+            key = uuid.uuid4().hex
+            created = capture.create(api, key=key, scenario_id=scenario)
+            assert created.status_code == 201, created.text
+            request_id = created.json()["capture_request_id"]
+            items = [capture.item(direction, client_run_id=str(uuid.uuid4())) for direction, _ in frames]
+            claimed = capture.put(api, request_id, capture.report(1, items))
+            assert claimed.status_code == 200, claimed.text
+            version, jobs = claimed.json()["version"], []
+            for index, (direction, content) in enumerate(frames):
+                photo = capture.register_photo(api, content=content, scenario_id=scenario)
+                items[index] = capture.photographed(photo, direction,
+                    client_run_id=items[index]["client_run_id"])
+                registered = capture.put(api, request_id, capture.report(version, items))
+                assert registered.status_code == 200, registered.text
+                version = registered.json()["version"]
+                if corrupt is not None:
+                    # 불완전/모호한 기존 저장 기록은 HTTP가 만들지 못한다. 관리자 fixture로만 구성한다.
+                    with psycopg.connect(pg.admin_dsn) as admin:
+                        altered = corrupt(json.loads(json.dumps(items)))
+                        admin.execute("UPDATE simulation.capture_request SET items=%s::jsonb WHERE id=%s",
+                                      (json.dumps(altered), request_id))
+                job = capture.analyze(api, photo["photo_id"], items[index]["client_run_id"])
+                jobs.append(job)
+                items[index] = capture.analysed(photo, job, direction) | {
+                    "client_run_id": items[index]["client_run_id"]}
+            if corrupt is None:
+                finished = capture.put(api, request_id, capture.report(version, items, "completed"))
+                assert finished.status_code == 200, finished.text
+            return jobs
+
+        def manual(content, *, scenario="scenario-test"):
+            photo = capture.register_photo(api, content=content, scenario_id=scenario)
+            return capture.analyze(api, photo["photo_id"], str(uuid.uuid4()))
+
+        def evidence(job):
+            path = f"/api/v1/analysis-results/{job['result']['analysis_result_id']}"
+            responses = [api.get(f"{path}/{kind}", headers=capture.headers(capture.SCENE3D))
+                         for kind in ("segmentation", "measurement")]
+            assert all(response.status_code == 200 for response in responses)
+            return [response.json() for response in responses]
+
+        yield SimpleNamespace(run_round=run_round, manual=manual, analyzed=analyzed,
+                              compared=compared, comparison=comparison, frames=frames, evidence=evidence)
+
+
+def test_capture_reuse_keeps_opposite_directions_separate_across_two_rounds(scoped_capture_reuse):
+    test = scoped_capture_reuse
+    north, south = test.frames[:2]
+    # 비교기가 서로 다른 PNG도 '무변화'라고 해도, 반대 방향을 비교기에 넘기면 안 된다.
+    first = test.run_round([("north", north), ("south", south)])
+    assert [job["result"]["raw_free_width_m"] for job in first] == [2.0, 5.0]
+    assert test.analyzed == [north, south] and test.compared == []
+    second = test.run_round([("north", north), ("south", south)])
+    assert test.analyzed == [north, south] and test.compared == []
+    assert [job["result"]["publication_reason_code"] for job in second] == ["same_frame", "same_frame"]
+    assert [job["result"]["raw_free_width_m"] for job in second] == [2.0, 5.0]
+    for before, after in zip(first, second, strict=True):
+        assert test.evidence(after) == test.evidence(before)
+
+
+def test_capture_changed_north_compares_only_north_and_runs_analysis(scoped_capture_reuse):
+    test = scoped_capture_reuse
+    north, south, changed = test.frames
+    test.run_round([("north", north), ("south", south)])
+    test.comparison.update(action="measure", code="synthetic_changed")
+    second = test.run_round([("north", changed), ("south", south)])
+    assert test.analyzed == [north, south, changed]
+    assert test.compared == [(north, changed)]
+    assert second[0]["result"]["raw_free_width_m"] == 3.0
+    assert second[1]["result"]["publication_reason_code"] == "same_frame"
+
+
+@pytest.mark.parametrize("automatic", [False, True])
+def test_simulation_reuse_does_not_cross_scenarios(scoped_capture_reuse, automatic):
+    test = scoped_capture_reuse
+    for scenario in ("scenario-one", "scenario-two"):
+        if automatic:
+            test.run_round([("north", image_bytes())], scenario=scenario)
+        else:
+            test.manual(image_bytes(), scenario=scenario)
+    assert len(test.analyzed) == 2 and test.compared == []
+
+
+@pytest.mark.parametrize("case", ["first-photo", "latest", "newer-input", "changed-version"])
+def test_failure_invalidation_is_separate_from_cross_scenario_reuse(pg, monkeypatch, case):
+    """다른 시나리오의 RGB/폭은 쓰지 않아도 기존 실패 무효화와 경합 보호는 유지한다."""
+    analyzed, compared = [], []
+
+    def analyze(data, reference_width_m, *, model_dir=None):
+        analyzed.append(data)
+        if data == image_bytes() and case != "first-photo":
+            return WidthEstimate("estimated", 3.5, 0.5, "synthetic", PREVIEW)
+        # _claim 뒤 다른 입력/판단이 앞선 경우를 전용 DB에서 재현한다.
+        column = {"newer-input": "latest_input_sequence", "changed-version": "version"}.get(case)
+        if column:
+            with psycopg.connect(pg.admin_dsn) as admin:
+                admin.execute(sql.SQL("UPDATE simulation.road_status SET {c}={c}+1 WHERE road_segment_id=%s").format(
+                    c=sql.Identifier(column)), (ROAD_ID,))
+        return WidthEstimate("unavailable", None, None, "synthetic missing road")
+
+    service, api = two_vehicle_api(pg, analyze)
+
+    def compare(before, after):
+        compared.append((before, after))
+        return {"action": "reuse", "code": "synthetic_unchanged"}
+
+    monkeypatch.setattr(service, "_comparer", compare)
+    stream = io.BytesIO()
+    Image.new("RGB", (8, 6), (100, 40, 60)).save(stream, "PNG")
+    changed = stream.getvalue()
+
+    def run(key, scenario, content):
+        args = upload(photo=content, info=metadata() | {"scenario_id": scenario})
+        args["headers"] = HEADERS | {"Idempotency-Key": f"photo-{key}"}
+        photo = api.post("/api/v1/photos", **args)
+        assert photo.status_code == 201, photo.text
+        queued = api.post("/api/v1/analysis-jobs",
+            headers=HEADERS | {"Idempotency-Key": f"job-{key}"},
+            json={"client_run_id": f"run-{key}", "photo_id": photo.json()["photo_id"],
+                  "config_id": CONFIG_ID, "vehicle_profile_id": VEHICLE_ID})
+        assert queued.status_code == 202, queued.text
+        return api.get(queued.json()["status_path"], headers=HEADERS).json()
+
+    with api:
+        if case != "first-photo":
+            assert run("a", "scenario-a", image_bytes())["status"] == "succeeded"
+        failed = run("b", "scenario-b", changed)
+        assert failed["status"] == "failed" and failed["reason_code"] == "width_unavailable"
+        expected = "observation_cleared" if case == "latest" else "observation_kept"
+        assert failed["result"]["publication_reason_code"] == expected
+        assert failed["result"]["raw_free_width_m"] is None
+        # 다른 시나리오 기준은 비교기에도 넘기지 않으며 B는 반드시 직접 분석한다.
+        assert compared == []
+        assert analyzed == ([changed] if case == "first-photo" else [image_bytes(), changed])
+        states = team_states(api)
+        for state in states.values():
+            if case in ("first-photo", "latest"):
+                assert state["observation_state"] == "missing" and state["analysis_result_id"] is None
+                assert state["version"] == (0 if case == "first-photo" else 2)
+            else:
+                assert state["observation_state"] == "current" and state["analysis_result_id"] is not None
+                assert state["version"] == (2 if case == "changed-version" else 1)
+
+
+@pytest.mark.parametrize("automatic_first", [False, True])
+def test_manual_and_automatic_simulation_photos_do_not_mix_reuse(scoped_capture_reuse, automatic_first):
+    test = scoped_capture_reuse
+    for automatic in (automatic_first, not automatic_first):
+        if automatic:
+            test.run_round([("north", image_bytes())])
+        else:
+            test.manual(image_bytes())
+    assert len(test.analyzed) == 2 and test.compared == []
+
+
+@pytest.mark.parametrize("bad_scope", ["duplicate", "unreported-photo", "wrong-camera", "wrong-road"])
+def test_ambiguous_or_unverified_capture_context_never_reuses(scoped_capture_reuse, bad_scope):
+    test = scoped_capture_reuse
+    test.run_round([("north", image_bytes())])
+
+    def corrupt(items):
+        if bad_scope == "duplicate":
+            return items + [items[0] | {"direction_id": "another-direction"}]
+        field, value = {"unreported-photo": ("photo_id", None),
+                        "wrong-camera": ("camera_id", "another-camera"),
+                        "wrong-road": ("road_segment_id", "another-road")}[bad_scope]
+        items[0][field] = value
+        return items
+
+    test.run_round([("north", image_bytes())], corrupt=corrupt)
+    assert len(test.analyzed) == 2 and test.compared == []
+
+
+def test_legacy_manual_simulation_still_reuses_within_its_scenario(scoped_capture_reuse):
+    test = scoped_capture_reuse
+    test.manual(image_bytes())
+    second = test.manual(image_bytes())
+    assert len(test.analyzed) == 1 and test.compared == []
+    assert second["result"]["publication_reason_code"] == "same_frame"
+
+
+def test_legacy_real_photo_reuse_keeps_existing_non_capture_path(pg):
+    analyzed = []
+
+    def analyze(data, reference_width_m, *, model_dir=None):
+        analyzed.append(data)
+        return WidthEstimate("estimated", 2.0, 0.5, "synthetic", PREVIEW)
+
+    _, api = two_vehicle_api(pg, analyze)
+    # 전용 fixture DB의 합성 도로/차량만 real에 놓는다. 현장 데이터나 실물 사진은 사용하지 않는다.
+    with psycopg.connect(pg.admin_dsn) as admin:
+        for table in ("road_node", "road_segment", "vehicle_profile", "road_status"):
+            admin.execute(sql.SQL("INSERT INTO real.{} SELECT * FROM simulation.{}").format(
+                sql.Identifier(table), sql.Identifier(table)))
+    with api:
+        results = []
+        for number in (1, 2):
+            info = metadata() | {"source_kind": "field_photo"}
+            info.pop("scenario_id")
+            info.pop("scene_version")
+            args = upload(info=info)
+            args["files"].pop("experiment_manifest")
+            args["headers"] = HEADERS | {"X-Dataset-Id": "real", "Idempotency-Key": f"real-photo-{number}"}
+            photo = api.post("/api/v1/photos", **args)
+            assert photo.status_code == 201, photo.text
+            accepted = api.post("/api/v1/analysis-jobs",
+                headers=HEADERS | {"X-Dataset-Id": "real", "Idempotency-Key": f"real-job-{number}"},
+                json={"client_run_id": f"real-run-{number}", "photo_id": photo.json()["photo_id"],
+                      "config_id": CONFIG_ID, "vehicle_profile_id": VEHICLE_ID})
+            assert accepted.status_code == 202, accepted.text
+            job = api.get(accepted.json()["status_path"], headers=HEADERS | {"X-Dataset-Id": "real"}).json()
+            assert job["status"] == "succeeded", job
+            results.append(job["result"])
+        assert len(analyzed) == 1
+        assert results[1]["publication_reason_code"] == "same_frame"
+        assert results[1]["raw_free_width_m"] == 2.0
 
 
 @pytest.mark.parametrize("retired_config", [None, "cfg-segformer-b0-corridor-v1",

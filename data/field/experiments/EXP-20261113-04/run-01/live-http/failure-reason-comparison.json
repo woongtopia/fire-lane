@@ -1,0 +1,20 @@
+[
+  {
+    "job_id": "job-ae5e935944624fbe8c57b699e2038aeb",
+    "photo_id": "photo-e2b45625e18b425d88c314a575d76801",
+    "api_reason_code": "width_unavailable",
+    "ui_reason_code": "width_unavailable",
+    "api_reason_message": "사진 가장자리에서 잘리지 않은 도로 경계 단서가 부족합니다. 전체 도로 영역을 직접 지정해 주세요.",
+    "ui_reason_message": "사진 가장자리에서 잘리지 않은 도로 경계 단서가 부족합니다. 전체 도로 영역을 직접 지정해 주세요.",
+    "message_matches": true
+  },
+  {
+    "job_id": "job-2c826bc26a1e45baaf8c7e8fcae7570e",
+    "photo_id": "photo-ed4ecf5facfd47ad9484ddad96c121fd",
+    "api_reason_code": "width_unavailable",
+    "ui_reason_code": "width_unavailable",
+    "api_reason_message": "사진 가장자리에서 잘리지 않은 도로 경계 단서가 부족합니다. 전체 도로 영역을 직접 지정해 주세요.",
+    "ui_reason_message": "사진 가장자리에서 잘리지 않은 도로 경계 단서가 부족합니다. 전체 도로 영역을 직접 지정해 주세요.",
+    "message_matches": true
+  }
+]
