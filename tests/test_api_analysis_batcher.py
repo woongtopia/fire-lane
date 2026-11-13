@@ -48,6 +48,13 @@ def submit_all(batcher: AnalysisBatcher, photos: list[bytes], *, alone: bool = F
         return list(pool.map(one, photos))
 
 
+def wait_until_waiting(batcher: AnalysisBatcher, count: int, timeout: float = 5.0) -> None:
+    """모음통의 대기 목록에 사진이 count장 들어올 때까지 기다린다. 시간 간격만으로 가정하지 않는다."""
+    with batcher._condition:
+        assert batcher._condition.wait_for(lambda: len(batcher._waiting) >= count, timeout=timeout), (
+            f"대기 목록에 {count}장이 들어오지 않았다")
+
+
 def test_batch_limit_matches_the_admission_limit():
     """접수 한도 이상은 동시에 존재할 수 없으므로 한 묶음의 상한도 같다."""
     assert BATCH_MAX_PHOTOS == MAX_OUTSTANDING_JOBS == 4
@@ -105,6 +112,120 @@ def test_more_photos_than_the_limit_form_a_second_batch():
 
     assert sorted(len(call) for call in calls) == [1, 2]
     assert sorted(result.width_m for result in results) == [1.0, 2.0, 3.0]
+
+
+def test_photos_arriving_while_a_batch_runs_wait_and_go_together():
+    """앞 묶음이 도는 동안 대기 한도를 넘겨 띄엄띄엄 온 사진도 다음 한 묶음으로 간다.
+
+    EXP-20261113-08: 4장이 0.67초에 걸쳐 왔고 첫 장이 약 2초 분석되는 동안 나머지가 1 + 2 + 1로 갈렸다.
+    작업자는 한 번에 한 묶음만 처리하므로, 그동안 온 사진은 모아 두었다가 함께 보낸다.
+    """
+    calls: list = []
+    first_started, release_first = threading.Event(), threading.Event()
+
+    def analyze_many(items):
+        calls.append([data for data, _ref, _dacup in items])
+        if len(calls) == 1:
+            first_started.set()
+            assert release_first.wait(timeout=5)
+        return [estimate(data) for data, _ref, _dacup in items]
+
+    batcher = AnalysisBatcher(analyze_many, max_size=4, wait_seconds=0.05)
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        first = pool.submit(batcher.submit, (b"1", 6.0, False), alone=True)
+        assert first_started.wait(timeout=5)
+        later = []
+        for count, data in enumerate((b"22", b"333", b"4444"), start=1):
+            later.append(pool.submit(batcher.submit, (data, 6.0, False)))
+            wait_until_waiting(batcher, count)
+            threading.Event().wait(0.1)  # 대기 한도(0.05초)를 넘긴 뒤 다음 사진이 온다.
+        assert calls == [[b"1"]], "앞 묶음이 끝나기 전에는 다음 묶음을 꺼내지 않는다"
+        release_first.set()
+        widths = [first.result(timeout=5).width_m] + [job.result(timeout=5).width_m for job in later]
+
+    assert [sorted(call) for call in calls] == [[b"1"], [b"22", b"333", b"4444"]]
+    assert widths == [1.0, 2.0, 3.0, 4.0], "작업마다 자기 사진의 결과를 받는다"
+
+
+def test_next_batch_is_segmented_while_the_previous_one_is_still_measured():
+    """분할이 끝나면 작업자가 비므로, 앞 묶음의 폭 계산이 끝나기 전에 다음 묶음이 분할을 시작한다(PR #475 리뷰)."""
+    order: list = []
+    first_segmented, second_segmented, finish_measuring = threading.Event(), threading.Event(), threading.Event()
+
+    def analyze_many(items, *, segmented=None):
+        name = items[0][0]
+        order.append(("segment", name))
+        segmented()
+        (first_segmented if name == b"1" else second_segmented).set()
+        if name == b"1":
+            assert finish_measuring.wait(timeout=5), "첫 묶음의 폭 계산을 풀어 주지 않았다"
+        order.append(("measure", name))
+        return [estimate(data) for data, _ref, _dacup in items]
+
+    batcher = AnalysisBatcher(analyze_many, max_size=4, wait_seconds=0.0)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first = pool.submit(batcher.submit, (b"1", 6.0, False), alone=True)
+        assert first_segmented.wait(timeout=5)
+        second = pool.submit(batcher.submit, (b"22", 6.0, False), alone=True)
+        overlapped = second_segmented.wait(timeout=5)
+        finish_measuring.set()
+        assert overlapped, "앞 묶음의 폭 계산이 끝나기 전에 다음 묶음의 분할이 시작돼야 한다"
+        assert (first.result(timeout=5).width_m, second.result(timeout=5).width_m) == (1.0, 2.0)
+
+    assert order.index(("segment", b"22")) < order.index(("measure", b"1"))
+
+
+def test_late_segmented_signal_does_not_release_the_batch_that_started_after_it():
+    """분할 뒤 이미 푼 묶음이 끝나면서 다시 풀어도, 그사이 작업자를 잡은 다음 묶음의 표시는 남는다."""
+    calls: list = []
+    second_segmenting, release_second, first_returned = threading.Event(), threading.Event(), threading.Event()
+    first_released = threading.Event()
+
+    def analyze_many(items, *, segmented=None):
+        name = items[0][0]
+        calls.append([data for data, _ref, _dacup in items])
+        if name == b"1":
+            segmented()
+            first_released.set()
+            assert second_segmenting.wait(timeout=5)
+        elif name == b"22":
+            second_segmenting.set()
+            assert release_second.wait(timeout=5)
+            segmented()
+        return [estimate(data) for data, _ref, _dacup in items]
+
+    batcher = AnalysisBatcher(analyze_many, max_size=4, wait_seconds=0.0)
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        first = pool.submit(batcher.submit, (b"1", 6.0, False), alone=True)
+        first.add_done_callback(lambda _future: first_returned.set())
+        assert first_released.wait(timeout=5)
+        second = pool.submit(batcher.submit, (b"22", 6.0, False), alone=True)
+        assert first_returned.wait(timeout=5), "첫 묶음은 둘째가 분할을 시작한 뒤 끝난다"
+        third = pool.submit(batcher.submit, (b"333", 6.0, False), alone=True)
+        wait_until_waiting(batcher, 1)
+        threading.Event().wait(0.1)
+        assert calls == [[b"1"], [b"22"]], "둘째 묶음이 분할 중이면 셋째는 기다린다"
+        release_second.set()
+        assert [job.result(timeout=5).width_m for job in (first, second, third)] == [1.0, 2.0, 3.0]
+
+    assert calls == [[b"1"], [b"22"], [b"333"]]
+
+
+def test_a_failed_batch_does_not_block_the_next_one():
+    """묶음 전체가 실패해도 뒤에 온 사진은 다음 묶음으로 분석된다."""
+    calls: list = []
+
+    def analyze_many(items):
+        calls.append([data for data, _ref, _dacup in items])
+        if len(calls) == 1:
+            raise AnalysisRuntimeError("dependency_unavailable")
+        return [estimate(data) for data, _ref, _dacup in items]
+
+    batcher = AnalysisBatcher(analyze_many, max_size=4, wait_seconds=0.0)
+    with pytest.raises(AnalysisRuntimeError):
+        batcher.submit((b"a", 6.0, False), alone=True)
+    assert batcher.submit((b"bb", 6.0, False), alone=True).width_m == 2.0
+    assert calls == [[b"a"], [b"bb"]]
 
 
 def test_wrong_sized_reply_is_an_execution_error_for_the_batch():

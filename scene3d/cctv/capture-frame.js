@@ -122,14 +122,51 @@ export function flipRgbaRows(pixels, width, height) {
   return flipped;
 }
 
+function disposeFrameRenderer(owner, primaryError = null) {
+  const renderer = owner.renderer;
+  owner.renderer = null;
+  owner.source = null;
+  if (!renderer) return;
+  // 공유 scene의 geometry/material/texture는 정리하지 않는다.
+  cleanupCapture([() => renderer.dispose(), () => renderer.forceContextLoss(),
+    () => { renderer.domElement.width = renderer.domElement.height = 0; }], primaryError, "CCTV 촬영");
+}
+
+/** 자동 촬영 한 회차만 소유하는 독립 renderer. PNG와 출력 캔버스는 사진마다 분리한다. */
+export function createCctvFrameSession() {
+  const owner = { renderer: null, source: null };
+  let disposed = false;
+  return {
+    async capture(options) {
+      if (disposed) throw new Error("종료된 CCTV 촬영 자원은 다시 사용할 수 없습니다.");
+      try {
+        if (owner.source && owner.source !== options.renderer) throw new Error("한 촬영 회차에서 원본 3D 화면을 바꿀 수 없습니다.");
+        return await captureFrame(options, owner, true);
+      } catch (error) {
+        disposeFrameRenderer(owner, error);
+        throw error;
+      }
+    },
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      disposeFrameRenderer(owner);
+    },
+  };
+}
+
+export function captureCctvFrame({ captureSession = null, ...options }) {
+  return captureSession ? captureSession.capture(options) : captureFrame(options, { renderer: null, source: null }, false);
+}
+
 /**
  * 같은 장면·촬영 시점을 별도 비부착 캔버스에 즉시 그린다. 원래 renderer의 target,
  * viewport/scissor, clear 설정, DPR, DOM canvas 크기는 읽기만 하고 바꾸지 않는다.
  * 일반 render target은 Three r186에서 톤 매핑을 생략하므로 기본 framebuffer를 쓴다.
- * visibility와 WebGL 자원은 PNG의 비동기 인코딩을 기다리기 전에 복원·정리한다.
+ * visibility는 PNG 인코딩 전에 복원한다. 단발 촬영은 GPU도 즉시 정리하고 회차 촬영만 재사용한다.
  */
-export async function captureCctvFrame({ THREE, renderer, scene, camera, hiddenObjects = [], includeRoadMask = false,
-  faultSimulation = null, weather = null }) {
+async function captureFrame({ THREE, renderer, scene, camera, hiddenObjects = [], includeRoadMask = false,
+  faultSimulation = null, weather = null }, owner, reuseRenderer) {
   const fault = faultSimulation === null ? null
     : describeCctvFault(faultSimulation.site_id, faultSimulation.mode, faultSimulation.direction_id);
   const faultMode = fault?.mode ?? CCTV_FAULT_MODES.NORMAL;
@@ -168,14 +205,20 @@ export async function captureCctvFrame({ THREE, renderer, scene, camera, hiddenO
     });
     let captureRenderer = null, primaryError = null;
     try {
-      const attributes = renderer.getContextAttributes();
-      captureRenderer = new THREE.WebGLRenderer({
-        canvas: document.createElement("canvas"), antialias: attributes.antialias,
-        alpha: false, preserveDrawingBuffer: true,
-        logarithmicDepthBuffer: renderer.capabilities.logarithmicDepthBuffer,
-      });
-      captureRenderer.setPixelRatio(1);
-      captureRenderer.setSize(width, height, false);
+      captureRenderer = owner.renderer;
+      if (!captureRenderer) {
+        const attributes = renderer.getContextAttributes();
+        captureRenderer = owner.renderer = new THREE.WebGLRenderer({
+          canvas: document.createElement("canvas"), antialias: attributes.antialias,
+          alpha: false, preserveDrawingBuffer: true,
+          logarithmicDepthBuffer: renderer.capabilities.logarithmicDepthBuffer,
+        });
+        owner.source = renderer;
+        captureRenderer.setPixelRatio(1);
+        captureRenderer.setSize(width, height, false);
+      }
+      if (captureRenderer.getContext().isContextLost()) throw new Error("CCTV 촬영 중 3D 그래픽 연결이 끊겼습니다.");
+      captureRenderer.setRenderTarget(null);
       captureRenderer.outputColorSpace = renderer.outputColorSpace;
       captureRenderer.toneMapping = renderer.toneMapping;
       captureRenderer.toneMappingExposure = renderer.toneMappingExposure;
@@ -210,11 +253,7 @@ export async function captureCctvFrame({ THREE, renderer, scene, camera, hiddenO
       throw error;
     } finally {
       for (const [object, visible] of hidden) object.visible = visible;
-      // 자신의 컨텍스트만 종료한다. 공유 scene의 geometry/material/texture는 정리하지 않는다.
-      if (captureRenderer) {
-        cleanupCapture([() => captureRenderer.dispose(), () => captureRenderer.forceContextLoss(),
-          () => { captureRenderer.domElement.width = captureRenderer.domElement.height = 0; }], primaryError, "CCTV 촬영");
-      }
+      if (!reuseRenderer) disposeFrameRenderer(owner, primaryError);
     }
     const encode = (canvas, label) => new Promise((resolve, reject) => {
       canvas.toBlob((result) => result ? resolve(result)

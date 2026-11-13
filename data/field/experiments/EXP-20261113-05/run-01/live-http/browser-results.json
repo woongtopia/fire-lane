@@ -1,0 +1,3107 @@
+{
+  "status": "completed",
+  "started_at": "2026-11-12T22:30:16.344Z",
+  "checks": [
+    {
+      "name": "실제 GIS 선택 함수·MapLibre 거리·3D 확장자료: 7 CCTV / 21방향",
+      "status": "pass"
+    },
+    {
+      "name": "실제 UI에서 서버 저장·GIS 요청 대기 연결",
+      "status": "pass"
+    },
+    {
+      "name": "회차 1: 21방향 모두 실제 처리 완료",
+      "status": "fail",
+      "detail": {
+        "status": "partial",
+        "elapsed_ms": 51919,
+        "reasons": {
+          "observation_kept": 1,
+          "(null)": 18,
+          "superseded_input": 2
+        }
+      }
+    },
+    {
+      "name": "회차 2: 21방향 모두 실제 처리 완료",
+      "status": "fail",
+      "detail": {
+        "status": "partial",
+        "elapsed_ms": 14419,
+        "reasons": {
+          "observation_kept": 1,
+          "same_frame": 20
+        }
+      }
+    },
+    {
+      "name": "두 회차 사이 장면 조건 유지: placements",
+      "status": "pass"
+    },
+    {
+      "name": "두 회차 사이 장면 조건 유지: virtual_cameras",
+      "status": "pass"
+    },
+    {
+      "name": "두 회차 사이 장면 조건 유지: environment",
+      "status": "pass"
+    },
+    {
+      "name": "두 회차 사이 장면 조건 유지: faults",
+      "status": "pass"
+    },
+    {
+      "name": "매번 새 photo_id: 42개",
+      "status": "pass"
+    },
+    {
+      "name": "매번 새 job_id: 42개",
+      "status": "pass"
+    },
+    {
+      "name": "매번 새 analysis_result_id: 42개",
+      "status": "fail"
+    },
+    {
+      "name": "서버 재사용도 이번 사진 succeeded 유지",
+      "status": "fail"
+    },
+    {
+      "name": "둘째 회차 21방향 서버 재사용 사유 보존",
+      "status": "fail",
+      "detail": {
+        "reused": 20,
+        "expected": 21
+      }
+    },
+    {
+      "name": "둘째 회차 15초 기대값",
+      "status": "pass",
+      "detail": {
+        "second_round_under_15000_ms": true,
+        "request_to_terminal_ms": 14419,
+        "target_ms": 15000,
+        "scope": "Actual Chrome/WebGL, original 3D worker, loopback API/PostgreSQL and real B2. No API/AI mock. GIS request creation is submitted by this observer; GIS route rendering and EC2 KPI are outside scope."
+      }
+    },
+    {
+      "name": "페이지·네트워크 오류 없음",
+      "status": "pass"
+    }
+  ],
+  "rounds": [
+    {
+      "number": 1,
+      "started_at": "2026-11-12T22:30:25.114Z",
+      "observations": [
+        {
+          "elapsed_ms": 331,
+          "status": "pending",
+          "version": 1,
+          "items": 0,
+          "succeeded": 0,
+          "failed": 0
+        },
+        {
+          "elapsed_ms": 2339,
+          "status": "running",
+          "version": 2,
+          "items": 21,
+          "succeeded": 0,
+          "failed": 0
+        },
+        {
+          "elapsed_ms": 2920,
+          "status": "running",
+          "version": 3,
+          "items": 21,
+          "succeeded": 0,
+          "failed": 0
+        },
+        {
+          "elapsed_ms": 3228,
+          "status": "running",
+          "version": 4,
+          "items": 21,
+          "succeeded": 0,
+          "failed": 0
+        },
+        {
+          "elapsed_ms": 3539,
+          "status": "running",
+          "version": 6,
+          "items": 21,
+          "succeeded": 0,
+          "failed": 0
+        },
+        {
+          "elapsed_ms": 12198,
+          "status": "running",
+          "version": 7,
+          "items": 21,
+          "succeeded": 0,
+          "failed": 1
+        },
+        {
+          "elapsed_ms": 13135,
+          "status": "running",
+          "version": 8,
+          "items": 21,
+          "succeeded": 0,
+          "failed": 1
+        },
+        {
+          "elapsed_ms": 18065,
+          "status": "running",
+          "version": 9,
+          "items": 21,
+          "succeeded": 1,
+          "failed": 1
+        },
+        {
+          "elapsed_ms": 18355,
+          "status": "running",
+          "version": 10,
+          "items": 21,
+          "succeeded": 3,
+          "failed": 1
+        },
+        {
+          "elapsed_ms": 18962,
+          "status": "running",
+          "version": 11,
+          "items": 21,
+          "succeeded": 4,
+          "failed": 1
+        },
+        {
+          "elapsed_ms": 19316,
+          "status": "running",
+          "version": 12,
+          "items": 21,
+          "succeeded": 4,
+          "failed": 1
+        },
+        {
+          "elapsed_ms": 19607,
+          "status": "running",
+          "version": 13,
+          "items": 21,
+          "succeeded": 4,
+          "failed": 1
+        },
+        {
+          "elapsed_ms": 19903,
+          "status": "running",
+          "version": 15,
+          "items": 21,
+          "succeeded": 4,
+          "failed": 1
+        },
+        {
+          "elapsed_ms": 26054,
+          "status": "running",
+          "version": 17,
+          "items": 21,
+          "succeeded": 6,
+          "failed": 1
+        },
+        {
+          "elapsed_ms": 26340,
+          "status": "running",
+          "version": 18,
+          "items": 21,
+          "succeeded": 7,
+          "failed": 1
+        },
+        {
+          "elapsed_ms": 26916,
+          "status": "running",
+          "version": 19,
+          "items": 21,
+          "succeeded": 7,
+          "failed": 1
+        },
+        {
+          "elapsed_ms": 27216,
+          "status": "running",
+          "version": 20,
+          "items": 21,
+          "succeeded": 8,
+          "failed": 1
+        },
+        {
+          "elapsed_ms": 27517,
+          "status": "running",
+          "version": 21,
+          "items": 21,
+          "succeeded": 8,
+          "failed": 1
+        },
+        {
+          "elapsed_ms": 27853,
+          "status": "running",
+          "version": 22,
+          "items": 21,
+          "succeeded": 8,
+          "failed": 1
+        },
+        {
+          "elapsed_ms": 28907,
+          "status": "running",
+          "version": 23,
+          "items": 21,
+          "succeeded": 8,
+          "failed": 1
+        },
+        {
+          "elapsed_ms": 30390,
+          "status": "running",
+          "version": 24,
+          "items": 21,
+          "succeeded": 9,
+          "failed": 1
+        },
+        {
+          "elapsed_ms": 31295,
+          "status": "running",
+          "version": 25,
+          "items": 21,
+          "succeeded": 9,
+          "failed": 1
+        },
+        {
+          "elapsed_ms": 32744,
+          "status": "running",
+          "version": 26,
+          "items": 21,
+          "succeeded": 10,
+          "failed": 1
+        },
+        {
+          "elapsed_ms": 33660,
+          "status": "running",
+          "version": 27,
+          "items": 21,
+          "succeeded": 10,
+          "failed": 1
+        },
+        {
+          "elapsed_ms": 34716,
+          "status": "running",
+          "version": 28,
+          "items": 21,
+          "succeeded": 11,
+          "failed": 1
+        },
+        {
+          "elapsed_ms": 36042,
+          "status": "running",
+          "version": 29,
+          "items": 21,
+          "succeeded": 11,
+          "failed": 1
+        },
+        {
+          "elapsed_ms": 36797,
+          "status": "running",
+          "version": 30,
+          "items": 21,
+          "succeeded": 12,
+          "failed": 1
+        },
+        {
+          "elapsed_ms": 37755,
+          "status": "running",
+          "version": 31,
+          "items": 21,
+          "succeeded": 12,
+          "failed": 1
+        },
+        {
+          "elapsed_ms": 38617,
+          "status": "running",
+          "version": 32,
+          "items": 21,
+          "succeeded": 13,
+          "failed": 1
+        },
+        {
+          "elapsed_ms": 39832,
+          "status": "running",
+          "version": 33,
+          "items": 21,
+          "succeeded": 13,
+          "failed": 1
+        },
+        {
+          "elapsed_ms": 40958,
+          "status": "running",
+          "version": 34,
+          "items": 21,
+          "succeeded": 14,
+          "failed": 1
+        },
+        {
+          "elapsed_ms": 42611,
+          "status": "running",
+          "version": 35,
+          "items": 21,
+          "succeeded": 14,
+          "failed": 1
+        },
+        {
+          "elapsed_ms": 43200,
+          "status": "running",
+          "version": 36,
+          "items": 21,
+          "succeeded": 15,
+          "failed": 1
+        },
+        {
+          "elapsed_ms": 44193,
+          "status": "running",
+          "version": 37,
+          "items": 21,
+          "succeeded": 15,
+          "failed": 1
+        },
+        {
+          "elapsed_ms": 45131,
+          "status": "running",
+          "version": 38,
+          "items": 21,
+          "succeeded": 16,
+          "failed": 1
+        },
+        {
+          "elapsed_ms": 46136,
+          "status": "running",
+          "version": 39,
+          "items": 21,
+          "succeeded": 16,
+          "failed": 1
+        },
+        {
+          "elapsed_ms": 46890,
+          "status": "running",
+          "version": 40,
+          "items": 21,
+          "succeeded": 17,
+          "failed": 1
+        },
+        {
+          "elapsed_ms": 49140,
+          "status": "running",
+          "version": 41,
+          "items": 21,
+          "succeeded": 18,
+          "failed": 1
+        },
+        {
+          "elapsed_ms": 50726,
+          "status": "running",
+          "version": 42,
+          "items": 21,
+          "succeeded": 19,
+          "failed": 1
+        },
+        {
+          "elapsed_ms": 51625,
+          "status": "running",
+          "version": 43,
+          "items": 21,
+          "succeeded": 20,
+          "failed": 1
+        },
+        {
+          "elapsed_ms": 51918,
+          "status": "partial",
+          "version": 44,
+          "items": 21,
+          "succeeded": 20,
+          "failed": 1
+        }
+      ],
+      "webgl_before": {
+        "created": 1,
+        "explicitly_lost": 0,
+        "events": [
+          {
+            "event": "created",
+            "id": 1,
+            "kind": "webgl2",
+            "elapsed_ms": 2085.800000000745
+          }
+        ]
+      },
+      "creation_status": 201,
+      "resource": {
+        "capture_request_id": "capture-request-e67e25003e914b22a88928833ee81ee5",
+        "context_id": "0d27ddae-733c-4602-ac17-fba74173c246",
+        "status": "partial",
+        "version": 44,
+        "status_path": "/api/v1/capture-requests/capture-request-e67e25003e914b22a88928833ee81ee5",
+        "executor_tab_id": "tab-demo-1",
+        "scenario_id": "scenario-2b1ee4f484de442ca899a8ff9859383e",
+        "destination": {
+          "lon": 126.92676,
+          "lat": 35.14899
+        },
+        "radius_m": 150,
+        "camera_ids": [
+          "CCTV-0ce720a141aa5b33b2a4f94b09ae2bc6",
+          "CCTV-1198976540e158cf8d32e5a83a5ca80e",
+          "CCTV-3e3901698cac531b95efc23c717fac6a",
+          "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8",
+          "CCTV-8454759931c6561c9f369e69254f02ce",
+          "CCTV-9daf7b24fcde5aed9a4b8bb345629f4b",
+          "CCTV-d8ee17fb2ce35220a3712293059f5952"
+        ],
+        "road_segment_ids": null,
+        "vehicle_profile_id": "vehicle-midsize-pumper-team-v1",
+        "config_id": "cfg-segformer-b2-corridor-v1",
+        "created_at": "2026-11-12T22:30:25.143383Z",
+        "updated_at": "2026-11-12T22:31:16.676454Z",
+        "expires_at": "2026-11-12T22:40:27.170324Z",
+        "items": [
+          {
+            "job_id": "job-b23d176345d24355ab38fb465916e2f0",
+            "photo_id": "photo-2b831c11c8ef4619bcb2470ab769f134",
+            "camera_id": "CCTV-0ce720a141aa5b33b2a4f94b09ae2bc6",
+            "captured_at": "2026-11-12T22:30:27.242000Z",
+            "reason_code": "width_unavailable",
+            "direction_id": "gis-cctv-site-63:DM-193450-283667-JFYG:north",
+            "client_run_id": "e14da0cc-4aa3-4c62-92b8-12623ac0fdf0",
+            "scene_version": "capture-20261112223027100",
+            "reason_message": "사진 가장자리에서 잘리지 않은 도로 경계 단서가 부족합니다. 전체 도로 영역을 직접 지정해 주세요.",
+            "analysis_status": "failed",
+            "road_segment_id": "DM-193450-283667-JFYG",
+            "analysis_photo_id": null,
+            "analysis_result_id": null
+          },
+          {
+            "job_id": "job-b4ed143a88884fa381ca2ce737a6e14b",
+            "photo_id": "photo-c339e128ebe94527a0b482bc51066a0f",
+            "camera_id": "CCTV-0ce720a141aa5b33b2a4f94b09ae2bc6",
+            "captured_at": "2026-11-12T22:30:27.547000Z",
+            "reason_code": null,
+            "direction_id": "gis-cctv-site-63:DM-193462-283645-JFYG:east",
+            "client_run_id": "5c9fa88a-b483-4503-baf2-0ccff9dd8215",
+            "scene_version": "capture-20261112223027100",
+            "reason_message": null,
+            "analysis_status": "succeeded",
+            "road_segment_id": "DM-193462-283645-JFYG",
+            "analysis_photo_id": "photo-c339e128ebe94527a0b482bc51066a0f",
+            "analysis_result_id": "analysis-052814c3ee5049ea9b4c81b40deb12f5"
+          },
+          {
+            "job_id": "job-e5aa1c00d99d47fb8fda757cc42a3ef0",
+            "photo_id": "photo-547b54e227d842a4b4f971f0410c5931",
+            "camera_id": "CCTV-0ce720a141aa5b33b2a4f94b09ae2bc6",
+            "captured_at": "2026-11-12T22:30:27.745000Z",
+            "reason_code": null,
+            "direction_id": "gis-cctv-site-63:DM-193434-283634-JFYG:west",
+            "client_run_id": "724e2f4d-5b9b-4008-8c33-80a32d373e9d",
+            "scene_version": "capture-20261112223027100",
+            "reason_message": null,
+            "analysis_status": "succeeded",
+            "road_segment_id": "DM-193434-283634-JFYG",
+            "analysis_photo_id": "photo-547b54e227d842a4b4f971f0410c5931",
+            "analysis_result_id": "analysis-6cda6592c001428f9a4373595523ebdc"
+          },
+          {
+            "job_id": "job-1d28098e2aa74cafa06a09bf645a06f2",
+            "photo_id": "photo-9a28d0de341b436f9efbd44f91ca5de7",
+            "camera_id": "CCTV-1198976540e158cf8d32e5a83a5ca80e",
+            "captured_at": "2026-11-12T22:30:27.986000Z",
+            "reason_code": null,
+            "direction_id": "gis-cctv-site-51:DM-193292-283547-YR44:north",
+            "client_run_id": "a98a62ea-abd2-4e76-884c-45b3ae0088a8",
+            "scene_version": "capture-20261112223027100",
+            "reason_message": null,
+            "analysis_status": "succeeded",
+            "road_segment_id": "DM-193292-283547-YR44",
+            "analysis_photo_id": "photo-9a28d0de341b436f9efbd44f91ca5de7",
+            "analysis_result_id": "analysis-9835c153e7374bcdb871d3b7f8bf4c0d"
+          },
+          {
+            "job_id": "job-d19c2abc0915443d9f93078a6ddda1ed",
+            "photo_id": "photo-e010c9d8ec03451a8290395572d5fac3",
+            "camera_id": "CCTV-1198976540e158cf8d32e5a83a5ca80e",
+            "captured_at": "2026-11-12T22:30:37.386000Z",
+            "reason_code": null,
+            "direction_id": "gis-cctv-site-51:DM-193292-283547-YR44:south",
+            "client_run_id": "7905e04f-626a-4867-a4a0-b5dbb1e7f1c4",
+            "scene_version": "capture-20261112223027100",
+            "reason_message": null,
+            "analysis_status": "succeeded",
+            "road_segment_id": "DM-193292-283547-YR44",
+            "analysis_photo_id": "photo-e010c9d8ec03451a8290395572d5fac3",
+            "analysis_result_id": "analysis-fe66f5cf01114f838f391c40be0d71a6"
+          },
+          {
+            "job_id": "job-0bacd43109874a728cd150446efbf26f",
+            "photo_id": "photo-976e4da704024ff0960592783bd4d6cc",
+            "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+            "captured_at": "2026-11-12T22:30:43.329000Z",
+            "reason_code": null,
+            "direction_id": "gis-cctv-site-56:DM-193314-283654-JFYG:north",
+            "client_run_id": "cf2de027-9234-4948-b186-a6cc6d5f9662",
+            "scene_version": "capture-20261112223027100",
+            "reason_message": null,
+            "analysis_status": "succeeded",
+            "road_segment_id": "DM-193314-283654-JFYG",
+            "analysis_photo_id": "photo-976e4da704024ff0960592783bd4d6cc",
+            "analysis_result_id": "analysis-6973897fbb2b469c91907bde93134820"
+          },
+          {
+            "job_id": "job-af6b48d6ca0c472c93f9932a29f31865",
+            "photo_id": "photo-e333743477054ffb96ebbbf028a449b0",
+            "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+            "captured_at": "2026-11-12T22:30:43.598000Z",
+            "reason_code": null,
+            "direction_id": "gis-cctv-site-56:DM-193333-283645-JFYG:east",
+            "client_run_id": "5c70cf60-a599-4de3-b1bc-c8bce99cec49",
+            "scene_version": "capture-20261112223027100",
+            "reason_message": null,
+            "analysis_status": "succeeded",
+            "road_segment_id": "DM-193333-283645-JFYG",
+            "analysis_photo_id": "photo-e333743477054ffb96ebbbf028a449b0",
+            "analysis_result_id": "analysis-c7e4d95725a44ad39dc55994d497456a"
+          },
+          {
+            "job_id": "job-80c5264a953f4c9e88680ebfba67cb36",
+            "photo_id": "photo-05f4df99a2b04473917bb720ea265435",
+            "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+            "captured_at": "2026-11-12T22:30:43.833000Z",
+            "reason_code": null,
+            "direction_id": "gis-cctv-site-56:DM-193325-283628-1GLE:south",
+            "client_run_id": "0cc0b837-fcb6-4433-a287-212651f0275b",
+            "scene_version": "capture-20261112223027100",
+            "reason_message": null,
+            "analysis_status": "succeeded",
+            "road_segment_id": "DM-193325-283628-1GLE",
+            "analysis_photo_id": "photo-05f4df99a2b04473917bb720ea265435",
+            "analysis_result_id": "analysis-a67a7b6ca3c249d8a5fdc2a3fdb2620b"
+          },
+          {
+            "job_id": "job-1df0cc1a58de4845857c64f2139d24a2",
+            "photo_id": "photo-28159d46bcb54e4795374bced230c9a0",
+            "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+            "captured_at": "2026-11-12T22:30:44.269000Z",
+            "reason_code": null,
+            "direction_id": "gis-cctv-site-56:DM-193304-283639-JFYG:west",
+            "client_run_id": "6f2e64f3-07ef-4b7d-b5b9-687c3525f312",
+            "scene_version": "capture-20261112223027100",
+            "reason_message": null,
+            "analysis_status": "succeeded",
+            "road_segment_id": "DM-193304-283639-JFYG",
+            "analysis_photo_id": "photo-28159d46bcb54e4795374bced230c9a0",
+            "analysis_result_id": "analysis-9e354d16546b4f1f801315597ac3c302"
+          },
+          {
+            "job_id": "job-f24a7bd0077648bda3273544157de317",
+            "photo_id": "photo-202b37b57181415caa23267e247ae533",
+            "camera_id": "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8",
+            "captured_at": "2026-11-12T22:30:51.188000Z",
+            "reason_code": null,
+            "direction_id": "gis-cctv-site-54:DM-193322-283550-1GLE:north",
+            "client_run_id": "3294e253-f11c-46ce-913c-42c396e21a4d",
+            "scene_version": "capture-20261112223027100",
+            "reason_message": null,
+            "analysis_status": "succeeded",
+            "road_segment_id": "DM-193322-283550-1GLE",
+            "analysis_photo_id": "photo-202b37b57181415caa23267e247ae533",
+            "analysis_result_id": "analysis-4091a48d069045fdb5e5a07cd2bff2b0"
+          },
+          {
+            "job_id": "job-ec96c49477094b7aacdfbadbc3d3c30c",
+            "photo_id": "photo-e99aa85e41634566a5ca503ed3d195d1",
+            "camera_id": "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8",
+            "captured_at": "2026-11-12T22:30:51.418000Z",
+            "reason_code": null,
+            "direction_id": "gis-cctv-site-54:DM-193327-283490-U9HZ:east",
+            "client_run_id": "b42f9011-1f9c-4005-b7c8-bbbdec22c41a",
+            "scene_version": "capture-20261112223027100",
+            "reason_message": null,
+            "analysis_status": "succeeded",
+            "road_segment_id": "DM-193327-283490-U9HZ",
+            "analysis_photo_id": "photo-e99aa85e41634566a5ca503ed3d195d1",
+            "analysis_result_id": "analysis-84f9df03592145e7b51b096b78ec8819"
+          },
+          {
+            "job_id": "job-075c4282ddd247a098546f1ca0efa1f8",
+            "photo_id": "photo-289a13fb40e845c79247aef754abb9a7",
+            "camera_id": "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8",
+            "captured_at": "2026-11-12T22:30:51.674000Z",
+            "reason_code": null,
+            "direction_id": "gis-cctv-site-54:DM-193315-283468-1GLE:south",
+            "client_run_id": "6ca9fd34-f2d0-4335-971b-ae2c8e1b29f2",
+            "scene_version": "capture-20261112223027100",
+            "reason_message": null,
+            "analysis_status": "succeeded",
+            "road_segment_id": "DM-193315-283468-1GLE",
+            "analysis_photo_id": "photo-289a13fb40e845c79247aef754abb9a7",
+            "analysis_result_id": "analysis-c0c84793dc3b4166954d980727ddd00a"
+          },
+          {
+            "job_id": "job-7475e66e4e5344989c2f24ea7de53dad",
+            "photo_id": "photo-ce20654a4cee4a6793c300ce236f20a8",
+            "camera_id": "CCTV-8454759931c6561c9f369e69254f02ce",
+            "captured_at": "2026-11-12T22:30:52.709000Z",
+            "reason_code": null,
+            "direction_id": "gis-cctv-site-65:DM-193450-283667-JFYG:north",
+            "client_run_id": "28bba948-3dbd-4c11-a674-9a038fb540ee",
+            "scene_version": "capture-20261112223027100",
+            "reason_message": null,
+            "analysis_status": "succeeded",
+            "road_segment_id": "DM-193450-283667-JFYG",
+            "analysis_photo_id": "photo-ce20654a4cee4a6793c300ce236f20a8",
+            "analysis_result_id": "analysis-9a51c7448dcc4be0b2f1943382f2d34c"
+          },
+          {
+            "job_id": "job-567422f66fc549c5878bdaac2d3941c1",
+            "photo_id": "photo-db2994cad4fa44e0b0d125bcfbcce3ff",
+            "camera_id": "CCTV-8454759931c6561c9f369e69254f02ce",
+            "captured_at": "2026-11-12T22:30:55.692000Z",
+            "reason_code": null,
+            "direction_id": "gis-cctv-site-65:DM-193450-283667-JFYG:south",
+            "client_run_id": "7d75ee1b-5f85-4dea-b0c5-5aca66b7126c",
+            "scene_version": "capture-20261112223027100",
+            "reason_message": null,
+            "analysis_status": "succeeded",
+            "road_segment_id": "DM-193450-283667-JFYG",
+            "analysis_photo_id": "photo-db2994cad4fa44e0b0d125bcfbcce3ff",
+            "analysis_result_id": "analysis-4f92712f093d4eb98ca9d9b34e0a40be"
+          },
+          {
+            "job_id": "job-65d0f90dc5bc4eb39f9cf1c7a245fc39",
+            "photo_id": "photo-3e39749c92054ae89471dd92dce20a6c",
+            "camera_id": "CCTV-9daf7b24fcde5aed9a4b8bb345629f4b",
+            "captured_at": "2026-11-12T22:30:57.778000Z",
+            "reason_code": null,
+            "direction_id": "gis-cctv-site-49:DM-193282-283751-367J:north",
+            "client_run_id": "4faf4564-57a9-425e-9ca0-ad4b8f514717",
+            "scene_version": "capture-20261112223027100",
+            "reason_message": null,
+            "analysis_status": "succeeded",
+            "road_segment_id": "DM-193282-283751-367J",
+            "analysis_photo_id": "photo-3e39749c92054ae89471dd92dce20a6c",
+            "analysis_result_id": "analysis-230e1e7a0f2e45edbb1ff0dbae66723f"
+          },
+          {
+            "job_id": "job-2fdabacc2f4f43218714ad75a7da887d",
+            "photo_id": "photo-0586edb0ce004acc813d026d0923256f",
+            "camera_id": "CCTV-9daf7b24fcde5aed9a4b8bb345629f4b",
+            "captured_at": "2026-11-12T22:30:59.884000Z",
+            "reason_code": null,
+            "direction_id": "gis-cctv-site-49:DM-193324-283715-367J:east",
+            "client_run_id": "2bc4181b-6ff2-494d-97d2-5ebca3b7758b",
+            "scene_version": "capture-20261112223027100",
+            "reason_message": null,
+            "analysis_status": "succeeded",
+            "road_segment_id": "DM-193324-283715-367J",
+            "analysis_photo_id": "photo-0586edb0ce004acc813d026d0923256f",
+            "analysis_result_id": "analysis-fd43980308ea49fdb0f86878864d3535"
+          },
+          {
+            "job_id": "job-3a996c93d4a74c429c05b0c82d5be846",
+            "photo_id": "photo-348b15dcd0f84a14af31f2034709c7c7",
+            "camera_id": "CCTV-9daf7b24fcde5aed9a4b8bb345629f4b",
+            "captured_at": "2026-11-12T22:31:01.950000Z",
+            "reason_code": null,
+            "direction_id": "gis-cctv-site-49:DM-193299-283699-JFYG:south",
+            "client_run_id": "6958ce84-f2a1-44a1-8dc1-374bbce6251f",
+            "scene_version": "capture-20261112223027100",
+            "reason_message": null,
+            "analysis_status": "succeeded",
+            "road_segment_id": "DM-193299-283699-JFYG",
+            "analysis_photo_id": "photo-348b15dcd0f84a14af31f2034709c7c7",
+            "analysis_result_id": "analysis-9edeb6cd9efb4b13ba137ba5d198d471"
+          },
+          {
+            "job_id": "job-8a9dfc6cf92a43f8ab8e4509b7703e59",
+            "photo_id": "photo-3c21b7b862bd46219fa75a94425f2492",
+            "camera_id": "CCTV-9daf7b24fcde5aed9a4b8bb345629f4b",
+            "captured_at": "2026-11-12T22:31:03.990000Z",
+            "reason_code": null,
+            "direction_id": "gis-cctv-site-49:DM-193243-283727-367J:west",
+            "client_run_id": "e2d182d8-9969-462b-9678-988767367fcf",
+            "scene_version": "capture-20261112223027100",
+            "reason_message": null,
+            "analysis_status": "succeeded",
+            "road_segment_id": "DM-193243-283727-367J",
+            "analysis_photo_id": "photo-3c21b7b862bd46219fa75a94425f2492",
+            "analysis_result_id": "analysis-a91b12e064f64aaebddc4457c06270de"
+          },
+          {
+            "job_id": "job-df3180a37e434e21b2cb801319b7546a",
+            "photo_id": "photo-f6749305dc7b40f18c864c67829c8944",
+            "camera_id": "CCTV-d8ee17fb2ce35220a3712293059f5952",
+            "captured_at": "2026-11-12T22:31:06.265000Z",
+            "reason_code": null,
+            "direction_id": "gis-cctv-site-58:DM-193345-283801-N84A:north",
+            "client_run_id": "116abb6a-ade2-4416-af1d-51b66cb162e4",
+            "scene_version": "capture-20261112223027100",
+            "reason_message": null,
+            "analysis_status": "succeeded",
+            "road_segment_id": "DM-193345-283801-N84A",
+            "analysis_photo_id": "photo-f6749305dc7b40f18c864c67829c8944",
+            "analysis_result_id": "analysis-89b3ac51b6e64d19a32347cfa4f9d47a"
+          },
+          {
+            "job_id": "job-681acb5df08d4ab8bcbc118a08318c11",
+            "photo_id": "photo-a1fc46aa67234e04840001bfd6dfc005",
+            "camera_id": "CCTV-d8ee17fb2ce35220a3712293059f5952",
+            "captured_at": "2026-11-12T22:31:08.285000Z",
+            "reason_code": null,
+            "direction_id": "gis-cctv-site-58:DM-193360-283767-N84A:east",
+            "client_run_id": "d93c3a27-35c4-49c6-9d6d-84a7425a7fa1",
+            "scene_version": "capture-20261112223027100",
+            "reason_message": null,
+            "analysis_status": "succeeded",
+            "road_segment_id": "DM-193360-283767-N84A",
+            "analysis_photo_id": "photo-a1fc46aa67234e04840001bfd6dfc005",
+            "analysis_result_id": "analysis-7a2fa9f1bba54f118746c8a366bff280"
+          },
+          {
+            "job_id": "job-a355f0d9d98d4438b9e675da96397b06",
+            "photo_id": "photo-0ae43d98b6734205a1ea1c2d06adb92d",
+            "camera_id": "CCTV-d8ee17fb2ce35220a3712293059f5952",
+            "captured_at": "2026-11-12T22:31:10.129000Z",
+            "reason_code": null,
+            "direction_id": "gis-cctv-site-58:DM-193306-283778-N84A:west",
+            "client_run_id": "bc8a8f30-a789-4978-91c8-9552a7459e27",
+            "scene_version": "capture-20261112223027100",
+            "reason_message": null,
+            "analysis_status": "succeeded",
+            "road_segment_id": "DM-193306-283778-N84A",
+            "analysis_photo_id": "photo-0ae43d98b6734205a1ea1c2d06adb92d",
+            "analysis_result_id": "analysis-ea11820bd0614c8ea1141f1e4c0d9faf"
+          }
+        ]
+      },
+      "capture_request_id": "capture-request-e67e25003e914b22a88928833ee81ee5",
+      "request_to_terminal_ms": 51919,
+      "finished_at": "2026-11-12T22:31:17.040Z",
+      "export_file": "round-1-export.json",
+      "snapshot": {
+        "capture_request_id": "capture-request-e67e25003e914b22a88928833ee81ee5",
+        "context_id": "0d27ddae-733c-4602-ac17-fba74173c246",
+        "scenario_id": "scenario-2b1ee4f484de442ca899a8ff9859383e",
+        "status": "partial_failed",
+        "busy": false,
+        "items": [
+          {
+            "camera_id": "CCTV-0ce720a141aa5b33b2a4f94b09ae2bc6",
+            "site_id": "gis-cctv-site-63",
+            "direction_id": "gis-cctv-site-63:DM-193450-283667-JFYG:north",
+            "direction_number": 1,
+            "road_segment_id": "DM-193450-283667-JFYG",
+            "status": "analysis_failed",
+            "photo_id": "photo-2b831c11c8ef4619bcb2470ab769f134",
+            "reason": "사진 가장자리에서 잘리지 않은 도로 경계 단서가 부족합니다. 전체 도로 영역을 직접 지정해 주세요.",
+            "capture_ms": 273,
+            "registration_ms": 438.30000000074506,
+            "analysis_ms": 9218,
+            "client_run_id": "e14da0cc-4aa3-4c62-92b8-12623ac0fdf0",
+            "analysis_status": "failed",
+            "captured_at": "2026-11-12T22:30:27.242Z",
+            "scene_version": "capture-20261112223027100",
+            "analysis_photo_id": null,
+            "job_id": "job-b23d176345d24355ab38fb465916e2f0",
+            "analysis_result_id": null,
+            "publication_reason_code": "observation_kept",
+            "reason_code": "width_unavailable",
+            "reason_message": "사진 가장자리에서 잘리지 않은 도로 경계 단서가 부족합니다. 전체 도로 영역을 직접 지정해 주세요.",
+            "publication_state": "unverified"
+          },
+          {
+            "camera_id": "CCTV-0ce720a141aa5b33b2a4f94b09ae2bc6",
+            "site_id": "gis-cctv-site-63",
+            "direction_id": "gis-cctv-site-63:DM-193462-283645-JFYG:east",
+            "direction_number": 2,
+            "road_segment_id": "DM-193462-283645-JFYG",
+            "status": "analyzed",
+            "photo_id": "photo-c339e128ebe94527a0b482bc51066a0f",
+            "reason": null,
+            "capture_ms": 163.09999999962747,
+            "registration_ms": 497.5,
+            "analysis_ms": 14829.300000000745,
+            "client_run_id": "5c9fa88a-b483-4503-baf2-0ccff9dd8215",
+            "analysis_status": "succeeded",
+            "captured_at": "2026-11-12T22:30:27.547Z",
+            "scene_version": "capture-20261112223027100",
+            "analysis_photo_id": "photo-c339e128ebe94527a0b482bc51066a0f",
+            "job_id": "job-b4ed143a88884fa381ca2ce737a6e14b",
+            "analysis_result_id": "analysis-052814c3ee5049ea9b4c81b40deb12f5",
+            "publication_reason_code": null,
+            "reason_code": null,
+            "reason_message": null,
+            "publication_state": "current"
+          },
+          {
+            "camera_id": "CCTV-0ce720a141aa5b33b2a4f94b09ae2bc6",
+            "site_id": "gis-cctv-site-63",
+            "direction_id": "gis-cctv-site-63:DM-193434-283634-JFYG:west",
+            "direction_number": 3,
+            "road_segment_id": "DM-193434-283634-JFYG",
+            "status": "analyzed",
+            "photo_id": "photo-547b54e227d842a4b4f971f0410c5931",
+            "reason": null,
+            "capture_ms": 190.7999999988824,
+            "registration_ms": 522.5,
+            "analysis_ms": 14655.099999999627,
+            "client_run_id": "724e2f4d-5b9b-4008-8c33-80a32d373e9d",
+            "analysis_status": "succeeded",
+            "captured_at": "2026-11-12T22:30:27.745Z",
+            "scene_version": "capture-20261112223027100",
+            "analysis_photo_id": "photo-547b54e227d842a4b4f971f0410c5931",
+            "job_id": "job-e5aa1c00d99d47fb8fda757cc42a3ef0",
+            "analysis_result_id": "analysis-6cda6592c001428f9a4373595523ebdc",
+            "publication_reason_code": null,
+            "reason_code": null,
+            "reason_message": null,
+            "publication_state": "current"
+          },
+          {
+            "camera_id": "CCTV-1198976540e158cf8d32e5a83a5ca80e",
+            "site_id": "gis-cctv-site-51",
+            "direction_id": "gis-cctv-site-51:DM-193292-283547-YR44:north",
+            "direction_number": 1,
+            "road_segment_id": "DM-193292-283547-YR44",
+            "status": "analyzed",
+            "photo_id": "photo-9a28d0de341b436f9efbd44f91ca5de7",
+            "reason": null,
+            "capture_ms": 166.5,
+            "registration_ms": 468.90000000037253,
+            "analysis_ms": 14600.199999999255,
+            "client_run_id": "a98a62ea-abd2-4e76-884c-45b3ae0088a8",
+            "analysis_status": "succeeded",
+            "captured_at": "2026-11-12T22:30:27.986Z",
+            "scene_version": "capture-20261112223027100",
+            "analysis_photo_id": "photo-9a28d0de341b436f9efbd44f91ca5de7",
+            "job_id": "job-1d28098e2aa74cafa06a09bf645a06f2",
+            "analysis_result_id": "analysis-9835c153e7374bcdb871d3b7f8bf4c0d",
+            "publication_reason_code": "superseded_input",
+            "reason_code": null,
+            "reason_message": null,
+            "publication_state": "history_only"
+          },
+          {
+            "camera_id": "CCTV-1198976540e158cf8d32e5a83a5ca80e",
+            "site_id": "gis-cctv-site-51",
+            "direction_id": "gis-cctv-site-51:DM-193292-283547-YR44:south",
+            "direction_number": 2,
+            "road_segment_id": "DM-193292-283547-YR44",
+            "status": "analyzed",
+            "photo_id": "photo-e010c9d8ec03451a8290395572d5fac3",
+            "reason": null,
+            "capture_ms": 229.59999999962747,
+            "registration_ms": 589.7999999988824,
+            "analysis_ms": 5703.800000000745,
+            "client_run_id": "7905e04f-626a-4867-a4a0-b5dbb1e7f1c4",
+            "analysis_status": "succeeded",
+            "captured_at": "2026-11-12T22:30:37.386Z",
+            "scene_version": "capture-20261112223027100",
+            "analysis_photo_id": "photo-e010c9d8ec03451a8290395572d5fac3",
+            "job_id": "job-d19c2abc0915443d9f93078a6ddda1ed",
+            "analysis_result_id": "analysis-fe66f5cf01114f838f391c40be0d71a6",
+            "publication_reason_code": null,
+            "reason_code": null,
+            "reason_message": null,
+            "publication_state": "current"
+          },
+          {
+            "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+            "site_id": "gis-cctv-site-56",
+            "direction_id": "gis-cctv-site-56:DM-193314-283654-JFYG:north",
+            "direction_number": 1,
+            "road_segment_id": "DM-193314-283654-JFYG",
+            "status": "analyzed",
+            "photo_id": "photo-976e4da704024ff0960592783bd4d6cc",
+            "reason": null,
+            "capture_ms": 236.60000000149012,
+            "registration_ms": 610.3000000007451,
+            "analysis_ms": 6681.699999999255,
+            "client_run_id": "cf2de027-9234-4948-b186-a6cc6d5f9662",
+            "analysis_status": "succeeded",
+            "captured_at": "2026-11-12T22:30:43.329Z",
+            "scene_version": "capture-20261112223027100",
+            "analysis_photo_id": "photo-976e4da704024ff0960592783bd4d6cc",
+            "job_id": "job-0bacd43109874a728cd150446efbf26f",
+            "analysis_result_id": "analysis-6973897fbb2b469c91907bde93134820",
+            "publication_reason_code": null,
+            "reason_code": null,
+            "reason_message": null,
+            "publication_state": "current"
+          },
+          {
+            "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+            "site_id": "gis-cctv-site-56",
+            "direction_id": "gis-cctv-site-56:DM-193333-283645-JFYG:east",
+            "direction_number": 2,
+            "road_segment_id": "DM-193333-283645-JFYG",
+            "status": "analyzed",
+            "photo_id": "photo-e333743477054ffb96ebbbf028a449b0",
+            "reason": null,
+            "capture_ms": 193,
+            "registration_ms": 717,
+            "analysis_ms": 6552.0999999996275,
+            "client_run_id": "5c70cf60-a599-4de3-b1bc-c8bce99cec49",
+            "analysis_status": "succeeded",
+            "captured_at": "2026-11-12T22:30:43.598Z",
+            "scene_version": "capture-20261112223027100",
+            "analysis_photo_id": "photo-e333743477054ffb96ebbbf028a449b0",
+            "job_id": "job-af6b48d6ca0c472c93f9932a29f31865",
+            "analysis_result_id": "analysis-c7e4d95725a44ad39dc55994d497456a",
+            "publication_reason_code": null,
+            "reason_code": null,
+            "reason_message": null,
+            "publication_state": "current"
+          },
+          {
+            "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+            "site_id": "gis-cctv-site-56",
+            "direction_id": "gis-cctv-site-56:DM-193325-283628-1GLE:south",
+            "direction_number": 3,
+            "road_segment_id": "DM-193325-283628-1GLE",
+            "status": "analyzed",
+            "photo_id": "photo-05f4df99a2b04473917bb720ea265435",
+            "reason": null,
+            "capture_ms": 189.90000000037253,
+            "registration_ms": 710.1999999992549,
+            "analysis_ms": 6003.60000000149,
+            "client_run_id": "0cc0b837-fcb6-4433-a287-212651f0275b",
+            "analysis_status": "succeeded",
+            "captured_at": "2026-11-12T22:30:43.833Z",
+            "scene_version": "capture-20261112223027100",
+            "analysis_photo_id": "photo-05f4df99a2b04473917bb720ea265435",
+            "job_id": "job-80c5264a953f4c9e88680ebfba67cb36",
+            "analysis_result_id": "analysis-a67a7b6ca3c249d8a5fdc2a3fdb2620b",
+            "publication_reason_code": null,
+            "reason_code": null,
+            "reason_message": null,
+            "publication_state": "current"
+          },
+          {
+            "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+            "site_id": "gis-cctv-site-56",
+            "direction_id": "gis-cctv-site-56:DM-193304-283639-JFYG:west",
+            "direction_number": 4,
+            "road_segment_id": "DM-193304-283639-JFYG",
+            "status": "analyzed",
+            "photo_id": "photo-28159d46bcb54e4795374bced230c9a0",
+            "reason": null,
+            "capture_ms": 272.80000000074506,
+            "registration_ms": 409.5,
+            "analysis_ms": 7077.799999998882,
+            "client_run_id": "6f2e64f3-07ef-4b7d-b5b9-687c3525f312",
+            "analysis_status": "succeeded",
+            "captured_at": "2026-11-12T22:30:44.269Z",
+            "scene_version": "capture-20261112223027100",
+            "analysis_photo_id": "photo-28159d46bcb54e4795374bced230c9a0",
+            "job_id": "job-1df0cc1a58de4845857c64f2139d24a2",
+            "analysis_result_id": "analysis-9e354d16546b4f1f801315597ac3c302",
+            "publication_reason_code": null,
+            "reason_code": null,
+            "reason_message": null,
+            "publication_state": "current"
+          },
+          {
+            "camera_id": "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8",
+            "site_id": "gis-cctv-site-54",
+            "direction_id": "gis-cctv-site-54:DM-193322-283550-1GLE:north",
+            "direction_number": 1,
+            "road_segment_id": "DM-193322-283550-1GLE",
+            "status": "analyzed",
+            "photo_id": "photo-202b37b57181415caa23267e247ae533",
+            "reason": null,
+            "capture_ms": 193.09999999962747,
+            "registration_ms": 551,
+            "analysis_ms": 2801.60000000149,
+            "client_run_id": "3294e253-f11c-46ce-913c-42c396e21a4d",
+            "analysis_status": "succeeded",
+            "captured_at": "2026-11-12T22:30:51.188Z",
+            "scene_version": "capture-20261112223027100",
+            "analysis_photo_id": "photo-202b37b57181415caa23267e247ae533",
+            "job_id": "job-f24a7bd0077648bda3273544157de317",
+            "analysis_result_id": "analysis-4091a48d069045fdb5e5a07cd2bff2b0",
+            "publication_reason_code": null,
+            "reason_code": null,
+            "reason_message": null,
+            "publication_state": "current"
+          },
+          {
+            "camera_id": "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8",
+            "site_id": "gis-cctv-site-54",
+            "direction_id": "gis-cctv-site-54:DM-193327-283490-U9HZ:east",
+            "direction_number": 2,
+            "road_segment_id": "DM-193327-283490-U9HZ",
+            "status": "analyzed",
+            "photo_id": "photo-e99aa85e41634566a5ca503ed3d195d1",
+            "reason": null,
+            "capture_ms": 158.40000000037253,
+            "registration_ms": 592.9000000003725,
+            "analysis_ms": 4741.799999998882,
+            "client_run_id": "b42f9011-1f9c-4005-b7c8-bbbdec22c41a",
+            "analysis_status": "succeeded",
+            "captured_at": "2026-11-12T22:30:51.418Z",
+            "scene_version": "capture-20261112223027100",
+            "analysis_photo_id": "photo-e99aa85e41634566a5ca503ed3d195d1",
+            "job_id": "job-ec96c49477094b7aacdfbadbc3d3c30c",
+            "analysis_result_id": "analysis-84f9df03592145e7b51b096b78ec8819",
+            "publication_reason_code": null,
+            "reason_code": null,
+            "reason_message": null,
+            "publication_state": "current"
+          },
+          {
+            "camera_id": "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8",
+            "site_id": "gis-cctv-site-54",
+            "direction_id": "gis-cctv-site-54:DM-193315-283468-1GLE:south",
+            "direction_number": 3,
+            "road_segment_id": "DM-193315-283468-1GLE",
+            "status": "analyzed",
+            "photo_id": "photo-289a13fb40e845c79247aef754abb9a7",
+            "reason": null,
+            "capture_ms": 182.80000000074506,
+            "registration_ms": 807.5999999996275,
+            "analysis_ms": 6297.700000001118,
+            "client_run_id": "6ca9fd34-f2d0-4335-971b-ae2c8e1b29f2",
+            "analysis_status": "succeeded",
+            "captured_at": "2026-11-12T22:30:51.674Z",
+            "scene_version": "capture-20261112223027100",
+            "analysis_photo_id": "photo-289a13fb40e845c79247aef754abb9a7",
+            "job_id": "job-075c4282ddd247a098546f1ca0efa1f8",
+            "analysis_result_id": "analysis-c0c84793dc3b4166954d980727ddd00a",
+            "publication_reason_code": null,
+            "reason_code": null,
+            "reason_message": null,
+            "publication_state": "current"
+          },
+          {
+            "camera_id": "CCTV-8454759931c6561c9f369e69254f02ce",
+            "site_id": "gis-cctv-site-65",
+            "direction_id": "gis-cctv-site-65:DM-193450-283667-JFYG:north",
+            "direction_number": 1,
+            "road_segment_id": "DM-193450-283667-JFYG",
+            "status": "analyzed",
+            "photo_id": "photo-ce20654a4cee4a6793c300ce236f20a8",
+            "reason": null,
+            "capture_ms": 219.60000000149012,
+            "registration_ms": 947.5,
+            "analysis_ms": 7452.60000000149,
+            "client_run_id": "28bba948-3dbd-4c11-a674-9a038fb540ee",
+            "analysis_status": "succeeded",
+            "captured_at": "2026-11-12T22:30:52.709Z",
+            "scene_version": "capture-20261112223027100",
+            "analysis_photo_id": "photo-ce20654a4cee4a6793c300ce236f20a8",
+            "job_id": "job-7475e66e4e5344989c2f24ea7de53dad",
+            "analysis_result_id": "analysis-9a51c7448dcc4be0b2f1943382f2d34c",
+            "publication_reason_code": "superseded_input",
+            "reason_code": null,
+            "reason_message": null,
+            "publication_state": "history_only"
+          },
+          {
+            "camera_id": "CCTV-8454759931c6561c9f369e69254f02ce",
+            "site_id": "gis-cctv-site-65",
+            "direction_id": "gis-cctv-site-65:DM-193450-283667-JFYG:south",
+            "direction_number": 2,
+            "road_segment_id": "DM-193450-283667-JFYG",
+            "status": "analyzed",
+            "photo_id": "photo-db2994cad4fa44e0b0d125bcfbcce3ff",
+            "reason": null,
+            "capture_ms": 168,
+            "registration_ms": 423.90000000037253,
+            "analysis_ms": 6681.5999999996275,
+            "client_run_id": "7d75ee1b-5f85-4dea-b0c5-5aca66b7126c",
+            "analysis_status": "succeeded",
+            "captured_at": "2026-11-12T22:30:55.692Z",
+            "scene_version": "capture-20261112223027100",
+            "analysis_photo_id": "photo-db2994cad4fa44e0b0d125bcfbcce3ff",
+            "job_id": "job-567422f66fc549c5878bdaac2d3941c1",
+            "analysis_result_id": "analysis-4f92712f093d4eb98ca9d9b34e0a40be",
+            "publication_reason_code": null,
+            "reason_code": null,
+            "reason_message": null,
+            "publication_state": "current"
+          },
+          {
+            "camera_id": "CCTV-9daf7b24fcde5aed9a4b8bb345629f4b",
+            "site_id": "gis-cctv-site-49",
+            "direction_id": "gis-cctv-site-49:DM-193282-283751-367J:north",
+            "direction_number": 1,
+            "road_segment_id": "DM-193282-283751-367J",
+            "status": "analyzed",
+            "photo_id": "photo-3e39749c92054ae89471dd92dce20a6c",
+            "reason": null,
+            "capture_ms": 203.90000000037253,
+            "registration_ms": 664.0999999996275,
+            "analysis_ms": 7057.299999998882,
+            "client_run_id": "4faf4564-57a9-425e-9ca0-ad4b8f514717",
+            "analysis_status": "succeeded",
+            "captured_at": "2026-11-12T22:30:57.778Z",
+            "scene_version": "capture-20261112223027100",
+            "analysis_photo_id": "photo-3e39749c92054ae89471dd92dce20a6c",
+            "job_id": "job-65d0f90dc5bc4eb39f9cf1c7a245fc39",
+            "analysis_result_id": "analysis-230e1e7a0f2e45edbb1ff0dbae66723f",
+            "publication_reason_code": null,
+            "reason_code": null,
+            "reason_message": null,
+            "publication_state": "current"
+          },
+          {
+            "camera_id": "CCTV-9daf7b24fcde5aed9a4b8bb345629f4b",
+            "site_id": "gis-cctv-site-49",
+            "direction_id": "gis-cctv-site-49:DM-193324-283715-367J:east",
+            "direction_number": 2,
+            "road_segment_id": "DM-193324-283715-367J",
+            "status": "analyzed",
+            "photo_id": "photo-0586edb0ce004acc813d026d0923256f",
+            "reason": null,
+            "capture_ms": 207.30000000074506,
+            "registration_ms": 773.2999999988824,
+            "analysis_ms": 6944.700000001118,
+            "client_run_id": "2bc4181b-6ff2-494d-97d2-5ebca3b7758b",
+            "analysis_status": "succeeded",
+            "captured_at": "2026-11-12T22:30:59.884Z",
+            "scene_version": "capture-20261112223027100",
+            "analysis_photo_id": "photo-0586edb0ce004acc813d026d0923256f",
+            "job_id": "job-2fdabacc2f4f43218714ad75a7da887d",
+            "analysis_result_id": "analysis-fd43980308ea49fdb0f86878864d3535",
+            "publication_reason_code": null,
+            "reason_code": null,
+            "reason_message": null,
+            "publication_state": "current"
+          },
+          {
+            "camera_id": "CCTV-9daf7b24fcde5aed9a4b8bb345629f4b",
+            "site_id": "gis-cctv-site-49",
+            "direction_id": "gis-cctv-site-49:DM-193299-283699-JFYG:south",
+            "direction_number": 3,
+            "road_segment_id": "DM-193299-283699-JFYG",
+            "status": "analyzed",
+            "photo_id": "photo-348b15dcd0f84a14af31f2034709c7c7",
+            "reason": null,
+            "capture_ms": 144.39999999850988,
+            "registration_ms": 579.2000000011176,
+            "analysis_ms": 7091.39999999851,
+            "client_run_id": "6958ce84-f2a1-44a1-8dc1-374bbce6251f",
+            "analysis_status": "succeeded",
+            "captured_at": "2026-11-12T22:31:01.950Z",
+            "scene_version": "capture-20261112223027100",
+            "analysis_photo_id": "photo-348b15dcd0f84a14af31f2034709c7c7",
+            "job_id": "job-3a996c93d4a74c429c05b0c82d5be846",
+            "analysis_result_id": "analysis-9edeb6cd9efb4b13ba137ba5d198d471",
+            "publication_reason_code": null,
+            "reason_code": null,
+            "reason_message": null,
+            "publication_state": "current"
+          },
+          {
+            "camera_id": "CCTV-9daf7b24fcde5aed9a4b8bb345629f4b",
+            "site_id": "gis-cctv-site-49",
+            "direction_id": "gis-cctv-site-49:DM-193243-283727-367J:west",
+            "direction_number": 4,
+            "road_segment_id": "DM-193243-283727-367J",
+            "status": "analyzed",
+            "photo_id": "photo-3c21b7b862bd46219fa75a94425f2492",
+            "reason": null,
+            "capture_ms": 149.89999999850988,
+            "registration_ms": 528.2999999988824,
+            "analysis_ms": 6688.800000000745,
+            "client_run_id": "e2d182d8-9969-462b-9678-988767367fcf",
+            "analysis_status": "succeeded",
+            "captured_at": "2026-11-12T22:31:03.990Z",
+            "scene_version": "capture-20261112223027100",
+            "analysis_photo_id": "photo-3c21b7b862bd46219fa75a94425f2492",
+            "job_id": "job-8a9dfc6cf92a43f8ab8e4509b7703e59",
+            "analysis_result_id": "analysis-a91b12e064f64aaebddc4457c06270de",
+            "publication_reason_code": null,
+            "reason_code": null,
+            "reason_message": null,
+            "publication_state": "current"
+          },
+          {
+            "camera_id": "CCTV-d8ee17fb2ce35220a3712293059f5952",
+            "site_id": "gis-cctv-site-58",
+            "direction_id": "gis-cctv-site-58:DM-193345-283801-N84A:north",
+            "direction_number": 1,
+            "road_segment_id": "DM-193345-283801-N84A",
+            "status": "analyzed",
+            "photo_id": "photo-f6749305dc7b40f18c864c67829c8944",
+            "reason": null,
+            "capture_ms": 243.40000000037253,
+            "registration_ms": 949.2000000011176,
+            "analysis_ms": 5980.39999999851,
+            "client_run_id": "116abb6a-ade2-4416-af1d-51b66cb162e4",
+            "analysis_status": "succeeded",
+            "captured_at": "2026-11-12T22:31:06.265Z",
+            "scene_version": "capture-20261112223027100",
+            "analysis_photo_id": "photo-f6749305dc7b40f18c864c67829c8944",
+            "job_id": "job-df3180a37e434e21b2cb801319b7546a",
+            "analysis_result_id": "analysis-89b3ac51b6e64d19a32347cfa4f9d47a",
+            "publication_reason_code": null,
+            "reason_code": null,
+            "reason_message": null,
+            "publication_state": "current"
+          },
+          {
+            "camera_id": "CCTV-d8ee17fb2ce35220a3712293059f5952",
+            "site_id": "gis-cctv-site-58",
+            "direction_id": "gis-cctv-site-58:DM-193360-283767-N84A:east",
+            "direction_number": 2,
+            "road_segment_id": "DM-193360-283767-N84A",
+            "status": "analyzed",
+            "photo_id": "photo-a1fc46aa67234e04840001bfd6dfc005",
+            "reason": null,
+            "capture_ms": 167,
+            "registration_ms": 741.5999999996275,
+            "analysis_ms": 5704.0999999996275,
+            "client_run_id": "d93c3a27-35c4-49c6-9d6d-84a7425a7fa1",
+            "analysis_status": "succeeded",
+            "captured_at": "2026-11-12T22:31:08.285Z",
+            "scene_version": "capture-20261112223027100",
+            "analysis_photo_id": "photo-a1fc46aa67234e04840001bfd6dfc005",
+            "job_id": "job-681acb5df08d4ab8bcbc118a08318c11",
+            "analysis_result_id": "analysis-7a2fa9f1bba54f118746c8a366bff280",
+            "publication_reason_code": null,
+            "reason_code": null,
+            "reason_message": null,
+            "publication_state": "current"
+          },
+          {
+            "camera_id": "CCTV-d8ee17fb2ce35220a3712293059f5952",
+            "site_id": "gis-cctv-site-58",
+            "direction_id": "gis-cctv-site-58:DM-193306-283778-N84A:west",
+            "direction_number": 3,
+            "road_segment_id": "DM-193306-283778-N84A",
+            "status": "analyzed",
+            "photo_id": "photo-0ae43d98b6734205a1ea1c2d06adb92d",
+            "reason": null,
+            "capture_ms": 168.7999999988824,
+            "registration_ms": 684.5,
+            "analysis_ms": 5461.60000000149,
+            "client_run_id": "bc8a8f30-a789-4978-91c8-9552a7459e27",
+            "analysis_status": "succeeded",
+            "captured_at": "2026-11-12T22:31:10.129Z",
+            "scene_version": "capture-20261112223027100",
+            "analysis_photo_id": "photo-0ae43d98b6734205a1ea1c2d06adb92d",
+            "job_id": "job-a355f0d9d98d4438b9e675da96397b06",
+            "analysis_result_id": "analysis-ea11820bd0614c8ea1141f1e4c0d9faf",
+            "publication_reason_code": null,
+            "reason_code": null,
+            "reason_message": null,
+            "publication_state": "current"
+          }
+        ],
+        "hook_error": null,
+        "error": null,
+        "elapsed_ms": 49459
+      },
+      "publication_reasons": {
+        "observation_kept": 1,
+        "(null)": 18,
+        "superseded_input": 2
+      },
+      "webgl_after": {
+        "created": 2,
+        "explicitly_lost": 1,
+        "events": [
+          {
+            "event": "created",
+            "id": 1,
+            "kind": "webgl2",
+            "elapsed_ms": 2085.800000000745
+          },
+          {
+            "event": "created",
+            "id": 2,
+            "kind": "webgl2",
+            "elapsed_ms": 9238.599999999627
+          },
+          {
+            "event": "explicitly_lost",
+            "id": 2,
+            "elapsed_ms": 58582.90000000037
+          }
+        ]
+      },
+      "webgl_created": 1,
+      "webgl_explicitly_lost": 1
+    },
+    {
+      "number": 2,
+      "started_at": "2026-11-12T22:31:17.285Z",
+      "observations": [
+        {
+          "elapsed_ms": 337,
+          "status": "pending",
+          "version": 1,
+          "items": 0,
+          "succeeded": 0,
+          "failed": 0
+        },
+        {
+          "elapsed_ms": 1753,
+          "status": "running",
+          "version": 2,
+          "items": 21,
+          "succeeded": 0,
+          "failed": 0
+        },
+        {
+          "elapsed_ms": 2659,
+          "status": "running",
+          "version": 4,
+          "items": 21,
+          "succeeded": 0,
+          "failed": 0
+        },
+        {
+          "elapsed_ms": 2986,
+          "status": "running",
+          "version": 5,
+          "items": 21,
+          "succeeded": 0,
+          "failed": 0
+        },
+        {
+          "elapsed_ms": 3294,
+          "status": "running",
+          "version": 6,
+          "items": 21,
+          "succeeded": 0,
+          "failed": 0
+        },
+        {
+          "elapsed_ms": 3644,
+          "status": "running",
+          "version": 7,
+          "items": 21,
+          "succeeded": 1,
+          "failed": 0
+        },
+        {
+          "elapsed_ms": 4351,
+          "status": "running",
+          "version": 8,
+          "items": 21,
+          "succeeded": 2,
+          "failed": 0
+        },
+        {
+          "elapsed_ms": 4660,
+          "status": "running",
+          "version": 9,
+          "items": 21,
+          "succeeded": 3,
+          "failed": 0
+        },
+        {
+          "elapsed_ms": 5249,
+          "status": "running",
+          "version": 10,
+          "items": 21,
+          "succeeded": 3,
+          "failed": 0
+        },
+        {
+          "elapsed_ms": 5536,
+          "status": "running",
+          "version": 12,
+          "items": 21,
+          "succeeded": 3,
+          "failed": 1
+        },
+        {
+          "elapsed_ms": 5828,
+          "status": "running",
+          "version": 13,
+          "items": 21,
+          "succeeded": 4,
+          "failed": 1
+        },
+        {
+          "elapsed_ms": 6118,
+          "status": "running",
+          "version": 14,
+          "items": 21,
+          "succeeded": 5,
+          "failed": 1
+        },
+        {
+          "elapsed_ms": 6695,
+          "status": "running",
+          "version": 16,
+          "items": 21,
+          "succeeded": 6,
+          "failed": 1
+        },
+        {
+          "elapsed_ms": 6987,
+          "status": "running",
+          "version": 17,
+          "items": 21,
+          "succeeded": 6,
+          "failed": 1
+        },
+        {
+          "elapsed_ms": 7315,
+          "status": "running",
+          "version": 18,
+          "items": 21,
+          "succeeded": 6,
+          "failed": 1
+        },
+        {
+          "elapsed_ms": 7613,
+          "status": "running",
+          "version": 19,
+          "items": 21,
+          "succeeded": 7,
+          "failed": 1
+        },
+        {
+          "elapsed_ms": 8208,
+          "status": "running",
+          "version": 21,
+          "items": 21,
+          "succeeded": 9,
+          "failed": 1
+        },
+        {
+          "elapsed_ms": 8490,
+          "status": "running",
+          "version": 22,
+          "items": 21,
+          "succeeded": 10,
+          "failed": 1
+        },
+        {
+          "elapsed_ms": 8807,
+          "status": "running",
+          "version": 23,
+          "items": 21,
+          "succeeded": 10,
+          "failed": 1
+        },
+        {
+          "elapsed_ms": 9091,
+          "status": "running",
+          "version": 24,
+          "items": 21,
+          "succeeded": 10,
+          "failed": 1
+        },
+        {
+          "elapsed_ms": 9388,
+          "status": "running",
+          "version": 26,
+          "items": 21,
+          "succeeded": 10,
+          "failed": 1
+        },
+        {
+          "elapsed_ms": 9987,
+          "status": "running",
+          "version": 28,
+          "items": 21,
+          "succeeded": 12,
+          "failed": 1
+        },
+        {
+          "elapsed_ms": 10264,
+          "status": "running",
+          "version": 29,
+          "items": 21,
+          "succeeded": 13,
+          "failed": 1
+        },
+        {
+          "elapsed_ms": 10560,
+          "status": "running",
+          "version": 30,
+          "items": 21,
+          "succeeded": 14,
+          "failed": 1
+        },
+        {
+          "elapsed_ms": 11156,
+          "status": "running",
+          "version": 31,
+          "items": 21,
+          "succeeded": 14,
+          "failed": 1
+        },
+        {
+          "elapsed_ms": 11435,
+          "status": "running",
+          "version": 32,
+          "items": 21,
+          "succeeded": 14,
+          "failed": 1
+        },
+        {
+          "elapsed_ms": 11742,
+          "status": "running",
+          "version": 34,
+          "items": 21,
+          "succeeded": 14,
+          "failed": 1
+        },
+        {
+          "elapsed_ms": 12029,
+          "status": "running",
+          "version": 35,
+          "items": 21,
+          "succeeded": 15,
+          "failed": 1
+        },
+        {
+          "elapsed_ms": 12333,
+          "status": "running",
+          "version": 36,
+          "items": 21,
+          "succeeded": 16,
+          "failed": 1
+        },
+        {
+          "elapsed_ms": 12647,
+          "status": "running",
+          "version": 38,
+          "items": 21,
+          "succeeded": 18,
+          "failed": 1
+        },
+        {
+          "elapsed_ms": 13222,
+          "status": "running",
+          "version": 39,
+          "items": 21,
+          "succeeded": 18,
+          "failed": 1
+        },
+        {
+          "elapsed_ms": 13525,
+          "status": "running",
+          "version": 40,
+          "items": 21,
+          "succeeded": 18,
+          "failed": 1
+        },
+        {
+          "elapsed_ms": 14122,
+          "status": "running",
+          "version": 41,
+          "items": 21,
+          "succeeded": 20,
+          "failed": 1
+        },
+        {
+          "elapsed_ms": 14418,
+          "status": "partial",
+          "version": 42,
+          "items": 21,
+          "succeeded": 20,
+          "failed": 1
+        }
+      ],
+      "webgl_before": {
+        "created": 2,
+        "explicitly_lost": 1,
+        "events": [
+          {
+            "event": "created",
+            "id": 1,
+            "kind": "webgl2",
+            "elapsed_ms": 2085.800000000745
+          },
+          {
+            "event": "created",
+            "id": 2,
+            "kind": "webgl2",
+            "elapsed_ms": 9238.599999999627
+          },
+          {
+            "event": "explicitly_lost",
+            "id": 2,
+            "elapsed_ms": 58582.90000000037
+          }
+        ]
+      },
+      "creation_status": 201,
+      "resource": {
+        "capture_request_id": "capture-request-dd116418fe904ad8a1a74dc8c8ebcde1",
+        "context_id": "0d27ddae-733c-4602-ac17-fba74173c246",
+        "status": "partial",
+        "version": 42,
+        "status_path": "/api/v1/capture-requests/capture-request-dd116418fe904ad8a1a74dc8c8ebcde1",
+        "executor_tab_id": "tab-demo-1",
+        "scenario_id": "scenario-2b1ee4f484de442ca899a8ff9859383e",
+        "destination": {
+          "lon": 126.92676,
+          "lat": 35.14899
+        },
+        "radius_m": 150,
+        "camera_ids": [
+          "CCTV-0ce720a141aa5b33b2a4f94b09ae2bc6",
+          "CCTV-1198976540e158cf8d32e5a83a5ca80e",
+          "CCTV-3e3901698cac531b95efc23c717fac6a",
+          "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8",
+          "CCTV-8454759931c6561c9f369e69254f02ce",
+          "CCTV-9daf7b24fcde5aed9a4b8bb345629f4b",
+          "CCTV-d8ee17fb2ce35220a3712293059f5952"
+        ],
+        "road_segment_ids": null,
+        "vehicle_profile_id": "vehicle-midsize-pumper-team-v1",
+        "config_id": "cfg-segformer-b2-corridor-v1",
+        "created_at": "2026-11-12T22:31:17.311470Z",
+        "updated_at": "2026-11-12T22:31:31.424170Z",
+        "expires_at": "2026-11-12T22:41:18.877621Z",
+        "items": [
+          {
+            "job_id": "job-3fa96791d9be432d95dbb20957aee45b",
+            "photo_id": "photo-d5a5fe14783140408202325ac7323e74",
+            "camera_id": "CCTV-0ce720a141aa5b33b2a4f94b09ae2bc6",
+            "captured_at": "2026-11-12T22:31:18.933000Z",
+            "reason_code": "width_unavailable",
+            "direction_id": "gis-cctv-site-63:DM-193450-283667-JFYG:north",
+            "client_run_id": "7f0a2afb-0cf9-40d0-b42c-1d1d1d2c548c",
+            "scene_version": "capture-20261112223118804",
+            "reason_message": "사진 가장자리에서 잘리지 않은 도로 경계 단서가 부족합니다. 전체 도로 영역을 직접 지정해 주세요.",
+            "analysis_status": "failed",
+            "road_segment_id": "DM-193450-283667-JFYG",
+            "analysis_photo_id": null,
+            "analysis_result_id": null
+          },
+          {
+            "job_id": "job-3e99360242e9475f89fd49664be50962",
+            "photo_id": "photo-0793dfb1d8b14348b4aceb36813b266b",
+            "camera_id": "CCTV-0ce720a141aa5b33b2a4f94b09ae2bc6",
+            "captured_at": "2026-11-12T22:31:19.235000Z",
+            "reason_code": null,
+            "direction_id": "gis-cctv-site-63:DM-193462-283645-JFYG:east",
+            "client_run_id": "91220bcb-6321-4178-9240-873721f189ac",
+            "scene_version": "capture-20261112223118804",
+            "reason_message": null,
+            "analysis_status": "succeeded",
+            "road_segment_id": "DM-193462-283645-JFYG",
+            "analysis_photo_id": "photo-0793dfb1d8b14348b4aceb36813b266b",
+            "analysis_result_id": "analysis-a4b2c12492334edfa76411d3ae013467"
+          },
+          {
+            "job_id": "job-cc8f6b65d6ff4d9c8374b3a3b70cba2c",
+            "photo_id": "photo-7020675fc9ce45ccaed6453f088978d3",
+            "camera_id": "CCTV-0ce720a141aa5b33b2a4f94b09ae2bc6",
+            "captured_at": "2026-11-12T22:31:19.428000Z",
+            "reason_code": null,
+            "direction_id": "gis-cctv-site-63:DM-193434-283634-JFYG:west",
+            "client_run_id": "7acf5a30-241b-4384-bc9c-4313fce54183",
+            "scene_version": "capture-20261112223118804",
+            "reason_message": null,
+            "analysis_status": "succeeded",
+            "road_segment_id": "DM-193434-283634-JFYG",
+            "analysis_photo_id": "photo-7020675fc9ce45ccaed6453f088978d3",
+            "analysis_result_id": "analysis-90cdf33847b747d9a08daedebaec6e5f"
+          },
+          {
+            "job_id": "job-d2a7c420ce9144f79d60bad20ca4a785",
+            "photo_id": "photo-b9ab1cf8532a475b8989e50e10ac884a",
+            "camera_id": "CCTV-1198976540e158cf8d32e5a83a5ca80e",
+            "captured_at": "2026-11-12T22:31:19.697000Z",
+            "reason_code": null,
+            "direction_id": "gis-cctv-site-51:DM-193292-283547-YR44:north",
+            "client_run_id": "83e047ad-f93a-4d81-8603-6c2d2bbfe342",
+            "scene_version": "capture-20261112223118804",
+            "reason_message": null,
+            "analysis_status": "succeeded",
+            "road_segment_id": "DM-193292-283547-YR44",
+            "analysis_photo_id": "photo-b9ab1cf8532a475b8989e50e10ac884a",
+            "analysis_result_id": "analysis-92737e2a654440babe9040b55e795d8f"
+          },
+          {
+            "job_id": "job-e99a6b852af24f62b6d778fa3b176217",
+            "photo_id": "photo-f001c275450844c69f19724130b560a2",
+            "camera_id": "CCTV-1198976540e158cf8d32e5a83a5ca80e",
+            "captured_at": "2026-11-12T22:31:21.515000Z",
+            "reason_code": null,
+            "direction_id": "gis-cctv-site-51:DM-193292-283547-YR44:south",
+            "client_run_id": "e48f830a-256f-455b-ae38-70dea62cf1a6",
+            "scene_version": "capture-20261112223118804",
+            "reason_message": null,
+            "analysis_status": "succeeded",
+            "road_segment_id": "DM-193292-283547-YR44",
+            "analysis_photo_id": "photo-f001c275450844c69f19724130b560a2",
+            "analysis_result_id": "analysis-0d6eae3f997f49d699f4e407b3570112"
+          },
+          {
+            "job_id": "job-f63949ff74ba405abf54df0c8a6f412c",
+            "photo_id": "photo-766c77d602664623b035e674ca88d814",
+            "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+            "captured_at": "2026-11-12T22:31:21.813000Z",
+            "reason_code": null,
+            "direction_id": "gis-cctv-site-56:DM-193314-283654-JFYG:north",
+            "client_run_id": "d83b618f-0144-44f1-ad69-af95b40beb3d",
+            "scene_version": "capture-20261112223118804",
+            "reason_message": null,
+            "analysis_status": "succeeded",
+            "road_segment_id": "DM-193314-283654-JFYG",
+            "analysis_photo_id": "photo-766c77d602664623b035e674ca88d814",
+            "analysis_result_id": "analysis-9d5432ee39ff4fab8bfce1384b3f9116"
+          },
+          {
+            "job_id": "job-37c4ce87ec6945908c8ccfbffbb7d815",
+            "photo_id": "photo-96f0cf4f24aa46db8b0a1eb744836318",
+            "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+            "captured_at": "2026-11-12T22:31:22.071000Z",
+            "reason_code": null,
+            "direction_id": "gis-cctv-site-56:DM-193333-283645-JFYG:east",
+            "client_run_id": "0755e551-32d6-4ff1-a9af-b5bb97f862c9",
+            "scene_version": "capture-20261112223118804",
+            "reason_message": null,
+            "analysis_status": "succeeded",
+            "road_segment_id": "DM-193333-283645-JFYG",
+            "analysis_photo_id": "photo-96f0cf4f24aa46db8b0a1eb744836318",
+            "analysis_result_id": "analysis-9e583eb060104b758a788209b40cdfe9"
+          },
+          {
+            "job_id": "job-e47066d680504d199e93e7926c98b849",
+            "photo_id": "photo-0ac50b28117b44be9d34426d4e286ca4",
+            "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+            "captured_at": "2026-11-12T22:31:23.018000Z",
+            "reason_code": null,
+            "direction_id": "gis-cctv-site-56:DM-193325-283628-1GLE:south",
+            "client_run_id": "eee47677-c3a1-481c-8d12-b3e5dd5617d9",
+            "scene_version": "capture-20261112223118804",
+            "reason_message": null,
+            "analysis_status": "succeeded",
+            "road_segment_id": "DM-193325-283628-1GLE",
+            "analysis_photo_id": "photo-0ac50b28117b44be9d34426d4e286ca4",
+            "analysis_result_id": "analysis-b71ce6ef10df44f8bc53a69b85a634c3"
+          },
+          {
+            "job_id": "job-322ef24c730b4b96be119ce8af8d2256",
+            "photo_id": "photo-f6c97c0cc2bb4389aaa180db18f24878",
+            "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+            "captured_at": "2026-11-12T22:31:23.262000Z",
+            "reason_code": null,
+            "direction_id": "gis-cctv-site-56:DM-193304-283639-JFYG:west",
+            "client_run_id": "c083df0c-9115-4320-b494-ab52ac183eab",
+            "scene_version": "capture-20261112223118804",
+            "reason_message": null,
+            "analysis_status": "succeeded",
+            "road_segment_id": "DM-193304-283639-JFYG",
+            "analysis_photo_id": "photo-f6c97c0cc2bb4389aaa180db18f24878",
+            "analysis_result_id": "analysis-16fcef6911e1426c81798ba083d1e9e2"
+          },
+          {
+            "job_id": "job-a7edaf1e5cbe4cce8a0cfe588dc848ca",
+            "photo_id": "photo-083bf18dde8f4ae78cb7e33acc840bff",
+            "camera_id": "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8",
+            "captured_at": "2026-11-12T22:31:23.483000Z",
+            "reason_code": null,
+            "direction_id": "gis-cctv-site-54:DM-193322-283550-1GLE:north",
+            "client_run_id": "959a8d9b-625e-40e4-a7f4-f3c4c147a5f3",
+            "scene_version": "capture-20261112223118804",
+            "reason_message": null,
+            "analysis_status": "succeeded",
+            "road_segment_id": "DM-193322-283550-1GLE",
+            "analysis_photo_id": "photo-083bf18dde8f4ae78cb7e33acc840bff",
+            "analysis_result_id": "analysis-953f163a50a643f6bd2fa33378dbb4c4"
+          },
+          {
+            "job_id": "job-414eda65b9fb4229871d11d092f3dcff",
+            "photo_id": "photo-bbe806abd529481cb49c8df5533a60e0",
+            "camera_id": "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8",
+            "captured_at": "2026-11-12T22:31:23.995000Z",
+            "reason_code": null,
+            "direction_id": "gis-cctv-site-54:DM-193327-283490-U9HZ:east",
+            "client_run_id": "fb13dd69-4f37-4115-b008-a3ecee2245b2",
+            "scene_version": "capture-20261112223118804",
+            "reason_message": null,
+            "analysis_status": "succeeded",
+            "road_segment_id": "DM-193327-283490-U9HZ",
+            "analysis_photo_id": "photo-bbe806abd529481cb49c8df5533a60e0",
+            "analysis_result_id": "analysis-3aaf40ca471d47c6971c8c226455a915"
+          },
+          {
+            "job_id": "job-08fcf9194f7e4e0aa5899b8f0ca8ca6f",
+            "photo_id": "photo-90b4fef8b673497796f87a96eab9e88a",
+            "camera_id": "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8",
+            "captured_at": "2026-11-12T22:31:24.918000Z",
+            "reason_code": null,
+            "direction_id": "gis-cctv-site-54:DM-193315-283468-1GLE:south",
+            "client_run_id": "725480a1-f328-4910-8ee9-507535c86962",
+            "scene_version": "capture-20261112223118804",
+            "reason_message": null,
+            "analysis_status": "succeeded",
+            "road_segment_id": "DM-193315-283468-1GLE",
+            "analysis_photo_id": "photo-90b4fef8b673497796f87a96eab9e88a",
+            "analysis_result_id": "analysis-33d293f042114da3825114ae2931c1a0"
+          },
+          {
+            "job_id": "job-0f628800a7ae44bc97e308d9fb4feebd",
+            "photo_id": "photo-d32659b7b0694c3baf21ce4eb2fdb519",
+            "camera_id": "CCTV-8454759931c6561c9f369e69254f02ce",
+            "captured_at": "2026-11-12T22:31:25.463000Z",
+            "reason_code": null,
+            "direction_id": "gis-cctv-site-65:DM-193450-283667-JFYG:north",
+            "client_run_id": "b69c9bb7-cff5-45c1-b4d5-6c662791e0df",
+            "scene_version": "capture-20261112223118804",
+            "reason_message": null,
+            "analysis_status": "succeeded",
+            "road_segment_id": "DM-193450-283667-JFYG",
+            "analysis_photo_id": "photo-d32659b7b0694c3baf21ce4eb2fdb519",
+            "analysis_result_id": "analysis-f061f86d94ce4d81a2dbaea3bf58adb2"
+          },
+          {
+            "job_id": "job-c7fc00964893478387b2188e86267a9c",
+            "photo_id": "photo-5b0c51b66a014dbc835b1f8133eef9de",
+            "camera_id": "CCTV-8454759931c6561c9f369e69254f02ce",
+            "captured_at": "2026-11-12T22:31:25.848000Z",
+            "reason_code": null,
+            "direction_id": "gis-cctv-site-65:DM-193450-283667-JFYG:south",
+            "client_run_id": "d57a6525-f74b-41cc-a161-9b134b278d83",
+            "scene_version": "capture-20261112223118804",
+            "reason_message": null,
+            "analysis_status": "succeeded",
+            "road_segment_id": "DM-193450-283667-JFYG",
+            "analysis_photo_id": "photo-5b0c51b66a014dbc835b1f8133eef9de",
+            "analysis_result_id": "analysis-bcdce790d32d4fd486d4b1d2eaf5221e"
+          },
+          {
+            "job_id": "job-ee6735ce33fe4207ba890ba6b13bcb37",
+            "photo_id": "photo-edc630d3c55640d994a38e1ce2be1fcc",
+            "camera_id": "CCTV-9daf7b24fcde5aed9a4b8bb345629f4b",
+            "captured_at": "2026-11-12T22:31:25.998000Z",
+            "reason_code": null,
+            "direction_id": "gis-cctv-site-49:DM-193282-283751-367J:north",
+            "client_run_id": "2f5e3192-05f3-46a1-8959-0dc707ea1ca1",
+            "scene_version": "capture-20261112223118804",
+            "reason_message": null,
+            "analysis_status": "succeeded",
+            "road_segment_id": "DM-193282-283751-367J",
+            "analysis_photo_id": "photo-edc630d3c55640d994a38e1ce2be1fcc",
+            "analysis_result_id": "analysis-062ec92c4f554286a355bf752164664e"
+          },
+          {
+            "job_id": "job-1d2315e27d054c03a4951cdb4a6341e3",
+            "photo_id": "photo-e64a9634d640428bb95fe593e259e603",
+            "camera_id": "CCTV-9daf7b24fcde5aed9a4b8bb345629f4b",
+            "captured_at": "2026-11-12T22:31:27.253000Z",
+            "reason_code": null,
+            "direction_id": "gis-cctv-site-49:DM-193324-283715-367J:east",
+            "client_run_id": "2cf5dace-5b38-49e6-9016-0767fe457a4b",
+            "scene_version": "capture-20261112223118804",
+            "reason_message": null,
+            "analysis_status": "succeeded",
+            "road_segment_id": "DM-193324-283715-367J",
+            "analysis_photo_id": "photo-e64a9634d640428bb95fe593e259e603",
+            "analysis_result_id": "analysis-ef44683fc59d416ea4b40da135bd4466"
+          },
+          {
+            "job_id": "job-5fd9dbdf99d64f0e9c5170196e3eb9fb",
+            "photo_id": "photo-e58765f8b8c542789faca737daad8111",
+            "camera_id": "CCTV-9daf7b24fcde5aed9a4b8bb345629f4b",
+            "captured_at": "2026-11-12T22:31:27.649000Z",
+            "reason_code": null,
+            "direction_id": "gis-cctv-site-49:DM-193299-283699-JFYG:south",
+            "client_run_id": "2733335c-a7b2-471b-aeba-2a80b0d6da25",
+            "scene_version": "capture-20261112223118804",
+            "reason_message": null,
+            "analysis_status": "succeeded",
+            "road_segment_id": "DM-193299-283699-JFYG",
+            "analysis_photo_id": "photo-e58765f8b8c542789faca737daad8111",
+            "analysis_result_id": "analysis-d41ef7b4531641829712b74fce804c5a"
+          },
+          {
+            "job_id": "job-cb656f8088494ed6a420dc29c050ba8c",
+            "photo_id": "photo-a56436c3c95b48488794085113b2686c",
+            "camera_id": "CCTV-9daf7b24fcde5aed9a4b8bb345629f4b",
+            "captured_at": "2026-11-12T22:31:27.818000Z",
+            "reason_code": null,
+            "direction_id": "gis-cctv-site-49:DM-193243-283727-367J:west",
+            "client_run_id": "533a4372-e5ef-4848-95d1-d8ba10c98284",
+            "scene_version": "capture-20261112223118804",
+            "reason_message": null,
+            "analysis_status": "succeeded",
+            "road_segment_id": "DM-193243-283727-367J",
+            "analysis_photo_id": "photo-a56436c3c95b48488794085113b2686c",
+            "analysis_result_id": "analysis-a22b8695cc2e4511bad3c1286d9bfc4c"
+          },
+          {
+            "job_id": "job-caf979478c9a4a4aa10322fdda5f069d",
+            "photo_id": "photo-82747a96835f428dbfbea8d0089273f0",
+            "camera_id": "CCTV-d8ee17fb2ce35220a3712293059f5952",
+            "captured_at": "2026-11-12T22:31:28.020000Z",
+            "reason_code": null,
+            "direction_id": "gis-cctv-site-58:DM-193345-283801-N84A:north",
+            "client_run_id": "63c0db5c-3ee6-4370-bf4f-52b0556a16b4",
+            "scene_version": "capture-20261112223118804",
+            "reason_message": null,
+            "analysis_status": "succeeded",
+            "road_segment_id": "DM-193345-283801-N84A",
+            "analysis_photo_id": "photo-82747a96835f428dbfbea8d0089273f0",
+            "analysis_result_id": "analysis-cffe6462cce04b61a19adcaf6c16dcb1"
+          },
+          {
+            "job_id": "job-b2a5e98818984a8a9a46d24668a9e3de",
+            "photo_id": "photo-d6bf3150bf314d48b3bf65f8c107082d",
+            "camera_id": "CCTV-d8ee17fb2ce35220a3712293059f5952",
+            "captured_at": "2026-11-12T22:31:29.500000Z",
+            "reason_code": null,
+            "direction_id": "gis-cctv-site-58:DM-193360-283767-N84A:east",
+            "client_run_id": "9d56fc0a-b387-4781-a5d4-d54321c86149",
+            "scene_version": "capture-20261112223118804",
+            "reason_message": null,
+            "analysis_status": "succeeded",
+            "road_segment_id": "DM-193360-283767-N84A",
+            "analysis_photo_id": "photo-d6bf3150bf314d48b3bf65f8c107082d",
+            "analysis_result_id": "analysis-57fd950964024f8cbe4848216ba92e87"
+          },
+          {
+            "job_id": "job-32079495523d43fa8dfd36c15b2b1546",
+            "photo_id": "photo-46ce11a5d05b449988ce44c4e00fdf81",
+            "camera_id": "CCTV-d8ee17fb2ce35220a3712293059f5952",
+            "captured_at": "2026-11-12T22:31:29.916000Z",
+            "reason_code": null,
+            "direction_id": "gis-cctv-site-58:DM-193306-283778-N84A:west",
+            "client_run_id": "0448c81f-ba5d-4031-ab64-04b50b717593",
+            "scene_version": "capture-20261112223118804",
+            "reason_message": null,
+            "analysis_status": "succeeded",
+            "road_segment_id": "DM-193306-283778-N84A",
+            "analysis_photo_id": "photo-46ce11a5d05b449988ce44c4e00fdf81",
+            "analysis_result_id": "analysis-a83f1cfa354d4abf870c68be716e0137"
+          }
+        ]
+      },
+      "capture_request_id": "capture-request-dd116418fe904ad8a1a74dc8c8ebcde1",
+      "request_to_terminal_ms": 14419,
+      "finished_at": "2026-11-12T22:31:31.706Z",
+      "export_file": "round-2-export.json",
+      "snapshot": {
+        "capture_request_id": "capture-request-dd116418fe904ad8a1a74dc8c8ebcde1",
+        "context_id": "0d27ddae-733c-4602-ac17-fba74173c246",
+        "scenario_id": "scenario-2b1ee4f484de442ca899a8ff9859383e",
+        "status": "partial_failed",
+        "busy": false,
+        "items": [
+          {
+            "camera_id": "CCTV-0ce720a141aa5b33b2a4f94b09ae2bc6",
+            "site_id": "gis-cctv-site-63",
+            "direction_id": "gis-cctv-site-63:DM-193450-283667-JFYG:north",
+            "direction_number": 1,
+            "road_segment_id": "DM-193450-283667-JFYG",
+            "status": "analysis_failed",
+            "photo_id": "photo-d5a5fe14783140408202325ac7323e74",
+            "reason": "사진 가장자리에서 잘리지 않은 도로 경계 단서가 부족합니다. 전체 도로 영역을 직접 지정해 주세요.",
+            "capture_ms": 271.2999999988824,
+            "registration_ms": 455.59999999962747,
+            "analysis_ms": 2971,
+            "client_run_id": "7f0a2afb-0cf9-40d0-b42c-1d1d1d2c548c",
+            "analysis_status": "failed",
+            "captured_at": "2026-11-12T22:31:18.933Z",
+            "scene_version": "capture-20261112223118804",
+            "analysis_photo_id": null,
+            "job_id": "job-3fa96791d9be432d95dbb20957aee45b",
+            "analysis_result_id": null,
+            "publication_reason_code": "observation_kept",
+            "reason_code": "width_unavailable",
+            "reason_message": "사진 가장자리에서 잘리지 않은 도로 경계 단서가 부족합니다. 전체 도로 영역을 직접 지정해 주세요.",
+            "publication_state": "unverified"
+          },
+          {
+            "camera_id": "CCTV-0ce720a141aa5b33b2a4f94b09ae2bc6",
+            "site_id": "gis-cctv-site-63",
+            "direction_id": "gis-cctv-site-63:DM-193462-283645-JFYG:east",
+            "direction_number": 2,
+            "road_segment_id": "DM-193462-283645-JFYG",
+            "status": "analyzed",
+            "photo_id": "photo-0793dfb1d8b14348b4aceb36813b266b",
+            "reason": null,
+            "capture_ms": 167.2999999988824,
+            "registration_ms": 508.2999999988824,
+            "analysis_ms": 909.3000000007451,
+            "client_run_id": "91220bcb-6321-4178-9240-873721f189ac",
+            "analysis_status": "succeeded",
+            "captured_at": "2026-11-12T22:31:19.235Z",
+            "scene_version": "capture-20261112223118804",
+            "analysis_photo_id": "photo-0793dfb1d8b14348b4aceb36813b266b",
+            "job_id": "job-3e99360242e9475f89fd49664be50962",
+            "analysis_result_id": "analysis-a4b2c12492334edfa76411d3ae013467",
+            "publication_reason_code": "same_frame",
+            "reason_code": null,
+            "reason_message": null,
+            "publication_state": "current"
+          },
+          {
+            "camera_id": "CCTV-0ce720a141aa5b33b2a4f94b09ae2bc6",
+            "site_id": "gis-cctv-site-63",
+            "direction_id": "gis-cctv-site-63:DM-193434-283634-JFYG:west",
+            "direction_number": 3,
+            "road_segment_id": "DM-193434-283634-JFYG",
+            "status": "analyzed",
+            "photo_id": "photo-7020675fc9ce45ccaed6453f088978d3",
+            "reason": null,
+            "capture_ms": 190,
+            "registration_ms": 559.8999999985099,
+            "analysis_ms": 445.2000000011176,
+            "client_run_id": "7acf5a30-241b-4384-bc9c-4313fce54183",
+            "analysis_status": "succeeded",
+            "captured_at": "2026-11-12T22:31:19.428Z",
+            "scene_version": "capture-20261112223118804",
+            "analysis_photo_id": "photo-7020675fc9ce45ccaed6453f088978d3",
+            "job_id": "job-cc8f6b65d6ff4d9c8374b3a3b70cba2c",
+            "analysis_result_id": "analysis-90cdf33847b747d9a08daedebaec6e5f",
+            "publication_reason_code": "same_frame",
+            "reason_code": null,
+            "reason_message": null,
+            "publication_state": "current"
+          },
+          {
+            "camera_id": "CCTV-1198976540e158cf8d32e5a83a5ca80e",
+            "site_id": "gis-cctv-site-51",
+            "direction_id": "gis-cctv-site-51:DM-193292-283547-YR44:north",
+            "direction_number": 1,
+            "road_segment_id": "DM-193292-283547-YR44",
+            "status": "analyzed",
+            "photo_id": "photo-b9ab1cf8532a475b8989e50e10ac884a",
+            "reason": null,
+            "capture_ms": 163,
+            "registration_ms": 571.0999999996275,
+            "analysis_ms": 906.6999999992549,
+            "client_run_id": "83e047ad-f93a-4d81-8603-6c2d2bbfe342",
+            "analysis_status": "succeeded",
+            "captured_at": "2026-11-12T22:31:19.697Z",
+            "scene_version": "capture-20261112223118804",
+            "analysis_photo_id": "photo-b9ab1cf8532a475b8989e50e10ac884a",
+            "job_id": "job-d2a7c420ce9144f79d60bad20ca4a785",
+            "analysis_result_id": "analysis-92737e2a654440babe9040b55e795d8f",
+            "publication_reason_code": "same_frame",
+            "reason_code": null,
+            "reason_message": null,
+            "publication_state": "current"
+          },
+          {
+            "camera_id": "CCTV-1198976540e158cf8d32e5a83a5ca80e",
+            "site_id": "gis-cctv-site-51",
+            "direction_id": "gis-cctv-site-51:DM-193292-283547-YR44:south",
+            "direction_number": 2,
+            "road_segment_id": "DM-193292-283547-YR44",
+            "status": "analyzed",
+            "photo_id": "photo-f001c275450844c69f19724130b560a2",
+            "reason": null,
+            "capture_ms": 197.2999999988824,
+            "registration_ms": 632.0999999996275,
+            "analysis_ms": 386.80000000074506,
+            "client_run_id": "e48f830a-256f-455b-ae38-70dea62cf1a6",
+            "analysis_status": "succeeded",
+            "captured_at": "2026-11-12T22:31:21.515Z",
+            "scene_version": "capture-20261112223118804",
+            "analysis_photo_id": "photo-f001c275450844c69f19724130b560a2",
+            "job_id": "job-e99a6b852af24f62b6d778fa3b176217",
+            "analysis_result_id": "analysis-0d6eae3f997f49d699f4e407b3570112",
+            "publication_reason_code": "same_frame",
+            "reason_code": null,
+            "reason_message": null,
+            "publication_state": "current"
+          },
+          {
+            "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+            "site_id": "gis-cctv-site-56",
+            "direction_id": "gis-cctv-site-56:DM-193314-283654-JFYG:north",
+            "direction_number": 1,
+            "road_segment_id": "DM-193314-283654-JFYG",
+            "status": "analyzed",
+            "photo_id": "photo-766c77d602664623b035e674ca88d814",
+            "reason": null,
+            "capture_ms": 218.7000000011176,
+            "registration_ms": 528.0999999996275,
+            "analysis_ms": 536,
+            "client_run_id": "d83b618f-0144-44f1-ad69-af95b40beb3d",
+            "analysis_status": "succeeded",
+            "captured_at": "2026-11-12T22:31:21.813Z",
+            "scene_version": "capture-20261112223118804",
+            "analysis_photo_id": "photo-766c77d602664623b035e674ca88d814",
+            "job_id": "job-f63949ff74ba405abf54df0c8a6f412c",
+            "analysis_result_id": "analysis-9d5432ee39ff4fab8bfce1384b3f9116",
+            "publication_reason_code": "same_frame",
+            "reason_code": null,
+            "reason_message": null,
+            "publication_state": "current"
+          },
+          {
+            "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+            "site_id": "gis-cctv-site-56",
+            "direction_id": "gis-cctv-site-56:DM-193333-283645-JFYG:east",
+            "direction_number": 2,
+            "road_segment_id": "DM-193333-283645-JFYG",
+            "status": "analyzed",
+            "photo_id": "photo-96f0cf4f24aa46db8b0a1eb744836318",
+            "reason": null,
+            "capture_ms": 181.90000000037253,
+            "registration_ms": 671.0999999996275,
+            "analysis_ms": 638.0999999996275,
+            "client_run_id": "0755e551-32d6-4ff1-a9af-b5bb97f862c9",
+            "analysis_status": "succeeded",
+            "captured_at": "2026-11-12T22:31:22.071Z",
+            "scene_version": "capture-20261112223118804",
+            "analysis_photo_id": "photo-96f0cf4f24aa46db8b0a1eb744836318",
+            "job_id": "job-37c4ce87ec6945908c8ccfbffbb7d815",
+            "analysis_result_id": "analysis-9e583eb060104b758a788209b40cdfe9",
+            "publication_reason_code": "same_frame",
+            "reason_code": null,
+            "reason_message": null,
+            "publication_state": "current"
+          },
+          {
+            "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+            "site_id": "gis-cctv-site-56",
+            "direction_id": "gis-cctv-site-56:DM-193325-283628-1GLE:south",
+            "direction_number": 3,
+            "road_segment_id": "DM-193325-283628-1GLE",
+            "status": "analyzed",
+            "photo_id": "photo-0ac50b28117b44be9d34426d4e286ca4",
+            "reason": null,
+            "capture_ms": 190.30000000074506,
+            "registration_ms": 743.6999999992549,
+            "analysis_ms": 633,
+            "client_run_id": "eee47677-c3a1-481c-8d12-b3e5dd5617d9",
+            "analysis_status": "succeeded",
+            "captured_at": "2026-11-12T22:31:23.018Z",
+            "scene_version": "capture-20261112223118804",
+            "analysis_photo_id": "photo-0ac50b28117b44be9d34426d4e286ca4",
+            "job_id": "job-e47066d680504d199e93e7926c98b849",
+            "analysis_result_id": "analysis-b71ce6ef10df44f8bc53a69b85a634c3",
+            "publication_reason_code": "same_frame",
+            "reason_code": null,
+            "reason_message": null,
+            "publication_state": "current"
+          },
+          {
+            "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+            "site_id": "gis-cctv-site-56",
+            "direction_id": "gis-cctv-site-56:DM-193304-283639-JFYG:west",
+            "direction_number": 4,
+            "road_segment_id": "DM-193304-283639-JFYG",
+            "status": "analyzed",
+            "photo_id": "photo-f6c97c0cc2bb4389aaa180db18f24878",
+            "reason": null,
+            "capture_ms": 180.5,
+            "registration_ms": 716.6000000014901,
+            "analysis_ms": 985.2999999988824,
+            "client_run_id": "c083df0c-9115-4320-b494-ab52ac183eab",
+            "analysis_status": "succeeded",
+            "captured_at": "2026-11-12T22:31:23.262Z",
+            "scene_version": "capture-20261112223118804",
+            "analysis_photo_id": "photo-f6c97c0cc2bb4389aaa180db18f24878",
+            "job_id": "job-322ef24c730b4b96be119ce8af8d2256",
+            "analysis_result_id": "analysis-16fcef6911e1426c81798ba083d1e9e2",
+            "publication_reason_code": "same_frame",
+            "reason_code": null,
+            "reason_message": null,
+            "publication_state": "current"
+          },
+          {
+            "camera_id": "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8",
+            "site_id": "gis-cctv-site-54",
+            "direction_id": "gis-cctv-site-54:DM-193322-283550-1GLE:north",
+            "direction_number": 1,
+            "road_segment_id": "DM-193322-283550-1GLE",
+            "status": "analyzed",
+            "photo_id": "photo-083bf18dde8f4ae78cb7e33acc840bff",
+            "reason": null,
+            "capture_ms": 175.90000000037253,
+            "registration_ms": 671.5999999996275,
+            "analysis_ms": 676.4000000003725,
+            "client_run_id": "959a8d9b-625e-40e4-a7f4-f3c4c147a5f3",
+            "analysis_status": "succeeded",
+            "captured_at": "2026-11-12T22:31:23.483Z",
+            "scene_version": "capture-20261112223118804",
+            "analysis_photo_id": "photo-083bf18dde8f4ae78cb7e33acc840bff",
+            "job_id": "job-a7edaf1e5cbe4cce8a0cfe588dc848ca",
+            "analysis_result_id": "analysis-953f163a50a643f6bd2fa33378dbb4c4",
+            "publication_reason_code": "same_frame",
+            "reason_code": null,
+            "reason_message": null,
+            "publication_state": "current"
+          },
+          {
+            "camera_id": "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8",
+            "site_id": "gis-cctv-site-54",
+            "direction_id": "gis-cctv-site-54:DM-193327-283490-U9HZ:east",
+            "direction_number": 2,
+            "road_segment_id": "DM-193327-283490-U9HZ",
+            "status": "analyzed",
+            "photo_id": "photo-bbe806abd529481cb49c8df5533a60e0",
+            "reason": null,
+            "capture_ms": 151.2999999988824,
+            "registration_ms": 680.3000000007451,
+            "analysis_ms": 536.3000000007451,
+            "client_run_id": "fb13dd69-4f37-4115-b008-a3ecee2245b2",
+            "analysis_status": "succeeded",
+            "captured_at": "2026-11-12T22:31:23.995Z",
+            "scene_version": "capture-20261112223118804",
+            "analysis_photo_id": "photo-bbe806abd529481cb49c8df5533a60e0",
+            "job_id": "job-414eda65b9fb4229871d11d092f3dcff",
+            "analysis_result_id": "analysis-3aaf40ca471d47c6971c8c226455a915",
+            "publication_reason_code": "same_frame",
+            "reason_code": null,
+            "reason_message": null,
+            "publication_state": "current"
+          },
+          {
+            "camera_id": "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8",
+            "site_id": "gis-cctv-site-54",
+            "direction_id": "gis-cctv-site-54:DM-193315-283468-1GLE:south",
+            "direction_number": 3,
+            "road_segment_id": "DM-193315-283468-1GLE",
+            "status": "analyzed",
+            "photo_id": "photo-90b4fef8b673497796f87a96eab9e88a",
+            "reason": null,
+            "capture_ms": 180.89999999850988,
+            "registration_ms": 705,
+            "analysis_ms": 955.0999999996275,
+            "client_run_id": "725480a1-f328-4910-8ee9-507535c86962",
+            "analysis_status": "succeeded",
+            "captured_at": "2026-11-12T22:31:24.918Z",
+            "scene_version": "capture-20261112223118804",
+            "analysis_photo_id": "photo-90b4fef8b673497796f87a96eab9e88a",
+            "job_id": "job-08fcf9194f7e4e0aa5899b8f0ca8ca6f",
+            "analysis_result_id": "analysis-33d293f042114da3825114ae2931c1a0",
+            "publication_reason_code": "same_frame",
+            "reason_code": null,
+            "reason_message": null,
+            "publication_state": "current"
+          },
+          {
+            "camera_id": "CCTV-8454759931c6561c9f369e69254f02ce",
+            "site_id": "gis-cctv-site-65",
+            "direction_id": "gis-cctv-site-65:DM-193450-283667-JFYG:north",
+            "direction_number": 1,
+            "road_segment_id": "DM-193450-283667-JFYG",
+            "status": "analyzed",
+            "photo_id": "photo-d32659b7b0694c3baf21ce4eb2fdb519",
+            "reason": null,
+            "capture_ms": 135.7999999988824,
+            "registration_ms": 745.7999999988824,
+            "analysis_ms": 480.7000000011176,
+            "client_run_id": "b69c9bb7-cff5-45c1-b4d5-6c662791e0df",
+            "analysis_status": "succeeded",
+            "captured_at": "2026-11-12T22:31:25.463Z",
+            "scene_version": "capture-20261112223118804",
+            "analysis_photo_id": "photo-d32659b7b0694c3baf21ce4eb2fdb519",
+            "job_id": "job-0f628800a7ae44bc97e308d9fb4feebd",
+            "analysis_result_id": "analysis-f061f86d94ce4d81a2dbaea3bf58adb2",
+            "publication_reason_code": "same_frame",
+            "reason_code": null,
+            "reason_message": null,
+            "publication_state": "current"
+          },
+          {
+            "camera_id": "CCTV-8454759931c6561c9f369e69254f02ce",
+            "site_id": "gis-cctv-site-65",
+            "direction_id": "gis-cctv-site-65:DM-193450-283667-JFYG:south",
+            "direction_number": 2,
+            "road_segment_id": "DM-193450-283667-JFYG",
+            "status": "analyzed",
+            "photo_id": "photo-5b0c51b66a014dbc835b1f8133eef9de",
+            "reason": null,
+            "capture_ms": 115.79999999888241,
+            "registration_ms": 507.40000000037253,
+            "analysis_ms": 644.5,
+            "client_run_id": "d57a6525-f74b-41cc-a161-9b134b278d83",
+            "analysis_status": "succeeded",
+            "captured_at": "2026-11-12T22:31:25.848Z",
+            "scene_version": "capture-20261112223118804",
+            "analysis_photo_id": "photo-5b0c51b66a014dbc835b1f8133eef9de",
+            "job_id": "job-c7fc00964893478387b2188e86267a9c",
+            "analysis_result_id": "analysis-bcdce790d32d4fd486d4b1d2eaf5221e",
+            "publication_reason_code": "same_frame",
+            "reason_code": null,
+            "reason_message": null,
+            "publication_state": "current"
+          },
+          {
+            "camera_id": "CCTV-9daf7b24fcde5aed9a4b8bb345629f4b",
+            "site_id": "gis-cctv-site-49",
+            "direction_id": "gis-cctv-site-49:DM-193282-283751-367J:north",
+            "direction_number": 1,
+            "road_segment_id": "DM-193282-283751-367J",
+            "status": "analyzed",
+            "photo_id": "photo-edc630d3c55640d994a38e1ce2be1fcc",
+            "reason": null,
+            "capture_ms": 164.90000000037253,
+            "registration_ms": 452.2999999988824,
+            "analysis_ms": 774.5999999996275,
+            "client_run_id": "2f5e3192-05f3-46a1-8959-0dc707ea1ca1",
+            "analysis_status": "succeeded",
+            "captured_at": "2026-11-12T22:31:25.998Z",
+            "scene_version": "capture-20261112223118804",
+            "analysis_photo_id": "photo-edc630d3c55640d994a38e1ce2be1fcc",
+            "job_id": "job-ee6735ce33fe4207ba890ba6b13bcb37",
+            "analysis_result_id": "analysis-062ec92c4f554286a355bf752164664e",
+            "publication_reason_code": "same_frame",
+            "reason_code": null,
+            "reason_message": null,
+            "publication_state": "current"
+          },
+          {
+            "camera_id": "CCTV-9daf7b24fcde5aed9a4b8bb345629f4b",
+            "site_id": "gis-cctv-site-49",
+            "direction_id": "gis-cctv-site-49:DM-193324-283715-367J:east",
+            "direction_number": 2,
+            "road_segment_id": "DM-193324-283715-367J",
+            "status": "analyzed",
+            "photo_id": "photo-e64a9634d640428bb95fe593e259e603",
+            "reason": null,
+            "capture_ms": 172.2000000011176,
+            "registration_ms": 895.3999999985099,
+            "analysis_ms": 747.1000000014901,
+            "client_run_id": "2cf5dace-5b38-49e6-9016-0767fe457a4b",
+            "analysis_status": "succeeded",
+            "captured_at": "2026-11-12T22:31:27.253Z",
+            "scene_version": "capture-20261112223118804",
+            "analysis_photo_id": "photo-e64a9634d640428bb95fe593e259e603",
+            "job_id": "job-1d2315e27d054c03a4951cdb4a6341e3",
+            "analysis_result_id": "analysis-ef44683fc59d416ea4b40da135bd4466",
+            "publication_reason_code": "same_frame",
+            "reason_code": null,
+            "reason_message": null,
+            "publication_state": "current"
+          },
+          {
+            "camera_id": "CCTV-9daf7b24fcde5aed9a4b8bb345629f4b",
+            "site_id": "gis-cctv-site-49",
+            "direction_id": "gis-cctv-site-49:DM-193299-283699-JFYG:south",
+            "direction_number": 3,
+            "road_segment_id": "DM-193299-283699-JFYG",
+            "status": "analyzed",
+            "photo_id": "photo-e58765f8b8c542789faca737daad8111",
+            "reason": null,
+            "capture_ms": 127.19999999925494,
+            "registration_ms": 761.5,
+            "analysis_ms": 596.9000000003725,
+            "client_run_id": "2733335c-a7b2-471b-aeba-2a80b0d6da25",
+            "analysis_status": "succeeded",
+            "captured_at": "2026-11-12T22:31:27.649Z",
+            "scene_version": "capture-20261112223118804",
+            "analysis_photo_id": "photo-e58765f8b8c542789faca737daad8111",
+            "job_id": "job-5fd9dbdf99d64f0e9c5170196e3eb9fb",
+            "analysis_result_id": "analysis-d41ef7b4531641829712b74fce804c5a",
+            "publication_reason_code": "same_frame",
+            "reason_code": null,
+            "reason_message": null,
+            "publication_state": "current"
+          },
+          {
+            "camera_id": "CCTV-9daf7b24fcde5aed9a4b8bb345629f4b",
+            "site_id": "gis-cctv-site-49",
+            "direction_id": "gis-cctv-site-49:DM-193243-283727-367J:west",
+            "direction_number": 4,
+            "road_segment_id": "DM-193243-283727-367J",
+            "status": "analyzed",
+            "photo_id": "photo-a56436c3c95b48488794085113b2686c",
+            "reason": null,
+            "capture_ms": 150.7000000011176,
+            "registration_ms": 793.2999999988824,
+            "analysis_ms": 589.0999999996275,
+            "client_run_id": "533a4372-e5ef-4848-95d1-d8ba10c98284",
+            "analysis_status": "succeeded",
+            "captured_at": "2026-11-12T22:31:27.818Z",
+            "scene_version": "capture-20261112223118804",
+            "analysis_photo_id": "photo-a56436c3c95b48488794085113b2686c",
+            "job_id": "job-cb656f8088494ed6a420dc29c050ba8c",
+            "analysis_result_id": "analysis-a22b8695cc2e4511bad3c1286d9bfc4c",
+            "publication_reason_code": "same_frame",
+            "reason_code": null,
+            "reason_message": null,
+            "publication_state": "current"
+          },
+          {
+            "camera_id": "CCTV-d8ee17fb2ce35220a3712293059f5952",
+            "site_id": "gis-cctv-site-58",
+            "direction_id": "gis-cctv-site-58:DM-193345-283801-N84A:north",
+            "direction_number": 1,
+            "road_segment_id": "DM-193345-283801-N84A",
+            "status": "analyzed",
+            "photo_id": "photo-82747a96835f428dbfbea8d0089273f0",
+            "reason": null,
+            "capture_ms": 163.09999999962747,
+            "registration_ms": 776.3000000007451,
+            "analysis_ms": 687.6999999992549,
+            "client_run_id": "63c0db5c-3ee6-4370-bf4f-52b0556a16b4",
+            "analysis_status": "succeeded",
+            "captured_at": "2026-11-12T22:31:28.020Z",
+            "scene_version": "capture-20261112223118804",
+            "analysis_photo_id": "photo-82747a96835f428dbfbea8d0089273f0",
+            "job_id": "job-caf979478c9a4a4aa10322fdda5f069d",
+            "analysis_result_id": "analysis-cffe6462cce04b61a19adcaf6c16dcb1",
+            "publication_reason_code": "same_frame",
+            "reason_code": null,
+            "reason_message": null,
+            "publication_state": "current"
+          },
+          {
+            "camera_id": "CCTV-d8ee17fb2ce35220a3712293059f5952",
+            "site_id": "gis-cctv-site-58",
+            "direction_id": "gis-cctv-site-58:DM-193360-283767-N84A:east",
+            "direction_number": 2,
+            "road_segment_id": "DM-193360-283767-N84A",
+            "status": "analyzed",
+            "photo_id": "photo-d6bf3150bf314d48b3bf65f8c107082d",
+            "reason": null,
+            "capture_ms": 164.59999999962747,
+            "registration_ms": 680.9000000003725,
+            "analysis_ms": 748.5,
+            "client_run_id": "9d56fc0a-b387-4781-a5d4-d54321c86149",
+            "analysis_status": "succeeded",
+            "captured_at": "2026-11-12T22:31:29.500Z",
+            "scene_version": "capture-20261112223118804",
+            "analysis_photo_id": "photo-d6bf3150bf314d48b3bf65f8c107082d",
+            "job_id": "job-b2a5e98818984a8a9a46d24668a9e3de",
+            "analysis_result_id": "analysis-57fd950964024f8cbe4848216ba92e87",
+            "publication_reason_code": "same_frame",
+            "reason_code": null,
+            "reason_message": null,
+            "publication_state": "current"
+          },
+          {
+            "camera_id": "CCTV-d8ee17fb2ce35220a3712293059f5952",
+            "site_id": "gis-cctv-site-58",
+            "direction_id": "gis-cctv-site-58:DM-193306-283778-N84A:west",
+            "direction_number": 3,
+            "road_segment_id": "DM-193306-283778-N84A",
+            "status": "analyzed",
+            "photo_id": "photo-46ce11a5d05b449988ce44c4e00fdf81",
+            "reason": null,
+            "capture_ms": 148.09999999962747,
+            "registration_ms": 465.80000000074506,
+            "analysis_ms": 602.0999999996275,
+            "client_run_id": "0448c81f-ba5d-4031-ab64-04b50b717593",
+            "analysis_status": "succeeded",
+            "captured_at": "2026-11-12T22:31:29.916Z",
+            "scene_version": "capture-20261112223118804",
+            "analysis_photo_id": "photo-46ce11a5d05b449988ce44c4e00fdf81",
+            "job_id": "job-32079495523d43fa8dfd36c15b2b1546",
+            "analysis_result_id": "analysis-a83f1cfa354d4abf870c68be716e0137",
+            "publication_reason_code": "same_frame",
+            "reason_code": null,
+            "reason_message": null,
+            "publication_state": "current"
+          }
+        ],
+        "hook_error": null,
+        "error": null,
+        "elapsed_ms": 12491.900000000373
+      },
+      "publication_reasons": {
+        "observation_kept": 1,
+        "same_frame": 20
+      },
+      "webgl_after": {
+        "created": 3,
+        "explicitly_lost": 2,
+        "events": [
+          {
+            "event": "created",
+            "id": 1,
+            "kind": "webgl2",
+            "elapsed_ms": 2085.800000000745
+          },
+          {
+            "event": "created",
+            "id": 2,
+            "kind": "webgl2",
+            "elapsed_ms": 9238.599999999627
+          },
+          {
+            "event": "explicitly_lost",
+            "id": 2,
+            "elapsed_ms": 58582.90000000037
+          },
+          {
+            "event": "created",
+            "id": 3,
+            "kind": "webgl2",
+            "elapsed_ms": 60926.09999999963
+          },
+          {
+            "event": "explicitly_lost",
+            "id": 3,
+            "elapsed_ms": 73316.30000000075
+          }
+        ]
+      },
+      "webgl_created": 1,
+      "webgl_explicitly_lost": 1
+    }
+  ],
+  "screenshots": [
+    "01-connected.png",
+    "02-round-1.png",
+    "03-round-2.png"
+  ],
+  "page_errors": [],
+  "console_errors": [
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:54474/favicon.ico"
+    }
+  ],
+  "http_failures": [],
+  "network_failures": [],
+  "scope": "Actual Chrome/WebGL, original 3D worker, loopback API/PostgreSQL and real B2. No API/AI mock. GIS request creation is submitted by this observer; GIS route rendering and EC2 KPI are outside scope.",
+  "observation_interval_ms": 250,
+  "environment_note": "Fixed worktree based on aa2e0330 plus overlapping registration, preserved failure reasons and per-round capture renderer reuse plus server reuse scoped by scenario/direction; source frozen before measurement; only two exact registered HTTP JavaScript responses replace brick appearance with cream-window-facade-v1; geometry/camera/model unchanged.",
+  "source_sha256": {
+    "scene3d/vehicles/playground/main.js": "5d590112c2124b1f9d4a9417f8c9a4949e2593dd4ee147387417ff8681b300a5",
+    "scene3d/cctv/capture-frame.js": "7861d54a0eb659c1efb21bd22cf09d0d49bbd1e280a0a5149c4acf64eee56727",
+    "scene3d/cctv/capture-batch.js": "f16246ac1c6fae3553ffc1e3e4b6251db3538a7b18fd540b6d63b115f7f44e8e",
+    "scene3d/cctv/analysis-api.js": "fae14cc968f68582aa226bfee442a98bb606d9e119a5c2a00584dc1cfa474880",
+    "scene3d/integrated/automatic-capture.js": "257f002c144d38a0ff59fc1e579856ceb807e0e5342bba1a061bfd17ab1612d9",
+    "scene3d/integrated/capture-request-worker.js": "217f0536324c49250f912bb9f19e683cc04fdb97e9abf13b201493456323ffb3",
+    "scene3d/gis/generated/site.json": "5895d4ed9ebb672b59b5daf830bae13025daf9cfeb572620bcde99dde371202b",
+    "scene3d/gis/generated/expansion.json": "4a7c0d5779106f268cf96ec0e0a78cb175003656fc8459e799646da14775ad83",
+    "scene3d/cctv/generated/cameras.json": "0c868343a64c6079ea42b54d365167d9881ebc7a105bb253cad1979c8e1a9512",
+    "scene3d/cctv/generated/camera-expansion.json": "c03ca2d469b7aba7fd2da99ad1ff02b421f5387c242b0103d725b8d99468dea8",
+    "web/data/cctv.geojson": "b9cf7d4b88c01c7e509f889e5f4f7b2bbfc539b677dd7e22891044d784fc22a9"
+  },
+  "commit": "aa2e0330b2bb23d615fdbcc4598a2044f4380d69",
+  "browser": "157.0.8103.78",
+  "served_appearance_overrides": {
+    "/scene3d/gis/roadside-walls.js": {
+      "sha256": "9f68e79968bd4e4605148cafcc89860b1e9bbb36474edb2742f6851dd59a413f",
+      "matches_registered_artifact": true
+    },
+    "/scene3d/gis/surface-materials.js": {
+      "sha256": "8e5fdc38e031546bc5114f66698f3ada6a66971d897b17f3e0f3cf6e6a5e9c05",
+      "matches_registered_artifact": true
+    }
+  },
+  "targets": {
+    "destination": {
+      "lon": 126.92676,
+      "lat": 35.14899
+    },
+    "radius_m": 150,
+    "camera_ids": [
+      "CCTV-0ce720a141aa5b33b2a4f94b09ae2bc6",
+      "CCTV-1198976540e158cf8d32e5a83a5ca80e",
+      "CCTV-3e3901698cac531b95efc23c717fac6a",
+      "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8",
+      "CCTV-8454759931c6561c9f369e69254f02ce",
+      "CCTV-9daf7b24fcde5aed9a4b8bb345629f4b",
+      "CCTV-d8ee17fb2ce35220a3712293059f5952"
+    ],
+    "cameras": [
+      {
+        "camera_id": "CCTV-0ce720a141aa5b33b2a4f94b09ae2bc6",
+        "scene_camera_id": "gis-cctv-site-63",
+        "directions": [
+          {
+            "direction_id": "gis-cctv-site-63:DM-193450-283667-JFYG:north",
+            "source_road_ids": [
+              "DM-193450-283667-JFYG",
+              "DM-193454-283710-367J",
+              "DM-193453-283738-367J",
+              "DM-193450-283779-N84A",
+              "DM-193433-283831-OKXU"
+            ]
+          },
+          {
+            "direction_id": "gis-cctv-site-63:DM-193462-283645-JFYG:east",
+            "source_road_ids": [
+              "DM-193462-283645-JFYG",
+              "DM-193517-283663-JFYG"
+            ]
+          },
+          {
+            "direction_id": "gis-cctv-site-63:DM-193434-283634-JFYG:west",
+            "source_road_ids": [
+              "DM-193434-283634-JFYG",
+              "DM-193407-283634-JFYG",
+              "DM-193391-283637-JFYG",
+              "DM-193382-283639-JFYG",
+              "DM-193365-283644-JFYG",
+              "DM-193348-283646-JFYG",
+              "DM-193333-283645-JFYG",
+              "DM-193321-283644-JFYG",
+              "DM-193304-283639-JFYG",
+              "DM-193267-283624-JFYG",
+              "DM-193208-283602-JFYG",
+              "DM-193141-283638-JFYG",
+              "DM-193078-283701-JFYG",
+              "DM-193013-283749-JFYG",
+              "DM-192975-283795-JFYG",
+              "DM-192939-283834-JFYG",
+              "DM-192915-283864-JFYG",
+              "DM-192898-283876-JFYG",
+              "DM-192866-283889-JFYG",
+              "DM-192830-283909-JFYG",
+              "DM-192807-283945-JFYG",
+              "DM-192770-283980-JFYG",
+              "DM-192743-284007-JFYG",
+              "DM-192725-284026-JFYG",
+              "DM-192708-284039-JFYG",
+              "DM-192691-284046-JFYG",
+              "DM-192681-284053-JFYG",
+              "DM-192657-284077-JFYG",
+              "DM-192618-284112-JFYG",
+              "DM-192582-284141-JFYG",
+              "DM-192538-284183-JFYG",
+              "DM-192495-284226-JFYG",
+              "DM-192460-284255-JFYG",
+              "DM-192435-284269-JFYG",
+              "DM-192400-284288-JFYG",
+              "DM-192350-284311-JFYG",
+              "DM-192279-284364-JFYG",
+              "DM-192213-284415-JFYG",
+              "DM-192164-284455-JFYG",
+              "DM-192101-284501-JFYG"
+            ]
+          }
+        ]
+      },
+      {
+        "camera_id": "CCTV-1198976540e158cf8d32e5a83a5ca80e",
+        "scene_camera_id": "gis-cctv-site-51",
+        "directions": [
+          {
+            "direction_id": "gis-cctv-site-51:DM-193292-283547-YR44:north",
+            "source_road_ids": [
+              "DM-193292-283547-YR44"
+            ]
+          },
+          {
+            "direction_id": "gis-cctv-site-51:DM-193292-283547-YR44:south",
+            "source_road_ids": [
+              "DM-193292-283547-YR44"
+            ]
+          }
+        ]
+      },
+      {
+        "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+        "scene_camera_id": "gis-cctv-site-56",
+        "directions": [
+          {
+            "direction_id": "gis-cctv-site-56:DM-193314-283654-JFYG:north",
+            "source_road_ids": [
+              "DM-193314-283654-JFYG",
+              "DM-193308-283672-JFYG",
+              "DM-193299-283699-JFYG",
+              "DM-193282-283751-367J"
+            ]
+          },
+          {
+            "direction_id": "gis-cctv-site-56:DM-193333-283645-JFYG:east",
+            "source_road_ids": [
+              "DM-193333-283645-JFYG",
+              "DM-193348-283646-JFYG",
+              "DM-193365-283644-JFYG",
+              "DM-193382-283639-JFYG",
+              "DM-193391-283637-JFYG",
+              "DM-193407-283634-JFYG",
+              "DM-193434-283634-JFYG",
+              "DM-193462-283645-JFYG",
+              "DM-193517-283663-JFYG"
+            ]
+          },
+          {
+            "direction_id": "gis-cctv-site-56:DM-193325-283628-1GLE:south",
+            "source_road_ids": [
+              "DM-193325-283628-1GLE",
+              "DM-193322-283550-1GLE",
+              "DM-193315-283468-1GLE",
+              "DM-193289-283427-1GLE",
+              "DM-193262-283380-1GLE",
+              "DM-193231-283324-1GLE"
+            ]
+          },
+          {
+            "direction_id": "gis-cctv-site-56:DM-193304-283639-JFYG:west",
+            "source_road_ids": [
+              "DM-193304-283639-JFYG",
+              "DM-193267-283624-JFYG",
+              "DM-193208-283602-JFYG",
+              "DM-193141-283638-JFYG",
+              "DM-193078-283701-JFYG",
+              "DM-193013-283749-JFYG",
+              "DM-192975-283795-JFYG",
+              "DM-192939-283834-JFYG",
+              "DM-192915-283864-JFYG",
+              "DM-192898-283876-JFYG",
+              "DM-192866-283889-JFYG",
+              "DM-192830-283909-JFYG",
+              "DM-192807-283945-JFYG",
+              "DM-192770-283980-JFYG",
+              "DM-192743-284007-JFYG",
+              "DM-192725-284026-JFYG",
+              "DM-192708-284039-JFYG",
+              "DM-192691-284046-JFYG",
+              "DM-192681-284053-JFYG",
+              "DM-192657-284077-JFYG",
+              "DM-192618-284112-JFYG",
+              "DM-192582-284141-JFYG",
+              "DM-192538-284183-JFYG",
+              "DM-192495-284226-JFYG",
+              "DM-192460-284255-JFYG",
+              "DM-192435-284269-JFYG",
+              "DM-192400-284288-JFYG",
+              "DM-192350-284311-JFYG",
+              "DM-192279-284364-JFYG",
+              "DM-192213-284415-JFYG",
+              "DM-192164-284455-JFYG",
+              "DM-192101-284501-JFYG"
+            ]
+          }
+        ]
+      },
+      {
+        "camera_id": "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8",
+        "scene_camera_id": "gis-cctv-site-54",
+        "directions": [
+          {
+            "direction_id": "gis-cctv-site-54:DM-193322-283550-1GLE:north",
+            "source_road_ids": [
+              "DM-193322-283550-1GLE",
+              "DM-193325-283628-1GLE"
+            ]
+          },
+          {
+            "direction_id": "gis-cctv-site-54:DM-193327-283490-U9HZ:east",
+            "source_road_ids": [
+              "DM-193327-283490-U9HZ",
+              "DM-193351-283495-U9HZ",
+              "DM-193381-283502-U9HZ",
+              "DM-193412-283509-U9HZ"
+            ]
+          },
+          {
+            "direction_id": "gis-cctv-site-54:DM-193315-283468-1GLE:south",
+            "source_road_ids": [
+              "DM-193315-283468-1GLE",
+              "DM-193289-283427-1GLE",
+              "DM-193262-283380-1GLE",
+              "DM-193231-283324-1GLE"
+            ]
+          }
+        ]
+      },
+      {
+        "camera_id": "CCTV-8454759931c6561c9f369e69254f02ce",
+        "scene_camera_id": "gis-cctv-site-65",
+        "directions": [
+          {
+            "direction_id": "gis-cctv-site-65:DM-193450-283667-JFYG:north",
+            "source_road_ids": [
+              "DM-193450-283667-JFYG",
+              "DM-193454-283710-367J",
+              "DM-193453-283738-367J",
+              "DM-193450-283779-N84A",
+              "DM-193433-283831-OKXU"
+            ]
+          },
+          {
+            "direction_id": "gis-cctv-site-65:DM-193450-283667-JFYG:south",
+            "source_road_ids": [
+              "DM-193450-283667-JFYG"
+            ]
+          }
+        ]
+      },
+      {
+        "camera_id": "CCTV-9daf7b24fcde5aed9a4b8bb345629f4b",
+        "scene_camera_id": "gis-cctv-site-49",
+        "directions": [
+          {
+            "direction_id": "gis-cctv-site-49:DM-193282-283751-367J:north",
+            "source_road_ids": [
+              "DM-193282-283751-367J"
+            ]
+          },
+          {
+            "direction_id": "gis-cctv-site-49:DM-193324-283715-367J:east",
+            "source_road_ids": [
+              "DM-193324-283715-367J",
+              "DM-193383-283703-367J",
+              "DM-193433-283698-367J"
+            ]
+          },
+          {
+            "direction_id": "gis-cctv-site-49:DM-193299-283699-JFYG:south",
+            "source_road_ids": [
+              "DM-193299-283699-JFYG",
+              "DM-193308-283672-JFYG",
+              "DM-193314-283654-JFYG"
+            ]
+          },
+          {
+            "direction_id": "gis-cctv-site-49:DM-193243-283727-367J:west",
+            "source_road_ids": [
+              "DM-193243-283727-367J",
+              "DM-193158-283742-367J",
+              "DM-193090-283754-367J",
+              "DM-193025-283765-367J",
+              "DM-192975-283795-JFYG",
+              "DM-192939-283834-JFYG",
+              "DM-192915-283864-JFYG",
+              "DM-192898-283876-JFYG",
+              "DM-192866-283889-JFYG",
+              "DM-192830-283909-JFYG",
+              "DM-192807-283945-JFYG",
+              "DM-192770-283980-JFYG",
+              "DM-192743-284007-JFYG",
+              "DM-192725-284026-JFYG",
+              "DM-192708-284039-JFYG",
+              "DM-192691-284046-JFYG",
+              "DM-192681-284053-JFYG",
+              "DM-192657-284077-JFYG",
+              "DM-192618-284112-JFYG",
+              "DM-192582-284141-JFYG",
+              "DM-192538-284183-JFYG",
+              "DM-192495-284226-JFYG",
+              "DM-192460-284255-JFYG",
+              "DM-192435-284269-JFYG",
+              "DM-192400-284288-JFYG",
+              "DM-192350-284311-JFYG",
+              "DM-192279-284364-JFYG",
+              "DM-192213-284415-JFYG",
+              "DM-192164-284455-JFYG",
+              "DM-192101-284501-JFYG"
+            ]
+          }
+        ]
+      },
+      {
+        "camera_id": "CCTV-d8ee17fb2ce35220a3712293059f5952",
+        "scene_camera_id": "gis-cctv-site-58",
+        "directions": [
+          {
+            "direction_id": "gis-cctv-site-58:DM-193345-283801-N84A:north",
+            "source_road_ids": [
+              "DM-193345-283801-N84A",
+              "DM-193354-283853-OKXU"
+            ]
+          },
+          {
+            "direction_id": "gis-cctv-site-58:DM-193360-283767-N84A:east",
+            "source_road_ids": [
+              "DM-193360-283767-N84A",
+              "DM-193396-283760-N84A",
+              "DM-193433-283755-N84A"
+            ]
+          },
+          {
+            "direction_id": "gis-cctv-site-58:DM-193306-283778-N84A:west",
+            "source_road_ids": [
+              "DM-193306-283778-N84A",
+              "DM-193256-283787-N84A",
+              "DM-193222-283792-N84A",
+              "DM-193169-283800-N84A",
+              "DM-193100-283811-N84A",
+              "DM-193053-283820-N84A",
+              "DM-193030-283825-N84A",
+              "DM-193007-283833-6Z8Q",
+              "DM-192977-283842-6Z8Q",
+              "DM-192942-283851-6Z8Q",
+              "DM-192915-283864-JFYG",
+              "DM-192898-283876-JFYG",
+              "DM-192866-283889-JFYG",
+              "DM-192830-283909-JFYG",
+              "DM-192807-283945-JFYG",
+              "DM-192770-283980-JFYG",
+              "DM-192743-284007-JFYG",
+              "DM-192725-284026-JFYG",
+              "DM-192708-284039-JFYG",
+              "DM-192691-284046-JFYG",
+              "DM-192681-284053-JFYG",
+              "DM-192657-284077-JFYG",
+              "DM-192618-284112-JFYG",
+              "DM-192582-284141-JFYG",
+              "DM-192538-284183-JFYG",
+              "DM-192495-284226-JFYG",
+              "DM-192460-284255-JFYG",
+              "DM-192435-284269-JFYG",
+              "DM-192400-284288-JFYG",
+              "DM-192350-284311-JFYG",
+              "DM-192279-284364-JFYG",
+              "DM-192213-284415-JFYG",
+              "DM-192164-284455-JFYG",
+              "DM-192101-284501-JFYG"
+            ]
+          }
+        ]
+      }
+    ],
+    "directions": 21,
+    "road_filter": "omitted: original 21-direction issue baseline, not current GIS route filter"
+  },
+  "scenario_id": "scenario-2b1ee4f484de442ca899a8ff9859383e",
+  "initial_scene": {
+    "placements": 0,
+    "virtual_cameras": 0,
+    "environment": {
+      "weather": {
+        "weather": {
+          "schema": "firelane.virtual-weather.v1",
+          "revision": "synthetic-weather-v2",
+          "source_kind": "SIMULATION",
+          "is_mock": true,
+          "is_measured": false,
+          "basis": "ARBITRARY_VISUAL_PRESET_NOT_MEASURED",
+          "mode": "clear",
+          "strength": 0,
+          "phase_s": 0,
+          "seed": 82917,
+          "preset": {
+            "fog_density_per_m": 0,
+            "background_tint": 15134193,
+            "sun_intensity_scale": 1,
+            "sky_intensity_scale": 1,
+            "road_darkening": 0,
+            "road_snow_tint": 0,
+            "road_roughness": null,
+            "precipitation_count": 0,
+            "precipitation_max_alpha": 0
+          },
+          "surface": {
+            "revision": "road-surface-weather-v2",
+            "seed": 82917,
+            "basis": "ARBITRARY_VISUAL_SURFACE_NOT_MEASURED",
+            "snow": {
+              "distribution": "EDGE_INWARD",
+              "strength": 0,
+              "appearance": "LOW_VISUAL_BANKS_WITH_MELTED_EDGES"
+            },
+            "puddles": {
+              "distribution": "FIXED_SEEDED_PATCHES",
+              "strength": 0,
+              "appearance": "WET_RIM_AND_SEEDED_RAIN_RIPPLES",
+              "animation": "WEATHER_PHASE_S"
+            },
+            "parameters": {
+              "snow_edge_fraction_min": 0.02,
+              "snow_edge_fraction_gain": 0.44,
+              "snow_strength_exponent": 1.5,
+              "snow_ragged_min": 0.78,
+              "snow_segment_m": 2,
+              "snow_noise_wavelength_m": 8,
+              "snow_bank_height_m": 0.11,
+              "snow_bank_ridge_fraction": 0.38,
+              "snow_melt_start_fraction": 0.68,
+              "snow_edge_noise_scale_per_m": 3.8,
+              "snow_edge_feather_fraction": 0.14,
+              "visual_elevation_m": 0.078,
+              "puddle_spacing_m": 18,
+              "puddle_lateral_width_fraction": 0.28,
+              "puddle_long_radius_min_m": 1.1,
+              "puddle_long_radius_max_m": 2.8,
+              "puddle_cross_width_fraction": 0.38,
+              "puddle_cross_radius_min_m": 0.45,
+              "puddle_cross_radius_max_m": 1.25,
+              "puddle_strength_exponent": 0.5,
+              "puddle_outline_vertices": 32,
+              "puddle_outline_wobble": 0.08,
+              "puddle_outline_lobes": 3,
+              "puddle_center_alpha": 0.68,
+              "puddle_edge_alpha": 0.08,
+              "puddle_inner_radius_fraction": 0.72,
+              "puddle_wet_outer_scale": 1.22,
+              "puddle_wet_alpha": 0.38,
+              "ripple_cell_m": 0.85,
+              "ripple_period_s": 1.45,
+              "ripple_ring_width_fraction": 0.025,
+              "ripple_height_m": 0.004,
+              "ripple_brightness": 0.085
+            },
+            "changes_gis_geometry": false,
+            "models_drainage": false,
+            "models_snow_depth": false,
+            "mask_semantics": "UNDERLYING_GEOMETRIC_ROAD"
+          },
+          "mask_semantics": "GEOMETRIC_VISIBLE_ROAD_WEATHER_ATTENUATION_IGNORED"
+        },
+        "preferredStrength": 0.5,
+        "animated": true
+      },
+      "period": "day",
+      "appearance": "realistic"
+    }
+  },
+  "executor_tab_id": "tab-demo-1",
+  "webgl_before_rounds": {
+    "created": 1,
+    "explicitly_lost": 0,
+    "events": [
+      {
+        "event": "created",
+        "id": 1,
+        "kind": "webgl2",
+        "elapsed_ms": 2085.800000000745
+      }
+    ]
+  },
+  "capture_context": {
+    "context_id": "0d27ddae-733c-4602-ac17-fba74173c246",
+    "incident_id": null,
+    "explanation": "Two requests share context/scenario/conditions. Original automatic capture input is unchanged; no incident or baseline is injected."
+  },
+  "known_remaining_failure": "gis-cctv-site-63:DM-193450-283667-JFYG:north",
+  "scoped_reuse_expectations": {
+    "both_rounds_20_success_1_known_failure": true,
+    "second_round_same_frame_20": true,
+    "second_round_no_cross_direction_reasons": true,
+    "full_issue_still_requires_21_success": true
+  },
+  "performance": {
+    "second_round_under_15000_ms": true,
+    "request_to_terminal_ms": 14419,
+    "target_ms": 15000,
+    "scope": "Actual Chrome/WebGL, original 3D worker, loopback API/PostgreSQL and real B2. No API/AI mock. GIS request creation is submitted by this observer; GIS route rendering and EC2 KPI are outside scope."
+  },
+  "optional_asset_failures": [],
+  "webgl_after_rounds": {
+    "created": 3,
+    "explicitly_lost": 2,
+    "events": [
+      {
+        "event": "created",
+        "id": 1,
+        "kind": "webgl2",
+        "elapsed_ms": 2085.800000000745
+      },
+      {
+        "event": "created",
+        "id": 2,
+        "kind": "webgl2",
+        "elapsed_ms": 9238.599999999627
+      },
+      {
+        "event": "explicitly_lost",
+        "id": 2,
+        "elapsed_ms": 58582.90000000037
+      },
+      {
+        "event": "created",
+        "id": 3,
+        "kind": "webgl2",
+        "elapsed_ms": 60926.09999999963
+      },
+      {
+        "event": "explicitly_lost",
+        "id": 3,
+        "elapsed_ms": 73316.30000000075
+      }
+    ]
+  },
+  "acceptance_passed": false,
+  "finished_at": "2026-11-12T22:31:32.091Z"
+}

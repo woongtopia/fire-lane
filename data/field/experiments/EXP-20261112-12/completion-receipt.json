@@ -1,0 +1,20 @@
+{
+  "experiment": "EXP-20261112-12",
+  "issue": 464,
+  "state": "closed",
+  "state_reason": "completed",
+  "closed_at": "2026-11-12T08:57:36Z",
+  "result_comment_url": "https://github.com/woongtopia/fire-lane/issues/464#issuecomment-6819233295",
+  "related_issue_440_result_comment": "https://github.com/woongtopia/fire-lane/issues/440#issuecomment-6819245421",
+  "related_issue_440_state": "open",
+  "project_status": "완료",
+  "experiment_completed": true,
+  "model_forward_calls": 30,
+  "scored_rows": 18,
+  "independent_verification": "passed",
+  "product_applied": false,
+  "committed_or_pushed": false,
+  "server_stopped": true,
+  "temporary_browser_tab_closed": true,
+  "source_result_sha256": "1044dd5c60d1f2ddb6d812c1449884d3405ff049443a87ef2153ca082070d7c1"
+}

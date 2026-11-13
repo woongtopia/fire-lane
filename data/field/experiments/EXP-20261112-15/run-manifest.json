@@ -1,0 +1,227 @@
+{
+  "experiment": "EXP-20261112-15",
+  "status": "completed-six-inference-diagnostic",
+  "registered_at": "2026-11-12T14:41:19+09:00",
+  "dev_commit": "1c20c7f729f8445886e8a31bc1c7029dc57492e1",
+  "source_worktree": "C:/Users/aica_/AppData/Local/Temp/firelane-exp440-ground-20261112",
+  "python": "C:/Users/aica_/AppData/Local/FireLane/photo-ai-venv/Scripts/python.exe",
+  "model": "C:/Users/aica_/AppData/Local/FireLane/models/segformer-b2-cityscapes",
+  "weights_sha256": "9da37afadcec53d31c5f5c5c8a4eedd6b9d04f89bd1a31c7794c56599a97a550",
+  "input_sizes": [
+    512,
+    768,
+    1024
+  ],
+  "thresholds": [
+    0.5,
+    0.7,
+    0.9
+  ],
+  "threshold_input_size": 512,
+  "cpu_threads": 4,
+  "inference_repeats": 1,
+  "warmup_repeats": 0,
+  "classification": "진단·튜닝용·KPI 없음",
+  "expected": "각 후보가 512 grass 대비 두 카메라 모두 FP 감소·IoU 증가·재현율 하락 1%p 이하",
+  "diagnostic_recall_drop_limit": 0.01,
+  "width_analysis": false,
+  "cases": [
+    {
+      "camera": "3-1",
+      "photo": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV3\\GCTV3-1_0003.png",
+      "gt": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV3\\GCTV3-1_0003_road_mask.png",
+      "metadata": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV3\\GCTV3-1_0003.json",
+      "photo_sha256": "32f6aa880d3184248e0c264fb39d9edcd91786897b3ab26ebd62e7422cd81ce7",
+      "gt_sha256": "b130a591628e4d1537b530ebc76fc9d4f4dc18d3ae3c26c8829449685ee39150",
+      "metadata_sha256": "184dc6f031b5922c216a8756f3c76da4d36fb0906dd3b7f5825cfb66d1779c13",
+      "baseline_preview": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\3-1_grass.preview.json",
+      "baseline_preview_sha256": "b345a98ad348104d18bafbf435dbb68a5e54f5ed0d1bf5432f0598af9664d5f8"
+    },
+    {
+      "camera": "4-4",
+      "photo": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV4\\GCTV4-4_0003.png",
+      "gt": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV4\\GCTV4-4_0003_road_mask.png",
+      "metadata": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV4\\GCTV4-4_0003.json",
+      "photo_sha256": "3754e056dc911d51ab08d3590869a0e55a77059e8b1fc33fee1d199bbdabd15c",
+      "gt_sha256": "778a3d806f73af2d424d87af5a940c52fd11de6dce88ff5b0508ceb32fb578a7",
+      "metadata_sha256": "f7d19c827cd951664c23bcbd51ab706abfef7670b5794bb1e6c5f239b18f7d33",
+      "baseline_preview": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\4-4_grass.preview.json",
+      "baseline_preview_sha256": "edc8b9402edfa3c8dc080f06a87f1d36b6c91dce9912316816dc85021dd0e92e"
+    }
+  ],
+  "ground_truth_use": "scoring_only",
+  "softmax_note": "uncalibrated model score, not a verified probability of correctness",
+  "previous_spatial_diagnostic": "EXP14 saved artifacts only; post-hoc RGB heuristic and manually chosen rectangles; no causal conclusion",
+  "analysis_script_sha256": "f8b9a5660d6f8d37bab8cf72bd5359cae7c8dff70a843edd5631c577ecb79629",
+  "source_note": "Unmodified dev file. Only INPUT_SIZE global and processor.size change in process memory; all candidates remain square inputs.",
+  "pre_execution_review": "root and segmentation_causes reviewed. Before inference, hook count and postprocessing failure recording clarified; no model/inference change.",
+  "finished_at": "2026-11-12T14:46:31+09:00",
+  "validation": {
+    "forward_calls": 6,
+    "forward_attempts": 6,
+    "completed_argmax_cases": 6,
+    "completed_threshold_cases": 6,
+    "logits_argmax_identical_cases": 6,
+    "exp04_512_identical_cases": 2,
+    "product_source_unchanged": true,
+    "source_sha256": "cbe497efc56b4e5ec1596aa0219e2216bdf71532b9d92ee42b176ef9b7674928",
+    "analysis_script_sha256": "f8b9a5660d6f8d37bab8cf72bd5359cae7c8dff70a843edd5631c577ecb79629",
+    "images_visual_checked": true,
+    "independent_numeric_review": {
+      "status": "passed",
+      "reviewer": "root agent",
+      "recorded_at": "2026-11-12T14:50:28+09:00",
+      "argmax_and_threshold_metrics_checked": 12,
+      "argmax_and_threshold_metrics_matched": 12,
+      "threshold_masks_rebuilt_from_npz": "all matched",
+      "exp04_512_masks_identical": 2,
+      "input_hashes": "photo/GT/metadata/baseline_preview all matched",
+      "forward_calls_and_attempts": 6,
+      "additional_model_inference": false
+    }
+  },
+  "candidate_comparisons": [
+    {
+      "candidate": "input_768",
+      "improved_on_both_cameras": true,
+      "comparisons": [
+        {
+          "camera": "3-1",
+          "comparable": true,
+          "improved": true,
+          "fp_change": -35089,
+          "iou_change": 0.06893252915457604,
+          "recall_change": 0.002822936641380114
+        },
+        {
+          "camera": "4-4",
+          "comparable": true,
+          "improved": true,
+          "fp_change": -5,
+          "iou_change": 0.0037687043127552222,
+          "recall_change": 0.003948753674621441
+        }
+      ]
+    },
+    {
+      "candidate": "input_1024",
+      "improved_on_both_cameras": false,
+      "comparisons": [
+        {
+          "camera": "3-1",
+          "comparable": true,
+          "improved": true,
+          "fp_change": -87950,
+          "iou_change": 0.2086027743361092,
+          "recall_change": 0.002924157477126821
+        },
+        {
+          "camera": "4-4",
+          "comparable": true,
+          "improved": false,
+          "fp_change": -514,
+          "iou_change": -0.007023348826638909,
+          "recall_change": -0.008878447739932072
+        }
+      ]
+    },
+    {
+      "candidate": "threshold_0.5",
+      "improved_on_both_cameras": false,
+      "comparisons": [
+        {
+          "camera": "3-1",
+          "comparable": true,
+          "improved": true,
+          "fp_change": -3876,
+          "iou_change": 0.006536815703437893,
+          "recall_change": -0.00028116898818530967
+        },
+        {
+          "camera": "4-4",
+          "comparable": true,
+          "improved": false,
+          "fp_change": -440,
+          "iou_change": -0.002754376213860543,
+          "recall_change": -0.004179930709369839
+        }
+      ]
+    },
+    {
+      "candidate": "threshold_0.7",
+      "improved_on_both_cameras": false,
+      "comparisons": [
+        {
+          "camera": "3-1",
+          "comparable": true,
+          "improved": true,
+          "fp_change": -24692,
+          "iou_change": 0.044409403749119725,
+          "recall_change": -0.002035663474461491
+        },
+        {
+          "camera": "4-4",
+          "comparable": true,
+          "improved": false,
+          "fp_change": -977,
+          "iou_change": -0.016377169137577585,
+          "recall_change": -0.020031177659551203
+        }
+      ]
+    },
+    {
+      "candidate": "threshold_0.9",
+      "improved_on_both_cameras": false,
+      "comparisons": [
+        {
+          "camera": "3-1",
+          "comparable": true,
+          "improved": true,
+          "fp_change": -50713,
+          "iou_change": 0.09920998316057983,
+          "recall_change": -0.005308470496938056
+        },
+        {
+          "camera": "4-4",
+          "comparable": true,
+          "improved": false,
+          "fp_change": -1425,
+          "iou_change": -0.03711863296151163,
+          "recall_change": -0.04303954064498394
+        }
+      ]
+    }
+  ],
+  "runtime_warning": "Inherited preprocessor fields feature_extractor_type/reduce_labels were ignored by transformers; unchanged dev explicitly sets do_reduce_labels=False.",
+  "execution_recorded_artifacts": {
+    "inputs.md": {
+      "sha256": "5e2fb096bada86bd5898e4235dfedbc27ebc9ba8ac4836b3dd231566ffb7948d",
+      "note": "Digest recorded under EXP-20261112-05 before renumbering. The original bytes were unavailable for verification. The Git copy after renumbering is listed under artifacts."
+    }
+  },
+  "artifacts": {
+    "3-1_1024.labels.json": "ea0f87cccaed9ac8e3ea748009559beda908f914eca6f00cd51db8ac81677c28",
+    "3-1_1024.scores.npz": "ecc7194213d608c2b8b6b248282c5b8a2ec473a0f1e0d6d0138fea6ce513447d",
+    "3-1_512.preview.json": "85c6679212a75a7cfc3472dfa156775e07456d913910edcf81ba3259dc158ad9",
+    "3-1_512.scores.npz": "78a424f92d4587f8555ae019c64cc174c54739050da38371ba9b5400c9f3a25c",
+    "3-1_768.labels.json": "592e047125cf870114b126257a2be69c621595906ce1f90dea1ef21ba047cdca",
+    "3-1_768.scores.npz": "eef7f5a9c0de85107fb6eb4f21c25ab09243776eda868ffb2884698a8c661b33",
+    "3-1_threshold_0.5.binary.json": "11b07c1703273b322fff89b43bbad657357f01c679a679442e32ce6257570b0e",
+    "3-1_threshold_0.7.binary.json": "d61930be356a881831b5d7771f441ced9abaa734306dbd436d6365c592b5f36b",
+    "3-1_threshold_0.9.binary.json": "ea1506a36bd95a8d4a2bb12940d467eab5b18159ba0a478e20901320c1408955",
+    "4-4_1024.labels.json": "78a3af4aa90793fb3ef2ebe991f717f52542cd60bf7bf00bbe0f1dcd14ff3a83",
+    "4-4_1024.scores.npz": "35d672f96f1a37cd40ac975e5b4c079127f98e0a4580eef6728896f90463ac6b",
+    "4-4_512.preview.json": "1a85325451274c7b26b7e554ea76acbb52f2385d0fe9edc45318269df66ee219",
+    "4-4_512.scores.npz": "782b213b3276ab440b53c12bf26eb8c25556a2f873e4afc7d6900ed7334c9cff",
+    "4-4_768.labels.json": "11d1872ca91c5d2e9e5dca0f88b2233586b3289fe66ece29e291dd4864dd23bf",
+    "4-4_768.scores.npz": "0df3483eafcc34b9bbc1b2837955a32a626d8f6db917e9cc8476d4ea775bb3f3",
+    "4-4_threshold_0.5.binary.json": "f45522adb21cd5daa37b1e507d1688fe8ae1a52fe4968947a2e23c2b7b55b9de",
+    "4-4_threshold_0.7.binary.json": "8107178b5d2695db110d68c3deac863effb012504f5de009ef35546d5aab0fca",
+    "4-4_threshold_0.9.binary.json": "6442cef11c08de2d934d960dd712fa1fc2369a1640762c83aa3bddc0b9ab9d6e",
+    "EXP-20261112-15-segment.py": "f8b9a5660d6f8d37bab8cf72bd5359cae7c8dff70a843edd5631c577ecb79629",
+    "input-size-comparison.png": "3e93857db1c9790912cb4cd0e7ea04ddfbe9985254cd6055901f7a520ec25bd4",
+    "inputs.md": "5293ed548e89ee5e9f7de15b8214ec6a49fb151eb88c9543e81a8fe283db6b87",
+    "results.json": "303fabe82f762c6c652adfe6a94e5d76e716b1adbb5a3e01dfd141e5da61df62",
+    "score-threshold-comparison.png": "5dbdc387740d213c323dd685873046a10f0355757a34713c4ee8aa746eac854a"
+  }
+}

@@ -1,0 +1,1880 @@
+{
+  "experiment": "EXP-20261112-12",
+  "status": "completed",
+  "started_at": "2026-11-12T17:48:29+09:00",
+  "rows": [
+    {
+      "camera": "5-1",
+      "candidate": "A",
+      "status": "completed",
+      "raw_gt": {
+        "tp": 290787,
+        "fp": 7684,
+        "fn": 4472,
+        "tn": 286881,
+        "precision": 0.9742554553038654,
+        "recall": 0.9848539756620459,
+        "iou": 0.9598736395955675,
+        "fp_nonroad_rate": 0.02608592331064451,
+        "predicted_road_share": 0.5060340033637153,
+        "gt_road_share": 0.5005883110894097
+      },
+      "scope_ignore": {
+        "tp": 290787,
+        "fp": 7684,
+        "fn": 4472,
+        "tn": 286881,
+        "precision": 0.9742554553038654,
+        "recall": 0.9848539756620459,
+        "iou": 0.9598736395955675,
+        "fp_nonroad_rate": 0.02608592331064451,
+        "predicted_road_share": 0.5060340033637153,
+        "gt_road_share": 0.5005883110894097
+      },
+      "ignored_pixels": 0,
+      "valid_pixels": 589824,
+      "label_file": {
+        "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\5-1_A.labels.json",
+        "sha256": "3f82a9a7201697b86956426105e4ec91540b85fd3d6d1638f41342a12b0b224f",
+        "bytes": 84640,
+        "label_pixels_sha256": "67dbf4444a1cefb90081cce1cebb3b54066bfb00b9392c4a535648a732ff6775"
+      }
+    },
+    {
+      "camera": "5-1",
+      "candidate": "B",
+      "status": "completed",
+      "raw_gt": {
+        "tp": 284941,
+        "fp": 219,
+        "fn": 10318,
+        "tn": 294346,
+        "precision": 0.9992320100995932,
+        "recall": 0.9650544098571086,
+        "iou": 0.9643391386160729,
+        "fp_nonroad_rate": 0.000743469183372091,
+        "predicted_road_share": 0.4834662543402778,
+        "gt_road_share": 0.5005883110894097
+      },
+      "scope_ignore": {
+        "tp": 284941,
+        "fp": 219,
+        "fn": 10318,
+        "tn": 294346,
+        "precision": 0.9992320100995932,
+        "recall": 0.9650544098571086,
+        "iou": 0.9643391386160729,
+        "fp_nonroad_rate": 0.000743469183372091,
+        "predicted_road_share": 0.4834662543402778,
+        "gt_road_share": 0.5005883110894097
+      },
+      "ignored_pixels": 0,
+      "valid_pixels": 589824,
+      "label_file": {
+        "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\5-1_B.labels.json",
+        "sha256": "3e56585adc937311ff9258f30c4965d60cef6d69e0a4c57662a69cbb0566c8af",
+        "bytes": 92435,
+        "label_pixels_sha256": "fa2f797461efb1c401e5ab9e2911a606434497e0b7cd73e86708f325e3b3458f"
+      }
+    },
+    {
+      "camera": "5-1",
+      "candidate": "C",
+      "status": "completed",
+      "raw_gt": {
+        "tp": 290756,
+        "fp": 1446,
+        "fn": 4503,
+        "tn": 293119,
+        "precision": 0.9950513685737948,
+        "recall": 0.9847489830961969,
+        "iou": 0.9799497817697713,
+        "fp_nonroad_rate": 0.004908933512128053,
+        "predicted_road_share": 0.4954054090711806,
+        "gt_road_share": 0.5005883110894097
+      },
+      "scope_ignore": {
+        "tp": 290756,
+        "fp": 1446,
+        "fn": 4503,
+        "tn": 293119,
+        "precision": 0.9950513685737948,
+        "recall": 0.9847489830961969,
+        "iou": 0.9799497817697713,
+        "fp_nonroad_rate": 0.004908933512128053,
+        "predicted_road_share": 0.4954054090711806,
+        "gt_road_share": 0.5005883110894097
+      },
+      "ignored_pixels": 0,
+      "valid_pixels": 589824,
+      "label_file": {
+        "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\5-1_C.labels.json",
+        "sha256": "b74f248624d2c99beb8541d9c23042635279e701b8275744ea31a3e5dd3e7c9b",
+        "bytes": 92689,
+        "label_pixels_sha256": "8f519359f658a4064cad4ee6716bc65583e59233cd42ed995e04102b18a654f3"
+      },
+      "correction_pixels": 7042,
+      "correction_effects": {
+        "raw_gt": {
+          "recovered_fn": 5815,
+          "added_fp": 1227,
+          "evaluated_correction_pixels": 7042
+        },
+        "scope_ignore": {
+          "recovered_fn": 5815,
+          "added_fp": 1227,
+          "evaluated_correction_pixels": 7042
+        }
+      },
+      "ignored_correction_pixels": 0,
+      "reason": "local_sidewalk_global_road",
+      "original_predictions_preserved": true
+    },
+    {
+      "camera": "8-1",
+      "candidate": "A",
+      "status": "completed",
+      "raw_gt": {
+        "tp": 171926,
+        "fp": 37327,
+        "fn": 1288,
+        "tn": 379283,
+        "precision": 0.8216178501622438,
+        "recall": 0.992564111445957,
+        "iou": 0.8165915427398939,
+        "fp_nonroad_rate": 0.08959698518998584,
+        "predicted_road_share": 0.3547719319661458,
+        "gt_road_share": 0.293670654296875
+      },
+      "scope_ignore": {
+        "tp": 171926,
+        "fp": 37327,
+        "fn": 1288,
+        "tn": 379283,
+        "precision": 0.8216178501622438,
+        "recall": 0.992564111445957,
+        "iou": 0.8165915427398939,
+        "fp_nonroad_rate": 0.08959698518998584,
+        "predicted_road_share": 0.3547719319661458,
+        "gt_road_share": 0.293670654296875
+      },
+      "ignored_pixels": 0,
+      "valid_pixels": 589824,
+      "label_file": {
+        "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\8-1_A.labels.json",
+        "sha256": "0b4ce4b1d67f7c58e089bc1219bde0bc5bf437785e24a485891e6fc5776da1e1",
+        "bytes": 120550,
+        "label_pixels_sha256": "09a7a2b2367574fc16d9095f2bcbc00317f19852862abb53c59fb0bee95f0af0"
+      }
+    },
+    {
+      "camera": "8-1",
+      "candidate": "B",
+      "status": "completed",
+      "raw_gt": {
+        "tp": 172021,
+        "fp": 851,
+        "fn": 1193,
+        "tn": 415759,
+        "precision": 0.9950772826137257,
+        "recall": 0.9931125659588717,
+        "iou": 0.9882572602188837,
+        "fp_nonroad_rate": 0.0020426778041813688,
+        "predicted_road_share": 0.2930908203125,
+        "gt_road_share": 0.293670654296875
+      },
+      "scope_ignore": {
+        "tp": 172021,
+        "fp": 851,
+        "fn": 1193,
+        "tn": 415759,
+        "precision": 0.9950772826137257,
+        "recall": 0.9931125659588717,
+        "iou": 0.9882572602188837,
+        "fp_nonroad_rate": 0.0020426778041813688,
+        "predicted_road_share": 0.2930908203125,
+        "gt_road_share": 0.293670654296875
+      },
+      "ignored_pixels": 0,
+      "valid_pixels": 589824,
+      "label_file": {
+        "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\8-1_B.labels.json",
+        "sha256": "13bf1c392ffad958dda25718545dafdf836ae3b4908b7d72ff7dabbd1b27b381",
+        "bytes": 123589,
+        "label_pixels_sha256": "23b2e6a639ed63dd99e4107f86c9a8438318b95e5c94b91568162151bd5adb31"
+      }
+    },
+    {
+      "camera": "8-1",
+      "candidate": "C",
+      "status": "completed",
+      "raw_gt": {
+        "tp": 172021,
+        "fp": 851,
+        "fn": 1193,
+        "tn": 415759,
+        "precision": 0.9950772826137257,
+        "recall": 0.9931125659588717,
+        "iou": 0.9882572602188837,
+        "fp_nonroad_rate": 0.0020426778041813688,
+        "predicted_road_share": 0.2930908203125,
+        "gt_road_share": 0.293670654296875
+      },
+      "scope_ignore": {
+        "tp": 172021,
+        "fp": 851,
+        "fn": 1193,
+        "tn": 415759,
+        "precision": 0.9950772826137257,
+        "recall": 0.9931125659588717,
+        "iou": 0.9882572602188837,
+        "fp_nonroad_rate": 0.0020426778041813688,
+        "predicted_road_share": 0.2930908203125,
+        "gt_road_share": 0.293670654296875
+      },
+      "ignored_pixels": 0,
+      "valid_pixels": 589824,
+      "label_file": {
+        "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\8-1_C.labels.json",
+        "sha256": "cadc662366e0a853bc031ed510402997b6000e531fb5abb6987ea8727a34af78",
+        "bytes": 123428,
+        "label_pixels_sha256": "23b2e6a639ed63dd99e4107f86c9a8438318b95e5c94b91568162151bd5adb31"
+      },
+      "correction_pixels": 0,
+      "correction_effects": {
+        "raw_gt": {
+          "recovered_fn": 0,
+          "added_fp": 0,
+          "evaluated_correction_pixels": 0
+        },
+        "scope_ignore": {
+          "recovered_fn": 0,
+          "added_fp": 0,
+          "evaluated_correction_pixels": 0
+        }
+      },
+      "ignored_correction_pixels": 0,
+      "reason": "local_sidewalk_global_road",
+      "original_predictions_preserved": true
+    },
+    {
+      "camera": "12-1",
+      "candidate": "A",
+      "status": "completed",
+      "raw_gt": {
+        "tp": 209235,
+        "fp": 202044,
+        "fn": 40062,
+        "tn": 138483,
+        "precision": 0.5087422406687431,
+        "recall": 0.8393001119147041,
+        "iou": 0.4635851828218575,
+        "fp_nonroad_rate": 0.5933274013514347,
+        "predicted_road_share": 0.6972910563151041,
+        "gt_road_share": 0.4226633707682292
+      },
+      "scope_ignore": {
+        "tp": 209235,
+        "fp": 202044,
+        "fn": 40062,
+        "tn": 138483,
+        "precision": 0.5087422406687431,
+        "recall": 0.8393001119147041,
+        "iou": 0.4635851828218575,
+        "fp_nonroad_rate": 0.5933274013514347,
+        "predicted_road_share": 0.6972910563151041,
+        "gt_road_share": 0.4226633707682292
+      },
+      "ignored_pixels": 0,
+      "valid_pixels": 589824,
+      "label_file": {
+        "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\12-1_A.labels.json",
+        "sha256": "9b6ff7b4db594c48dd4417cd5f6b2a3092a6c85ed5afb8e1c1d116cc0baad4c6",
+        "bytes": 126107,
+        "label_pixels_sha256": "b86c295f01dc6a8f0985dd9b1d4ae826754a0656d120d1c9e531b11d21826d90"
+      }
+    },
+    {
+      "camera": "12-1",
+      "candidate": "B",
+      "status": "completed",
+      "raw_gt": {
+        "tp": 207074,
+        "fp": 3667,
+        "fn": 42223,
+        "tn": 336860,
+        "precision": 0.9825994941658244,
+        "recall": 0.8306317364428774,
+        "iou": 0.8185907876219541,
+        "fp_nonroad_rate": 0.010768602783332892,
+        "predicted_road_share": 0.3572947184244792,
+        "gt_road_share": 0.4226633707682292
+      },
+      "scope_ignore": {
+        "tp": 207074,
+        "fp": 3667,
+        "fn": 42223,
+        "tn": 336860,
+        "precision": 0.9825994941658244,
+        "recall": 0.8306317364428774,
+        "iou": 0.8185907876219541,
+        "fp_nonroad_rate": 0.010768602783332892,
+        "predicted_road_share": 0.3572947184244792,
+        "gt_road_share": 0.4226633707682292
+      },
+      "ignored_pixels": 0,
+      "valid_pixels": 589824,
+      "label_file": {
+        "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\12-1_B.labels.json",
+        "sha256": "98e7c9b4d059ae760f62f57780f0744e7408304f81747bd5f31bab91c5be30bc",
+        "bytes": 152978,
+        "label_pixels_sha256": "8db8db7c0cf7f8f327a9b18bbfbc8dee1322c92a9e9c6d5b5fdb4dfffb1039b8"
+      }
+    },
+    {
+      "camera": "12-1",
+      "candidate": "C",
+      "status": "completed",
+      "raw_gt": {
+        "tp": 207637,
+        "fp": 3667,
+        "fn": 41660,
+        "tn": 336860,
+        "precision": 0.9826458562071707,
+        "recall": 0.8328900869244314,
+        "iou": 0.8208164007526763,
+        "fp_nonroad_rate": 0.010768602783332892,
+        "predicted_road_share": 0.3582492404513889,
+        "gt_road_share": 0.4226633707682292
+      },
+      "scope_ignore": {
+        "tp": 207637,
+        "fp": 3667,
+        "fn": 41660,
+        "tn": 336860,
+        "precision": 0.9826458562071707,
+        "recall": 0.8328900869244314,
+        "iou": 0.8208164007526763,
+        "fp_nonroad_rate": 0.010768602783332892,
+        "predicted_road_share": 0.3582492404513889,
+        "gt_road_share": 0.4226633707682292
+      },
+      "ignored_pixels": 0,
+      "valid_pixels": 589824,
+      "label_file": {
+        "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\12-1_C.labels.json",
+        "sha256": "fc2c1cc3d6ab80e4ba18e8ac51de347e9aae5d5502551aadda0b77bf2179d7d7",
+        "bytes": 152744,
+        "label_pixels_sha256": "54c8ae155dbd59f451b587496672a9cb2434acb94ab9009c5c1875685e505f13"
+      },
+      "correction_pixels": 563,
+      "correction_effects": {
+        "raw_gt": {
+          "recovered_fn": 563,
+          "added_fp": 0,
+          "evaluated_correction_pixels": 563
+        },
+        "scope_ignore": {
+          "recovered_fn": 563,
+          "added_fp": 0,
+          "evaluated_correction_pixels": 563
+        }
+      },
+      "ignored_correction_pixels": 0,
+      "reason": "local_sidewalk_global_road",
+      "original_predictions_preserved": true
+    },
+    {
+      "camera": "16-1",
+      "candidate": "A",
+      "status": "completed",
+      "raw_gt": {
+        "tp": 264217,
+        "fp": 174688,
+        "fn": 7047,
+        "tn": 143872,
+        "precision": 0.6019913193060001,
+        "recall": 0.9740216173174472,
+        "iou": 0.5924785627152698,
+        "fp_nonroad_rate": 0.5483676544450025,
+        "predicted_road_share": 0.7441287570529513,
+        "gt_road_share": 0.4599066840277778
+      },
+      "scope_ignore": {
+        "tp": 264217,
+        "fp": 174688,
+        "fn": 7047,
+        "tn": 143872,
+        "precision": 0.6019913193060001,
+        "recall": 0.9740216173174472,
+        "iou": 0.5924785627152698,
+        "fp_nonroad_rate": 0.5483676544450025,
+        "predicted_road_share": 0.7441287570529513,
+        "gt_road_share": 0.4599066840277778
+      },
+      "ignored_pixels": 0,
+      "valid_pixels": 589824,
+      "label_file": {
+        "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\16-1_A.labels.json",
+        "sha256": "eeaa9339859a7ff8311ce78db9435c90c1c5346687c0857013cd498197aa1f89",
+        "bytes": 93314,
+        "label_pixels_sha256": "80ca9ff801b58c66e2a2ec04d4ba9233a459420f8d6ff6a5956a69379f0269e6"
+      }
+    },
+    {
+      "camera": "16-1",
+      "candidate": "B",
+      "status": "completed",
+      "raw_gt": {
+        "tp": 264259,
+        "fp": 730,
+        "fn": 7005,
+        "tn": 317830,
+        "precision": 0.9972451686673787,
+        "recall": 0.9741764480358618,
+        "iou": 0.9715618726883681,
+        "fp_nonroad_rate": 0.00229156202913109,
+        "predicted_road_share": 0.4492679172092014,
+        "gt_road_share": 0.4599066840277778
+      },
+      "scope_ignore": {
+        "tp": 264259,
+        "fp": 730,
+        "fn": 7005,
+        "tn": 317830,
+        "precision": 0.9972451686673787,
+        "recall": 0.9741764480358618,
+        "iou": 0.9715618726883681,
+        "fp_nonroad_rate": 0.00229156202913109,
+        "predicted_road_share": 0.4492679172092014,
+        "gt_road_share": 0.4599066840277778
+      },
+      "ignored_pixels": 0,
+      "valid_pixels": 589824,
+      "label_file": {
+        "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\16-1_B.labels.json",
+        "sha256": "e01dd15cb73995161074ef6ea8036e5ee737e5c01d07cd19cbd37be18d5aeebd",
+        "bytes": 94394,
+        "label_pixels_sha256": "eb3a9f47ca4281992c0cf2f531524f3ed98499b58faea3bf83729cf3b4770323"
+      }
+    },
+    {
+      "camera": "16-1",
+      "candidate": "C",
+      "status": "completed",
+      "raw_gt": {
+        "tp": 265991,
+        "fp": 731,
+        "fn": 5273,
+        "tn": 317829,
+        "precision": 0.9972593186913715,
+        "recall": 0.9805613719476229,
+        "iou": 0.977926064817368,
+        "fp_nonroad_rate": 0.002294701155198393,
+        "predicted_road_share": 0.4522060818142361,
+        "gt_road_share": 0.4599066840277778
+      },
+      "scope_ignore": {
+        "tp": 265991,
+        "fp": 731,
+        "fn": 5273,
+        "tn": 317829,
+        "precision": 0.9972593186913715,
+        "recall": 0.9805613719476229,
+        "iou": 0.977926064817368,
+        "fp_nonroad_rate": 0.002294701155198393,
+        "predicted_road_share": 0.4522060818142361,
+        "gt_road_share": 0.4599066840277778
+      },
+      "ignored_pixels": 0,
+      "valid_pixels": 589824,
+      "label_file": {
+        "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\16-1_C.labels.json",
+        "sha256": "c611365063709305a933c2192604da4b7ac9521d7ba8a71b00d71763a8e2429c",
+        "bytes": 94531,
+        "label_pixels_sha256": "508408cbc32d796ba32775ba257a5c66238e0aae4cf3000ea95cf03a55989a17"
+      },
+      "correction_pixels": 1733,
+      "correction_effects": {
+        "raw_gt": {
+          "recovered_fn": 1732,
+          "added_fp": 1,
+          "evaluated_correction_pixels": 1733
+        },
+        "scope_ignore": {
+          "recovered_fn": 1732,
+          "added_fp": 1,
+          "evaluated_correction_pixels": 1733
+        }
+      },
+      "ignored_correction_pixels": 0,
+      "reason": "local_sidewalk_global_road",
+      "original_predictions_preserved": true
+    },
+    {
+      "camera": "20-1",
+      "candidate": "A",
+      "status": "completed",
+      "raw_gt": {
+        "tp": 7068,
+        "fp": 14814,
+        "fn": 13264,
+        "tn": 554678,
+        "precision": 0.32300520976144775,
+        "recall": 0.34762935274444223,
+        "iou": 0.20110396631195585,
+        "fp_nonroad_rate": 0.026012656894214493,
+        "predicted_road_share": 0.037099202473958336,
+        "gt_road_share": 0.03447129991319445
+      },
+      "scope_ignore": {
+        "tp": 7068,
+        "fp": 14814,
+        "fn": 13264,
+        "tn": 554678,
+        "precision": 0.32300520976144775,
+        "recall": 0.34762935274444223,
+        "iou": 0.20110396631195585,
+        "fp_nonroad_rate": 0.026012656894214493,
+        "predicted_road_share": 0.037099202473958336,
+        "gt_road_share": 0.03447129991319445
+      },
+      "ignored_pixels": 0,
+      "valid_pixels": 589824,
+      "label_file": {
+        "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\20-1_A.labels.json",
+        "sha256": "c42224494eb131465f12d15848535a4fa8db25ca1c68bed995e4cdb2b72c1502",
+        "bytes": 160715,
+        "label_pixels_sha256": "c45bde6c8c6d2e25a74eade71ed70a74a0f932ddc8ff52053aa88572e6c9188a"
+      }
+    },
+    {
+      "camera": "20-1",
+      "candidate": "B",
+      "status": "completed",
+      "raw_gt": {
+        "tp": 14784,
+        "fp": 51213,
+        "fn": 5548,
+        "tn": 518279,
+        "precision": 0.22401018228101277,
+        "recall": 0.7271296478457604,
+        "iou": 0.2066391781396324,
+        "fp_nonroad_rate": 0.089927514346119,
+        "predicted_road_share": 0.1118927001953125,
+        "gt_road_share": 0.03447129991319445
+      },
+      "scope_ignore": {
+        "tp": 14784,
+        "fp": 51213,
+        "fn": 5548,
+        "tn": 518279,
+        "precision": 0.22401018228101277,
+        "recall": 0.7271296478457604,
+        "iou": 0.2066391781396324,
+        "fp_nonroad_rate": 0.089927514346119,
+        "predicted_road_share": 0.1118927001953125,
+        "gt_road_share": 0.03447129991319445
+      },
+      "ignored_pixels": 0,
+      "valid_pixels": 589824,
+      "label_file": {
+        "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\20-1_B.labels.json",
+        "sha256": "f880e8c8c083e2aa0e3e89e8a2d792bef3d85d64136bcc4e79fccfcf15649424",
+        "bytes": 217170,
+        "label_pixels_sha256": "94add938468bf38d7fe7a2fcf2c5e4f7c2a3ca7da394cb4f43a293b45f87fa9c"
+      }
+    },
+    {
+      "camera": "20-1",
+      "candidate": "C",
+      "status": "completed",
+      "raw_gt": {
+        "tp": 15008,
+        "fp": 51214,
+        "fn": 5324,
+        "tn": 518278,
+        "precision": 0.22663163299205702,
+        "recall": 0.7381467637222113,
+        "iou": 0.2097671428172085,
+        "fp_nonroad_rate": 0.08992927029703665,
+        "predicted_road_share": 0.112274169921875,
+        "gt_road_share": 0.03447129991319445
+      },
+      "scope_ignore": {
+        "tp": 15008,
+        "fp": 51214,
+        "fn": 5324,
+        "tn": 518278,
+        "precision": 0.22663163299205702,
+        "recall": 0.7381467637222113,
+        "iou": 0.2097671428172085,
+        "fp_nonroad_rate": 0.08992927029703665,
+        "predicted_road_share": 0.112274169921875,
+        "gt_road_share": 0.03447129991319445
+      },
+      "ignored_pixels": 0,
+      "valid_pixels": 589824,
+      "label_file": {
+        "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\20-1_C.labels.json",
+        "sha256": "6f29fc37b4c9ce4b3e44ea7092f73f1992c6a58ccac62dfed4be45f6fd62fb20",
+        "bytes": 212752,
+        "label_pixels_sha256": "b077726f1b151bd30663253d5ea8263d23a87db20f4f6ff4d943dd88a6077143"
+      },
+      "correction_pixels": 225,
+      "correction_effects": {
+        "raw_gt": {
+          "recovered_fn": 224,
+          "added_fp": 1,
+          "evaluated_correction_pixels": 225
+        },
+        "scope_ignore": {
+          "recovered_fn": 224,
+          "added_fp": 1,
+          "evaluated_correction_pixels": 225
+        }
+      },
+      "ignored_correction_pixels": 0,
+      "reason": "local_sidewalk_global_road",
+      "original_predictions_preserved": true
+    },
+    {
+      "camera": "24-1",
+      "candidate": "A",
+      "status": "completed",
+      "raw_gt": {
+        "tp": 327410,
+        "fp": 1565,
+        "fn": 1807,
+        "tn": 259042,
+        "precision": 0.9952427996048332,
+        "recall": 0.994511219043974,
+        "iou": 0.9898059749321305,
+        "fp_nonroad_rate": 0.00600521091144904,
+        "predicted_road_share": 0.5577511257595487,
+        "gt_road_share": 0.5581614176432291
+      },
+      "scope_ignore": {
+        "tp": 327410,
+        "fp": 1565,
+        "fn": 1807,
+        "tn": 259042,
+        "precision": 0.9952427996048332,
+        "recall": 0.994511219043974,
+        "iou": 0.9898059749321305,
+        "fp_nonroad_rate": 0.00600521091144904,
+        "predicted_road_share": 0.5577511257595487,
+        "gt_road_share": 0.5581614176432291
+      },
+      "ignored_pixels": 0,
+      "valid_pixels": 589824,
+      "label_file": {
+        "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\24-1_A.labels.json",
+        "sha256": "122b80ab9c25f5b54d1cb334510b4239a763b2b89c51646ed6c73fb445d2db40",
+        "bytes": 34157,
+        "label_pixels_sha256": "b47902a94bb2486c84de7695cd6267b00876119d95258c83fab76f9977293490"
+      }
+    },
+    {
+      "camera": "24-1",
+      "candidate": "B",
+      "status": "completed",
+      "raw_gt": {
+        "tp": 326295,
+        "fp": 192,
+        "fn": 2922,
+        "tn": 260415,
+        "precision": 0.9994119214547593,
+        "recall": 0.9911243951557787,
+        "iou": 0.9905467063741428,
+        "fp_nonroad_rate": 0.0007367415303502976,
+        "predicted_road_share": 0.5535329182942709,
+        "gt_road_share": 0.5581614176432291
+      },
+      "scope_ignore": {
+        "tp": 326295,
+        "fp": 192,
+        "fn": 2922,
+        "tn": 260415,
+        "precision": 0.9994119214547593,
+        "recall": 0.9911243951557787,
+        "iou": 0.9905467063741428,
+        "fp_nonroad_rate": 0.0007367415303502976,
+        "predicted_road_share": 0.5535329182942709,
+        "gt_road_share": 0.5581614176432291
+      },
+      "ignored_pixels": 0,
+      "valid_pixels": 589824,
+      "label_file": {
+        "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\24-1_B.labels.json",
+        "sha256": "6fabda0d4845af6dada24ec3ff7bdcd44ce34c4af2af35fbcc56e6989a795ec4",
+        "bytes": 47899,
+        "label_pixels_sha256": "ca7c5fa863b39d9d6ba18ee157af695f9656a0085f6d83c45af59aeeb63549fc"
+      }
+    },
+    {
+      "camera": "24-1",
+      "candidate": "C",
+      "status": "completed",
+      "raw_gt": {
+        "tp": 326487,
+        "fp": 192,
+        "fn": 2730,
+        "tn": 260415,
+        "precision": 0.9994122670878752,
+        "recall": 0.9917075971167953,
+        "iou": 0.9911295684088777,
+        "fp_nonroad_rate": 0.0007367415303502976,
+        "predicted_road_share": 0.5538584391276041,
+        "gt_road_share": 0.5581614176432291
+      },
+      "scope_ignore": {
+        "tp": 326487,
+        "fp": 192,
+        "fn": 2730,
+        "tn": 260415,
+        "precision": 0.9994122670878752,
+        "recall": 0.9917075971167953,
+        "iou": 0.9911295684088777,
+        "fp_nonroad_rate": 0.0007367415303502976,
+        "predicted_road_share": 0.5538584391276041,
+        "gt_road_share": 0.5581614176432291
+      },
+      "ignored_pixels": 0,
+      "valid_pixels": 589824,
+      "label_file": {
+        "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\24-1_C.labels.json",
+        "sha256": "d703e76a22d0e93f3d6aa785347143d44f38e4dbc73010f29d0f453f82ad50a2",
+        "bytes": 48039,
+        "label_pixels_sha256": "438d64cd4ca38d4478dbe6a5461433562b900d26f23315d626286024e87d3b7b"
+      },
+      "correction_pixels": 192,
+      "correction_effects": {
+        "raw_gt": {
+          "recovered_fn": 192,
+          "added_fp": 0,
+          "evaluated_correction_pixels": 192
+        },
+        "scope_ignore": {
+          "recovered_fn": 192,
+          "added_fp": 0,
+          "evaluated_correction_pixels": 192
+        }
+      },
+      "ignored_correction_pixels": 0,
+      "reason": "local_sidewalk_global_road",
+      "original_predictions_preserved": true
+    }
+  ],
+  "predictions": [
+    {
+      "camera": "5-1",
+      "status": "completed",
+      "labels": {
+        "A": {
+          "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\5-1_A.labels.json",
+          "sha256": "3f82a9a7201697b86956426105e4ec91540b85fd3d6d1638f41342a12b0b224f",
+          "bytes": 84640,
+          "label_pixels_sha256": "67dbf4444a1cefb90081cce1cebb3b54066bfb00b9392c4a535648a732ff6775"
+        },
+        "square768": {
+          "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\5-1_square768.labels.json",
+          "sha256": "f9d90c8adfb1d5a28d9f63905040e7d2be1a105792c326a8d482219f6f3bbf68",
+          "bytes": 97950,
+          "label_pixels_sha256": "17a9ee39f61c12f5945b5844303908e54515f8179646559007b39db906ccc5f3"
+        },
+        "B": {
+          "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\5-1_B.labels.json",
+          "sha256": "3e56585adc937311ff9258f30c4965d60cef6d69e0a4c57662a69cbb0566c8af",
+          "bytes": 92435,
+          "label_pixels_sha256": "fa2f797461efb1c401e5ab9e2911a606434497e0b7cd73e86708f325e3b3458f"
+        },
+        "C": {
+          "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\5-1_C.labels.json",
+          "sha256": "b74f248624d2c99beb8541d9c23042635279e701b8275744ea31a3e5dd3e7c9b",
+          "bytes": 92689,
+          "label_pixels_sha256": "8f519359f658a4064cad4ee6716bc65583e59233cd42ed995e04102b18a654f3"
+        }
+      },
+      "evidence": {
+        "A": {
+          "raw_logits": {
+            "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\5-1_A.logits.npz",
+            "sha256": "acfcbf820ed8820645b940712edd73393978608e4c9f3be0b0defa57cb447cc4",
+            "bytes": 1071116
+          },
+          "inference_seconds": 1.327264199993806,
+          "input_wh": [
+            512,
+            512
+          ]
+        },
+        "square768": {
+          "raw_logits": {
+            "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\5-1_square768.logits.npz",
+            "sha256": "e7c47296ac8123e9c57c8b7a3600e42bb7d0a263763bc2636b143a2a8cf57e14",
+            "bytes": 2394974
+          },
+          "inference_seconds": 3.226794499991229,
+          "input_wh": [
+            768,
+            768
+          ]
+        },
+        "B": {
+          "raw_tiles": [
+            {
+              "box": [
+                0,
+                0,
+                1024,
+                1024
+              ],
+              "raw_logits": {
+                "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\5-1_B_tile0.logits.npz",
+                "sha256": "d4f876544fe717ccc033299cf3bf649190ee1fa79d191fd5d54e8dfb3aea59f8",
+                "bytes": 4251143
+              },
+              "original_argmax_equal": true
+            },
+            {
+              "box": [
+                768,
+                0,
+                1792,
+                1024
+              ],
+              "raw_logits": {
+                "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\5-1_B_tile1.logits.npz",
+                "sha256": "314d717031b374b36c9e5c8c51be75c30b237ac12d4810cdd3633a6361c681c3",
+                "bytes": 4219618
+              },
+              "original_argmax_equal": true
+            },
+            {
+              "box": [
+                796,
+                0,
+                1820,
+                1024
+              ],
+              "raw_logits": {
+                "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\5-1_B_tile2.logits.npz",
+                "sha256": "61a9174c063f81474be92879f541d52bdd6ad17cf4d0d6b26b205724e932648d",
+                "bytes": 4218411
+              },
+              "original_argmax_equal": true
+            }
+          ],
+          "merged_logits": {
+            "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\5-1_B.merged-logits.npz",
+            "sha256": "fd03c24539c729686fb2ed5f5efd67bb1927efb80d77dc8f083ae8bf40fbb042",
+            "bytes": 38060459
+          },
+          "inference_seconds": 22.716274299978977,
+          "coverage_min": 1,
+          "coverage_max": 3
+        }
+      },
+      "correction": {
+        "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\5-1_C.correction.json",
+        "sha256": "dbdb7a85b507fad13559c65bb9949457914f665e3cb25a23d7bb8ad3cf42b919",
+        "bytes": 27831,
+        "pixels": 7042
+      },
+      "forward_calls": 5
+    },
+    {
+      "camera": "8-1",
+      "status": "completed",
+      "labels": {
+        "A": {
+          "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\8-1_A.labels.json",
+          "sha256": "0b4ce4b1d67f7c58e089bc1219bde0bc5bf437785e24a485891e6fc5776da1e1",
+          "bytes": 120550,
+          "label_pixels_sha256": "09a7a2b2367574fc16d9095f2bcbc00317f19852862abb53c59fb0bee95f0af0"
+        },
+        "square768": {
+          "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\8-1_square768.labels.json",
+          "sha256": "17f9ccebd0de231bfee38ab0bb4919b9f24a8cedf69a9437498b781a46de8ac3",
+          "bytes": 146291,
+          "label_pixels_sha256": "72ca2c9afe5004831622f703f384a62424222f5d0837a2ac7aa8ddb2478d0af7"
+        },
+        "B": {
+          "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\8-1_B.labels.json",
+          "sha256": "13bf1c392ffad958dda25718545dafdf836ae3b4908b7d72ff7dabbd1b27b381",
+          "bytes": 123589,
+          "label_pixels_sha256": "23b2e6a639ed63dd99e4107f86c9a8438318b95e5c94b91568162151bd5adb31"
+        },
+        "C": {
+          "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\8-1_C.labels.json",
+          "sha256": "cadc662366e0a853bc031ed510402997b6000e531fb5abb6987ea8727a34af78",
+          "bytes": 123428,
+          "label_pixels_sha256": "23b2e6a639ed63dd99e4107f86c9a8438318b95e5c94b91568162151bd5adb31"
+        }
+      },
+      "evidence": {
+        "A": {
+          "raw_logits": {
+            "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\8-1_A.logits.npz",
+            "sha256": "4272696c519277391bcc1347b2fae90c81d2a0a71bba86ccc19da58f35d944af",
+            "bytes": 1072509
+          },
+          "inference_seconds": 1.5925512000103481,
+          "input_wh": [
+            512,
+            512
+          ]
+        },
+        "square768": {
+          "raw_logits": {
+            "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\8-1_square768.logits.npz",
+            "sha256": "2edd33c858cf490e20f60865b700433aa6d9297da1d25e87fca800457603071b",
+            "bytes": 2402055
+          },
+          "inference_seconds": 3.4359449000039604,
+          "input_wh": [
+            768,
+            768
+          ]
+        },
+        "B": {
+          "raw_tiles": [
+            {
+              "box": [
+                0,
+                0,
+                1024,
+                1024
+              ],
+              "raw_logits": {
+                "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\8-1_B_tile0.logits.npz",
+                "sha256": "7f2d9cbf7230698cd5342724de13abd430fc4635f6c11156d119e51eebb8d4fe",
+                "bytes": 4245495
+              },
+              "original_argmax_equal": true
+            },
+            {
+              "box": [
+                768,
+                0,
+                1792,
+                1024
+              ],
+              "raw_logits": {
+                "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\8-1_B_tile1.logits.npz",
+                "sha256": "59a9e568f1aef5e2b11bff7dff3e02deaca6106903664e7e5d7fb1e1557102ac",
+                "bytes": 4245594
+              },
+              "original_argmax_equal": true
+            },
+            {
+              "box": [
+                796,
+                0,
+                1820,
+                1024
+              ],
+              "raw_logits": {
+                "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\8-1_B_tile2.logits.npz",
+                "sha256": "e320da5db7e82d15b21854e6af7406566ad3fd5178265a99ef6ee6ff959dfb81",
+                "bytes": 4246075
+              },
+              "original_argmax_equal": true
+            }
+          ],
+          "merged_logits": {
+            "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\8-1_B.merged-logits.npz",
+            "sha256": "f42d6da37350fb3c2cf0a4c18d794609f5249ffa94f30c498c785cff06ca0fd2",
+            "bytes": 38164210
+          },
+          "inference_seconds": 22.261339200020302,
+          "coverage_min": 1,
+          "coverage_max": 3
+        }
+      },
+      "correction": {
+        "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\8-1_C.correction.json",
+        "sha256": "41fafc27ad599677fdd3e58f552fab7c1f22cfbeab2d2e870c04ea272d96e03c",
+        "bytes": 1070,
+        "pixels": 0
+      },
+      "forward_calls": 5
+    },
+    {
+      "camera": "12-1",
+      "status": "completed",
+      "labels": {
+        "A": {
+          "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\12-1_A.labels.json",
+          "sha256": "9b6ff7b4db594c48dd4417cd5f6b2a3092a6c85ed5afb8e1c1d116cc0baad4c6",
+          "bytes": 126107,
+          "label_pixels_sha256": "b86c295f01dc6a8f0985dd9b1d4ae826754a0656d120d1c9e531b11d21826d90"
+        },
+        "square768": {
+          "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\12-1_square768.labels.json",
+          "sha256": "75b07b31f0b308199c412df4c37ea5a6066e02ca77818f65ad7b3324bbd41deb",
+          "bytes": 242724,
+          "label_pixels_sha256": "af0d199739404ce54f73176edb37bf6a5cb7d3bd2a458abd40ddf36d2ef29b85"
+        },
+        "B": {
+          "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\12-1_B.labels.json",
+          "sha256": "98e7c9b4d059ae760f62f57780f0744e7408304f81747bd5f31bab91c5be30bc",
+          "bytes": 152978,
+          "label_pixels_sha256": "8db8db7c0cf7f8f327a9b18bbfbc8dee1322c92a9e9c6d5b5fdb4dfffb1039b8"
+        },
+        "C": {
+          "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\12-1_C.labels.json",
+          "sha256": "fc2c1cc3d6ab80e4ba18e8ac51de347e9aae5d5502551aadda0b77bf2179d7d7",
+          "bytes": 152744,
+          "label_pixels_sha256": "54c8ae155dbd59f451b587496672a9cb2434acb94ab9009c5c1875685e505f13"
+        }
+      },
+      "evidence": {
+        "A": {
+          "raw_logits": {
+            "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\12-1_A.logits.npz",
+            "sha256": "a5019c940baa9f6df958879c6762af5960f6682cbe369701ebb862d81e9eb598",
+            "bytes": 1069207
+          },
+          "inference_seconds": 1.6006963000108954,
+          "input_wh": [
+            512,
+            512
+          ]
+        },
+        "square768": {
+          "raw_logits": {
+            "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\12-1_square768.logits.npz",
+            "sha256": "0a1984a2f04f54577206d71a7e2490ad29fc8c5722aff335f0c3610b36d8467a",
+            "bytes": 2403281
+          },
+          "inference_seconds": 3.325746500020614,
+          "input_wh": [
+            768,
+            768
+          ]
+        },
+        "B": {
+          "raw_tiles": [
+            {
+              "box": [
+                0,
+                0,
+                1024,
+                1024
+              ],
+              "raw_logits": {
+                "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\12-1_B_tile0.logits.npz",
+                "sha256": "d544f04a7aa24d83be7a1879a51f32e44f289905950ad37839db642338dcf771",
+                "bytes": 4223468
+              },
+              "original_argmax_equal": true
+            },
+            {
+              "box": [
+                768,
+                0,
+                1792,
+                1024
+              ],
+              "raw_logits": {
+                "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\12-1_B_tile1.logits.npz",
+                "sha256": "a8a31db1f8ed1b7e0c76f2e93281d567487e1af798d1a214fd8ff3e5714f424a",
+                "bytes": 4263361
+              },
+              "original_argmax_equal": true
+            },
+            {
+              "box": [
+                796,
+                0,
+                1820,
+                1024
+              ],
+              "raw_logits": {
+                "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\12-1_B_tile2.logits.npz",
+                "sha256": "13c1cad963cddcd0b27b07a5f55642bd92d930de6b60e6aeeb48f321fbe2fcda",
+                "bytes": 4260082
+              },
+              "original_argmax_equal": true
+            }
+          ],
+          "merged_logits": {
+            "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\12-1_B.merged-logits.npz",
+            "sha256": "cec3451c5d84d5deec6a37886693fded75adfc7957c3e0f4366dab5f794017a8",
+            "bytes": 38241585
+          },
+          "inference_seconds": 20.762932599987835,
+          "coverage_min": 1,
+          "coverage_max": 3
+        }
+      },
+      "correction": {
+        "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\12-1_C.correction.json",
+        "sha256": "65785f2c462cc46be7c0252589f13c49d2d0272382c9c4d629f2aedc7dbe447e",
+        "bytes": 4555,
+        "pixels": 563
+      },
+      "forward_calls": 5
+    },
+    {
+      "camera": "16-1",
+      "status": "completed",
+      "labels": {
+        "A": {
+          "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\16-1_A.labels.json",
+          "sha256": "eeaa9339859a7ff8311ce78db9435c90c1c5346687c0857013cd498197aa1f89",
+          "bytes": 93314,
+          "label_pixels_sha256": "80ca9ff801b58c66e2a2ec04d4ba9233a459420f8d6ff6a5956a69379f0269e6"
+        },
+        "square768": {
+          "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\16-1_square768.labels.json",
+          "sha256": "b082d272999709a143c0f4658cb0c93936961182d2c05fc5c4795e4f6a8b8644",
+          "bytes": 110171,
+          "label_pixels_sha256": "7ff144fb103293374a31633669f85a8a19a564977e65d8911fc20497373a2d14"
+        },
+        "B": {
+          "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\16-1_B.labels.json",
+          "sha256": "e01dd15cb73995161074ef6ea8036e5ee737e5c01d07cd19cbd37be18d5aeebd",
+          "bytes": 94394,
+          "label_pixels_sha256": "eb3a9f47ca4281992c0cf2f531524f3ed98499b58faea3bf83729cf3b4770323"
+        },
+        "C": {
+          "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\16-1_C.labels.json",
+          "sha256": "c611365063709305a933c2192604da4b7ac9521d7ba8a71b00d71763a8e2429c",
+          "bytes": 94531,
+          "label_pixels_sha256": "508408cbc32d796ba32775ba257a5c66238e0aae4cf3000ea95cf03a55989a17"
+        }
+      },
+      "evidence": {
+        "A": {
+          "raw_logits": {
+            "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\16-1_A.logits.npz",
+            "sha256": "f96e2c7381023eaf2449f1faab0b985ef8a3213d772f5ac791d85205b61e62bf",
+            "bytes": 1062548
+          },
+          "inference_seconds": 1.6251368999946862,
+          "input_wh": [
+            512,
+            512
+          ]
+        },
+        "square768": {
+          "raw_logits": {
+            "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\16-1_square768.logits.npz",
+            "sha256": "cb38675e89c5cc07cbc9bdf338fd355ee5ea103c80a2dd7646dabd26af48df35",
+            "bytes": 2382972
+          },
+          "inference_seconds": 3.383064399997238,
+          "input_wh": [
+            768,
+            768
+          ]
+        },
+        "B": {
+          "raw_tiles": [
+            {
+              "box": [
+                0,
+                0,
+                1024,
+                1024
+              ],
+              "raw_logits": {
+                "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\16-1_B_tile0.logits.npz",
+                "sha256": "969b796e7dda1f82ebdfba367d7d852b939eb3ade99bd3803e4ff6b533fc7531",
+                "bytes": 4219040
+              },
+              "original_argmax_equal": true
+            },
+            {
+              "box": [
+                768,
+                0,
+                1792,
+                1024
+              ],
+              "raw_logits": {
+                "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\16-1_B_tile1.logits.npz",
+                "sha256": "8d7002b3c5daec71be782e3e256843fe070ad4b7e4a175c33c2c68023fa70564",
+                "bytes": 4224813
+              },
+              "original_argmax_equal": true
+            },
+            {
+              "box": [
+                796,
+                0,
+                1820,
+                1024
+              ],
+              "raw_logits": {
+                "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\16-1_B_tile2.logits.npz",
+                "sha256": "d36c57f2e0185559b7bb96c2c7381a65309a3f9a7281b8dd5caf13e98c577c14",
+                "bytes": 4226057
+              },
+              "original_argmax_equal": true
+            }
+          ],
+          "merged_logits": {
+            "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\16-1_B.merged-logits.npz",
+            "sha256": "a50d702f6c45e32f618dbad1cff9510bdca64d52e46ecbe12afd76b7fed44f2e",
+            "bytes": 37927664
+          },
+          "inference_seconds": 22.211676300037652,
+          "coverage_min": 1,
+          "coverage_max": 3
+        }
+      },
+      "correction": {
+        "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\16-1_C.correction.json",
+        "sha256": "cc739b5cc62455ddfade4f71c62c654dd8219dc311be516db1498be88d6878f8",
+        "bytes": 4856,
+        "pixels": 1733
+      },
+      "forward_calls": 5
+    },
+    {
+      "camera": "20-1",
+      "status": "completed",
+      "labels": {
+        "A": {
+          "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\20-1_A.labels.json",
+          "sha256": "c42224494eb131465f12d15848535a4fa8db25ca1c68bed995e4cdb2b72c1502",
+          "bytes": 160715,
+          "label_pixels_sha256": "c45bde6c8c6d2e25a74eade71ed70a74a0f932ddc8ff52053aa88572e6c9188a"
+        },
+        "square768": {
+          "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\20-1_square768.labels.json",
+          "sha256": "c22444b574bf8039a4d84f2e6089a753531f571344d15824b43e403c66ace2e9",
+          "bytes": 169766,
+          "label_pixels_sha256": "af3af7f8193d5893b510c48deea791e6cbd4c7c76914249459378be470a3dded"
+        },
+        "B": {
+          "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\20-1_B.labels.json",
+          "sha256": "f880e8c8c083e2aa0e3e89e8a2d792bef3d85d64136bcc4e79fccfcf15649424",
+          "bytes": 217170,
+          "label_pixels_sha256": "94add938468bf38d7fe7a2fcf2c5e4f7c2a3ca7da394cb4f43a293b45f87fa9c"
+        },
+        "C": {
+          "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\20-1_C.labels.json",
+          "sha256": "6f29fc37b4c9ce4b3e44ea7092f73f1992c6a58ccac62dfed4be45f6fd62fb20",
+          "bytes": 212752,
+          "label_pixels_sha256": "b077726f1b151bd30663253d5ea8263d23a87db20f4f6ff4d943dd88a6077143"
+        }
+      },
+      "evidence": {
+        "A": {
+          "raw_logits": {
+            "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\20-1_A.logits.npz",
+            "sha256": "1d20f15ce3ad79717ccb1a81f91062f8af0c14975fb3efba2213b9ef6369ec21",
+            "bytes": 1075213
+          },
+          "inference_seconds": 1.7428531000041403,
+          "input_wh": [
+            512,
+            512
+          ]
+        },
+        "square768": {
+          "raw_logits": {
+            "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\20-1_square768.logits.npz",
+            "sha256": "05aad161273a1ba13139c476c12a65f6e8bee8223b42f40d04687656dba5f0ad",
+            "bytes": 2408377
+          },
+          "inference_seconds": 3.5035277000279166,
+          "input_wh": [
+            768,
+            768
+          ]
+        },
+        "B": {
+          "raw_tiles": [
+            {
+              "box": [
+                0,
+                0,
+                1024,
+                1024
+              ],
+              "raw_logits": {
+                "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\20-1_B_tile0.logits.npz",
+                "sha256": "7bc0a5ad14a7c061264818b797007f5f6cdad28596a8bf7be96130887ad5ca4f",
+                "bytes": 4242447
+              },
+              "original_argmax_equal": true
+            },
+            {
+              "box": [
+                768,
+                0,
+                1792,
+                1024
+              ],
+              "raw_logits": {
+                "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\20-1_B_tile1.logits.npz",
+                "sha256": "f436fbaf4b17d4c451a03306e7819d0a6b482e3fe589932c8e62859fea4b6d30",
+                "bytes": 4288774
+              },
+              "original_argmax_equal": true
+            },
+            {
+              "box": [
+                796,
+                0,
+                1820,
+                1024
+              ],
+              "raw_logits": {
+                "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\20-1_B_tile2.logits.npz",
+                "sha256": "1acd546b63515397f21901fb0e5d9e3cf33466dc46dc63fb14be3380632a0a27",
+                "bytes": 4287880
+              },
+              "original_argmax_equal": true
+            }
+          ],
+          "merged_logits": {
+            "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\20-1_B.merged-logits.npz",
+            "sha256": "3b601cec3ce777de88a1a18cf6f305ef6f1043292b40b75c5b150f5779f63c5c",
+            "bytes": 38357058
+          },
+          "inference_seconds": 21.53076809999766,
+          "coverage_min": 1,
+          "coverage_max": 3
+        }
+      },
+      "correction": {
+        "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\20-1_C.correction.json",
+        "sha256": "ed42cb5bb434aa446364c118f5cd790ebb42fd170038a1b67857fde446769334",
+        "bytes": 8234,
+        "pixels": 225
+      },
+      "forward_calls": 5
+    },
+    {
+      "camera": "24-1",
+      "status": "completed",
+      "labels": {
+        "A": {
+          "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\24-1_A.labels.json",
+          "sha256": "122b80ab9c25f5b54d1cb334510b4239a763b2b89c51646ed6c73fb445d2db40",
+          "bytes": 34157,
+          "label_pixels_sha256": "b47902a94bb2486c84de7695cd6267b00876119d95258c83fab76f9977293490"
+        },
+        "square768": {
+          "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\24-1_square768.labels.json",
+          "sha256": "2a0187cdffedfd35e08012a5eaaa755ae899038d6a9028057980bf7160b29dbe",
+          "bytes": 40596,
+          "label_pixels_sha256": "e4a8f904178bd4ed1d237d58ab2aed1c5a8fcbbefa1f7fbbd75cefa9e859e360"
+        },
+        "B": {
+          "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\24-1_B.labels.json",
+          "sha256": "6fabda0d4845af6dada24ec3ff7bdcd44ce34c4af2af35fbcc56e6989a795ec4",
+          "bytes": 47899,
+          "label_pixels_sha256": "ca7c5fa863b39d9d6ba18ee157af695f9656a0085f6d83c45af59aeeb63549fc"
+        },
+        "C": {
+          "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\24-1_C.labels.json",
+          "sha256": "d703e76a22d0e93f3d6aa785347143d44f38e4dbc73010f29d0f453f82ad50a2",
+          "bytes": 48039,
+          "label_pixels_sha256": "438d64cd4ca38d4478dbe6a5461433562b900d26f23315d626286024e87d3b7b"
+        }
+      },
+      "evidence": {
+        "A": {
+          "raw_logits": {
+            "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\24-1_A.logits.npz",
+            "sha256": "7eb15a75ef144918686c9bb50477dccd0c756c9593ee871ec1ad8d65a5c5bf9d",
+            "bytes": 1066113
+          },
+          "inference_seconds": 1.577893599984236,
+          "input_wh": [
+            512,
+            512
+          ]
+        },
+        "square768": {
+          "raw_logits": {
+            "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\24-1_square768.logits.npz",
+            "sha256": "7a69f519b60c30692c54b4aef50e3d64346fd501e9f0816ae6d4e5b97474df19",
+            "bytes": 2381014
+          },
+          "inference_seconds": 3.292336999991676,
+          "input_wh": [
+            768,
+            768
+          ]
+        },
+        "B": {
+          "raw_tiles": [
+            {
+              "box": [
+                0,
+                0,
+                1024,
+                1024
+              ],
+              "raw_logits": {
+                "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\24-1_B_tile0.logits.npz",
+                "sha256": "d1aea6c73c3a2cd736a9a2f9e5f5ebd2e5cb9b4be42283ba9df393360b6b8683",
+                "bytes": 4213794
+              },
+              "original_argmax_equal": true
+            },
+            {
+              "box": [
+                768,
+                0,
+                1792,
+                1024
+              ],
+              "raw_logits": {
+                "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\24-1_B_tile1.logits.npz",
+                "sha256": "da7eb2e7d16932630fca0ff6999f196101a4cc02ca5c12341f9ca35638c8a364",
+                "bytes": 4208161
+              },
+              "original_argmax_equal": true
+            },
+            {
+              "box": [
+                796,
+                0,
+                1820,
+                1024
+              ],
+              "raw_logits": {
+                "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\24-1_B_tile2.logits.npz",
+                "sha256": "091eb383d3ecf8a0ac06877191e4529a9eceab909dcb3724c409e72d24f3688f",
+                "bytes": 4206595
+              },
+              "original_argmax_equal": true
+            }
+          ],
+          "merged_logits": {
+            "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\24-1_B.merged-logits.npz",
+            "sha256": "767dfd1d278c818f6592be1d941b5f80f3654dc1355d2759bb0e9f32bd04d80e",
+            "bytes": 37743480
+          },
+          "inference_seconds": 21.246632800000953,
+          "coverage_min": 1,
+          "coverage_max": 3
+        }
+      },
+      "correction": {
+        "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\24-1_C.correction.json",
+        "sha256": "c16931ca7b6398fc41036aaacd4a31f8878f82d459a37f94fa0e26ca25f7df61",
+        "bytes": 2342,
+        "pixels": 192
+      },
+      "forward_calls": 5
+    }
+  ],
+  "forward_calls": 30,
+  "ground_truth_use": "scoring_only_after_all_predictions_saved",
+  "ground_truth_decoded": true,
+  "product_applied": false,
+  "independent_real_world_validation": false,
+  "independent_sidewalk_validation": false,
+  "weights_modified": false,
+  "risk": "A wrong square768 road label can turn a true sidewalk into road; genuine-sidewalk and real-photo validation are absent.",
+  "limits": [
+    "Six unused viewpoints in the same synthetic world; not independent real-world validation.",
+    "No retraining, per-camera selector, threshold search, or additional tuning on these views.",
+    "Scope ignore is an evaluation exclusion, not a declaration of real road geometry.",
+    "C is experimental postprocessing and is not eligible for product adoption in this experiment.",
+    "Timing is an observation of forwards, not end-to-end latency or a speed KPI."
+  ],
+  "manifest_sha256": "9da5631cf0f60b87a0754b4a77c1bd24da607bb3c44f23284fd7ea25ea21fdbc",
+  "driver_sha256": "3e5b44171aecc0656b72c5846b523b3ed241f62841736bc6f94c81ad78d16abb",
+  "criteria": {
+    "mean_road_iou_increase": true,
+    "per_camera_recall_min_delta": -0.01,
+    "per_camera_iou_min_delta": -0.03
+  },
+  "input_lock": {
+    "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\analysis-input-lock.json",
+    "sha256": "98afd32c75a05d64e645574c0704dde5057fd2b7e0c59fdcc3dd1f52ba4d00d6",
+    "bytes": 13592
+  },
+  "environment": {
+    "torch": "2.5.1+cpu",
+    "transformers": "4.57.3",
+    "cpu_threads": 4,
+    "interop_threads": 1,
+    "device": "cpu"
+  },
+  "source_sha256": "cbe497efc56b4e5ec1596aa0219e2216bdf71532b9d92ee42b176ef9b7674928",
+  "all_predictions_saved_at": "2026-11-12T17:52:02+09:00",
+  "inference_complete": true,
+  "completed": true,
+  "summaries": [
+    {
+      "scope": "raw_gt",
+      "primary_diagnostic": false,
+      "candidate": "A",
+      "evaluated_cases": 6,
+      "mean_road_iou": 0.6705731448527792,
+      "baseline_mean_road_iou": 0.6705731448527792,
+      "mean_iou_delta": 0.0,
+      "total_pixel_counts": {
+        "tp": 1270643,
+        "fp": 438122,
+        "fn": 67940,
+        "tn": 1762239
+      },
+      "comparisons": [
+        {
+          "camera": "5-1",
+          "iou_delta": 0.0,
+          "recall_delta": 0.0,
+          "recall_drop_within_1pp": true,
+          "iou_drop_within_3pp": true
+        },
+        {
+          "camera": "8-1",
+          "iou_delta": 0.0,
+          "recall_delta": 0.0,
+          "recall_drop_within_1pp": true,
+          "iou_drop_within_3pp": true
+        },
+        {
+          "camera": "12-1",
+          "iou_delta": 0.0,
+          "recall_delta": 0.0,
+          "recall_drop_within_1pp": true,
+          "iou_drop_within_3pp": true
+        },
+        {
+          "camera": "16-1",
+          "iou_delta": 0.0,
+          "recall_delta": 0.0,
+          "recall_drop_within_1pp": true,
+          "iou_drop_within_3pp": true
+        },
+        {
+          "camera": "20-1",
+          "iou_delta": 0.0,
+          "recall_delta": 0.0,
+          "recall_drop_within_1pp": true,
+          "iou_drop_within_3pp": true
+        },
+        {
+          "camera": "24-1",
+          "iou_delta": 0.0,
+          "recall_delta": 0.0,
+          "recall_drop_within_1pp": true,
+          "iou_drop_within_3pp": true
+        }
+      ],
+      "diagnostic_criteria_met": false,
+      "product_adoption_eligible": false
+    },
+    {
+      "scope": "raw_gt",
+      "primary_diagnostic": false,
+      "candidate": "B",
+      "evaluated_cases": 6,
+      "mean_road_iou": 0.8233224906098423,
+      "baseline_mean_road_iou": 0.6705731448527792,
+      "mean_iou_delta": 0.15274934575706312,
+      "total_pixel_counts": {
+        "tp": 1269374,
+        "fp": 56872,
+        "fn": 69209,
+        "tn": 2143489
+      },
+      "comparisons": [
+        {
+          "camera": "5-1",
+          "iou_delta": 0.004465499020505415,
+          "recall_delta": -0.019799565804937358,
+          "recall_drop_within_1pp": false,
+          "iou_drop_within_3pp": true
+        },
+        {
+          "camera": "8-1",
+          "iou_delta": 0.17166571747898984,
+          "recall_delta": 0.0005484545129146312,
+          "recall_drop_within_1pp": true,
+          "iou_drop_within_3pp": true
+        },
+        {
+          "camera": "12-1",
+          "iou_delta": 0.35500560480009663,
+          "recall_delta": -0.00866837547182675,
+          "recall_drop_within_1pp": true,
+          "iou_drop_within_3pp": true
+        },
+        {
+          "camera": "16-1",
+          "iou_delta": 0.37908330997309836,
+          "recall_delta": 0.00015483071841460028,
+          "recall_drop_within_1pp": true,
+          "iou_drop_within_3pp": true
+        },
+        {
+          "camera": "20-1",
+          "iou_delta": 0.0055352118276765505,
+          "recall_delta": 0.37950029510131816,
+          "recall_drop_within_1pp": true,
+          "iou_drop_within_3pp": true
+        },
+        {
+          "camera": "24-1",
+          "iou_delta": 0.0007407314420122546,
+          "recall_delta": -0.003386823888195334,
+          "recall_drop_within_1pp": true,
+          "iou_drop_within_3pp": true
+        }
+      ],
+      "diagnostic_criteria_met": false,
+      "product_adoption_eligible": false
+    },
+    {
+      "scope": "raw_gt",
+      "primary_diagnostic": false,
+      "candidate": "C",
+      "evaluated_cases": 6,
+      "mean_road_iou": 0.8279743697974643,
+      "baseline_mean_road_iou": 0.6705731448527792,
+      "mean_iou_delta": 0.15740122494468511,
+      "total_pixel_counts": {
+        "tp": 1277900,
+        "fp": 58101,
+        "fn": 60683,
+        "tn": 2142260
+      },
+      "comparisons": [
+        {
+          "camera": "5-1",
+          "iou_delta": 0.020076142174203837,
+          "recall_delta": -0.00010499256584906025,
+          "recall_drop_within_1pp": true,
+          "iou_drop_within_3pp": true
+        },
+        {
+          "camera": "8-1",
+          "iou_delta": 0.17166571747898984,
+          "recall_delta": 0.0005484545129146312,
+          "recall_drop_within_1pp": true,
+          "iou_drop_within_3pp": true
+        },
+        {
+          "camera": "12-1",
+          "iou_delta": 0.35723121793081875,
+          "recall_delta": -0.006410024990272656,
+          "recall_drop_within_1pp": true,
+          "iou_drop_within_3pp": true
+        },
+        {
+          "camera": "16-1",
+          "iou_delta": 0.3854475021020982,
+          "recall_delta": 0.006539754630175754,
+          "recall_drop_within_1pp": true,
+          "iou_drop_within_3pp": true
+        },
+        {
+          "camera": "20-1",
+          "iou_delta": 0.008663176505252668,
+          "recall_delta": 0.3905174109777691,
+          "recall_drop_within_1pp": true,
+          "iou_drop_within_3pp": true
+        },
+        {
+          "camera": "24-1",
+          "iou_delta": 0.0013235934767471536,
+          "recall_delta": -0.0028036219271786456,
+          "recall_drop_within_1pp": true,
+          "iou_drop_within_3pp": true
+        }
+      ],
+      "diagnostic_criteria_met": true,
+      "product_adoption_eligible": false
+    },
+    {
+      "scope": "scope_ignore",
+      "primary_diagnostic": true,
+      "candidate": "A",
+      "evaluated_cases": 6,
+      "mean_road_iou": 0.6705731448527792,
+      "baseline_mean_road_iou": 0.6705731448527792,
+      "mean_iou_delta": 0.0,
+      "total_pixel_counts": {
+        "tp": 1270643,
+        "fp": 438122,
+        "fn": 67940,
+        "tn": 1762239
+      },
+      "comparisons": [
+        {
+          "camera": "5-1",
+          "iou_delta": 0.0,
+          "recall_delta": 0.0,
+          "recall_drop_within_1pp": true,
+          "iou_drop_within_3pp": true
+        },
+        {
+          "camera": "8-1",
+          "iou_delta": 0.0,
+          "recall_delta": 0.0,
+          "recall_drop_within_1pp": true,
+          "iou_drop_within_3pp": true
+        },
+        {
+          "camera": "12-1",
+          "iou_delta": 0.0,
+          "recall_delta": 0.0,
+          "recall_drop_within_1pp": true,
+          "iou_drop_within_3pp": true
+        },
+        {
+          "camera": "16-1",
+          "iou_delta": 0.0,
+          "recall_delta": 0.0,
+          "recall_drop_within_1pp": true,
+          "iou_drop_within_3pp": true
+        },
+        {
+          "camera": "20-1",
+          "iou_delta": 0.0,
+          "recall_delta": 0.0,
+          "recall_drop_within_1pp": true,
+          "iou_drop_within_3pp": true
+        },
+        {
+          "camera": "24-1",
+          "iou_delta": 0.0,
+          "recall_delta": 0.0,
+          "recall_drop_within_1pp": true,
+          "iou_drop_within_3pp": true
+        }
+      ],
+      "diagnostic_criteria_met": false,
+      "product_adoption_eligible": false
+    },
+    {
+      "scope": "scope_ignore",
+      "primary_diagnostic": true,
+      "candidate": "B",
+      "evaluated_cases": 6,
+      "mean_road_iou": 0.8233224906098423,
+      "baseline_mean_road_iou": 0.6705731448527792,
+      "mean_iou_delta": 0.15274934575706312,
+      "total_pixel_counts": {
+        "tp": 1269374,
+        "fp": 56872,
+        "fn": 69209,
+        "tn": 2143489
+      },
+      "comparisons": [
+        {
+          "camera": "5-1",
+          "iou_delta": 0.004465499020505415,
+          "recall_delta": -0.019799565804937358,
+          "recall_drop_within_1pp": false,
+          "iou_drop_within_3pp": true
+        },
+        {
+          "camera": "8-1",
+          "iou_delta": 0.17166571747898984,
+          "recall_delta": 0.0005484545129146312,
+          "recall_drop_within_1pp": true,
+          "iou_drop_within_3pp": true
+        },
+        {
+          "camera": "12-1",
+          "iou_delta": 0.35500560480009663,
+          "recall_delta": -0.00866837547182675,
+          "recall_drop_within_1pp": true,
+          "iou_drop_within_3pp": true
+        },
+        {
+          "camera": "16-1",
+          "iou_delta": 0.37908330997309836,
+          "recall_delta": 0.00015483071841460028,
+          "recall_drop_within_1pp": true,
+          "iou_drop_within_3pp": true
+        },
+        {
+          "camera": "20-1",
+          "iou_delta": 0.0055352118276765505,
+          "recall_delta": 0.37950029510131816,
+          "recall_drop_within_1pp": true,
+          "iou_drop_within_3pp": true
+        },
+        {
+          "camera": "24-1",
+          "iou_delta": 0.0007407314420122546,
+          "recall_delta": -0.003386823888195334,
+          "recall_drop_within_1pp": true,
+          "iou_drop_within_3pp": true
+        }
+      ],
+      "diagnostic_criteria_met": false,
+      "product_adoption_eligible": false
+    },
+    {
+      "scope": "scope_ignore",
+      "primary_diagnostic": true,
+      "candidate": "C",
+      "evaluated_cases": 6,
+      "mean_road_iou": 0.8279743697974643,
+      "baseline_mean_road_iou": 0.6705731448527792,
+      "mean_iou_delta": 0.15740122494468511,
+      "total_pixel_counts": {
+        "tp": 1277900,
+        "fp": 58101,
+        "fn": 60683,
+        "tn": 2142260
+      },
+      "comparisons": [
+        {
+          "camera": "5-1",
+          "iou_delta": 0.020076142174203837,
+          "recall_delta": -0.00010499256584906025,
+          "recall_drop_within_1pp": true,
+          "iou_drop_within_3pp": true
+        },
+        {
+          "camera": "8-1",
+          "iou_delta": 0.17166571747898984,
+          "recall_delta": 0.0005484545129146312,
+          "recall_drop_within_1pp": true,
+          "iou_drop_within_3pp": true
+        },
+        {
+          "camera": "12-1",
+          "iou_delta": 0.35723121793081875,
+          "recall_delta": -0.006410024990272656,
+          "recall_drop_within_1pp": true,
+          "iou_drop_within_3pp": true
+        },
+        {
+          "camera": "16-1",
+          "iou_delta": 0.3854475021020982,
+          "recall_delta": 0.006539754630175754,
+          "recall_drop_within_1pp": true,
+          "iou_drop_within_3pp": true
+        },
+        {
+          "camera": "20-1",
+          "iou_delta": 0.008663176505252668,
+          "recall_delta": 0.3905174109777691,
+          "recall_drop_within_1pp": true,
+          "iou_drop_within_3pp": true
+        },
+        {
+          "camera": "24-1",
+          "iou_delta": 0.0013235934767471536,
+          "recall_delta": -0.0028036219271786456,
+          "recall_drop_within_1pp": true,
+          "iou_drop_within_3pp": true
+        }
+      ],
+      "diagnostic_criteria_met": true,
+      "product_adoption_eligible": false
+    }
+  ],
+  "finished_at": "2026-11-12T17:52:03+09:00"
+}

@@ -1,0 +1,75 @@
+{
+  "experiment": "EXP-20261112-12",
+  "rendered_at": "2026-11-12T17:52:48+09:00",
+  "model_called": false,
+  "original_inputs_modified": false,
+  "verified_metric_rows": 36,
+  "verified_correction_masks": 6,
+  "verified_source_scope_masks": 6,
+  "source_hashes": {
+    "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\results.json": "1044dd5c60d1f2ddb6d812c1449884d3405ff049443a87ef2153ca082070d7c1",
+    "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\run-manifest.json": "9da5631cf0f60b87a0754b4a77c1bd24da607bb3c44f23284fd7ea25ea21fdbc"
+  },
+  "driver_sha256": "b6d9498e10299bf5d2d012def2bf7764a709d68614b3a7cbd859a941d6ee8a91",
+  "overlay_scoring": "scope_ignore",
+  "visual_colors": {
+    "tp": [
+      55,
+      210,
+      111
+    ],
+    "fp": [
+      242,
+      55,
+      156
+    ],
+    "fn": [
+      37,
+      209,
+      241
+    ],
+    "ignore": [
+      255,
+      190,
+      60
+    ]
+  },
+  "limits": "Display-only summary of saved synthetic-scene predictions; not real-road or sidewalk safety verification.",
+  "artifacts": [
+    {
+      "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\figures\\GCTV5-1-comparison.png",
+      "sha256": "10a4aba0e15aaa635b3046c71be4cebcd4984db72c4e1767fcc16888b63c0152",
+      "bytes": 509207
+    },
+    {
+      "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\figures\\GCTV8-1-comparison.png",
+      "sha256": "bb53a7b9c1ac6ef8feb9c0ccda5dc617e00809786173e1e7d48d23c9937d0c4d",
+      "bytes": 515253
+    },
+    {
+      "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\figures\\GCTV12-1-comparison.png",
+      "sha256": "3c5eed4aa4d1c2ec5556acb951eec5900f0d6c9eefe73db63389e1a7c7075635",
+      "bytes": 570141
+    },
+    {
+      "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\figures\\GCTV16-1-comparison.png",
+      "sha256": "f75e85fc93af8c4e27df675473cf0ceb61022f04ee3f9fa766c816e32416baa7",
+      "bytes": 579719
+    },
+    {
+      "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\figures\\GCTV20-1-comparison.png",
+      "sha256": "3ded579db1efc7868067116a78d9937a6cd9fc721788499a70156f76cafc635f",
+      "bytes": 492041
+    },
+    {
+      "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\figures\\GCTV24-1-comparison.png",
+      "sha256": "ea825ff04a759393bf48640a88f6cc42b7667411a1b845fe2dc658a86ab854ff",
+      "bytes": 457174
+    },
+    {
+      "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\figures\\comparison-six-views.png",
+      "sha256": "18e393728bf006e99f92a1d74086326e2bf50ff8144c0fd18ba24a6415257b2c",
+      "bytes": 1856845
+    }
+  ]
+}

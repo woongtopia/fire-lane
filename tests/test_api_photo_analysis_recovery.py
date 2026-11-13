@@ -45,6 +45,9 @@ class Cursor:
     def fetchone(self):
         return self.row
 
+    def fetchall(self):
+        return self.row
+
 
 class Transaction:
     def __init__(self, job, *, others_pending=0):
@@ -70,10 +73,12 @@ class Transaction:
             return Cursor((*PHOTO, PHOTO_VERSION))
         if 'SELECT reference_width_m' in rendered:
             return Cursor((6.2,))
+        if rendered.startswith("WITH eligible AS MATERIALIZED"):
+            return Cursor([])  # 별도 PostgreSQL 회귀에서 방향별 실제 연결을 검사한다.
         if "SELECT pj.status, pp.id, CASE" in rendered:
             return Cursor(None)
-        if "SELECT pp.object_key, pp.object_version_id" in rendered:
-            return Cursor(None)
+        if rendered.startswith("WITH measured AS MATERIALIZED"):
+            return Cursor((False, *([None] * 8)))
         if 'SELECT count(*) FROM "simulation"."analysis_job"' in rendered:
             return Cursor((self.others_pending,))  # 묶음 분석(#418): 함께 묶일 다른 대기·실행 작업 수
         if rendered.startswith('UPDATE "simulation"."analysis_job"'):

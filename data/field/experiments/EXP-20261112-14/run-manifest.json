@@ -1,0 +1,203 @@
+{
+  "experiment": "EXP-20261112-14",
+  "status": "completed-six-case-diagnostic",
+  "registered_at": "2026-11-12",
+  "dev_commit": "1c20c7f729f8445886e8a31bc1c7029dc57492e1",
+  "source_worktree": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-exp440-ground-20261112",
+  "python": "C:\\Users\\aica_\\AppData\\Local\\FireLane\\photo-ai-venv\\Scripts\\python.exe",
+  "model": "C:\\Users\\aica_\\AppData\\Local\\FireLane\\models\\segformer-b2-cityscapes",
+  "capture_root": "captures",
+  "capture_index": "capture-index.json",
+  "expected_cameras": [
+    "3-1",
+    "4-4"
+  ],
+  "expected_variants": [
+    "neutral",
+    "soil",
+    "grass"
+  ],
+  "ground_parameters": {
+    "source": "scene3d/gis/daylight.js",
+    "query_parameter": "groundExperiment",
+    "texture_px": [
+      64,
+      64
+    ],
+    "repeat_period_m": 4,
+    "neutral": {
+      "source": "unchanged dev neutral material",
+      "material_color": "#d6d0c3"
+    },
+    "soil": {
+      "material_color": "#ffffff",
+      "rgb": [
+        "112 + grain + patch",
+        "78 + grain + floor(patch/2)",
+        "48 + floor(grain/2)"
+      ]
+    },
+    "grass": {
+      "material_color": "#ffffff",
+      "rgb": [
+        "47 + grain + floor(patch/2)",
+        "77 + grain + patch + blade",
+        "29 + floor(grain/2)"
+      ]
+    },
+    "grain_range": [
+      0,
+      22
+    ],
+    "patch_range": [
+      0,
+      16
+    ],
+    "blade_values": [
+      0,
+      18
+    ],
+    "generation": "Deterministic Math.imul expressions preserved in experimental-ground-only.patch",
+    "geometry_lighting_unchanged": true
+  },
+  "input_width": 512,
+  "input_height": 512,
+  "weights_sha256": "9da37afadcec53d31c5f5c5c8a4eedd6b9d04f89bd1a31c7794c56599a97a550",
+  "cpu_threads": 4,
+  "inference_repeats_per_case": 1,
+  "classification": "진단·튜닝용·KPI 없음",
+  "expected": "각 후보가 neutral 대비 두 카메라 모두 IoU 증가·FP 감소·재현율 하락 1%p 이하",
+  "diagnostic_recall_drop_limit": 0.01,
+  "width_analysis": false,
+  "ground_truth_use": "scoring_only",
+  "cases": [
+    {
+      "camera": "3-1",
+      "variant": "neutral",
+      "photo": "captures/GCTV3/GCTV3-1_0001.png",
+      "gt": "captures/GCTV3/GCTV3-1_0001_road_mask.png",
+      "metadata": "captures/GCTV3/GCTV3-1_0001.json",
+      "capture_url": "http://127.0.0.1:8023/scene3d/integrated/?groundExperiment=neutral"
+    },
+    {
+      "camera": "4-4",
+      "variant": "neutral",
+      "photo": "captures/GCTV4/GCTV4-4_0001.png",
+      "gt": "captures/GCTV4/GCTV4-4_0001_road_mask.png",
+      "metadata": "captures/GCTV4/GCTV4-4_0001.json",
+      "capture_url": "http://127.0.0.1:8023/scene3d/integrated/?groundExperiment=neutral"
+    },
+    {
+      "camera": "3-1",
+      "variant": "soil",
+      "photo": "captures/GCTV3/GCTV3-1_0002.png",
+      "gt": "captures/GCTV3/GCTV3-1_0002_road_mask.png",
+      "metadata": "captures/GCTV3/GCTV3-1_0002.json",
+      "capture_url": "http://127.0.0.1:8023/scene3d/integrated/?groundExperiment=soil"
+    },
+    {
+      "camera": "4-4",
+      "variant": "soil",
+      "photo": "captures/GCTV4/GCTV4-4_0002.png",
+      "gt": "captures/GCTV4/GCTV4-4_0002_road_mask.png",
+      "metadata": "captures/GCTV4/GCTV4-4_0002.json",
+      "capture_url": "http://127.0.0.1:8023/scene3d/integrated/?groundExperiment=soil"
+    },
+    {
+      "camera": "3-1",
+      "variant": "grass",
+      "photo": "captures/GCTV3/GCTV3-1_0003.png",
+      "gt": "captures/GCTV3/GCTV3-1_0003_road_mask.png",
+      "metadata": "captures/GCTV3/GCTV3-1_0003.json",
+      "capture_url": "http://127.0.0.1:8023/scene3d/integrated/?groundExperiment=grass"
+    },
+    {
+      "camera": "4-4",
+      "variant": "grass",
+      "photo": "captures/GCTV4/GCTV4-4_0003.png",
+      "gt": "captures/GCTV4/GCTV4-4_0003_road_mask.png",
+      "metadata": "captures/GCTV4/GCTV4-4_0003.json",
+      "capture_url": "http://127.0.0.1:8023/scene3d/integrated/?groundExperiment=grass"
+    }
+  ],
+  "checks_reported_by_capture_agent": {
+    "javascript_module_graph": {
+      "modules": 106,
+      "status": "passed"
+    },
+    "related_node_tests": {
+      "passed": 35,
+      "failed": 0
+    },
+    "browser_errors_so_far": [],
+    "inference": "completed 6/6",
+    "browser_capture_saves": 6,
+    "browser_error_log": [],
+    "server_stderr_note": "GET 404 responses observed without paths; capture uploads succeeded. Shared API connection not part of this diagnostic."
+  },
+  "capture_metadata_material_identity": "Variant linked by capture-index.json capture_url and saved source patch; standard capture metadata does not expose groundExperiment.",
+  "analysis_script_sha256": "288103d3eef6247ef6e906b8f43c554ed2235941033fa97c084f301f42f9addb",
+  "experimental_patch_sha256": "4bedd670b05b9b39e20b1495873a719dfbaf40dda38da9901e3795668d81dfe2",
+  "captures_completed_at": "2026-11-12T14:30:47+09:00",
+  "completed_at": "2026-11-12T14:31:19+09:00",
+  "outcome": {
+    "soil": "did_not_meet_preregistered_expectation",
+    "grass": "met_preregistered_expectation_on_both_cameras",
+    "scope": "two-camera synthetic tuning diagnostic, not product KPI or field validation"
+  },
+  "observed_runtime_warning": "Transformers ignored inherited preprocessor config fields feature_extractor_type/reduce_labels. Dev code explicitly configures do_reduce_labels=False; all six cases used the same unmodified source.",
+  "source_preservation": {
+    "source_worktree": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-exp440-ground-20261112",
+    "dev_commit": "1c20c7f729f8445886e8a31bc1c7029dc57492e1",
+    "patch": "experimental-ground-only.patch"
+  },
+  "execution_recorded_artifacts": {
+    "capture-index.json": {
+      "sha256": "dc171a079ff6d999fa1695cb7c05ec6cbd9f74ba0f925f9f9f803a92d09c9b77",
+      "note": "Verified with CRLF line endings. The Git copy listed under artifacts uses LF."
+    },
+    "inputs.md": {
+      "sha256": "bcd4bbf9d1b2b47e4507e01be09bc79480d86160ff3ccb64c94f4506e8718ca0",
+      "note": "Digest recorded under EXP-20261112-04 before renumbering. The original bytes were unavailable for verification. The Git copy after renumbering is listed under artifacts."
+    }
+  },
+  "artifacts": {
+    "3-1_grass.preview.json": "b345a98ad348104d18bafbf435dbb68a5e54f5ed0d1bf5432f0598af9664d5f8",
+    "3-1_neutral.preview.json": "70add0b3cf9df3c7e48419477e00214571793645ac3e04201ae6928e6f28915b",
+    "3-1_soil.preview.json": "3f54f4b6660f3063d39d1bb03c0de15d9d142d9f67cc240f231eba670b921e69",
+    "4-4_grass.preview.json": "edc8b9402edfa3c8dc080f06a87f1d36b6c91dce9912316816dc85021dd0e92e",
+    "4-4_neutral.preview.json": "7d400e6ba7dc880307591eeac5a4c8c22dc6deb836254a1be44c281ec262ed5d",
+    "4-4_soil.preview.json": "9ba1b007abf42a18d0312f4a274f58576e04f4aea6a79c449fe3b81f95608d9e",
+    "capture-index.json": "990ccc1d7e92129f6d8f40afe9e0d23bf821e9bd0d4b578a8b6eefbca7ce2d1b",
+    "comparison.png": "8d4fd56f8a36ee96037369316c8c07a4a6ea813f7d24f098ec92041862d09bfd",
+    "EXP-20261112-14-segment.py": "288103d3eef6247ef6e906b8f43c554ed2235941033fa97c084f301f42f9addb",
+    "experimental-ground-only.patch": "4bedd670b05b9b39e20b1495873a719dfbaf40dda38da9901e3795668d81dfe2",
+    "inputs.md": "32890a3243063de20d3850088bcf5f56fab32c79c48e7fb53182006433a19cce",
+    "results.json": "b70cc5f9694750db0337518e44090be3fc571205a49a6e51222da486ebbbbad8",
+    "server-stderr.txt": "4771b1972ea297e0202066f09fa78004d5677dd64ba4b4de0f827d3a58aa8dcc",
+    "server-stdout.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "server.pid": "c17e28284ae34171ea3aef951bd8fbcb00f47817431be41d12f1c2ce881b2545",
+    "validation.json": "ca788cefaa67f64a870cef3e5a95371c824ffad339021e7b3eca4405d5a6efa9"
+  },
+  "independent_verification": {
+    "performed_by": "root agent",
+    "scope": "Saved six-case RLE decoded independently; GT nearest resizing, TP/FP/FN/TN, precision/recall/IoU/FP-nonroad, label/source hashes and model input 512 verified",
+    "rows_checked": 6,
+    "all_matched": true,
+    "grass_fp_reduction_percent": {
+      "3-1": 33.641262,
+      "4-4": 73.387395
+    },
+    "comparison_image_visual_check": "passed by analysis and root agents",
+    "model_inference_reexecuted": false
+  },
+  "capture_server": {
+    "port": 8023,
+    "pid": 20552,
+    "status": "stopped",
+    "verification": "root verified process command line before stopping",
+    "browser_capture_saves": 6,
+    "browser_console_errors": 0,
+    "http404": "Observed; request paths unknown. Local shared API was not connected; exact 404 cause unconfirmed."
+  }
+}

@@ -1,0 +1,301 @@
+{
+  "kind": "READ_ONLY_CAMERA_OCCLUSION_AUDIT",
+  "experiment_id": "EXP-20261113-04",
+  "recorded_at": "2026-11-13T07:48:13.21358+09:00",
+  "scope": "Existing EXP04 photo/manifest and source geometry only. No capture, inference, label edit, camera move or product-code change.",
+  "camera": {
+    "gctv_number": 13,
+    "site_id": "gis-cctv-site-63",
+    "direction_id": "gis-cctv-site-63:DM-193450-283667-JFYG:north",
+    "cctv_site_id": "CCTV-0ce720a141aa5b33b2a4f94b09ae2bc6",
+    "source_feature_index": 63,
+    "registration_reason": null,
+    "direction_number": 1,
+    "display_label": "GCTV 13-1",
+    "settings_status": "TRIAL_NOT_FIELD_VERIFIED",
+    "config": {
+      "height_m": 5,
+      "tilt_deg": 20,
+      "horizontal_fov_deg": 60,
+      "aspect_ratio": 1.7777777777777777,
+      "preview_depth_m": 180,
+      "position": [
+        121.4627404455198,
+        147.67232984923075
+      ],
+      "heading_deg": 14.77771347023662
+    },
+    "pose": {
+      "position": [
+        121.4627404455198,
+        5,
+        -147.67232984923075
+      ],
+      "forward": [
+        0.2396870867927448,
+        -0.3420201433256687,
+        -0.908610104491633
+      ],
+      "right": [
+        0.9669226770470117,
+        0,
+        0.2550696701143438
+      ],
+      "up": [
+        0.0872389651305389,
+        0.9396926207859084,
+        -0.33070703258845824
+      ],
+      "vertical_fov_deg": 35.98339777135764,
+      "near": 0.1,
+      "far": 180,
+      "ground_polygon": [
+        [
+          82.07797749906624,
+          305.5286102797534
+        ],
+        [
+          118.78272858421886,
+          154.9999162190231
+        ],
+        [
+          127.40847035065221,
+          152.72448597099648
+        ],
+        [
+          233.58774074294018,
+          265.56104488172076
+        ]
+      ]
+    },
+    "reference_model": "Hanwha Vision XNO-6080RG",
+    "lens_distortion": "NOT_APPLIED_UNCALIBRATED"
+  },
+  "source_registered_ground_position_m": [
+    123.339,
+    143.302
+  ],
+  "anchor_road": {
+    "id": "DM-193434-283634-JFYG",
+    "display_width_m": 12.88,
+    "placement_mode": "SAME_ROAD_CENTERLINE",
+    "source_to_trial_horizontal_m": 4.756062752619604
+  },
+  "observed_road": {
+    "id": "DM-193450-283667-JFYG",
+    "display_width_m": 1.77,
+    "width_basis": "GIS_DERIVED_MIN_WIDTH",
+    "field_verified": false,
+    "centerline_points_m": [
+      [
+        125.275,
+        149.309
+      ],
+      [
+        125.275,
+        156.535
+      ],
+      [
+        125.275,
+        160.819
+      ],
+      [
+        125.527,
+        164.791
+      ],
+      [
+        125.667,
+        168.119
+      ],
+      [
+        127.405,
+        171.72
+      ],
+      [
+        129.56,
+        176.335
+      ],
+      [
+        130.484,
+        179.804
+      ],
+      [
+        131.633,
+        184.911
+      ],
+      [
+        132.165,
+        187.121
+      ],
+      [
+        132.838,
+        201.595
+      ],
+      [
+        133.567,
+        210.247
+      ]
+    ]
+  },
+  "direction_evidence": {
+    "target_ground_m": [
+      128.32760867762124,
+      173.69579538154153
+    ],
+    "aim_distance_along_branch_m": 25,
+    "front_check_m": 35,
+    "front_clearance_m": 35,
+    "front_clearance_scope": "Original building footprints against a planar center ray only; additional roadside walls, image frustum and vertical occlusion are not checked."
+  },
+  "blocking_wall": {
+    "road_id": "DM-193450-283667-JFYG",
+    "side": "west",
+    "segment_ground_m": [
+      [
+        124.39,
+        156.535
+      ],
+      [
+        124.39,
+        160.819
+      ]
+    ],
+    "height_m": 10,
+    "thickness_m": 0,
+    "geometry": "DOUBLE_SIDED_VERTICAL_SURFACE",
+    "basis": "USER_REQUESTED_VIRTUAL_WALL_NOT_SURVEYED",
+    "derived_by": "buildRoadBoundarySegments(mergedSite.roads), then existing positive known width <6m filter",
+    "west_wall_start_north_m": 156.07278370323894,
+    "junction_note": "Road-boundaries removes intervals inside other road surfaces. This surviving side wall is beyond the open cross-road intersection; it is not an erroneous end cap across the intersection."
+  },
+  "ray_to_25m_ground_target": {
+    "wall_intersection_ground_m": [
+      124.39,
+      158.76903783321254
+    ],
+    "horizontal_distance_from_camera_m": 11.476313719180933,
+    "segment_parameter_t": 0.42641161570906394,
+    "height_above_ground_at_wall_m": 2.86794192145468,
+    "target_image_pixel": [
+      960.0000000000005,
+      262.4748792930886
+    ],
+    "occluded_by_10m_wall": true
+  },
+  "screen_center_ray": {
+    "pixel": [
+      960,
+      540
+    ],
+    "unoccluded_ground_intersection_m": [
+      124.9667312406543,
+      160.95532095695714
+    ],
+    "horizontal_ground_distance_m": 13.737387097273112,
+    "wall_intersection_ground_m": [
+      124.39,
+      158.76903783321254
+    ],
+    "horizontal_distance_to_wall_m": 11.476313719180933,
+    "height_above_ground_at_wall_m": 0.8229634071172844,
+    "occluded_by_10m_wall": true
+  },
+  "method": {
+    "coordinate_system": "Local ground [east,north] meters; world [east,height,-north].",
+    "horizontal_ray": "Intersect camera ground position -> target with the actual exposed roadside boundary segment. The 11.476m value is horizontal plan distance, not slanted 3D distance.",
+    "target_ray_height": "5 * (1 - t), where t is the intersection fraction along camera -> 25m ground target.",
+    "screen_center_height": "5 - horizontal_distance_to_wall * tan(20 degrees).",
+    "interpretation": "The heading target is on the correct bent road. The fixed camera lies west of the narrow branch, so the diagonal view crosses its own side wall. Interior road points are projected inside the frame but can still be occluded."
+  },
+  "fixed_position_contract": {
+    "path": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-397-fix-20261113\\scene3d\\integrated\\cctv-expansion.test.mjs",
+    "source_lines": [
+      411,
+      415,
+      417,
+      420,
+      425
+    ],
+    "key_line": 420,
+    "key_assertion": "assert.deepEqual(direction.position, roadSite.trial_position, \"GCTV 13·14의 방향별 입구로 추가 이동하지 않는다\");",
+    "executed_for_this_audit": false
+  },
+  "source_modules": [
+    {
+      "path": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-397-fix-20261113\\scene3d\\cctv\\road-directions.js",
+      "sha256": "755f87ccd8f38960ca3ddd8f5de11e38fc6f45d7a6d035ad8ab440b894b2d7de"
+    },
+    {
+      "path": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-397-fix-20261113\\scene3d\\cctv\\review-data.js",
+      "sha256": "11c14d062ade598de0cc574420a9130480d660edec501254599a32f7004b58fe"
+    },
+    {
+      "path": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-397-fix-20261113\\scene3d\\cctv\\camera-math.js",
+      "sha256": "c3c248a1bccbf9c4b320052fad8a5cc8fbf626707ebd51172993ac951e60f46b"
+    },
+    {
+      "path": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-397-fix-20261113\\scene3d\\gis\\road-boundaries.js",
+      "sha256": "f9b8d510b463534a3139f30ca7843ca8f6edf5eafb93e392fc325e54200b8367"
+    },
+    {
+      "path": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-397-fix-20261113\\scene3d\\gis\\roadside-walls.js",
+      "sha256": "eb9c8568a23fdf3c21e5babab2a15ff6654e9cc03d81ddcb35409c3f358c7129"
+    },
+    {
+      "path": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-397-fix-20261113\\scene3d\\integrated\\cctv-expansion.test.mjs",
+      "sha256": "4d47f9802f0d20342b16622e3ac2758175404e560067830f43d86c0914ce07c4"
+    }
+  ],
+  "actual_http_overrides": [
+    {
+      "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261113-04\\http-overrides\\roadside-walls.js",
+      "sha256": "9f68e79968bd4e4605148cafcc89860b1e9bbb36474edb2742f6851dd59a413f",
+      "recorded_served_sha256": "9f68e79968bd4e4605148cafcc89860b1e9bbb36474edb2742f6851dd59a413f"
+    },
+    {
+      "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261113-04\\http-overrides\\surface-materials.js",
+      "sha256": "8e5fdc38e031546bc5114f66698f3ada6a66971d897b17f3e0f3cf6e6a5e9c05",
+      "recorded_served_sha256": "8e5fdc38e031546bc5114f66698f3ada6a66971d897b17f3e0f3cf6e6a5e9c05"
+    }
+  ],
+  "input_artifacts": [
+    {
+      "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261113-04\\run-01\\live-http\\objects\\simulation\\manifest\\43b7729ad525db1fbed7ea45e3187ab3",
+      "sha256": "31547f659c03ddab8dd376265c1fd3c9ecb87c4a60d2ae35f251e90ab2fce995"
+    },
+    {
+      "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261113-04\\run-01\\live-http\\objects\\simulation\\photo\\35d677044e8b9ca18b6b7f132032bcdf",
+      "sha256": "1f2aa91bcc1e009af0d3155db998272a1ce9fd80d67ce0f1cc28251209c9a13b"
+    },
+    {
+      "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261113-04\\run-01\\live-http\\browser-results.json",
+      "sha256": "11c5c5d5f1a22ca8c7216d3a2eb5a81cab6424c40c16ee4ec34bb092090c2116"
+    }
+  ],
+  "scene_data_sha256": {
+    "scene3d/gis/generated/site.json": "5895d4ed9ebb672b59b5daf830bae13025daf9cfeb572620bcde99dde371202b",
+    "scene3d/gis/generated/expansion.json": "4a7c0d5779106f268cf96ec0e0a78cb175003656fc8459e799646da14775ad83",
+    "scene3d/cctv/generated/cameras.json": "0c868343a64c6079ea42b54d365167d9881ebc7a105bb253cad1979c8e1a9512",
+    "scene3d/cctv/generated/camera-expansion.json": "c03ca2d469b7aba7fd2da99ad1ff02b421f5387c242b0103d725b8d99468dea8"
+  },
+  "limitations": [
+    "This is geometric evidence of occlusion, not a new model run or independent proof that occlusion alone caused the width-estimation failure.",
+    "The original fixed camera and all 21 directions remain unchanged.",
+    "No alternate camera-position candidate was adopted. Follow-up user decision on 2026-11-13 preserves the fixed position; completion-criteria handling is pending team agreement."
+  ],
+  "followup_decision": {
+    "date": "2026-11-13",
+    "user_choice": "고정 위치 유지 — 관측 불가로 기록하고 완료조건의 처리 방식을 팀과 정리",
+    "fixed_position_preserved": true,
+    "new_capture_or_inference": false,
+    "classification": "현재 고정 시점·벽 조건에서 대상 골목 관측 불가",
+    "classification_is_api_status": false,
+    "job_status": "failed",
+    "reason_code": "width_unavailable",
+    "item_status": "analysis_failed",
+    "server_round_status": "partial",
+    "client_round_status": "partial_failed",
+    "completion_criteria": "Existing criteria retained pending team agreement",
+    "denominator": 21
+  }
+}

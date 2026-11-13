@@ -1,0 +1,51 @@
+diff --git a/scene3d/gis/daylight.js b/scene3d/gis/daylight.js
+index 77242e42..e5f5e548 100644
+--- a/scene3d/gis/daylight.js
++++ b/scene3d/gis/daylight.js
+@@ -79,11 +79,23 @@ export function configureGisDaylight(THREE, { renderer, scene, sun, bounds, maxH
+     target.position.set(...extent.center);
+     group.add(target);
+ 
++    // EXP-20261112-14: appearance-only diagnostic; no geometry or lighting changes.
++    const groundVariant = new URLSearchParams(globalThis.location?.search ?? "").get("groundExperiment") ?? "neutral";
++    if (!["neutral", "soil", "grass"].includes(groundVariant)) throw new Error("Unknown experimental ground material");
+     const size = 64, pixels = new Uint8Array(size * size * 4);
+     for (let index = 0; index < size * size; index++) {
+       // 재실행해도 같은 미세 입자다. 외부 사진·비동기 다운로드는 사용하지 않는다.
+       const shade = 246 + ((Math.imul(index + 1, 1664525) ^ Math.imul(index + 7, 1013904223)) >>> 0) % 10;
+-      pixels.set([shade, shade, shade, 255], index * 4);
++      let color = [shade, shade, shade, 255];
++      const x = index % size, y = Math.floor(index / size);
++      const grain = ((Math.imul(index + 11, 1103515245) ^ Math.imul(index + 37, 12345)) >>> 0) % 23;
++      const patch = ((Math.imul(Math.floor(x / 8) + 1, 1664525) ^ Math.imul(Math.floor(y / 8) + 5, 1013904223)) >>> 0) % 17;
++      if (groundVariant === "soil") color = [112 + grain + patch, 78 + grain + Math.floor(patch / 2), 48 + Math.floor(grain / 2), 255];
++      if (groundVariant === "grass") {
++        const blade = ((x + 2 * Math.floor(y / 5)) % 7 === 0) ? 18 : 0;
++        color = [47 + grain + Math.floor(patch / 2), 77 + grain + patch + blade, 29 + Math.floor(grain / 2), 255];
++      }
++      pixels.set(color, index * 4);
+     }
+     const texture = own(new THREE.DataTexture(pixels, size, size, THREE.RGBAFormat));
+     texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+@@ -97,7 +109,7 @@ export function configureGisDaylight(THREE, { renderer, scene, sun, bounds, maxH
+     const geometry = own(new THREE.PlaneGeometry(extent.groundSize, extent.groundSize));
+     geometry.rotateX(-Math.PI / 2);
+     const material = own(new THREE.MeshStandardMaterial({
+-      color: 0xd6d0c3, map: texture, roughness: 1, metalness: 0, depthWrite: false,
++      color: groundVariant === "neutral" ? 0xd6d0c3 : 0xffffff, map: texture, roughness: 1, metalness: 0, depthWrite: false,
+     }));
+     const ground = new THREE.Mesh(geometry, material);
+     ground.name = "시각화용 중립 바닥 · 실제 보도 경계 아님";
+diff --git a/scene3d/vehicles/playground/main.js b/scene3d/vehicles/playground/main.js
+index aeec6430..1c5ff43e 100644
+--- a/scene3d/vehicles/playground/main.js
++++ b/scene3d/vehicles/playground/main.js
+@@ -791,7 +791,7 @@ async function initialize() {
+   chooseModel(profiles.some((item)=>item.model_id===requestedModelId) ? requestedModelId : $('vehicle-model').value);
+   // 통합 화면만 채팅1의 GIS 예시 재질·조명을 사용한다. 개별 차량 시험 화면은 유지한다.
+   view=createTrialView({THREE,OrbitControls,container:$('viewport'),site,gisAppearance:integrated,onFailure:fail,
+-    roadsideWalls:integrated,
++    roadsideWalls:false, // EXP-20261112-14: walls OFF for every material condition
+     timeOfDay:integrated,streetlightData:integrated ? decode(integratedAssets[8]) : null,
+     navigation:integrated,canNavigate:()=>!sceneCaptureBusy && !scenarioBusy && mode==='idle' && !drag && rotatePointerId===null && !virtualCameraEditor?.isBusy() && !failed && !disposed});
+   if (failed || disposed) { view.dispose(); return; }

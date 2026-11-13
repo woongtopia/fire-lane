@@ -1,0 +1,24 @@
+{
+  "scope": "Captured tool results, not a second execution",
+  "documentation": {
+    "chunk_id": "7c1d11",
+    "wall_time_seconds": 4.6310531,
+    "exit_code": 0,
+    "original_token_count": 25,
+    "output": "........                                                                 [100%]\r\n8 passed in 3.07s\r\n"
+  },
+  "lint": {
+    "chunk_id": "15c5b5",
+    "wall_time_seconds": 2.6221543,
+    "exit_code": 0,
+    "original_token_count": 28,
+    "output": "All checks passed!\n���ڵ� OK \\u2014 ������ ���� ������ ���� UTF-8 �� LF �� ���� ���� (������ 18���� ��� �ƴ�)\r\n"
+  },
+  "graph": {
+    "chunk_id": "d17eb2",
+    "wall_time_seconds": 8.0474773,
+    "exit_code": 0,
+    "original_token_count": 18,
+    "output": "OK  scene3d  106개 모듈 · import 221개 · 순환 0 · 미해결 0\n"
+  }
+}

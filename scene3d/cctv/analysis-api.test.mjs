@@ -583,6 +583,41 @@ test("server execution failures and unspecified failure reasons are distinct fro
   }
 });
 
+test("width failures preserve the server detail in state and result without publishing passability", async () => {
+  const message = "연결된 도로 픽셀이 부족합니다. 원본 사진에서 전체 도로 영역을 직접 지정해 주세요.";
+  const { run, calls, changes } = harness({ handlers: { job: ({ run }) => response({ job_id: "job-a", photo_id: "photo-a",
+    client_run_id: run.snapshot().client_run_id, status: "failed", reason_code: "width_unavailable", reason_message: message,
+    result: { status: "failed", color: null, margin_m: null, reason_code: "width_unavailable", reason_message: message } }) } });
+  const value = await run.start();
+  assert.equal(value.reason_message, message); assert.equal(value.result.reason_message, message);
+  assert.equal(value.status, "failed"); assert.equal(value.reason_code, "width_unavailable");
+  assert.equal(value.outcome, "analysis_unavailable"); assert.equal(value.result.color, null);
+  assert.equal(changes.at(-1).reason_message, message);
+  assert.equal(calls.some(c => c.kind === "road"), false);
+});
+
+test("invalid or missing details preserve the failure and leave the caller's existing fallback available", async () => {
+  for (const message of [undefined, null, "", " \n ", 17, {}, [], "가".repeat(501), "사유\0원문"]) {
+    const { run } = harness({ handlers: { job: ({ run }) => response({ job_id: "job-a", photo_id: "photo-a",
+      client_run_id: run.snapshot().client_run_id, status: "failed", reason_code: "width_unavailable", reason_message: message,
+      result: { status: "failed", color: null, margin_m: null, reason_message: message } }) } });
+    const value = await run.start();
+    assert.equal(value.status, "failed"); assert.equal(value.outcome, "analysis_unavailable");
+    assert.equal(value.reason_message, null); assert.equal(value.result.reason_message, null);
+  }
+});
+
+test("an available result detail is retained when the job detail is absent, with existing credential redaction", async () => {
+  const detail = "도로 경계 부족: private-test-token / Bearer hidden-secret";
+  const { run, changes } = harness({ handlers: { job: ({ run }) => response({ job_id: "job-a", photo_id: "photo-a",
+    client_run_id: run.snapshot().client_run_id, status: "failed", reason_code: "width_unavailable", reason_message: null,
+    result: { status: "failed", color: null, margin_m: null, reason_message: detail } }) } });
+  const value = await run.start();
+  assert.equal(value.reason_message, value.result.reason_message);
+  assert.match(value.reason_message, /도로 경계 부족/);
+  assert.doesNotMatch(JSON.stringify([value, changes]), /private-test-token|hidden-secret/);
+});
+
 test("nonfinite or missing numeric results never become successful passability", async () => {
   for (const result of [makeResult({ color: null }), makeResult({ raw_free_width_m: null }), makeResult({ vehicle_width_state: "unknown" }),
     makeResult({ road_status_version: -1 }), makeResult({ publication_status: "surprise" })]) {

@@ -1,0 +1,39 @@
+{
+  "valid": true,
+  "independent_checks": [
+    {
+      "camera": "3-1",
+      "candidate": "square512_sliding_equal_probability",
+      "logits_reconstruction_exact": true,
+      "road_score_difference": 0,
+      "metrics_exact": true,
+      "criteria_verified": true
+    },
+    {
+      "camera": "3-1",
+      "candidate": "square768_sliding_equal_probability",
+      "logits_reconstruction_exact": true,
+      "road_score_difference": 0,
+      "metrics_exact": true,
+      "criteria_verified": true
+    },
+    {
+      "camera": "4-4",
+      "candidate": "square512_sliding_equal_probability",
+      "logits_reconstruction_exact": true,
+      "road_score_difference": 0,
+      "metrics_exact": true,
+      "criteria_verified": true
+    },
+    {
+      "camera": "4-4",
+      "candidate": "square768_sliding_equal_probability",
+      "logits_reconstruction_exact": true,
+      "road_score_difference": 0,
+      "metrics_exact": true,
+      "criteria_verified": true
+    }
+  ],
+  "model_calls": 0,
+  "input_hashes_unchanged": true
+}

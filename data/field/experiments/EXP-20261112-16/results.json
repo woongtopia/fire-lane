@@ -1,0 +1,186 @@
+{
+  "experiment": "EXP-20261112-16",
+  "started_at": "2026-11-12T14:50:27+09:00",
+  "source_sha256": "cbe497efc56b4e5ec1596aa0219e2216bdf71532b9d92ee42b176ef9b7674928",
+  "driver_sha256": "d61573be98b46bb5a05dcf6bfafc359062d8068557d499687468d127545a18c2",
+  "helper_sha256": "f8b9a5660d6f8d37bab8cf72bd5359cae7c8dff70a843edd5631c577ecb79629",
+  "environment": {
+    "torch": "2.5.1+cpu",
+    "transformers": "4.57.3",
+    "cpu_threads": 4
+  },
+  "forward_calls": 6,
+  "rows": [
+    {
+      "camera": "3-1",
+      "status": "completed",
+      "tp": 177597,
+      "fp": 1379,
+      "fn": 232,
+      "tn": 410616,
+      "precision": 0.9922950563204005,
+      "recall": 0.9986953758948203,
+      "iou": 0.9910104459622339,
+      "fp_nonroad_rate": 0.003347127999126203,
+      "predicted_road_share": 0.3034396701388889,
+      "gt_road_share": 0.3014950222439236,
+      "baseline": {
+        "tp": 177223,
+        "fp": 144457,
+        "fn": 606,
+        "tn": 267538,
+        "precision": 0.5509294951504601,
+        "recall": 0.9965922318631945,
+        "iou": 0.5498935727893858,
+        "fp_nonroad_rate": 0.35062804160244665,
+        "predicted_road_share": 0.5453830295138888,
+        "gt_road_share": 0.3014950222439236
+      },
+      "improved": true,
+      "label_file": "3-1_sliding.labels.json",
+      "score_file": "3-1_sliding.scores.npz",
+      "tiles": [
+        {
+          "box": [
+            0,
+            0,
+            1024,
+            1024
+          ],
+          "file": "3-1_tile_0.npz",
+          "sha256": "b710fae837564f9199b9fa69a0ea9d4971c4a313bc12f08175dc3fe0f5a8a84e",
+          "original_argmax_equal": true
+        },
+        {
+          "box": [
+            768,
+            0,
+            1792,
+            1024
+          ],
+          "file": "3-1_tile_1.npz",
+          "sha256": "b46c9977947304efb75c9786b1b7b50904631accd9aed81ba6a3cbeae6f8d09b",
+          "original_argmax_equal": true
+        },
+        {
+          "box": [
+            796,
+            0,
+            1820,
+            1024
+          ],
+          "file": "3-1_tile_2.npz",
+          "sha256": "7218a6e8e8a3653d50bb171846b956f1acd76f559ea91a486326ecf0bea51fcd",
+          "original_argmax_equal": true
+        }
+      ],
+      "coverage_min": 1,
+      "coverage_max": 3,
+      "inference_seconds_sum": 25.149687700002687,
+      "timing_note": "Three single tile forwards; not full latency or speed KPI",
+      "photo_sha256": "32f6aa880d3184248e0c264fb39d9edcd91786897b3ab26ebd62e7422cd81ce7",
+      "label_pixels_sha256": "4d6bed8869fe0fbbf6d9d1b70d825061cac310ae6b91090f49c6d0d8a8e56310"
+    },
+    {
+      "camera": "4-4",
+      "status": "completed",
+      "tp": 298088,
+      "fp": 15166,
+      "fn": 22013,
+      "tn": 254557,
+      "precision": 0.9515856142299859,
+      "recall": 0.931231080190315,
+      "iou": 0.8891062943862653,
+      "fp_nonroad_rate": 0.05622805619098112,
+      "predicted_road_share": 0.531097412109375,
+      "gt_road_share": 0.5427059597439237,
+      "baseline": {
+        "tp": 315200,
+        "fp": 16540,
+        "fn": 4901,
+        "tn": 253183,
+        "precision": 0.9501416772170977,
+        "recall": 0.9846892074688927,
+        "iou": 0.9363090057360809,
+        "fp_nonroad_rate": 0.061322171264593675,
+        "predicted_road_share": 0.56243896484375,
+        "gt_road_share": 0.5427059597439237
+      },
+      "improved": false,
+      "label_file": "4-4_sliding.labels.json",
+      "score_file": "4-4_sliding.scores.npz",
+      "tiles": [
+        {
+          "box": [
+            0,
+            0,
+            1024,
+            1024
+          ],
+          "file": "4-4_tile_0.npz",
+          "sha256": "2314ed12ca5377305e272d8f8629fc03eeaf7d68340d16ee50b4ff1aa803ce39",
+          "original_argmax_equal": true
+        },
+        {
+          "box": [
+            768,
+            0,
+            1792,
+            1024
+          ],
+          "file": "4-4_tile_1.npz",
+          "sha256": "e47e22cc9551f644bdfdc0ba86f0a851343334cc4c77c82443fadd99c88b9e7e",
+          "original_argmax_equal": true
+        },
+        {
+          "box": [
+            796,
+            0,
+            1820,
+            1024
+          ],
+          "file": "4-4_tile_2.npz",
+          "sha256": "94a144b5df74a028a0d5600c4f4a46f086fe1e94de47830d44d27f0556792cf6",
+          "original_argmax_equal": true
+        }
+      ],
+      "coverage_min": 1,
+      "coverage_max": 3,
+      "inference_seconds_sum": 27.709900000001653,
+      "timing_note": "Three single tile forwards; not full latency or speed KPI",
+      "photo_sha256": "3754e056dc911d51ab08d3590869a0e55a77059e8b1fc33fee1d199bbdabd15c",
+      "label_pixels_sha256": "ec3dbd342774f3795391d120e0e12cef7b7bda10c098112cf368eaca0f7f7abe"
+    }
+  ],
+  "recipe": {
+    "resize_box_wh": [
+      2048,
+      1024
+    ],
+    "preserve_aspect_ratio": true,
+    "resize_backend": "PIL BILINEAR (existing environment; not exact mmcv/OpenCV parity)",
+    "crop_wh": [
+      1024,
+      1024
+    ],
+    "stride_wh": [
+      768,
+      768
+    ],
+    "aggregate": "raw 19-channel logits sum divided by overlap count",
+    "output_wh": [
+      1024,
+      576
+    ],
+    "final_interpolation": "bilinear align_corners=False"
+  },
+  "limits": [
+    "Original official runtime/checkpoint is not executed; pinned HF B2 and current processor are reused.",
+    "PIL bilinear instead of mmcv/OpenCV resize; common 1024x576 scoring grid instead of original image grid.",
+    "Resolution, aspect preservation and crop context change together: recipe comparison, not isolation of one cause.",
+    "Two reused empty 3D images; not independent evaluation or real-world validation."
+  ],
+  "finished_at": "2026-11-12T14:51:26+09:00",
+  "completed": true,
+  "improved_on_both_cameras": false
+}
