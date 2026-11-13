@@ -76,6 +76,7 @@ uv run --no-sync python -m firelane_api --token-file .secrets/api_tokens.json --
 | `api_request` | `status`는 HTTP 상태, 오류 때 `reason`은 공통 오류 코드다. 같은 409도 `policy_unresolved`와 `storage_unavailable`을 구별한다. |
 | `analysis_job` | 개별 작업의 성공·재사용·실패·늦은 결과 무시는 서버 발급 `job_id`로 연결한다. 별도 스레드의 임대 갱신 실패도 같은 번호를 남긴다. 조회로 재실행하면 `request_id`는 달라질 수 있으므로 분석 접수 응답의 `job_id`를 함께 찾는다. 여러 구형 작업을 한꺼번에 정리한 사건은 기존 `count` 집계를 유지한다. |
 | `capture_round` | 촬영 회차 하나가 끝날 때(3D의 종료 보고, GIS의 취소) 한 줄이다. `capture_request_id`는 회차 번호, `outcome`은 completed·partial·failed·cancelled, `count`는 방향 수다(방향을 찾지 못한 CCTV의 실패 항목은 세지 않고, 방향이 정해진 뒤 실패한 항목은 센다). `claim_ms`는 접수부터 3D가 받아 가기까지, `elapsed_ms`는 접수부터 종료까지의 서버 기준 시간(ms)이다. GIS가 완료를 확인하고 화면에 그리는 시간은 들어 있지 않다. 촬영 회차 주소의 `api_request` 줄에도 같은 `capture_request_id`가 붙는다(DECISIONS §428, #462). |
+| `capture_display` | GIS가 촬영 회차 하나의 화면 표시를 보고할 때 한 줄이다(`POST /capture-requests/{id}/display`, 09 §7.2). `outcome`은 displayed·cancelled·expired·superseded·failed다. `display_ms`는 GIS가 촬영 요청을 보낸 순간부터 결과와 경로가 화면에 표시될 때까지, `results_ms`·`route_ms`는 결과 반영·경로 다시 그리기까지이며 모두 GIS 브라우저 시계로 잰 값(ms)이다. 서버 시계의 `elapsed_ms`와 키를 나눴다. 표시하지 못한 회차는 시간이 없을 수 있다. DB에는 저장하지 않는다(DECISIONS §430, #462). |
 | `dependency_check` | 연결한 준비 검사에서 미준비·예외·잘못된 반환값을 기록한다. `reason`은 db/storage/model 등의 대상, `error`는 `probe_unavailable`·`probe_exception` 등의 고정 코드다. |
 | `model_check` | 실제 모델 검사 프로세스 한 번의 결과다. `error`로 `interpreter_missing`·`probe_timeout`·`probe_cleanup_failed`·`model_files_invalid`·`inference_failed` 등을 구별한다. 캐시 재사용은 새 모델 실행으로 기록하지 않는다. |
 | `storage_compensation` | 미확정 파일 정리의 성공·실패다. HTTP 밖 재정리는 장부의 최초 등록 `request_id`로 연결한다. 장부를 읽지 못하면 번호 없이 실패 사유만 남는다. |
@@ -616,7 +617,19 @@ filter @message like /event=capture_round/ and @message like /outcome=(completed
         sum(elapsed_ms > 5000) as over_5s, avg(claim_ms) as avg_claim_ms by directions
 ```
 
-이 값은 촬영 요청 접수부터 3D의 종료 보고까지다. KPI의 끝인 GIS 화면 표시까지의 시간이 아니므로 5초 KPI의 판정에는 쓰지 않는다(08 일정 및 역할 계획서의 KPI 측정 문단). GIS의 표시 보고가 들어오면 같은 방식으로 집계한다(#462).
+이 값은 촬영 요청 접수부터 3D의 종료 보고까지다. KPI의 끝인 GIS 화면 표시까지의 시간이 아니므로 5초 KPI의 판정에는 쓰지 않는다(08 일정 및 역할 계획서의 KPI 측정 문단). KPI 구간은 GIS의 표시 보고(`capture_display`, DECISIONS §430)로 집계한다.
+
+```
+filter @message like /event=capture_display/
+| parse @message /capture_request_id=(?<round>\S+)/
+| parse @message /outcome=(?<outcome>\S+)/
+| parse @message /display_ms=(?<display_ms>\d+)/
+| stats latest(outcome) as outcome, latest(display_ms) as display_ms by round
+| stats count(*) as rounds, sum(outcome = "displayed") as displayed, avg(display_ms) as avg_ms,
+        max(display_ms) as max_ms, sum(display_ms > 5000) as over_5s
+```
+
+`rounds - displayed`가 표시하지 못한 회차다. 통과율의 분모에서 빼지 않는다. 회차 번호별로 한 번만 세도록 먼저 묶었다. 이 검색문은 GIS가 보고를 보내기 전이라 실제 로그로 돌려 보지 않았다(#462의 G1 뒤 확인).
 
 ## 팀원 HTTPS API 주소(EC2)
 

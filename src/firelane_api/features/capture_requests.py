@@ -124,6 +124,37 @@ class UpdateCaptureRequestIn(RequestModel):
         return self
 
 
+# GIS가 잰 경과 ms. 한 회차는 만료 시간 안에 끝나므로 한 시간을 넘는 값은 잘못 잰 것으로 본다.
+DisplayMs = Annotated[StrictInt, Field(ge=0, le=3_600_000)]
+
+
+class DisplayReportIn(RequestModel):
+    """GIS가 한 회차의 결과와 경로를 화면에 표시했는지와 그때까지 걸린 시간(09 §7.1, DECISIONS §430).
+
+    시간은 모두 GIS가 촬영 요청을 보낸 순간부터 같은 브라우저 시계로 잰 값이다. 서버는 범위와 앞뒤만
+    확인하고 로그로 남긴다. 모든 키가 필요하며 표시하지 못한 회차는 표시 시각이 null이다.
+    """
+
+    outcome: Literal["displayed", "cancelled", "expired", "superseded", "failed"]
+    gis_displayed_at: UtcDateTime | None
+    elapsed_ms: DisplayMs | None
+    results_ms: DisplayMs | None
+    route_ms: DisplayMs | None
+
+    @model_validator(mode="after")
+    def consistent(self) -> Self:
+        if self.outcome != "displayed":
+            if self.gis_displayed_at is not None:
+                raise ValueError("표시하지 못한 회차는 gis_displayed_at을 null로 보냅니다.")
+            return self
+        if self.gis_displayed_at is None or self.elapsed_ms is None or self.results_ms is None:
+            raise ValueError("displayed에는 gis_displayed_at·elapsed_ms·results_ms가 필요합니다.")
+        # 끝은 결과 반영과 경로 다시 그리기 중 늦은 쪽이다. 경로를 다시 그리지 않았으면 route_ms는 null이다.
+        if self.elapsed_ms < max(self.results_ms, self.route_ms or 0):
+            raise ValueError("elapsed_ms는 results_ms·route_ms보다 작을 수 없습니다.")
+        return self
+
+
 read_router = api_router(permission=READ, tags=["capture-requests"])
 write_router = api_router(permission=OPERATE, tags=["capture-requests"])
 
@@ -213,6 +244,27 @@ def update_capture_request(request: Request, capture_request_id: str,
                                   count=sum(1 for item in result["items"] if item.get("direction_id")),
                                   **capture_requests.timing(tx, capture_request_id))
         return StoredResponse(200, result, resource_id=capture_request_id)
+
+    result = execute_idempotent(request, payload=body.model_dump(mode="json"), action=save)
+    return JSONResponse(result.body, status_code=result.status_code)
+
+
+@write_router.post("/capture-requests/{capture_request_id}/display")
+def report_display(request: Request, capture_request_id: str, body: DisplayReportIn) -> JSONResponse:
+    """GIS의 화면 표시 보고. DB에 저장하지 않고 capture_display 로그 한 줄로 남긴다(DECISIONS §430)."""
+    _simulation_only(request)
+    _known_round(capture_request_id)
+    _trace(request, capture_request_id)
+
+    def save(tx: ScopedTransaction) -> StoredResponse:
+        capture_requests.get(tx, capture_request_id)  # 없는 회차는 404로 답하고 남기지 않는다
+        # 같은 키의 재전송은 저장된 응답만 돌려주므로 한 번만 남는다. display_ms는 GIS 시계의 값이라
+        # 서버 시계로 잰 capture_round의 elapsed_ms와 키를 나눈다.
+        tx.audit_after_commit("capture_display", dataset=tx.context.dataset_id,
+                              capture_request_id=capture_request_id, outcome=body.outcome,
+                              display_ms=body.elapsed_ms, results_ms=body.results_ms, route_ms=body.route_ms)
+        return StoredResponse(200, {"capture_request_id": capture_request_id, "outcome": body.outcome,
+                                    "recorded": True}, resource_id=capture_request_id)
 
     result = execute_idempotent(request, payload=body.model_dump(mode="json"), action=save)
     return JSONResponse(result.body, status_code=result.status_code)

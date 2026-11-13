@@ -26,7 +26,11 @@ from firelane_api.analysis_runtime import WidthEstimate
 from firelane_api.app import create_app
 from firelane_api.auth import TokenRegistry
 from firelane_api.errors import ApiError
-from firelane_api.features.capture_requests import CaptureItemIn, UpdateCaptureRequestIn
+from firelane_api.features.capture_requests import (
+    CaptureItemIn,
+    DisplayReportIn,
+    UpdateCaptureRequestIn,
+)
 from firelane_api.idempotency import PostgresIdempotencyExecutor
 from firelane_api.navigation_db import PostgresNavigationRepository, PostgresNavigationSource
 from firelane_api.navigation_service import NavigationService
@@ -885,6 +889,86 @@ def test_ended_round_logs_its_server_times_once_and_requests_carry_the_round_id(
     for method in ("POST", "PUT", "GET"):
         assert any(f"method={method} " in line and f"capture_request_id={request_id}" in line
                    for line in lines("api_request")), method
+
+
+def shown(**values):
+    """GIS의 화면 표시 보고. 결과 4.1초·경로 4.25초에 표시한 회차에 바꿀 값만 덮어쓴다."""
+    return {"outcome": "displayed", "gis_displayed_at": "2026-11-13T01:02:04.250Z",
+            "elapsed_ms": 4250, "results_ms": 4100, "route_ms": 4250} | values
+
+
+NOT_SHOWN = {"gis_displayed_at": None, "elapsed_ms": None, "results_ms": None, "route_ms": None}
+
+
+@pytest.mark.parametrize("values", [
+    {"gis_displayed_at": None},  # 표시했는데 표시 시각 없음
+    {"elapsed_ms": None},
+    {"results_ms": None},
+    {"elapsed_ms": 4000},  # 끝이 결과·경로보다 이름
+    {"elapsed_ms": -1},
+    {"elapsed_ms": 4250.5},
+    {"elapsed_ms": 3_600_001, "route_ms": None},
+    {"outcome": "expired"},  # 표시하지 못했는데 표시 시각 있음
+    {"outcome": "not_displayed"},
+    {"gis_displayed_at": "2026-11-13T10:02:04+09:00"},
+])
+def test_display_report_rejects_inconsistent_values(values):
+    with pytest.raises(ValidationError):
+        DisplayReportIn.model_validate(shown(**values))
+
+
+def test_display_report_accepts_no_route_redraw_and_undisplayed_rounds():
+    assert DisplayReportIn.model_validate(shown(route_ms=None, elapsed_ms=4100)).route_ms is None
+    for outcome in ("cancelled", "expired", "superseded", "failed"):
+        DisplayReportIn.model_validate(shown(outcome=outcome, **NOT_SHOWN))
+    # 표시하지 못한 회차도 그만둘 때까지 잰 시간은 보낼 수 있다.
+    DisplayReportIn.model_validate(shown(outcome="superseded", **(NOT_SHOWN | {"elapsed_ms": 15000})))
+    with pytest.raises(ValidationError):  # 모든 키가 필요하다(09 §1)
+        DisplayReportIn.model_validate({"outcome": "expired"})
+
+
+def test_display_report_logs_gis_times_once_per_key_and_only_for_known_rounds(pg, caplog):
+    caplog.set_level(logging.INFO, logger="firelane_api.audit")
+    lines = lambda: [r.message for r in caplog.records if r.message.startswith("event=capture_display ")]  # noqa: E731
+
+    def display(client, request_id, body, *, key, token=GIS, dataset="simulation"):
+        return client.post(f"/api/v1/capture-requests/{request_id}/display",
+                           headers=headers(token, dataset=dataset, key=key), json=body)
+
+    with api(pg) as client:
+        request_id = create(client).json()["capture_request_id"]
+        first = display(client, request_id, shown(), key="display-1")
+        assert first.status_code == 200, first.text
+        assert first.json() == {"capture_request_id": request_id, "outcome": "displayed", "recorded": True}
+        assert display(client, request_id, shown(), key="display-1").json() == first.json()  # 재전송
+        changed = display(client, request_id, shown(elapsed_ms=9999), key="display-1")
+        assert (changed.status_code, changed.json()["error"]["code"]) == (409, "idempotency_conflict")
+
+        assert put(client, request_id, {"expected_version": 1, "status": "cancelled"}, token=GIS).status_code == 200
+        second = create(client, key="round-2").json()["capture_request_id"]
+        assert display(client, second, shown(outcome="superseded", **NOT_SHOWN), key="display-2").status_code == 200
+
+        unknown = "capture-request-" + "0" * 32
+        assert display(client, unknown, shown(), key="display-3").status_code == 404
+        assert display(client, "nope", shown(), key="display-4").status_code == 404
+        assert display(client, request_id, shown(), key="display-5", token=VIEWER).status_code == 403
+        assert display(client, request_id, shown(), key="display-6", dataset="real").status_code == 422
+        assert display(client, request_id, shown(elapsed_ms=1), key="display-7").status_code == 422
+        with psycopg.connect(pg.admin_dsn) as connection:  # 회차 행은 바꾸지 않는다
+            assert connection.execute("SELECT status, version FROM simulation.capture_request WHERE id = %s",
+                                      (request_id,)).fetchone() == ("cancelled", 2)
+
+    logged = lines()
+    assert len(logged) == 2, logged  # 받은 보고 두 건. 재전송·거절은 남기지 않는다
+    done = dict(part.split("=", 1) for part in logged[0].split())
+    assert (done["capture_request_id"], done["outcome"], done["dataset"]) == (request_id, "displayed", "simulation")
+    assert (done["display_ms"], done["results_ms"], done["route_ms"]) == ("4250", "4100", "4250")
+    assert "elapsed_ms" not in done and "dropped" not in done  # 서버 시계의 elapsed_ms와 섞지 않는다
+    missed = dict(part.split("=", 1) for part in logged[1].split())
+    assert (missed["capture_request_id"], missed["outcome"]) == (second, "superseded")
+    assert not {"display_ms", "results_ms", "route_ms"} & missed.keys()
+    assert any("method=POST " in r.message and f"capture_request_id={request_id}" in r.message
+               and "/display" in r.message for r in caplog.records if r.message.startswith("event=api_request "))
 
 
 def test_put_replay_returns_the_first_response_and_other_body_conflicts(pg):

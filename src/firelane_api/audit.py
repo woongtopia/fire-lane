@@ -53,6 +53,9 @@ FIELDS = (
     "capture_request_id",  # 촬영 회차 번호. 한 회차의 요청·분석·완료 기록을 이 번호로 잇는다
     "claim_ms",  # 회차 접수부터 3D가 받아 가기까지의 서버 기준 경과 ms
     "elapsed_ms",  # 회차 접수부터 종료 보고까지의 서버 기준 경과 ms. 요청 한 건의 duration_ms와 구분한다
+    "display_ms",  # GIS가 잰 촬영 요청부터 결과·경로 표시까지의 ms(capture_display). 서버 시계가 아니다
+    "results_ms",  # 같은 GIS 시계로 잰 촬영 요청부터 결과 반영까지의 ms
+    "route_ms",  # 같은 GIS 시계로 잰 촬영 요청부터 경로 다시 그리기까지의 ms. 다시 그리지 않았으면 없다
 )
 
 # 값 하나의 최대 길이. 넘으면 잘라 끝에 ~ 를 붙인다.
