@@ -1,0 +1,122 @@
+{
+  "experiment_id": "EXP-20261113-06",
+  "date": "2026-11-13",
+  "time_kst": "10:34~10:41",
+  "operator": "재웅(diyon13)·Claude",
+  "kind": "진단",
+  "kpi": "없음",
+  "record_source": "화면에서 읽은 값을 실행 뒤에 옮겨 적은 요약이다. 서버 응답 원본·사진·화면 캡처는 내려받지 않았다.",
+  "related_issues": [420, 453],
+  "environment": {
+    "server": "팀 서버(EC2, dev 자동 배포판)",
+    "deployed_commit": null,
+    "deployed_commit_note": "확인하지 않음",
+    "browser": "한 PC의 브라우저에 GIS 탭과 3D 통합 화면 탭. 3D 탭은 배경 탭"
+  },
+  "inputs": {
+    "scenario_id": "scenario-bfd72ddc861e42d4807801821297bdd3",
+    "scenario_label": "시나리오 3",
+    "analysis_config_id": "cfg-segformer-b2-corridor-v1",
+    "config_changed": false,
+    "vehicle_profile_id": "vehicle-midsize-pumper-team-v1",
+    "vehicle_width_m": 2.5,
+    "incident_id": "092a6dd7-bfce-4a49-8216-488542f2cca6",
+    "destination_search": "백서로224번길 8-8",
+    "cctv_id": "gis-cctv-site-52",
+    "target": {
+      "direction": "서쪽",
+      "road_segment_id": "DM-193296-283454-GO22",
+      "gis_width_m": 7.28,
+      "length_m": 18.2
+    },
+    "control": {
+      "direction": "동쪽",
+      "road_segment_id": "DM-193333-283435-GO22",
+      "note": "차를 놓지 않은 도로"
+    },
+    "placed_vehicle_model": {
+      "id": "sportage-2020-simplified-v1",
+      "width_with_mirrors_m": 2.1,
+      "length_m": 4.485
+    },
+    "scene_switch": "3D 화면의 시나리오 파일 불러오기. 서버의 시나리오 3 저장본은 바꾸지 않음"
+  },
+  "ground_truth": {
+    "source": "없음",
+    "note": "독립 정답 마스크·실측 없음. 배치 좌표는 3D 배치 검사(도로면 안·건물과 안 닿음)를 통과한 값"
+  },
+  "expected": {
+    "written_before_run": true,
+    "written_where": "3D 화면의 \"기대 결과의 근거\" 칸",
+    "text": "빈 장면은 초록, 차를 놓으면 불가"
+  },
+  "scenes": [
+    {
+      "scene": "A",
+      "placement": "배치 객체 0개",
+      "expected": "초록",
+      "observed": {
+        "width_before_deduction_m": 5.09,
+        "width_after_deduction_m": 4.79,
+        "color": "초록"
+      },
+      "capture_request_ids": [
+        "capture-request-911335cb6af249c2b0d4c94cbb638f41",
+        "capture-request-2d065e0ad60f468e8338e9bb5580952a"
+      ],
+      "matches_expected": true
+    },
+    {
+      "scene": "B",
+      "placement": "차 2대를 카메라에서 약 12m 앞에 나란히(한쪽 가장자리부터 2.25m 간격). 남는 폭 약 2.63m",
+      "expected": "불가",
+      "observed": {
+        "width_before_deduction_m": null,
+        "width_after_deduction_m": null,
+        "color": null,
+        "status": "분석 실패",
+        "detail": "해당 사진에서 통행 폭을 산출하지 못함",
+        "publish_reason": "observation_cleared"
+      },
+      "capture_request_ids": [
+        "capture-request-631572cb07814dfd895d6261af5c96eb"
+      ],
+      "matches_expected": false
+    },
+    {
+      "scene": "C",
+      "placement": "차 1대를 카메라에서 약 9m 앞, 도로 한가운데",
+      "placement_center": [-26.289, -32.355],
+      "expected": "불가",
+      "observed": {
+        "displayed_ai_width_m": 5.82,
+        "displayed_width_deduction_state": "차감 전인지 후인지 확인하지 않음",
+        "color": "초록",
+        "rounds": "두 회차 연속 같은 값"
+      },
+      "capture_request_ids": [],
+      "capture_request_ids_note": "기록하지 못함",
+      "matches_expected": false
+    }
+  ],
+  "control_observation": {
+    "road_segment_id": "DM-193333-283435-GO22",
+    "all_scenes": {
+      "width_m": 6.63,
+      "color": "초록"
+    }
+  },
+  "verdict": "실패",
+  "verdict_reason": "기대와 다름. 빈 장면 A는 기대대로 초록이었으나, 차를 놓은 B·C에서 불가·주의가 한 번도 나오지 않음(B는 분석 실패, C는 초록)",
+  "limits": [
+    "장면마다 1~2회차만 봄",
+    "CCTV 한 곳·한 방향",
+    "C의 5.82m가 차감 전인지 후인지 확인하지 않음",
+    "C의 촬영 회차 ID를 기록하지 못함",
+    "원자료(사진·분석 결과)는 팀 서버에만 있고 내려받지 않음",
+    "배포 커밋을 확인하지 않음",
+    "독립 정답이 없어 폭 숫자의 정확도는 판단하지 않음"
+  ],
+  "consequence": "이 때문에 #420의 깜빡임 조건(판단 뒤 변화가 지속되고 결과가 주의·불가)이 만들어지지 않음",
+  "photo_ids": []
+}
