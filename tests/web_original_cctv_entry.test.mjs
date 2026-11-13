@@ -163,6 +163,51 @@ for(const dataset of ["real","simulation"])test(dataset==="real"
   assert.equal(dom.window.document.querySelector("#shared-incident [data-copy]").hidden,false);
 });
 
+test("#462 GIS는 현재 신고의 확정 판정을 OD에 전달하고 그 경로의 렌더가 끝날 때까지 기다린다",async t=>{
+  const source=readFileSync(new URL("../web/js/main.js",import.meta.url),"utf8").replace(/^import .+;\r?$/gm,"");
+  const dom=new JSDOM('<div id="od"></div><section id="shared-incident"></section>',{url:"http://localhost/"});
+  t.after(()=>dom.window.close());
+  const round={incident_id:"test-incident",context_id:"ctx",capture_request_id:"round-1",version:3};
+  const vehicle={id:"test-truck"};
+  const evidence={incident_id:round.incident_id,vehicle_profile_id:vehicle.id,dataset:"simulation",
+    latest_capture:round,confirmed_roads:[{road_segment_id:"road-a",color:"red"}]};
+  const capture=captureHarness(),ui=mainUiHarness(),signal=new AbortController().signal;
+  const fresh=Promise.withResolvers(),paint=Promise.withResolvers(),drawing=Promise.withResolvers();
+  let snapshot=null,bind,routeOptions;
+  const store={state:()=>({binding:{id:round.incident_id},snapshot}),
+    async refreshForRound(value,receivedSignal){
+      assert.equal(value,round);assert.equal(receivedSignal,signal);
+      snapshot=await fresh.promise;return snapshot;
+    }};
+  await vm.runInNewContext(`(async()=>{\n${source}\n})()`,{
+    ...ui.globals,window:dom.window,document:dom.window.document,CONFIG:{markers:[]},
+    S:{vehicle,map:{on(){}},DATA:{segRaw:[]}},registeredVehicleId:v=>v.id,getCctvIconUrl:()=>"",
+    cctvPhotoAccess:{},createSharedIncident:()=>store,createCapturePanel:capture.create,
+    createSharedIncidentPanel:options=>{bind=options.onBound;return {sync(){},restoreDataset:()=>null,boundId:()=>round.incident_id};},
+    createSharedReviewQuestion:()=>({close(){}}),createPhotoReview:()=>({...reviewStub(),pendingRechecks:()=>[],routeJudgmentIds:()=>[]}),
+    createCctvPhotoSupport:()=>({ready:Promise.resolve(),attachToMap(){},subscribeCatalog:()=>()=>{},getCatalog:()=>({groups:[]})}),
+    roadWidths:{start(){},subscribe:()=>()=>{}},initPanelResize(){},initPanelCollapse(){},
+    startMap:async options=>options.initOD(),initOD:options=>{routeOptions=options.routeOptions;
+      return {waitForRoundRender(value,receivedSignal){
+        assert.equal(value,routeOptions().incidentEvidence);assert.equal(receivedSignal,signal);
+        drawing.resolve();return paint.promise;
+      }};
+    },
+  });
+  const [panel]=capture.calls.options;
+  panel.onConnection({mode:"shared",dataset:"simulation",serverSession:true});
+  bind(round.incident_id);
+  let done=false;
+  const display=panel.refreshRoundRoute(round,{signal}).then(()=>{done=true;});
+  assert.equal(routeOptions().incidentEvidence,null);
+  fresh.resolve(evidence);
+  await Promise.race([drawing.promise,display]);
+  assert.equal(routeOptions().incidentEvidence,evidence);
+  assert.equal(done,false,"도로 확정색만 받은 시점에 표시 완료로 처리하면 안 된다");
+  paint.resolve();await display;
+  assert.equal(done,true);
+});
+
 test("#401 기본 진입점의 simulation 사진 설명은 도면 비교·분석 대기·현재 AI의 출처와 판정을 함께 갱신한다",async t=>{
   const source=readFileSync(new URL("../web/js/main.js",import.meta.url),"utf8").replace(/^import .+;\r?$/gm,"");
   const dom=new JSDOM('<!doctype html><body></body>',{url:"http://localhost:8000/index.html"});
@@ -773,6 +818,9 @@ for(const stopAt of ["before","during","after"])test(`공개 데이터셋 전환
   const settle=async()=>{for(let n=0;n<5;n++)await new Promise(resolve=>setImmediate(resolve));};
   const fetchImpl=async(path,options={})=>{
     requests.push({path,...options});
+    const display=path.match(/^\/api\/v1\/capture-requests\/([^/]+)\/display$/);
+    if(display && options.method==="POST")return Response.json({capture_request_id:display[1],
+      outcome:JSON.parse(options.body).outcome,recorded:true});
     if(path==="/api/photo-mode")return Response.json({mode:"shared",auth:"public"});
     if(path==="/api/v1/session")return Response.json({access_mode:"public",datasets:["real","simulation"]});
     if(path==="/api/v1/catalog")return Response.json({...fixture.catalog,dataset_id:options.headers["X-Dataset-Id"]});

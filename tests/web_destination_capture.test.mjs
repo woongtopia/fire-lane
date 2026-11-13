@@ -5,6 +5,7 @@ import {deriveRoadDirections} from "../scene3d/cctv/road-directions.js";
 import {blockedIncidentRoads} from "../web/js/shared-incident.js";
 import {CAPTURE_RADIUS_M,CAPTURE_INTERVAL_MS,DEFAULT_EXECUTOR_TAB_ID,
   selectDestinationCameras,createDestinationCapture} from "../web/js/ui/destination-capture.js";
+import {createCaptureRoundTiming,createDisplayReporter,formatRoundTiming,DISPLAY_REPORT_RETRY_MS} from "../web/js/ui/capture-round-timing.js";
 
 const uid=n=>`00000000-0000-4000-8000-${String(n).padStart(12,"0")}`;
 const deferred=()=>{let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b;});return {promise,resolve,reject};};
@@ -566,4 +567,297 @@ test("경로 도로를 찍지 않아 건너뛴 CCTV는 실패로 세지 않고 �
   await rig.advance(2000);
   assert.equal(rig.api.getState().message,"이번 촬영 실패");
   assert.equal(rig.api.getState().cameras,null);
+});
+
+// 응답시간 계측과 표시 보고(#462 G1·G2, 09 §7.2): 촬영 요청 → 그 회차의 결과와 경로 표시 중 늦은 쪽까지.
+const SHOWN_AT="2026-11-13T01:02:04.250Z";
+function timingRig(){
+  let time=0,pending=false;const records=[];
+  const timing=createCaptureRoundTiming({now:()=>time,wallClock:()=>new Date(SHOWN_AT),isRoutePending:()=>pending,
+    onRecord:value=>records.push(value)});
+  return {timing,records,at:value=>{time=value;},setPending:value=>{pending=value;}};
+}
+const shown=(id,elapsed,results,route)=>({capture_request_id:id,outcome:"displayed",gis_displayed_at:SHOWN_AT,
+  elapsed_ms:elapsed,results_ms:results,route_ms:route});
+const missed=(id,outcome,elapsed,results=null,route=null)=>({capture_request_id:id,outcome,gis_displayed_at:null,
+  elapsed_ms:elapsed,results_ms:results,route_ms:route});
+
+test("회차 시간은 결과 반영과 경로 다시 그리기 중 늦은 쪽에서 끝난다",()=>{
+  const rig=timingRig(),{timing,records}=rig;
+  // 경로를 다시 그리지 않은 회차는 결과 반영이 끝이다.
+  rig.at(100);timing.start("a");rig.at(4100);timing.resultsShown("a",{requestId:"request-1",status:"completed"});
+  assert.deepEqual(records[0],shown("request-1",4000,4000,null));
+  // 결과 반영 도중 경로를 그렸으면 더 늦은 결과 반영이 끝이다.
+  rig.at(5000);timing.start("b");rig.at(6000);timing.routeShown();rig.at(6500.4);
+  timing.resultsShown("b",{requestId:"request-2",status:"partial"});
+  assert.deepEqual(records[1],shown("request-2",1500,1500,1000));
+  // 미룬 경로 검토가 남아 있으면 그 경로가 그려질 때 끝난다. 촬영이 실패한 회차도 그 결과를 표시했으면 displayed다.
+  rig.at(7000);timing.start("c");rig.setPending(true);rig.at(7200);timing.routeShown();
+  rig.at(7300);timing.resultsShown("c",{requestId:"request-3",status:"failed"});
+  assert.equal(records.length,2,"경로 검토가 끝나기 전에는 기록하지 않는다");
+  rig.setPending(false);rig.at(7900);timing.routeShown();
+  assert.deepEqual(records[2],shown("request-3",900,300,900));
+  timing.routeShown();timing.resultsShown("c",{requestId:"request-3",status:"failed"});timing.abandoned("c","cancelled");
+  assert.equal(records.length,3,"한 회차는 한 번만 기록한다");
+  for(const record of records)assert.deepEqual(Object.keys(record),
+    ["capture_request_id","outcome","gis_displayed_at","elapsed_ms","results_ms","route_ms"],"status는 보내지 않는다");
+  assert.equal(formatRoundTiming(records[0]),
+    `event=capture_round_display capture_request_id=request-1 outcome=displayed gis_displayed_at=${SHOWN_AT} elapsed_ms=4000 results_ms=4000`);
+  assert.equal(formatRoundTiming(missed("request-4","expired",300)),
+    "event=capture_round_display capture_request_id=request-4 outcome=expired elapsed_ms=300");
+});
+
+test("재시도는 처음 요청 시각을 유지하고, 다시 연결한 회차와 기록 오류는 넘어간다",()=>{
+  const rig=timingRig(),{timing,records}=rig;
+  rig.at(0);timing.start("a");rig.at(3000);timing.start("a");rig.at(5000);
+  timing.resultsShown("other",{requestId:"request-9",status:"completed"});assert.equal(records.length,0,"다른 회차의 결과로 끝내지 않는다");
+  timing.resultsShown("a",{requestId:"request-1",status:"completed"});assert.equal(records[0].elapsed_ms,5000);
+  timing.start("b");timing.drop("b");timing.resultsShown("b",{requestId:"request-3",status:"completed"});
+  timing.abandoned("b","cancelled");
+  assert.equal(records.length,1);
+  const broken=createCaptureRoundTiming({now:()=>0,onRecord:()=>{throw new Error("기록 실패");}});
+  broken.start("a");assert.doesNotThrow(()=>broken.resultsShown("a",{requestId:"request-1",status:"completed"}));
+});
+
+test("표시하지 못한 회차는 표시 시각 없이 사유로 한 번만 기록한다",()=>{
+  const rig=timingRig(),{timing,records}=rig;
+  // 만료는 서버에 종료 로그가 없어 GIS 보고가 유일한 기록이다.
+  rig.at(0);timing.start("a");timing.accepted("a","request-1");rig.at(60000);
+  timing.resultsShown("a",{requestId:"request-1",status:"expired"});
+  assert.deepEqual(records[0],missed("request-1","expired",60000));
+  timing.routeShown();timing.resultsShown("a",{requestId:"request-1",status:"expired"});timing.abandoned("a","cancelled");
+  assert.equal(records.length,1,"만료 회차도 한 번만 기록한다");
+  // 서버가 취소됐다고 알린 회차.
+  rig.at(100);timing.start("b");rig.at(700);timing.resultsShown("b",{requestId:"request-2",status:"cancelled"});
+  assert.deepEqual(records[1],missed("request-2","cancelled",600));
+  // GIS가 그만둔 회차(도착지 변경·상황 종료)와 오류로 멈춘 채 버린 회차.
+  rig.at(1000);timing.start("c");timing.accepted("c","request-3");rig.at(1800);timing.abandoned("c","cancelled");
+  assert.deepEqual(records[2],missed("request-3","cancelled",800));
+  rig.at(2000);timing.start("d");timing.accepted("d","request-4");rig.at(2500);timing.abandoned("d","failed");
+  assert.deepEqual(records[3],missed("request-4","failed",500));
+  // 결과는 반영했지만 경로를 그리기 전에 다음 회차가 시작되면 밀린 회차다.
+  rig.at(3000);timing.start("e");rig.setPending(true);rig.at(3400);
+  timing.resultsShown("e",{requestId:"request-5",status:"completed"});rig.at(3900);timing.start("f");
+  assert.deepEqual(records[4],missed("request-5","superseded",900,400));
+  rig.setPending(false);timing.routeShown();
+  assert.equal(records.length,5,"밀린 회차의 경로를 다음 회차의 표시로 세지 않는다");
+  // 회차 번호를 받기 전에 그만두면 번호가 온 뒤에 기록하고, 끝내 오지 않으면 기록하지 않는다.
+  rig.at(5000);timing.abandoned("f","cancelled");assert.equal(records.length,5);
+  rig.at(5300);timing.accepted("f","request-6");
+  assert.deepEqual(records[5],missed("request-6","cancelled",1100,null,0),"접수 응답을 기다린 300ms는 취소 시간에 포함하지 않는다");
+  timing.start("g");timing.abandoned("g","cancelled");timing.drop("g");timing.accepted("g","request-7");
+  timing.abandoned("g","unknown");
+  assert.equal(records.length,6);
+});
+
+function reportRig(responses=[]){
+  const calls=[],waits=[],lines=[];
+  const report=createDisplayReporter({request:async(path,options)=>{
+    calls.push({path,method:options.method,key:options.idempotencyKey,body:structuredClone(options.body)});
+    const next=responses.shift();
+    if(next)throw Object.assign(new Error("보고 실패"),next);
+    return {capture_request_id:"request-1",outcome:options.body.outcome,recorded:true};
+  },schedule:(resolve,ms)=>{waits.push(ms);resolve();},log:line=>lines.push(line),warn:line=>lines.push(line)});
+  return {report,calls,waits,lines};
+}
+
+test("표시 보고는 회차마다 키 하나와 다섯 필드를 보내고 같은 키·본문으로 다시 보낸다",async()=>{
+  const rig=reportRig([{status:0,code:"network_error"},{status:503,code:"unavailable"}]);
+  assert.equal(await rig.report(shown("request-1",4250,4100,null)),true);
+  assert.equal(rig.calls.length,3);
+  assert.deepEqual(rig.waits,DISPLAY_REPORT_RETRY_MS);
+  for(const call of rig.calls)assert.deepEqual(call,{path:"/capture-requests/request-1/display",method:"POST",key:"display-request-1",
+    body:{outcome:"displayed",gis_displayed_at:SHOWN_AT,elapsed_ms:4250,results_ms:4100,route_ms:null}},"재전송은 처음 확정한 본문 그대로다");
+  assert.match(rig.lines[0],/^event=capture_round_display capture_request_id=request-1 outcome=displayed /);
+  assert.ok(rig.lines.every(line=>!line.includes("display-request-1")),"키는 로그에 남기지 않는다");
+  // 만료 보고도 다섯 키를 모두 보낸다.
+  const expired=reportRig();
+  assert.equal(await expired.report(missed("request-2","expired",60000)),true);
+  assert.deepEqual(expired.calls[0].body,{outcome:"expired",gis_displayed_at:null,elapsed_ms:60000,results_ms:null,route_ms:null});
+  assert.equal(expired.calls[0].key,"display-request-2");
+});
+
+test("표시 보고는 다시 보내도 같은 거절과 상한 초과에서 멈추고 오류를 던지지 않는다",async()=>{
+  for(const status of [404,409,422]){
+    const rig=reportRig([{status,code:"rejected"}]);
+    assert.equal(await rig.report(shown("request-1",10,10,null)),false);
+    assert.equal(rig.calls.length,1,`${status}는 다시 보내지 않는다`);
+    assert.match(rig.lines.at(-1),new RegExp(`result=failed attempt=1 status=${status}`));
+  }
+  const down=reportRig([{status:0},{status:0},{status:0}]);
+  assert.equal(await down.report(shown("request-1",10,10,null)),false);
+  assert.equal(down.calls.length,1+DISPLAY_REPORT_RETRY_MS.length);
+  // 한 시간을 넘긴 표시 시간은 고쳐 보내지 않고, 표시하지 못한 회차는 시간만 비워 사유를 보고한다.
+  const late=reportRig();
+  assert.equal(await late.report(shown("request-1",3600001,10,null)),false);
+  assert.equal(late.calls.length,0);
+  assert.equal(await late.report(missed("request-1","cancelled",3600001,400)),true);
+  assert.deepEqual(late.calls[0].body,{outcome:"cancelled",gis_displayed_at:null,elapsed_ms:null,results_ms:400,route_ms:null});
+  assert.throws(()=>createDisplayReporter(),TypeError);
+});
+
+test("촬영 요청을 보낼 때 재기 시작하고 종료된 회차의 결과를 반영한 뒤에만 끝을 알린다",async t=>{
+  const marks=[];let rig;
+  const timing={start:key=>marks.push(["start",key,rig.calls.length]),accepted:(key,id)=>marks.push(["accepted",key,id]),
+    drop:key=>marks.push(["drop",key]),
+    resultsShown:(key,value)=>marks.push(["resultsShown",key,value,rig.rounds.at(-1).value.status])};
+  rig=fixture(t,{timing});
+  await rig.api.update(config());
+  assert.deepEqual(marks,[["start",uid(2),0],["accepted",uid(2),"request-1"]],"POST 전에 시작하고 진행 중 조회로는 끝내지 않는다");
+  Object.assign(rig.latest(),{status:"running",version:2});await rig.advance(2000);assert.equal(marks.length,2);
+  Object.assign(rig.latest(),{status:"completed",version:3,items:[success()]});await rig.advance(2000);
+  assert.deepEqual(marks[2],["resultsShown",uid(2),{requestId:"request-1",status:"completed"},"completed"]);
+  assert.equal(rig.api.getState().status,"completed");
+});
+
+test("만료된 회차와 표시 전에 그만둔 회차를 사유와 함께 알린다",async t=>{
+  const records=[];
+  const timing=createCaptureRoundTiming({now:()=>0,onRecord:value=>records.push(value)});
+  const rig=fixture(t,{timing});
+  const seen=()=>records.map(record=>[record.capture_request_id,record.outcome,record.gis_displayed_at===null]);
+  // 3D가 받아 가지 않아 만료된 회차.
+  await rig.api.update(config());
+  Object.assign(rig.latest(),{status:"expired",version:2});await rig.advance(2000);
+  assert.deepEqual(seen(),[["request-1","expired",true]]);
+  // 상황 종료: 진행 중인 회차는 취소로, 다시 눌러도 한 번만.
+  await rig.advance(CAPTURE_INTERVAL_MS);
+  await rig.api.hold();await rig.api.hold();
+  assert.deepEqual(seen().slice(1),[["request-2","cancelled",true]]);
+  // 도착지 변경: 이미 표시를 마친 회차는 다시 보고하지 않는다.
+  await rig.api.update(config({destination:{lon:126.9301,lat:35.15}}));
+  Object.assign(rig.latest(),{status:"completed",version:2,items:[success()]});await rig.advance(2000);
+  assert.deepEqual(seen().slice(2),[["request-3","displayed",false]]);
+  await rig.api.update(config({destination:{lon:126.9302,lat:35.15}}));
+  assert.equal(records.length,3);
+  // 결과 확인이 오류로 멈춘 채 끝내면 GIS 표시 실패다.
+  Object.assign(rig.latest(),{status:"completed",version:2,items:[success()],context_id:uid(999)});await rig.advance(2000);
+  assert.equal(rig.api.getState().status,"error");
+  await rig.api.stop();
+  assert.deepEqual(seen().slice(3),[["request-4","failed",true]]);
+});
+
+test("재연결한 회차의 미표시 사유는 시간 없이 한 번 보고하고 정상 표시 시간을 추정하지 않는다",async t=>{
+  for(const outcome of ["expired","cancelled","completed"]){
+    const incidentId=uid(230),{timing,records}=timingRig();
+    let status="running";
+    const rig=fixture(t,{timing,handler:(path,opts)=>{
+      if(opts.method==="POST")throw Object.assign(new Error("진행 중"),{status:409,fields:{capture_request_id:"request-open"}});
+      if(opts.method==="PUT")return {capture_request_id:"request-open",context_id:incidentId,status:"cancelled",version:3};
+      return {capture_request_id:"request-open",context_id:incidentId,incident_id:incidentId,
+        status,version:status==="running" ? 1 : 2,executor_tab_id:DEFAULT_EXECUTOR_TAB_ID,scenario_id:"scenario-a",
+        vehicle_profile_id:"vehicle-a",config_id:"config-a",destination,camera_ids:["CCTV-a"],radius_m:150,
+        items:status==="completed" ? [success()] : [],created_at:"2026-11-06T01:00:00Z",updated_at:"2026-11-06T01:00:00Z"};
+    }});
+    await rig.api.update(config({incidentId}));
+    assert.equal(rig.api.getState().status,"running");
+    status=outcome;await rig.advance(2000);
+    assert.equal(rig.api.getState().status,outcome);
+    await rig.api.stop();
+    assert.deepEqual(records,outcome==="completed" ? [] : [missed("request-open",outcome,null)]);
+  }
+});
+
+test("재연결 조회에서 이미 만료됐으면 받은 결과로 보고하고 다시 조회하지 않는다",async t=>{
+  const incidentId=uid(230),{timing,records}=timingRig();
+  const rig=fixture(t,{timing,handler:(path,opts)=>{
+    if(opts.method==="POST")throw Object.assign(new Error("진행 중"),{status:409,fields:{capture_request_id:"request-open"}});
+    return {capture_request_id:"request-open",context_id:incidentId,incident_id:incidentId,
+      status:"expired",version:2,executor_tab_id:DEFAULT_EXECUTOR_TAB_ID,scenario_id:"scenario-a",
+      vehicle_profile_id:"vehicle-a",config_id:"config-a",destination,camera_ids:["CCTV-a"],radius_m:150,
+      items:[],created_at:"2026-11-06T01:00:00Z",updated_at:"2026-11-06T01:00:00Z"};
+  }});
+  await rig.api.update(config({incidentId}));
+  assert.equal(rig.calls.filter(call=>!call.method).length,1);
+  assert.deepEqual(records,[missed("request-open","expired",null)]);
+});
+
+test("접수 전에 중단한 회차는 늦은 응답으로 번호만 받아 중단 시각을 보고한다",async t=>{
+  const ack=deferred(),{timing,records,at}=timingRig();
+  const rig=fixture(t,{timing,handler:async(path,opts,respond)=>{
+    if(opts.method==="POST")await ack.promise;
+    return respond(path,opts);
+  }});
+  const opening=rig.api.update(config());
+  at(100);await rig.api.hold();assert.equal(records.length,0);
+  at(5000);ack.resolve();await opening;await flush();
+  assert.deepEqual(records,[missed("request-1","cancelled",100)]);
+});
+
+test("종료 결과 패널을 그리지 못하면 failed를 한 번 보고하고 다음 회차를 계속한다",async t=>{
+  const {timing,records,at}=timingRig();
+  const rig=fixture(t,{timing,onState:state=>{
+    if(state.requestId==="request-1" && state.status==="completed")throw new Error("패널 갱신 실패");
+  }});
+  await rig.api.update(config());
+  Object.assign(rig.latest(),{status:"completed",version:2,items:[success()]});
+  at(2000);await rig.advance(2000);
+  assert.deepEqual(records,[missed("request-1","failed",2000)]);
+  at(15000);await rig.advance(13000);
+  Object.assign(rig.latest(),{status:"completed",version:2,items:[success()]});
+  at(16000);await rig.advance(2000);
+  assert.deepEqual(records[1],shown("request-2",1000,1000,null));
+  assert.equal(records.length,2);
+});
+
+test("종료 결과 목록 갱신이 실패하면 즉시 failed를 기록하고 수동 재시도로 보고를 중복하지 않는다",async t=>{
+  const {timing,records,at}=timingRig();
+  let failItems=true;
+  const rig=fixture(t,{timing,onRound:resource=>{
+    if(resource.status==="completed" && failItems)throw new Error("결과 목록 갱신 실패");
+  }});
+  await rig.api.update(config());
+  Object.assign(rig.latest(),{status:"completed",version:2,items:[success()]});
+  at(2000);await rig.advance(2000);
+  assert.equal(rig.api.getState().status,"error");
+  assert.deepEqual(records,[missed("request-1","failed",2000)]);
+  failItems=false;await rig.api.retry();
+  assert.equal(rig.api.getState().status,"completed");
+  assert.equal(rig.calls.filter(call=>call.method==="POST").length,1);
+  assert.equal(records.length,1);
+});
+
+test("공유 신고의 이번 회차 경로만 표시 시간을 확정하며 앞선 경로 그리기는 무시한다",async t=>{
+  const {timing,records,at}=timingRig(),route=deferred(),calls=[];
+  const rig=fixture(t,{timing,refreshRoundRoute:(round,{signal})=>{
+    calls.push([round.capture_request_id,round.version,signal]);return route.promise;
+  }});
+  await rig.api.update(config({incidentId:uid(230)}));
+  const resource=rig.latest();Object.assign(resource,{status:"completed",version:2,items:[success()]});
+  at(4800);await rig.advance(2000);
+  assert.deepEqual(calls.map(([id,version])=>[id,version]),[["request-1",2]]);
+  assert.equal(calls[0][2].aborted,false);
+  at(4900);timing.routeShown();assert.equal(records.length,0,"이전 확정 도로를 그린 알림으로 끝내지 않는다");
+  at(6100);route.resolve();await flush();
+  assert.deepEqual(records,[shown("request-1",6100,4800,6100)]);
+});
+
+test("경로 응답 지연·실패가 다음 회차를 막지 않고 늦은 응답이 미표시 사유를 덮어쓰지 않는다",async t=>{
+  for(const outcome of ["cancelled","superseded","failed"]){
+    const {timing,records,at}=timingRig(),route=deferred();
+    let signal;
+    const rig=fixture(t,{timing,refreshRoundRoute:(_round,options)=>{signal=options.signal;return route.promise;}});
+    await rig.api.update(config({incidentId:uid(230)}));
+    Object.assign(rig.latest(),{status:"completed",version:2,items:[success()]});
+    at(2000);await rig.advance(2000);
+    assert.equal(records.length,0);
+    at(15000);
+    if(outcome==="cancelled")await rig.api.hold();
+    if(outcome==="superseded")await rig.advance(13000);
+    if(outcome==="failed"){route.reject(new Error("확정 도로 조회 실패"));await flush();}
+    else{assert.ok(signal.aborted);route.resolve();await flush();}
+    assert.deepEqual(records,[missed("request-1",outcome,15000,2000)]);
+    if(outcome!=="cancelled"){
+      if(outcome==="failed")await rig.advance(13000);
+      assert.equal(rig.api.getState().requestId,"request-2");
+    }
+  }
+});
+
+test("계측 오류는 촬영을 멈추지 않는다",async t=>{
+  const fail=()=>{throw new Error("계측 실패");};
+  const rig=fixture(t,{timing:{start:fail,accepted:fail,drop:fail,resultsShown:fail,abandoned:fail}});
+  await rig.api.update(config());
+  Object.assign(rig.latest(),{status:"completed",version:2,items:[success()]});await rig.advance(2000);
+  assert.equal(rig.api.getState().status,"completed");
+  await rig.api.stop();
 });

@@ -2,8 +2,6 @@
 import {renderPhotoEvidence,renderSegmentationOverlay} from "./photo-evidence.js";
 import {createPhotoZoom} from "./photo-zoom.js";
 import {createCctvPhotoEditor,validDate} from "./cctv-photo-editor.js";
-import {reviewReasonHTML} from "./review-reason.js";
-import {DEFAULT_MANUAL_REASON} from "../demo/manual-judgments.js";
 import {reviewTrafficText} from "../shared-incident.js";
 
 let viewerNumber = 0;
@@ -91,7 +89,6 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
   let currentRoad = null, imageReady = false, reviewContext = null, unsubscribeReview = null;
   let editor=null,allowedScope=null,sourceRequest=null,releaseSource=null;
   // 상세 사유 입력을 뺀 뒤(2026-10-28) 선택 사유 버튼의 초안은 사진·도로·차량 문맥마다 여기에 둔다.
-  let reasonDraft="";
   let renderedPhotoKey=null;
   // 왼쪽 위 ← 버튼의 동작. 추천 경로 CCTV 목록 창이 있는 화면이 setBackAction 으로 넣는다(2026-10-30 사용자 요청).
   let backAction=null;
@@ -275,9 +272,12 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
         <button type="button" data-evidence="measurement" aria-pressed="false">측정선</button>
         <p class="photo-evidence-caption" role="status" aria-live="polite"></p>
       </div>` : ""}
+      <div class="cctv-photo-status-row">
+        <p class="cctv-photo-fact-status" role="status" data-verdict="unknown"></p>
+        <p class="cctv-photo-timestamp" aria-live="polite" aria-atomic="true"></p>
+      </div>
       <div class="cctv-photo-body">
         <div class="cctv-photo-stage">
-          <p class="cctv-photo-timestamp" aria-live="polite" aria-atomic="true"></p>
           <button type="button" class="cctv-photo-arrow cctv-photo-arrow-previous" data-photo-step="-1" aria-label="이전 사진" title="이전 사진 (←)">
             <svg viewBox="0 0 96 96" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="48" cy="48" r="43" stroke-width="3.5"/><path d="M57 25L34 48l23 23" stroke-width="6"/></svg>
           </button>
@@ -314,10 +314,7 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
         </aside>
       </div>
       <dl class="cctv-photo-facts" aria-label="사진 판정 요약">
-        <div><dt>촬영 시각</dt><dd class="cctv-photo-fact-time"></dd></div>
         <div><dt>AI 추정 폭</dt><dd class="cctv-photo-fact-width"></dd></div>
-        <div><dt>상태</dt><dd class="cctv-photo-fact-status" data-verdict="unknown"></dd></div>
-        <div><dt>관제자 판단</dt><dd class="cctv-photo-fact-judgment"></dd></div>
       </dl>
       ${review ? `<section class="cctv-photo-review-panel" aria-label="통행 판단">
         <div class="cctv-photo-review-controls">
@@ -331,7 +328,6 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
               통행 불가</label>
           </fieldset>
         </div>
-        ${reviewReasonHTML({detail:false})}
         <p class="cctv-photo-review-summary" role="status" aria-live="polite" hidden></p>
         <button type="button" data-revoke-history hidden>이 신고에서 저장한 판단 이력 취소</button>
       </section>` : ""}
@@ -353,8 +349,7 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
       info:find(".cctv-photo-info"), infoToggle:find(".cctv-photo-info-toggle"),
       stage:find(".cctv-photo-stage"), message:find(".cctv-photo-message"),
       timestamp:find(".cctv-photo-timestamp"),
-      factTime:find(".cctv-photo-fact-time"), factWidth:find(".cctv-photo-fact-width"),
-      factStatus:find(".cctv-photo-fact-status"), factJudgment:find(".cctv-photo-fact-judgment"),
+      factWidth:find(".cctv-photo-fact-width"), factStatus:find(".cctv-photo-fact-status"),
       navigation:find(".cctv-photo-navigation"), select:find(".cctv-photo-navigation select"),
       arrows:[...dialog.querySelectorAll("[data-photo-step]")],
       count:find(".cctv-photo-count"), direction:find(".cctv-photo-direction"),
@@ -365,7 +360,6 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
       reviewDecisions:find(".cctv-photo-review-decisions"), reviewSummary:find(".cctv-photo-review-summary"),
       reviewToast:find(".cctv-photo-review-toast"),
       revokeHistory:find("[data-revoke-history]"),
-      reviewReason:find(".cctv-photo-review-reason"),
       managementStatus:find(".cctv-photo-management-status")};
     if(management){
       dialog.classList.add("has-management");
@@ -373,7 +367,7 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
       find(".cctv-photo-body").append(editorHost);
       editor=createCctvPhotoEditor({host:editorHost,onSave:management.onSave,
         getRoads:management.getRoads,resolvePhotoSource:management.resolvePhotoSource,
-        getStorageNotice:management.getStorageNotice});
+        getStorageNotice:management.getStorageNotice,supportsViewBearing:management.supportsViewBearing});
       // 사진 수정 버튼은 2026-10-23, 사진 등록 버튼은 2026-10-28, AI 다시 분석 버튼은 2026-10-29 사용자 요청으로 뺐다.
       // 편집창은 화면에서 열지 않으며 사진창은 직접 분석을 요청하지 않는다.
     }
@@ -402,14 +396,8 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
         let state;
         try {state=review.getState(photo,currentRoad);} catch {return;}
         // 색이 들어온 같은 판단을 한 번 더 누르면 철회한다(2026-10-29 사용자 요청). 별도 결정 초기화 아이콘은 같은 날 뺐다.
-        // 같은 라디오는 change를 내지 않으므로 여기서만 처리하며, 사유만 바뀐 경우의 재저장은 사유 버튼이 맡는다.
+        // 같은 라디오는 change를 내지 않으므로 여기서만 처리한다.
         if((state?.record?.photoUrl === photo.url || state?.record?.framePolicy) && state.record?.decision === radio.value)void resetReview();
-      });
-      refs.reviewReason.addEventListener("click",event=>{
-        const button=event.target.closest("[data-review-reason]");
-        if(!button || refs.reviewReason.disabled || gallery[photoIndex]?.photo?.example)return;
-        reasonDraft=button.dataset.reviewReason;
-        saveChangedReason();
       });
       unsubscribeReview = review.subscribe?.(() => {
         if(!destroyed && dialog?.open) renderReview();
@@ -463,7 +451,9 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
   /* 다섯 줄 가운데 AI 추정 폭·상태·관제자 판단을 적는다(#345). 사진과 촬영 시각은 사진 영역과 renderTimestamp 가 맡는다.
      어느 CCTV를 열어도 같은 자리에 같은 줄이 있고, 분석하지 않는 사진은 값 대신 그 이유를 적는다.
      색·폭은 판단 adapter 가 넘긴 도로 상태를 그대로 쓰며 여기서 다시 계산하지 않는다. */
-  function renderFacts(state,savedDecision=""){
+  // 상태는 사진 위 가운데에, AI 추정 폭은 사진 아래 가운데에 둔다. 촬영 시각은 상태 줄의 오른쪽 끝 하나만 쓰고
+  // 관제자 판단 줄은 두지 않는다(O·X 버튼의 선택 표시가 판단을 보여 준다. 2026-11-13 사용자 요청, DECISIONS §435).
+  function renderFacts(state){
     if(!refs?.factWidth) return;
     const photo = currentGroup && gallery[photoIndex]?.photo;
     const item = photo?.captureItem;
@@ -487,13 +477,6 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
     refs.factWidth.textContent = width;
     refs.factStatus.textContent = status;
     refs.factStatus.dataset.verdict = verdict;
-    const record = skipped ? null : state?.record;
-    const decided = savedDecision || record?.decision;
-    refs.factJudgment.textContent = skipped ? photo ? "판단 대상 아님" : "판단할 사진 없음"
-      : !decided ? "판단 없음"
-      : `${decided === "passable" ? "통행 가능" : "통행 불가"} · ${savedDecision ? record?.reason || DEFAULT_MANUAL_REASON : "다른 사진을 근거로 한 판단"}`;
-    if(decided) refs.factJudgment.dataset.decision = decided;
-    else delete refs.factJudgment.dataset.decision;
   }
 
   function renderReview(){
@@ -520,11 +503,7 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
       reviewPending = null;
       clearReviewToast();
       reviewContext = context;
-      reasonDraft = state.record && photo && state.record.photoUrl === photo.url && state.record.reason !== DEFAULT_MANUAL_REASON
-        ? state.record.reason || "" : "";
     }
-    for(const button of refs.reviewReason.querySelectorAll("[data-review-reason]"))
-      button.setAttribute("aria-pressed",String(button.dataset.reviewReason === reasonDraft));
     const canSave = Boolean(photo && imageReady && currentRoad?.status === "ready" && state.enabled);
     const pending = reviewPending?.context === context ? reviewPending : null;
     const record = state.record;
@@ -537,7 +516,6 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
       radio.disabled=!canSave && !(canReset && savedDecision===radio.value);
     }
     refs.reviewDecisions.disabled = (!canSave && !canReset) || Boolean(pending);
-    refs.reviewReason.disabled = !canSave || Boolean(pending);
     const summary=pending ? pending.kind === "reset" ? "결정 초기화 중…" : "판단 저장 중…"
       : !photo ? "판단할 사진이 없습니다."
       : !imageReady ? "사진을 불러온 뒤 판단할 수 있습니다."
@@ -560,7 +538,7 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
       }
     }
     setReviewSummary([summary,state.history,newValue].filter(Boolean).join(" · "));
-    renderFacts(state,savedDecision);
+    renderFacts(state);
     renderVerdictCaption(state);
     return {...state,canSave,canReset};
   }
@@ -589,13 +567,8 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
     if(result?.ok && request.notify) showReviewToast(request.kind,result.message);
   }
 
-  function saveChangedReason(){
-    if(refs.reviewReason.disabled)return;
-    const state=renderReview(),photo=gallery[photoIndex]?.photo;
-    if(state?.record?.photoUrl === photo?.url)void saveDecision(state.record.decision,{notify:false});
-  }
-
-  async function saveDecision(decision,{notify=true}={}){
+  // 사유는 받지 않는다(#474). 저장소가 기본 사유 "관제자 확인"을 넣는다.
+  async function saveDecision(decision){
     const draftContext = reviewContext;
     if(!["passable","impassable"].includes(decision) || reviewPending) return;
     const state = renderReview();
@@ -604,14 +577,13 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
       return;
     }
     if(!state?.canSave) return;
-    const reason=reasonDraft;
-    const request = {context:reviewContext,kind:"save",decision,notify};
+    const request = {context:reviewContext,kind:"save",decision,notify:true};
     clearReviewToast();
     reviewPending = request;
     const photo = gallery[photoIndex].photo, road = currentRoad;
     renderReview();
     let result;
-    try {result = await review.saveDecision(photo,road,decision,reason);} catch {
+    try {result = await review.saveDecision(photo,road,decision);} catch {
       result = {ok:false,error:"판단을 저장하지 못했습니다. 다시 선택해 주세요."};
     }
     finishReview(request,result,"판단을 저장하지 못했습니다. 다시 선택해 주세요.");
@@ -648,8 +620,6 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
     const verified = imageReady && photo && !photo.example && !management?.hasPhotoListError?.(photo);
     const text = verified ? captureTimeText(photo.capturedTimestamp) : unknownCaptureTime;
     if(refs.timestamp.textContent !== text) refs.timestamp.textContent = text;
-    // 다섯 줄의 촬영 시각은 사진 위 표시와 같은 값을 쓴다(#345·#417).
-    refs.factTime.textContent = verified && text !== unknownCaptureTime ? text.replace(/^촬영 시각 /,"") : "미확인";
   }
 
   function renderRoadInfo(photo){

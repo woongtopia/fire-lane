@@ -526,6 +526,25 @@ def test_combined_profile_and_obstacles_reach_width_consumer(tmp_path):
     assert result["analysis_pipeline"] == "segformer-dacup-image-minimum-v1"
 
 
+def test_default_service_measures_with_segformer_only(tmp_path, monkeypatch):
+    """DaCUP left the service (#436, DECISIONS §431): the default must not need its runtime."""
+    def unexpected(*args):
+        raise AssertionError("The default registered-photo service requested DaCUP")
+
+    monkeypatch.setattr(road_width_service.dacup_photo, "analyze", unexpected)
+    monkeypatch.setattr(road_width_service.dacup_photo, "signature", unexpected)
+    root, _, segmentation, runner = project(tmp_path)
+    service = road_width_service.RoadWidthService(root, segmentation, runner)
+    result = observation(complete(service))
+    assert result["status"] == "estimated" and result["width_m"] == 3
+    assert "obstacles" not in runner.calls[0][1]
+    assert result["models"] == ["SegFormer"] and "analysis_pipeline" not in result
+    # 근거 계약은 분할·장애물 마스크를 함께 요구하므로 SegFormer 단독 결과는 마스크 없이 좌표 근거만 준다.
+    detail = service.evidence(result["photo_id"])
+    assert "preview" not in detail and "obstacles" not in detail
+    assert detail["observation"]["bottleneck"] == result["bottleneck"]
+
+
 def test_evidence_is_exact_private_copy_and_invalidated_with_photo(tmp_path):
     root, service, _, runner = project(tmp_path)
     result = observation(complete(service))

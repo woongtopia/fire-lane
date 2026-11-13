@@ -211,8 +211,9 @@ await startMap({
         && ["red","yellow"].includes(row.review_ai_color));
       return {...assessment?.options(pending),reviewedRoad:manualReview.approvedRouteRoad(),
         previousReviewedRoad:pending.length ? manualReview.approvedRouteRoad(pending) : null,
-        judgmentIds:manualReview.routeJudgmentIds(),incidentId:incidentPanel?.boundId() ?? situation.key};
-    },onEndpointsChange,
+        judgmentIds:manualReview.routeJudgmentIds(),incidentId:incidentPanel?.boundId() ?? situation.key,
+        incidentEvidence:getIncidentEvidence()};
+    },onEndpointsChange,onRouteShown:() => capture?.routeShown(),
     routePhotos:context => createRoutePhotos({
       ...context,
       photos,
@@ -222,6 +223,7 @@ await startMap({
     }),
     // 선택 경로의 노랑 구간 사진을 모아 보고 판단하는 창. 저장 뒤 재계산은 assessment의 판단 구독이 맡는다.
     routeReview:context => createRouteReview({...context,photos,review:manualReview,
+      getCctvFeatures:() => S.DATA.cctv?.features,
       resolvePhotoSource:photos.resolvePhotoSource ?? null})}); },
   onMapReady:() => {
     if (jisanComparison) {
@@ -330,8 +332,14 @@ capture=createCapturePanel({host:document.getElementById("od"),photos,roadWidths
   onScenarioChange:({user})=>{syncVirtualScope();void syncIncident(user);},onScenarioRefresh:refreshVirtualScene,
   onJudgmentRound:packet=>judgmentFrames.observeRound(packet),
   onJudgmentContext:id=>judgmentFrames.setCaptureContext(id),
+  async refreshRoundRoute(round,{signal}){
+    const snapshot=await sharedIncident.refreshForRound(round,signal);
+    signal.throwIfAborted();
+    if(getIncidentEvidence()!==snapshot || !routing)throw new Error("촬영 회차의 신고 경로가 현재 지도와 다릅니다.");
+    await routing.waitForRoundRender(snapshot,signal);
+  },
   getCctvs:()=>S.DATA.cctv?.features || [],
-  distance:cctvDistance,
+  distance:cctvDistance,isRoutePending:()=>routing?.isRoutePending() ?? false,
   getVehicleProfileId:()=>assessment ? assessment.captureVehicleProfileId() : roadWidths.getVehicleSelection?.().id,
   setDestination:point=>routing?.setDestination(point),onConnection:mountPhotoConnection});
 // 종료한 상황에서는 도로 상태 알림이 와도 사진 목록을 자동으로 다시 읽지 않는다.

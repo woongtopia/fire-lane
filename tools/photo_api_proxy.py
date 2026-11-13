@@ -26,6 +26,7 @@ _ROUTES = (
     (re.compile(rf"/api/v1/analysis-results/{_ID}/(?:segmentation|measurement|obstacles)"), frozenset({"GET"})),
     (re.compile(r"/api/v1/capture-requests"), frozenset({"GET", "POST"})),
     (re.compile(rf"/api/v1/capture-requests/{_ID}"), frozenset({"GET", "PUT"})),
+    (re.compile(rf"/api/v1/capture-requests/{_ID}/display"), frozenset({"POST"})),
     (re.compile(r"/api/v1/roads/status"), frozenset({"GET"})),
     # 사람의 통행 판단 등록·이력·취소(09 §6). 권한은 서버 토큰의 역할(reviewer)이 정한다.
     (re.compile(rf"/api/v1/roads/{_ID}/manual-judgments"), frozenset({"GET", "POST"})),
@@ -38,17 +39,47 @@ _ROUTES = (
     (re.compile(rf"/api/v1/incidents/{_ID}/judgments/{_ID}/(?:revocation|recheck)"), frozenset({"POST"})),
 )
 _RESPONSE_TYPES = frozenset({"application/json", "image/jpeg", "image/png", "image/webp"})
+# 촬영 요청 409에서만 넘기는 값. 화면이 끝나지 않은 회차를 이어 읽는 데 쓴다(09 §7.1).
+_ACTIVE_CAPTURE_STATUSES = frozenset({"pending", "running"})
+_CONFLICT_BODY_BYTES = 4096
 
 
 class PhotoApiProxyError(ValueError):
-    """Only fixed public diagnostics; never include token, URL or upstream response text."""
+    """Only fixed public diagnostics; never include token, URL or upstream response text.
 
-    def __init__(self, status: int, code: str, message: str):
+    유일한 예외는 촬영 요청 409의 끝나지 않은 회차 번호·상태다(_active_capture). 형식을 확인한 두 값만 넘긴다.
+    """
+
+    def __init__(self, status: int, code: str, message: str, fields: dict | None = None):
         super().__init__(message)
-        self.status, self.code = status, code
+        self.status, self.code, self.fields = status, code, fields
 
     def payload(self) -> dict:
-        return {"error": {"code": self.code, "message": str(self)}}
+        error = {"code": self.code, "message": str(self)}
+        if self.fields:
+            error["fields"] = self.fields
+        return {"error": error}
+
+
+def _active_capture(response, upstream_socket, deadline: float) -> dict | None:
+    """끝나지 않은 촬영 회차의 번호와 상태만 꺼낸다. 형식이 다르면 아무것도 넘기지 않는다."""
+    try:
+        upstream_socket.settimeout(max(.001, deadline - time.monotonic()))
+        raw = response.read(_CONFLICT_BODY_BYTES + 1)
+        if len(raw) > _CONFLICT_BODY_BYTES:
+            return None
+        fields = json.loads(raw)["error"]["fields"]
+        capture_request_id = fields["capture_request_id"]
+        if not isinstance(capture_request_id, str) or not re.fullmatch(_ID, capture_request_id):
+            return None
+        status = fields.get("status")
+    except (OSError, http.client.HTTPException, ValueError, UnicodeError, RecursionError,
+            KeyError, TypeError, AttributeError):
+        return None
+    result = {"capture_request_id": capture_request_id}
+    if isinstance(status, str) and status in _ACTIVE_CAPTURE_STATUSES:
+        result["status"] = status
+    return result
 
 
 def is_photo_api_target(target: str) -> bool:
@@ -129,6 +160,11 @@ class PhotoApiProxy:
                     413: ("payload_too_large", "사진 API가 허용하는 파일 크기를 넘었습니다."),
                     422: ("invalid_input", "사진 정보와 연결 도로를 확인해 주세요."),
                 }.get(status, ("upstream_error", "사진 API 요청을 처리하지 못했습니다."))
+                if status == 409 and method == "POST" and target.partition("?")[0] == "/api/v1/capture-requests":
+                    active = _active_capture(response, upstream_socket, deadline)
+                    if active:
+                        raise PhotoApiProxyError(status, code, "끝나지 않은 촬영 회차가 있습니다. 그 회차를 이어서 확인합니다.",
+                                                 active)
                 raise PhotoApiProxyError(status, code, message)
             content_type = response.getheader("Content-Type", "").split(";", 1)[0].strip().lower()
             if content_type not in _RESPONSE_TYPES or response.getheader("Content-Encoding", "identity") != "identity":

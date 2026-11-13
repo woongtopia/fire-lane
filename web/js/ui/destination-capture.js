@@ -217,17 +217,27 @@ export function validateObservedRound(resource,incident,reference){
   validateResource(resource,session,round);
 }
 
-export function createDestinationCapture({request,getCctvs=()=>[],getCaptureRoads,distance,createId=newBrowserId,
-  schedule=setTimeout,cancel=clearTimeout,now=()=>Date.now(),onContext=()=>{},onRound=()=>{},onState=()=>{},pollMs=2000}={}){
+export function createDestinationCapture({request,getCctvs=()=>[],getCaptureRoads,refreshRoundRoute,distance,createId=newBrowserId,
+  schedule=setTimeout,cancel=clearTimeout,now=()=>Date.now(),onContext=()=>{},onRound=()=>{},onState=()=>{},timing=null,pollMs=2000}={}){
   if(typeof request!=="function")throw new TypeError("촬영 요청 API가 필요합니다.");
   let active=null,destroyed=false,configKey=null;
   let state={status:"idle",contextId:null,cameraIds:[],requestId:null,version:null,resource:null,cameras:null,message:"도착지 촬영 대기"};
   const current=session=>!destroyed && active===session && !session.controller.signal.aborted;
+  // 응답시간 계측(#462 G1)은 선택 사항이며 계측 오류가 촬영 반복을 멈추지 않는다.
+  const mark=(name,...args)=>{try {timing?.[name]?.(...args);} catch { /* 계측만 건너뛴다. */ }};
   function publish(patch){
     state={...state,...patch};
     // 패널은 회차 항목이 있으면 CCTV별 집계를, 없으면 요청한 CCTV 수를 보인다.
     if("resource" in patch)state.cameras=state.resource ? summarizeCameras(state.resource,state.cameraIds) : null;
-    try {onState(clone(state));} catch { /* 표시 오류는 요청을 재전송하지 않는다. */ }
+    try {onState(clone(state));return true;} catch {return false;} // 패널 오류로 촬영을 재전송하지 않는다.
+  }
+  // 화면에 표시하기 전에 그만둔 회차의 사유(#462 G2). 오류로 멈춘 채 버리면 GIS 표시 실패다.
+  function leaveRound(session,outcome=session.blocked ? "failed" : "cancelled"){
+    const round=session.round;
+    if(!round)return;
+    mark("abandoned",round.key,outcome);
+    round.routeController?.abort();
+    if(!round.id && !session.busy)mark("drop",round.key);
   }
   function clearTimers(session){
     if(session.tickTimer!==null)cancel(session.tickTimer);
@@ -272,6 +282,7 @@ export function createDestinationCapture({request,getCctvs=()=>[],getCaptureRoad
   function detach(){
     const previous=active;active=null;
     if(!previous)return Promise.resolve();
+    leaveRound(previous);
     clearTimers(previous);previous.controller.abort();onContext(null);
     return previous.round?.id ? cancelRemote(previous,previous.round) : Promise.resolve();
   }
@@ -292,6 +303,7 @@ export function createDestinationCapture({request,getCctvs=()=>[],getCaptureRoad
   async function submitRound(session,round){
     const signal=AbortSignal.any([session.controller.signal,AbortSignal.timeout(HTTP_TIMEOUT_MS)]);
     let response;
+    mark("start",round.key);
     try {
       response=await request("/capture-requests",{method:"POST",body:clone(round.body),idempotencyKey:round.key,signal});
     } catch(error){
@@ -299,35 +311,51 @@ export function createDestinationCapture({request,getCctvs=()=>[],getCaptureRoad
       const existing=error?.fields?.capture_request_id;
       if(!round.body.incident_id || error?.status!==409 || !identifier(existing))throw error;
       response=await request(`/capture-requests/${encodeURIComponent(existing)}`,{signal});
-      if(!current(session))return;
+      if(!current(session)){mark("drop",round.key);return;}
       if(response?.incident_id!==round.body.incident_id || response.capture_request_id!==existing)throw error;
       // 새로고침 직후의 경로가 달라도 이미 접수된 회차는 그때 확정한 촬영 목록으로 복원한다.
       const originalBody={...round.body,road_segment_ids:response.road_segment_ids ?? null};
       validateResource(response,session,{...round,body:originalBody});
       round.body=originalBody;
       round.id=existing;round.version=response.version;round.resource=clone(response);
+      mark("accepted",round.key,existing,{restored:true});
       publish({status:response.status,requestId:round.id,version:round.version,message:"이 신고의 촬영 회차에 다시 연결했습니다."});
-      return;
+      return response; // 이 조회에서 이미 확인한 만료·취소도 그대로 반영한다.
     }
     if(!current(session)){
       if(identifier(response?.capture_request_id) && response.context_id===session.contextId
         && Number.isSafeInteger(response.version) && response.version>0){
-        round.id=response.capture_request_id;round.version=response.version;void cancelRemote(session,round);
-      }
+        round.id=response.capture_request_id;round.version=response.version;
+        mark("accepted",round.key,round.id);void cancelRemote(session,round);
+      } else mark("drop",round.key);
       return;
     }
     signal.throwIfAborted();validateResource(response,session,round,{ack:true});
     round.id=response.capture_request_id;round.version=response.version;round.resource=clone(response);
+    mark("accepted",round.key,round.id);
     publish({status:response.status,requestId:round.id,version:round.version,message:"촬영 요청 접수됨"});
+  }
+  // 신고의 확정 도로가 실제 경로에 표시되기까지는 다음 촬영과 독립적으로 기다린다.
+  async function finishRoundRoute(round,resource){
+    const controller=new AbortController();
+    round.routeController=controller;
+    try {
+      await refreshRoundRoute(resource,{signal:controller.signal});
+      if(!controller.signal.aborted)mark("roundRouteShown",round.key);
+    } catch {
+      if(!controller.signal.aborted)mark("abandoned",round.key,"failed");
+    } finally {
+      round.routeController=null;
+    }
   }
   async function operate(session,round){
     if(!current(session) || session.busy)return;
     session.busy=true;
     try {
-      if(!round.id)await submitRound(session,round);
+      const restored=round.id ? null : await submitRound(session,round);
       if(!current(session))return;
       const signal=AbortSignal.any([session.controller.signal,AbortSignal.timeout(HTTP_TIMEOUT_MS)]);
-      const resource=await request(`/capture-requests/${encodeURIComponent(round.id)}`,{signal});
+      const resource=restored ?? await request(`/capture-requests/${encodeURIComponent(round.id)}`,{signal});
       if(!current(session))return;
       signal.throwIfAborted();validateResource(resource,session,round);
       if(!round.counted && resource.road_segment_ids){
@@ -337,11 +365,30 @@ export function createDestinationCapture({request,getCctvs=()=>[],getCaptureRoad
       }
       rememberDirectionCounts(session,resource);
       round.version=resource.version;round.resource=clone(resource);
-      await onRound(clone(resource),{contextId:session.contextId,signal:session.controller.signal});
+      const missed=resource.status==="expired" || resource.status==="cancelled";
+      // 서버가 확인한 미표시 사유는 이후 저장 사진·패널 갱신의 실패로 잃지 않는다.
+      if(missed)mark("abandoned",round.key,resource.status);
+      try {
+        await onRound(clone(resource),{contextId:session.contextId,signal:session.controller.signal});
+      } catch(error){
+        // 종료 결과 목록의 반영 실패는 즉시 기록한다. 미종료 회차의 조회·반영은 재시도할 수 있다.
+        if(TERMINAL.has(resource.status) && current(session))mark("abandoned",round.key,"failed");
+        throw error;
+      }
       if(!current(session))return;
-      publish({status:resource.status,requestId:round.id,version:round.version,resource:clone(resource),
+      const rendered=publish({status:resource.status,requestId:round.id,version:round.version,resource:clone(resource),
         message:describeRound(resource,session.cameraIds),error:null});
-    } catch(error){fail(session,error);}
+      if(!missed && TERMINAL.has(resource.status) && current(session) && session.round===round){
+        if(!rendered){mark("abandoned",round.key,"failed");return;}
+        const awaitRoundRoute=Boolean(resource.incident_id && refreshRoundRoute);
+        mark("resultsShown",round.key,{requestId:round.id,status:resource.status,...(awaitRoundRoute ? {awaitRoundRoute} : {})});
+        if(awaitRoundRoute)void finishRoundRoute(round,resource);
+      }
+    } catch(error){
+      // 그만둔 뒤 접수 여부를 알 수 없게 된 요청은 보고할 회차 번호가 없다.
+      if(!current(session) && !round.id)mark("drop",round.key);
+      fail(session,error);
+    }
     finally {
       session.busy=false;
       if(current(session) && !session.blocked)pollPlan(session,round);
@@ -364,6 +411,8 @@ export function createDestinationCapture({request,getCctvs=()=>[],getCaptureRoad
       ...(roads ? {road_segment_ids:roads} : {}),
       executor_tab_id:config.executorTabId,scenario_id:config.scenarioId,destination:clone(config.destination),
       radius_m:CAPTURE_RADIUS_M,camera_ids:[...session.cameraIds],vehicle_profile_id:config.vehicleProfileId,config_id:config.configId}};
+    // 앞 회차의 경로 대기를 끝낸 뒤 새 회차의 패널 초기화 알림을 보낸다.
+    leaveRound(session,"superseded");
     session.round=round;
     publish({status:"submitting",requestId:null,version:null,resource:null,message:"촬영 대상을 보내는 중입니다.",error:null});
     return operate(session,round);
@@ -374,7 +423,9 @@ export function createDestinationCapture({request,getCctvs=()=>[],getCaptureRoad
   function hold(){
     const session=active;
     if(destroyed || !session || session.held)return Promise.resolve();
-    session.held=true;clearTimers(session);session.controller.abort();
+    session.held=true;
+    leaveRound(session);
+    clearTimers(session);session.controller.abort();
     const cancelling=session.round?.id ? cancelRemote(session,session.round) : Promise.resolve();
     publish({status:"held",message:"상황 종료 · 촬영 반복을 멈췄습니다. 마지막 사진을 유지합니다.",error:null});
     return cancelling;

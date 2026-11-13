@@ -139,16 +139,21 @@ def test_multipart_post_and_put_forward_photo_bytes_and_boundary(bridge, backend
         assert backend.requests[-1][3] == body
 
 
-@pytest.mark.parametrize(("method", "path", "payload", "status"), [
+@pytest.mark.parametrize(("method", "path", "payload", "status", "reply"), [
     ("POST", "/api/v1/capture-requests", {"context_id": "00000000-0000-4000-8000-000000000001",
      "executor_tab_id": "tab-demo-1", "scenario_id": "synthetic-scenario",
      "destination": {"lon": 126.93, "lat": 35.15}, "radius_m": 150,
-     "camera_ids": ["CCTV-synthetic"], "vehicle_profile_id": "vehicle-test", "config_id": "config-test"}, 201),
-    ("PUT", "/api/v1/capture-requests/capreq-1", {"expected_version": 3, "status": "cancelled"}, 200),
+     "camera_ids": ["CCTV-synthetic"], "vehicle_profile_id": "vehicle-test", "config_id": "config-test"},
+     201, {"capture_request_id": "capreq-1", "version": 1, "status": "pending"}),
+    ("PUT", "/api/v1/capture-requests/capreq-1", {"expected_version": 3, "status": "cancelled"},
+     200, {"capture_request_id": "capreq-1", "version": 4, "status": "cancelled"}),
+    ("POST", "/api/v1/capture-requests/capreq-1/display",
+     {"outcome": "displayed", "gis_displayed_at": "2026-11-13T01:02:04.250Z", "elapsed_ms": 4250,
+      "results_ms": 4250, "route_ms": None},
+     200, {"capture_request_id": "capreq-1", "outcome": "displayed", "recorded": True}),
 ])
-def test_capture_request_json_and_idempotency_are_forwarded_unchanged(bridge, backend, method, path, payload, status):
+def test_capture_request_json_and_idempotency_are_forwarded_unchanged(bridge, backend, method, path, payload, status, reply):
     bridge.photo_api.dataset = "simulation"
-    reply = {"capture_request_id": "capreq-1", "version": 4, "status": "cancelled" if method == "PUT" else "pending"}
     backend.reply = {"status": status, "body": json.dumps(reply).encode()}
     body = json.dumps(payload).encode()
     actual_status, _, result = request(bridge, method, path, body=body,
@@ -202,6 +207,7 @@ def test_noncanonical_or_unlisted_targets_are_never_forwarded(bridge, backend, p
     ("DELETE", "/api/v1/capture-requests"), ("PATCH", "/api/v1/capture-requests"),
     ("DELETE", "/api/v1/capture-requests/capreq-1"), ("PATCH", "/api/v1/capture-requests/capreq-1"),
     ("PUT", "/api/v1/capture-requests"), ("POST", "/api/v1/capture-requests/capreq-1"),
+    ("GET", "/api/v1/capture-requests/capreq-1/display"), ("PUT", "/api/v1/capture-requests/capreq-1/display"),
     ("POST", "/api/v1/analysis-results/analysis-1/segmentation"),
     ("PUT", "/api/v1/analysis-results/analysis-1/measurement"),
     ("DELETE", "/api/v1/roads/DM-synthetic/manual-judgments"),
@@ -261,6 +267,34 @@ def test_upstream_failures_are_fixed_json_and_do_not_leak_or_redirect(bridge, ba
     assert "Location" not in headers and TOKEN.encode() not in body
     assert len(backend.requests) == 1
     assert TOKEN not in capsys.readouterr().err
+
+
+def test_capture_conflict_passes_only_the_active_round(bridge, backend):
+    """끝나지 않은 회차의 번호·상태만 넘기고 서버 문구와 그 밖의 값은 넘기지 않는다."""
+    bridge.photo_api.dataset = "simulation"
+    backend.reply = {"status": 409, "body": json.dumps({"error": {
+        "code": "version_conflict", "message": TOKEN, "request_id": TOKEN,
+        "fields": {"capture_request_id": "capreq-1", "status": "running", "extra": TOKEN}}}).encode()}
+    status, _, body = request(bridge, "POST", "/api/v1/capture-requests", body=b"{}",
+                              headers={"Content-Type": "application/json", "Idempotency-Key": "capture-key-1"})
+    error = json.loads(body)["error"]
+    assert status == 409 and error["code"] == "conflict"
+    assert error["fields"] == {"capture_request_id": "capreq-1", "status": "running"}
+    assert TOKEN.encode() not in body
+
+
+@pytest.mark.parametrize(("method", "path", "fields"), [
+    ("POST", "/api/v1/capture-requests", {"capture_request_id": "bad id/../x", "status": "running"}),
+    ("POST", "/api/v1/capture-requests", {"status": "running"}),
+    ("POST", "/api/v1/capture-requests", {"capture_request_id": "x" * 5000}),
+    ("PUT", "/api/v1/capture-requests/capreq-1", {"capture_request_id": "capreq-1", "status": "running"}),
+    ("POST", "/api/v1/photos", {"capture_request_id": "capreq-1", "status": "running"}),
+])
+def test_other_conflicts_stay_fixed(bridge, backend, method, path, fields):
+    backend.reply = {"status": 409, "body": json.dumps({"error": {"code": "version_conflict", "fields": fields}}).encode()}
+    status, _, body = request(bridge, method, path, body=b"{}",
+                              headers={"Content-Type": "application/json", "Idempotency-Key": "capture-key-1"})
+    assert status == 409 and set(json.loads(body)["error"]) == {"code", "message"}
 
 
 def test_image_response_is_bounded_and_upstream_cookies_are_not_returned(bridge, backend, monkeypatch):

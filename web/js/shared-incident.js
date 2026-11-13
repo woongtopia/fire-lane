@@ -112,7 +112,8 @@ export function createSharedIncident({request,makeId=newBrowserId,makeKey=newIde
     }
     const next={...value,judgments:[...latest.values()]};
     const changed=!online || error || JSON.stringify(snapshot)!==JSON.stringify(next);
-    snapshot=next;online=true;error="";if(changed)emit();
+    online=true;error="";
+    if(changed){snapshot=next;emit();}
     return snapshot;
   }
   function call(url,options={}){
@@ -140,6 +141,30 @@ export function createSharedIncident({request,makeId=newBrowserId,makeKey=newIde
       .finally(()=>{if(readController===controller){read=null;readController=null;}});
     return read;
   }
+  async function refreshForRound(round,signal){
+    // 서버는 latest_capture와 도로별 확정색을 같은 SQL 문으로 조회한다.
+    const matches=value=>value?.latest_capture?.capture_request_id===round.capture_request_id
+      && value.latest_capture.context_id===round.context_id && Number.isSafeInteger(value.latest_capture.version)
+      && value.latest_capture.version>=round.version
+      && Array.isArray(value.confirmed_roads);
+    function checkScope(){
+      signal.throwIfAborted();
+      if(binding?.dataset!=="simulation" || binding.id!==round.incident_id)
+        throw new Error("촬영 회차와 현재 공용 신고가 다릅니다.");
+    }
+    checkScope();
+    if(online && matches(snapshot))return snapshot;
+    // 주기 조회가 이미 도는 중이면 함께 쓴다. 종료 전 버전이 돌아온 경우에만 새로 읽는다.
+    if(read){
+      await read.catch(()=>null);
+      checkScope();
+      if(online && matches(snapshot))return snapshot;
+    }
+    const updated=await refresh();
+    checkScope();
+    if(!matches(updated))throw new Error("이번 촬영 회차가 반영된 도로 확정 판정을 확인하지 못했습니다.");
+    return updated;
+  }
   async function mutate(roadId,url,body,verify){
     if(!binding || !snapshot || !online)throw new Error("공용 신고 연결을 다시 확인하세요.");
     const epoch=revision,key=writeKey(url,body);
@@ -160,7 +185,7 @@ export function createSharedIncident({request,makeId=newBrowserId,makeKey=newIde
   }
   const current=(roadId,vehicleId=snapshot?.vehicle_profile_id)=>online &&
     snapshot?.judgments.find(row=>row.road_segment_id===roadId && row.vehicle_profile_id===vehicleId) || null;
-  return {state,reset,refresh,current,
+  return {state,reset,refresh,refreshForRound,current,
     cancelRefresh(){readController?.abort();readController=null;read=null;},
     async create(dataset,definition){begin(makeId(),dataset,definition,false);return refresh();},
     async open(id,dataset,{observer=true}={}){begin(id,dataset,null,observer);return refresh();},

@@ -57,6 +57,25 @@ const row={judgment_id:"judgment-one",road_segment_id:"road-a",vehicle_profile_i
   version:1,status:"active",decision:"passable",reason:"관제자 확인",created_at:"2026-11-06T00:00:00Z",updated_at:"2026-11-06T00:00:00Z"};
 const deferred=()=>{let resolve;const promise=new Promise(done=>{resolve=done;});return {promise,resolve};};
 
+test("회차와 신고·버전이 일치해야 확정 도로색을 경로 계측에 넘긴다",async()=>{
+  const ref={capture_request_id:"capture-1",context_id:id,version:3};
+  const round={...ref,incident_id:id},signal=new AbortController().signal;
+  const current={...base,dataset:"simulation",scenario_id:"scene",direction_observations:[],confirmed_roads:[],latest_capture:ref};
+  let reply={...current,latest_capture:null};
+  const store=createSharedIncident({request:async()=>reply});
+  await store.open(id,"simulation");
+  for(const updated of [{...ref,version:2},{...ref,version:"3"},{...ref,context_id:"other"},{...ref,capture_request_id:"capture-2"}]){
+    reply={...current,latest_capture:updated};
+    await assert.rejects(store.refreshForRound(round,signal),/도로 확정 판정/);
+  }
+  const pending=deferred();
+  reply=pending.promise;
+  const delayed=store.refreshForRound(round,signal);
+  store.reset();pending.resolve(current);
+  await assert.rejects(delayed,/현재 공용 신고/);
+  assert.equal(store.state().snapshot,null);
+});
+
 test("상황 종료 전에 접수한 늦은 신고 조회는 재개 후의 도로 확정을 되돌리지 않는다",async()=>{
   const late=deferred(),start={...base,confirmed_roads:[],direction_observations:[]};
   const closed={...start,confirmed_roads:[{road_segment_id:"road-a",color:"red"}]};
@@ -177,10 +196,19 @@ test("닫힌 사진창과 별개로 재검토가 요구된 실제 근거 버전�
   t.after(()=>{ui.close();dom.window.close();});await ui.open(pending);
   assert.equal(doc.querySelector("img").hidden,false);assert.equal(doc.querySelector("fieldset").disabled,false);
   assert.equal(calls[1][1].query.version,3);
+  t.mock.timers.enable({apis:["setTimeout"]});
   doc.querySelector('button[value="impassable"]').click();await new Promise(resolve=>setImmediate(resolve));
   assert.equal(sent[0].photo_id,"photo-new");assert.equal(sent[0].photo_version,3);assert.equal(sent[0].decision,"impassable");
   assert.equal(sent[0].expected_judgment_id,row.judgment_id);assert.equal(sent[0].expected_version,2);assert.equal(sent[0].expected_status_version,7);
-  assert.equal(doc.querySelector("dialog"),null);
+  assert.equal(sent[0].reason,"관제자 확인","사유 입력 없이 기본 사유로 저장한다(#474)");assert.equal(doc.querySelector("[data-note]"),null);
+  assert.equal(doc.querySelector("h2").textContent,"통행 판단 재확인");
+  assert.equal(doc.querySelector("[data-reason],[data-new-value],.shared-review-verdicts,.cctv-photo-facts"),null,
+    "이전 판단·AI 판정 줄은 두지 않는다(2026-11-13 제거)");
+  const toast=doc.querySelector(".cctv-photo-review-toast");
+  assert.equal(toast.hidden,false,"저장에 성공하면 사진창과 같은 반영 알림을 보인다");
+  assert.equal(toast.textContent,"선택이 경로에 반영되었습니다");assert.ok(doc.querySelector("dialog"));
+  t.mock.timers.tick(1000);
+  assert.equal(doc.querySelector("dialog"),null,"알림 1초 뒤 창을 닫는다");
 });
 
 test("현장 재판단은 같은 방향의 최신 사진을 검토하고 다른 방향의 도로 게시값을 대신 저장하지 않는다",async t=>{
@@ -200,7 +228,7 @@ test("현장 재판단은 같은 방향의 최신 사진을 검토하고 다른 
     return {status:{version:9,analysis_result_id:"result-south"}};
   }}});
   t.after(()=>{ui.close();dom.window.close();});await ui.open(pending);
-  assert.match(doc.querySelector("[data-new-value]").textContent,/애매 · 차감 후 통행폭 2\.61 m/);
+  assert.equal(doc.querySelector("[data-status]").textContent,"","판단 준비가 끝나면 안내 문구를 두지 않는다");
   doc.querySelector('button[value="passable"]').click();await new Promise(resolve=>setImmediate(resolve));
   assert.equal(writes[0].photo_id,"photo-new");assert.equal(writes[0].photo_version,3);
   assert.equal(writes[0].based_on_analysis_result_id,"result-north");
@@ -250,14 +278,15 @@ function simulationQuestion(t){
   return {doc,ui,questionRow,snapshot,capture,item,result,calls,writes,store,emit:()=>{for(const listener of listeners)listener();}};
 }
 test("재검토 C 다음 D가 있으면 D의 사진·방향별 새 통행값을 표시하고 D의 결과 ID로 재판단한다",async t=>{
-  const {ui,doc,questionRow,calls,writes}=simulationQuestion(t);
+  const {ui,doc,questionRow,calls,writes,store,emit}=simulationQuestion(t);
+  store.save=async body=>{writes.push(body);questionRow.status="active";emit();};
   await ui.open(questionRow);
   assert.equal(doc.querySelector("fieldset").disabled,false);
-  assert.match(doc.querySelector("[data-new-value]").textContent,/통행 가능 · 차감 후 통행폭 3\.90 m/);
   assert.ok(!calls.includes("/photos/photo-c") && !calls.includes("/capture-requests/capture-c"));
   doc.querySelector('button[value="passable"]').click();await new Promise(resolve=>setImmediate(resolve));
   assert.equal(writes[0].based_on_analysis_result_id,"result-d");assert.equal(writes[0].capture_request_id,"capture-d");
   assert.equal(writes[0].photo_id,"photo-d");assert.equal(writes[0].photo_version,4);assert.equal(writes[0].expected_version,2);
+  assert.equal(doc.querySelector(".cctv-photo-review-toast").hidden,false,"내 저장으로 판단이 바뀌어도 반영 알림 전에 창을 닫지 않는다");
 });
 test("D가 이전 방향의 history_only 분석을 재사용하면 D 원본을 보여주고 통행값을 미확인으로 둔 채 서버가 등록을 검증한다",async t=>{
   const {ui,doc,questionRow,item,result,calls,store}=simulationQuestion(t);
@@ -266,26 +295,26 @@ test("D가 이전 방향의 history_only 분석을 재사용하면 D 원본을 �
   let sent;store.save=async body=>{sent=body;throw new Error("원본 방향의 재사용 검증 실패");};
   await ui.open(questionRow);
   assert.equal(doc.querySelector("img").hidden,false);assert.equal(doc.querySelector("fieldset").disabled,false);
-  assert.match(doc.querySelector("[data-new-value]").textContent,/새 AI 판정 · 미확인/);
   assert.ok(calls.includes("/photos/source-photo"));assert.ok(!calls.includes("/photos/photo-c"));
   doc.querySelector('button[value="impassable"]').click();await new Promise(resolve=>setImmediate(resolve));
   assert.equal(sent.photo_id,"photo-d");assert.equal(sent.capture_request_id,"capture-d");assert.equal(sent.based_on_analysis_result_id,"result-d");
   assert.match(doc.querySelector("[data-status]").textContent,/재사용 검증 실패/);assert.ok(doc.querySelector("dialog"));
+  assert.equal(doc.querySelector(".cctv-photo-review-toast").hidden,true,"저장에 실패하면 반영 알림을 보이지 않는다");
 });
 test("D의 방향 사진이 아직 없거나 분석이 실패하면 C 값을 대신 보여주지 않고 최신 조회 뒤에만 저장할 수 있다",async t=>{
   const {ui,doc,questionRow,snapshot,capture,item,writes,emit}=simulationQuestion(t);
   capture.items=[];await ui.open(questionRow);
   assert.match(doc.querySelector("[data-status]").textContent,/같은 방향의 사진/);
-  assert.match(doc.querySelector("[data-new-value]").textContent,/새 AI 판정 · 미확인/);
   assert.equal(doc.querySelector("fieldset").disabled,true);assert.equal(doc.querySelector("img").hidden,true);
   item.analysis_status="failed";capture.items=[item];await ui.open(questionRow);
   assert.equal(doc.querySelector("img").hidden,false);assert.equal(doc.querySelector("fieldset").disabled,true);
   assert.match(doc.querySelector("[data-status]").textContent,/분석이 아직 확인되지/);
-  item.analysis_status="succeeded";doc.querySelector("[data-refresh]").click();await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(doc.querySelector("[data-refresh],[data-revoke],footer"),null,"하단의 다시 확인·철회 버튼은 두지 않는다(2026-11-13 제거)");
+  item.analysis_status="succeeded";await ui.open(questionRow);
   assert.equal(doc.querySelector("fieldset").disabled,false);
   snapshot.latest_capture={...snapshot.latest_capture,capture_request_id:"capture-e"};
   emit();assert.equal(doc.querySelector("fieldset").disabled,true);
-  assert.equal(doc.querySelector("img").hidden,true);assert.match(doc.querySelector("[data-new-value]").textContent,/미확인/);
+  assert.equal(doc.querySelector("img").hidden,true);
   assert.equal(writes.length,0);
   questionRow.status="revoked";emit();assert.equal(doc.querySelector("dialog"),null,"다른 PC에서 취소하면 빨강 알림을 닫는다");
 });

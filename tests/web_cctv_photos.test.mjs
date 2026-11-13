@@ -271,7 +271,8 @@ test("사진창은 사진 API의 실제 촬영 시각만 한국 시간으로 바
   const records=[{...groups[0],photos:await api.list(siteA)},groups[1]];
   const ui=setup(t,{records,management:{onSave:async()=>({ok:true}),resolvePhotoSource:async photo=>({url:`blob:test-${photo.photoId}`})}});
   ui.open();await flushPhotoSource();
-  const label=ui.find(".cctv-photo-stage .cctv-photo-timestamp"),unknown="촬영 시각 미확인";
+  const label=ui.find(".cctv-photo-status-row .cctv-photo-timestamp"),unknown="촬영 시각 미확인";
+  assert.equal(ui.find(".cctv-photo-stage .cctv-photo-timestamp"),null,"촬영 시각을 사진 위에 겹치지 않는다(2026-11-13)");
   assert.equal(ui.find(".cctv-photo-info").hidden,true);
   assert.equal(label.textContent,unknown,"보이기 전에는 이전 사진의 시각을 표시하지 않는다");
   ui.imageEvent("load");
@@ -673,16 +674,13 @@ test("예시 촬영 사진의 사람 판단은 원본 준비·조회·저장 요
     management:{onSave:async()=>({ok:true}),resolvePhotoSource:()=>new Promise(resolve=>{resolveSource=resolve;})}});
   t.after(()=>review.destroy());
   ui.open();await flushPhotoSource();
-  const panel=ui.find(".cctv-photo-review-panel"),decisions=ui.find(".cctv-photo-review-decisions"),
-    reasons=ui.find(".cctv-photo-review-reason");
+  const panel=ui.find(".cctv-photo-review-panel"),decisions=ui.find(".cctv-photo-review-decisions");
   assert.equal(panel.hidden,true);assert.equal(decisions.disabled,true);
-  assert.equal(reasons.disabled,true);
   assert.equal(ui.find(".cctv-photo-review-reset"),null,"결정 초기화 아이콘은 두지 않는다(2026-10-29 제거)");
   assert.equal(stateSpy.mock.calls.length,0,"원본 로딩 전에도 판단 근거를 조회하지 않는다");
-  panel.hidden=false;decisions.disabled=false;reasons.disabled=false;
+  panel.hidden=false;decisions.disabled=false;
   ui.find('input[value="passable"]').click();ui.find('input[value="passable"]').click();
   ui.find('input[value="impassable"]').dispatchEvent(new ui.w.Event("change",{bubbles:true}));
-  ui.find("[data-review-reason]").click();
   ui.viewer.refreshRoadInfo();
   review.setVehicle({id:"vehicle-b",width:2.5,required:3,label:"변경 차량"});
   await flushPhotoSource();
