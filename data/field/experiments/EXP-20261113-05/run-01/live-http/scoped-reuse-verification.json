@@ -1,0 +1,4590 @@
+{
+  "experiment": "EXP-20261113-05",
+  "checks": [
+    {
+      "name": "first round 21 PNG/model/mask/status/reason/width unchanged from EXP04",
+      "passed": true
+    },
+    {
+      "name": "20 successful second-round items use same_frame and their own first direction evidence",
+      "passed": true
+    },
+    {
+      "name": "known site63 north failure preserved; no new failure",
+      "passed": true
+    },
+    {
+      "name": "all 42 photos match EXP04 by SHA256",
+      "passed": true
+    }
+  ],
+  "scoped_reuse_checks_passed": true,
+  "full_acceptance": {
+    "two_rounds_all_21_successful": false,
+    "second_round_under_15000_ms": true,
+    "request_to_terminal_ms": 14419
+  },
+  "first_round_comparisons": [
+    {
+      "direction": "gis-cctv-site-63:DM-193450-283667-JFYG:north",
+      "baseline": {
+        "segmentation_preview_available": true,
+        "measurement_evidence_available": true,
+        "label_mask_available": true,
+        "photo_sha256": "1f2aa91bcc1e009af0d3155db998272a1ce9fd80d67ce0f1cc28251209c9a13b",
+        "label_mask_sha256": "89a0a0aa39396f06b3cb974bbd5fa319ad7cf92b798b697b8553c746ccbcd118",
+        "label_pixel_counts": {
+          "0": {
+            "label": "road",
+            "pixels": 134014
+          },
+          "1": {
+            "label": "sidewalk",
+            "pixels": 89288
+          },
+          "2": {
+            "label": "building",
+            "pixels": 359983
+          },
+          "3": {
+            "label": "wall",
+            "pixels": 0
+          },
+          "4": {
+            "label": "fence",
+            "pixels": 324
+          },
+          "5": {
+            "label": "pole",
+            "pixels": 173
+          },
+          "6": {
+            "label": "traffic light",
+            "pixels": 0
+          },
+          "7": {
+            "label": "traffic sign",
+            "pixels": 0
+          },
+          "8": {
+            "label": "vegetation",
+            "pixels": 0
+          },
+          "9": {
+            "label": "terrain",
+            "pixels": 0
+          },
+          "10": {
+            "label": "sky",
+            "pixels": 0
+          },
+          "11": {
+            "label": "person",
+            "pixels": 0
+          },
+          "12": {
+            "label": "rider",
+            "pixels": 0
+          },
+          "13": {
+            "label": "car",
+            "pixels": 0
+          },
+          "14": {
+            "label": "truck",
+            "pixels": 0
+          },
+          "15": {
+            "label": "bus",
+            "pixels": 0
+          },
+          "16": {
+            "label": "train",
+            "pixels": 6042
+          },
+          "17": {
+            "label": "motorcycle",
+            "pixels": 0
+          },
+          "18": {
+            "label": "bicycle",
+            "pixels": 0
+          }
+        },
+        "mask_pixels": 589824,
+        "mask_expected_pixels": 589824,
+        "status": "failed",
+        "reason_code": "width_unavailable",
+        "raw_width_m": null,
+        "free_width_m": null
+      },
+      "current": {
+        "segmentation_preview_available": true,
+        "measurement_evidence_available": true,
+        "label_mask_available": true,
+        "photo_sha256": "1f2aa91bcc1e009af0d3155db998272a1ce9fd80d67ce0f1cc28251209c9a13b",
+        "label_mask_sha256": "89a0a0aa39396f06b3cb974bbd5fa319ad7cf92b798b697b8553c746ccbcd118",
+        "label_pixel_counts": {
+          "0": {
+            "label": "road",
+            "pixels": 134014
+          },
+          "1": {
+            "label": "sidewalk",
+            "pixels": 89288
+          },
+          "2": {
+            "label": "building",
+            "pixels": 359983
+          },
+          "3": {
+            "label": "wall",
+            "pixels": 0
+          },
+          "4": {
+            "label": "fence",
+            "pixels": 324
+          },
+          "5": {
+            "label": "pole",
+            "pixels": 173
+          },
+          "6": {
+            "label": "traffic light",
+            "pixels": 0
+          },
+          "7": {
+            "label": "traffic sign",
+            "pixels": 0
+          },
+          "8": {
+            "label": "vegetation",
+            "pixels": 0
+          },
+          "9": {
+            "label": "terrain",
+            "pixels": 0
+          },
+          "10": {
+            "label": "sky",
+            "pixels": 0
+          },
+          "11": {
+            "label": "person",
+            "pixels": 0
+          },
+          "12": {
+            "label": "rider",
+            "pixels": 0
+          },
+          "13": {
+            "label": "car",
+            "pixels": 0
+          },
+          "14": {
+            "label": "truck",
+            "pixels": 0
+          },
+          "15": {
+            "label": "bus",
+            "pixels": 0
+          },
+          "16": {
+            "label": "train",
+            "pixels": 6042
+          },
+          "17": {
+            "label": "motorcycle",
+            "pixels": 0
+          },
+          "18": {
+            "label": "bicycle",
+            "pixels": 0
+          }
+        },
+        "mask_pixels": 589824,
+        "mask_expected_pixels": 589824,
+        "status": "failed",
+        "reason_code": "width_unavailable",
+        "raw_width_m": null,
+        "free_width_m": null
+      },
+      "photo_identical": true,
+      "labels_comparable": true,
+      "label_comparison": "identical",
+      "label_payloads_identical": true,
+      "labels_identical": true,
+      "result_identical": true,
+      "model_identical": true
+    },
+    {
+      "direction": "gis-cctv-site-63:DM-193462-283645-JFYG:east",
+      "baseline": {
+        "segmentation_preview_available": true,
+        "measurement_evidence_available": true,
+        "label_mask_available": true,
+        "photo_sha256": "7dd1a271d76bbb783cf9d61d1e2fc8d49055c2d7fecd74a2d816a855e6a7f95a",
+        "label_mask_sha256": "082ad86328450e2dd38062053112225a8e5eaed61171992ce66da66e9ea48c48",
+        "label_pixel_counts": {
+          "0": {
+            "label": "road",
+            "pixels": 506387
+          },
+          "1": {
+            "label": "sidewalk",
+            "pixels": 12898
+          },
+          "2": {
+            "label": "building",
+            "pixels": 13726
+          },
+          "3": {
+            "label": "wall",
+            "pixels": 0
+          },
+          "4": {
+            "label": "fence",
+            "pixels": 649
+          },
+          "5": {
+            "label": "pole",
+            "pixels": 10
+          },
+          "6": {
+            "label": "traffic light",
+            "pixels": 0
+          },
+          "7": {
+            "label": "traffic sign",
+            "pixels": 488
+          },
+          "8": {
+            "label": "vegetation",
+            "pixels": 0
+          },
+          "9": {
+            "label": "terrain",
+            "pixels": 0
+          },
+          "10": {
+            "label": "sky",
+            "pixels": 0
+          },
+          "11": {
+            "label": "person",
+            "pixels": 0
+          },
+          "12": {
+            "label": "rider",
+            "pixels": 0
+          },
+          "13": {
+            "label": "car",
+            "pixels": 0
+          },
+          "14": {
+            "label": "truck",
+            "pixels": 0
+          },
+          "15": {
+            "label": "bus",
+            "pixels": 0
+          },
+          "16": {
+            "label": "train",
+            "pixels": 55666
+          },
+          "17": {
+            "label": "motorcycle",
+            "pixels": 0
+          },
+          "18": {
+            "label": "bicycle",
+            "pixels": 0
+          }
+        },
+        "mask_pixels": 589824,
+        "mask_expected_pixels": 589824,
+        "status": "succeeded",
+        "reason_code": null,
+        "raw_width_m": 9.704638158,
+        "free_width_m": 9.404638158
+      },
+      "current": {
+        "segmentation_preview_available": true,
+        "measurement_evidence_available": true,
+        "label_mask_available": true,
+        "photo_sha256": "7dd1a271d76bbb783cf9d61d1e2fc8d49055c2d7fecd74a2d816a855e6a7f95a",
+        "label_mask_sha256": "082ad86328450e2dd38062053112225a8e5eaed61171992ce66da66e9ea48c48",
+        "label_pixel_counts": {
+          "0": {
+            "label": "road",
+            "pixels": 506387
+          },
+          "1": {
+            "label": "sidewalk",
+            "pixels": 12898
+          },
+          "2": {
+            "label": "building",
+            "pixels": 13726
+          },
+          "3": {
+            "label": "wall",
+            "pixels": 0
+          },
+          "4": {
+            "label": "fence",
+            "pixels": 649
+          },
+          "5": {
+            "label": "pole",
+            "pixels": 10
+          },
+          "6": {
+            "label": "traffic light",
+            "pixels": 0
+          },
+          "7": {
+            "label": "traffic sign",
+            "pixels": 488
+          },
+          "8": {
+            "label": "vegetation",
+            "pixels": 0
+          },
+          "9": {
+            "label": "terrain",
+            "pixels": 0
+          },
+          "10": {
+            "label": "sky",
+            "pixels": 0
+          },
+          "11": {
+            "label": "person",
+            "pixels": 0
+          },
+          "12": {
+            "label": "rider",
+            "pixels": 0
+          },
+          "13": {
+            "label": "car",
+            "pixels": 0
+          },
+          "14": {
+            "label": "truck",
+            "pixels": 0
+          },
+          "15": {
+            "label": "bus",
+            "pixels": 0
+          },
+          "16": {
+            "label": "train",
+            "pixels": 55666
+          },
+          "17": {
+            "label": "motorcycle",
+            "pixels": 0
+          },
+          "18": {
+            "label": "bicycle",
+            "pixels": 0
+          }
+        },
+        "mask_pixels": 589824,
+        "mask_expected_pixels": 589824,
+        "status": "succeeded",
+        "reason_code": null,
+        "raw_width_m": 9.704638158,
+        "free_width_m": 9.404638158
+      },
+      "photo_identical": true,
+      "labels_comparable": true,
+      "label_comparison": "identical",
+      "label_payloads_identical": true,
+      "labels_identical": true,
+      "result_identical": true,
+      "model_identical": true
+    },
+    {
+      "direction": "gis-cctv-site-63:DM-193434-283634-JFYG:west",
+      "baseline": {
+        "segmentation_preview_available": true,
+        "measurement_evidence_available": true,
+        "label_mask_available": true,
+        "photo_sha256": "5543e29b2166333275635b0f498a8d71f21fee4eb58804bea9e6a0ff55522f32",
+        "label_mask_sha256": "ba05baffb6f6be3937240c087db28bdf593e91fb1c36954c26a9ef56efc857b7",
+        "label_pixel_counts": {
+          "0": {
+            "label": "road",
+            "pixels": 449801
+          },
+          "1": {
+            "label": "sidewalk",
+            "pixels": 3566
+          },
+          "2": {
+            "label": "building",
+            "pixels": 123301
+          },
+          "3": {
+            "label": "wall",
+            "pixels": 0
+          },
+          "4": {
+            "label": "fence",
+            "pixels": 1561
+          },
+          "5": {
+            "label": "pole",
+            "pixels": 583
+          },
+          "6": {
+            "label": "traffic light",
+            "pixels": 0
+          },
+          "7": {
+            "label": "traffic sign",
+            "pixels": 6539
+          },
+          "8": {
+            "label": "vegetation",
+            "pixels": 0
+          },
+          "9": {
+            "label": "terrain",
+            "pixels": 0
+          },
+          "10": {
+            "label": "sky",
+            "pixels": 4212
+          },
+          "11": {
+            "label": "person",
+            "pixels": 0
+          },
+          "12": {
+            "label": "rider",
+            "pixels": 0
+          },
+          "13": {
+            "label": "car",
+            "pixels": 0
+          },
+          "14": {
+            "label": "truck",
+            "pixels": 0
+          },
+          "15": {
+            "label": "bus",
+            "pixels": 0
+          },
+          "16": {
+            "label": "train",
+            "pixels": 261
+          },
+          "17": {
+            "label": "motorcycle",
+            "pixels": 0
+          },
+          "18": {
+            "label": "bicycle",
+            "pixels": 0
+          }
+        },
+        "mask_pixels": 589824,
+        "mask_expected_pixels": 589824,
+        "status": "succeeded",
+        "reason_code": null,
+        "raw_width_m": 10.973255906,
+        "free_width_m": 10.673255906
+      },
+      "current": {
+        "segmentation_preview_available": true,
+        "measurement_evidence_available": true,
+        "label_mask_available": true,
+        "photo_sha256": "5543e29b2166333275635b0f498a8d71f21fee4eb58804bea9e6a0ff55522f32",
+        "label_mask_sha256": "ba05baffb6f6be3937240c087db28bdf593e91fb1c36954c26a9ef56efc857b7",
+        "label_pixel_counts": {
+          "0": {
+            "label": "road",
+            "pixels": 449801
+          },
+          "1": {
+            "label": "sidewalk",
+            "pixels": 3566
+          },
+          "2": {
+            "label": "building",
+            "pixels": 123301
+          },
+          "3": {
+            "label": "wall",
+            "pixels": 0
+          },
+          "4": {
+            "label": "fence",
+            "pixels": 1561
+          },
+          "5": {
+            "label": "pole",
+            "pixels": 583
+          },
+          "6": {
+            "label": "traffic light",
+            "pixels": 0
+          },
+          "7": {
+            "label": "traffic sign",
+            "pixels": 6539
+          },
+          "8": {
+            "label": "vegetation",
+            "pixels": 0
+          },
+          "9": {
+            "label": "terrain",
+            "pixels": 0
+          },
+          "10": {
+            "label": "sky",
+            "pixels": 4212
+          },
+          "11": {
+            "label": "person",
+            "pixels": 0
+          },
+          "12": {
+            "label": "rider",
+            "pixels": 0
+          },
+          "13": {
+            "label": "car",
+            "pixels": 0
+          },
+          "14": {
+            "label": "truck",
+            "pixels": 0
+          },
+          "15": {
+            "label": "bus",
+            "pixels": 0
+          },
+          "16": {
+            "label": "train",
+            "pixels": 261
+          },
+          "17": {
+            "label": "motorcycle",
+            "pixels": 0
+          },
+          "18": {
+            "label": "bicycle",
+            "pixels": 0
+          }
+        },
+        "mask_pixels": 589824,
+        "mask_expected_pixels": 589824,
+        "status": "succeeded",
+        "reason_code": null,
+        "raw_width_m": 10.973255906,
+        "free_width_m": 10.673255906
+      },
+      "photo_identical": true,
+      "labels_comparable": true,
+      "label_comparison": "identical",
+      "label_payloads_identical": true,
+      "labels_identical": true,
+      "result_identical": true,
+      "model_identical": true
+    },
+    {
+      "direction": "gis-cctv-site-51:DM-193292-283547-YR44:north",
+      "baseline": {
+        "segmentation_preview_available": true,
+        "measurement_evidence_available": true,
+        "label_mask_available": true,
+        "photo_sha256": "1449a07bb7d3039158e07e3d24ab9b4bccc50d20a62da8a5be57f18fc7b07d6e",
+        "label_mask_sha256": "04179e3d78a2d95e66b28caa50659734fc6679b774b84934101a6b8342cbefe0",
+        "label_pixel_counts": {
+          "0": {
+            "label": "road",
+            "pixels": 160748
+          },
+          "1": {
+            "label": "sidewalk",
+            "pixels": 0
+          },
+          "2": {
+            "label": "building",
+            "pixels": 428730
+          },
+          "3": {
+            "label": "wall",
+            "pixels": 0
+          },
+          "4": {
+            "label": "fence",
+            "pixels": 0
+          },
+          "5": {
+            "label": "pole",
+            "pixels": 0
+          },
+          "6": {
+            "label": "traffic light",
+            "pixels": 0
+          },
+          "7": {
+            "label": "traffic sign",
+            "pixels": 0
+          },
+          "8": {
+            "label": "vegetation",
+            "pixels": 0
+          },
+          "9": {
+            "label": "terrain",
+            "pixels": 0
+          },
+          "10": {
+            "label": "sky",
+            "pixels": 0
+          },
+          "11": {
+            "label": "person",
+            "pixels": 0
+          },
+          "12": {
+            "label": "rider",
+            "pixels": 0
+          },
+          "13": {
+            "label": "car",
+            "pixels": 346
+          },
+          "14": {
+            "label": "truck",
+            "pixels": 0
+          },
+          "15": {
+            "label": "bus",
+            "pixels": 0
+          },
+          "16": {
+            "label": "train",
+            "pixels": 0
+          },
+          "17": {
+            "label": "motorcycle",
+            "pixels": 0
+          },
+          "18": {
+            "label": "bicycle",
+            "pixels": 0
+          }
+        },
+        "mask_pixels": 589824,
+        "mask_expected_pixels": 589824,
+        "status": "succeeded",
+        "reason_code": null,
+        "raw_width_m": 4.125557572,
+        "free_width_m": 3.825557572
+      },
+      "current": {
+        "segmentation_preview_available": true,
+        "measurement_evidence_available": true,
+        "label_mask_available": true,
+        "photo_sha256": "1449a07bb7d3039158e07e3d24ab9b4bccc50d20a62da8a5be57f18fc7b07d6e",
+        "label_mask_sha256": "04179e3d78a2d95e66b28caa50659734fc6679b774b84934101a6b8342cbefe0",
+        "label_pixel_counts": {
+          "0": {
+            "label": "road",
+            "pixels": 160748
+          },
+          "1": {
+            "label": "sidewalk",
+            "pixels": 0
+          },
+          "2": {
+            "label": "building",
+            "pixels": 428730
+          },
+          "3": {
+            "label": "wall",
+            "pixels": 0
+          },
+          "4": {
+            "label": "fence",
+            "pixels": 0
+          },
+          "5": {
+            "label": "pole",
+            "pixels": 0
+          },
+          "6": {
+            "label": "traffic light",
+            "pixels": 0
+          },
+          "7": {
+            "label": "traffic sign",
+            "pixels": 0
+          },
+          "8": {
+            "label": "vegetation",
+            "pixels": 0
+          },
+          "9": {
+            "label": "terrain",
+            "pixels": 0
+          },
+          "10": {
+            "label": "sky",
+            "pixels": 0
+          },
+          "11": {
+            "label": "person",
+            "pixels": 0
+          },
+          "12": {
+            "label": "rider",
+            "pixels": 0
+          },
+          "13": {
+            "label": "car",
+            "pixels": 346
+          },
+          "14": {
+            "label": "truck",
+            "pixels": 0
+          },
+          "15": {
+            "label": "bus",
+            "pixels": 0
+          },
+          "16": {
+            "label": "train",
+            "pixels": 0
+          },
+          "17": {
+            "label": "motorcycle",
+            "pixels": 0
+          },
+          "18": {
+            "label": "bicycle",
+            "pixels": 0
+          }
+        },
+        "mask_pixels": 589824,
+        "mask_expected_pixels": 589824,
+        "status": "succeeded",
+        "reason_code": null,
+        "raw_width_m": 4.125557572,
+        "free_width_m": 3.825557572
+      },
+      "photo_identical": true,
+      "labels_comparable": true,
+      "label_comparison": "identical",
+      "label_payloads_identical": true,
+      "labels_identical": true,
+      "result_identical": true,
+      "model_identical": true
+    },
+    {
+      "direction": "gis-cctv-site-51:DM-193292-283547-YR44:south",
+      "baseline": {
+        "segmentation_preview_available": true,
+        "measurement_evidence_available": true,
+        "label_mask_available": true,
+        "photo_sha256": "16db444d1adbcc1ba772031414fcd66ea0a2675451e948d327a1d86a94be5896",
+        "label_mask_sha256": "4464c32547e213ff17be90dcfca1592f69a4ff2f4072a9e10107211aa6d15098",
+        "label_pixel_counts": {
+          "0": {
+            "label": "road",
+            "pixels": 162670
+          },
+          "1": {
+            "label": "sidewalk",
+            "pixels": 0
+          },
+          "2": {
+            "label": "building",
+            "pixels": 427154
+          },
+          "3": {
+            "label": "wall",
+            "pixels": 0
+          },
+          "4": {
+            "label": "fence",
+            "pixels": 0
+          },
+          "5": {
+            "label": "pole",
+            "pixels": 0
+          },
+          "6": {
+            "label": "traffic light",
+            "pixels": 0
+          },
+          "7": {
+            "label": "traffic sign",
+            "pixels": 0
+          },
+          "8": {
+            "label": "vegetation",
+            "pixels": 0
+          },
+          "9": {
+            "label": "terrain",
+            "pixels": 0
+          },
+          "10": {
+            "label": "sky",
+            "pixels": 0
+          },
+          "11": {
+            "label": "person",
+            "pixels": 0
+          },
+          "12": {
+            "label": "rider",
+            "pixels": 0
+          },
+          "13": {
+            "label": "car",
+            "pixels": 0
+          },
+          "14": {
+            "label": "truck",
+            "pixels": 0
+          },
+          "15": {
+            "label": "bus",
+            "pixels": 0
+          },
+          "16": {
+            "label": "train",
+            "pixels": 0
+          },
+          "17": {
+            "label": "motorcycle",
+            "pixels": 0
+          },
+          "18": {
+            "label": "bicycle",
+            "pixels": 0
+          }
+        },
+        "mask_pixels": 589824,
+        "mask_expected_pixels": 589824,
+        "status": "succeeded",
+        "reason_code": null,
+        "raw_width_m": 4.206351874,
+        "free_width_m": 3.906351874
+      },
+      "current": {
+        "segmentation_preview_available": true,
+        "measurement_evidence_available": true,
+        "label_mask_available": true,
+        "photo_sha256": "16db444d1adbcc1ba772031414fcd66ea0a2675451e948d327a1d86a94be5896",
+        "label_mask_sha256": "4464c32547e213ff17be90dcfca1592f69a4ff2f4072a9e10107211aa6d15098",
+        "label_pixel_counts": {
+          "0": {
+            "label": "road",
+            "pixels": 162670
+          },
+          "1": {
+            "label": "sidewalk",
+            "pixels": 0
+          },
+          "2": {
+            "label": "building",
+            "pixels": 427154
+          },
+          "3": {
+            "label": "wall",
+            "pixels": 0
+          },
+          "4": {
+            "label": "fence",
+            "pixels": 0
+          },
+          "5": {
+            "label": "pole",
+            "pixels": 0
+          },
+          "6": {
+            "label": "traffic light",
+            "pixels": 0
+          },
+          "7": {
+            "label": "traffic sign",
+            "pixels": 0
+          },
+          "8": {
+            "label": "vegetation",
+            "pixels": 0
+          },
+          "9": {
+            "label": "terrain",
+            "pixels": 0
+          },
+          "10": {
+            "label": "sky",
+            "pixels": 0
+          },
+          "11": {
+            "label": "person",
+            "pixels": 0
+          },
+          "12": {
+            "label": "rider",
+            "pixels": 0
+          },
+          "13": {
+            "label": "car",
+            "pixels": 0
+          },
+          "14": {
+            "label": "truck",
+            "pixels": 0
+          },
+          "15": {
+            "label": "bus",
+            "pixels": 0
+          },
+          "16": {
+            "label": "train",
+            "pixels": 0
+          },
+          "17": {
+            "label": "motorcycle",
+            "pixels": 0
+          },
+          "18": {
+            "label": "bicycle",
+            "pixels": 0
+          }
+        },
+        "mask_pixels": 589824,
+        "mask_expected_pixels": 589824,
+        "status": "succeeded",
+        "reason_code": null,
+        "raw_width_m": 4.206351874,
+        "free_width_m": 3.906351874
+      },
+      "photo_identical": true,
+      "labels_comparable": true,
+      "label_comparison": "identical",
+      "label_payloads_identical": true,
+      "labels_identical": true,
+      "result_identical": true,
+      "model_identical": true
+    },
+    {
+      "direction": "gis-cctv-site-56:DM-193314-283654-JFYG:north",
+      "baseline": {
+        "segmentation_preview_available": true,
+        "measurement_evidence_available": true,
+        "label_mask_available": true,
+        "photo_sha256": "a85f6c90bb300275fc15c9d1d1028633a9ad3eb324aa31b21992cb65cce52b7e",
+        "label_mask_sha256": "daa14fdf17e8ee166404397f2e52859c7f728232fcf56acf23b4041fff8d9449",
+        "label_pixel_counts": {
+          "0": {
+            "label": "road",
+            "pixels": 334456
+          },
+          "1": {
+            "label": "sidewalk",
+            "pixels": 0
+          },
+          "2": {
+            "label": "building",
+            "pixels": 255368
+          },
+          "3": {
+            "label": "wall",
+            "pixels": 0
+          },
+          "4": {
+            "label": "fence",
+            "pixels": 0
+          },
+          "5": {
+            "label": "pole",
+            "pixels": 0
+          },
+          "6": {
+            "label": "traffic light",
+            "pixels": 0
+          },
+          "7": {
+            "label": "traffic sign",
+            "pixels": 0
+          },
+          "8": {
+            "label": "vegetation",
+            "pixels": 0
+          },
+          "9": {
+            "label": "terrain",
+            "pixels": 0
+          },
+          "10": {
+            "label": "sky",
+            "pixels": 0
+          },
+          "11": {
+            "label": "person",
+            "pixels": 0
+          },
+          "12": {
+            "label": "rider",
+            "pixels": 0
+          },
+          "13": {
+            "label": "car",
+            "pixels": 0
+          },
+          "14": {
+            "label": "truck",
+            "pixels": 0
+          },
+          "15": {
+            "label": "bus",
+            "pixels": 0
+          },
+          "16": {
+            "label": "train",
+            "pixels": 0
+          },
+          "17": {
+            "label": "motorcycle",
+            "pixels": 0
+          },
+          "18": {
+            "label": "bicycle",
+            "pixels": 0
+          }
+        },
+        "mask_pixels": 589824,
+        "mask_expected_pixels": 589824,
+        "status": "succeeded",
+        "reason_code": null,
+        "raw_width_m": 5.51671311,
+        "free_width_m": 5.21671311
+      },
+      "current": {
+        "segmentation_preview_available": true,
+        "measurement_evidence_available": true,
+        "label_mask_available": true,
+        "photo_sha256": "a85f6c90bb300275fc15c9d1d1028633a9ad3eb324aa31b21992cb65cce52b7e",
+        "label_mask_sha256": "daa14fdf17e8ee166404397f2e52859c7f728232fcf56acf23b4041fff8d9449",
+        "label_pixel_counts": {
+          "0": {
+            "label": "road",
+            "pixels": 334456
+          },
+          "1": {
+            "label": "sidewalk",
+            "pixels": 0
+          },
+          "2": {
+            "label": "building",
+            "pixels": 255368
+          },
+          "3": {
+            "label": "wall",
+            "pixels": 0
+          },
+          "4": {
+            "label": "fence",
+            "pixels": 0
+          },
+          "5": {
+            "label": "pole",
+            "pixels": 0
+          },
+          "6": {
+            "label": "traffic light",
+            "pixels": 0
+          },
+          "7": {
+            "label": "traffic sign",
+            "pixels": 0
+          },
+          "8": {
+            "label": "vegetation",
+            "pixels": 0
+          },
+          "9": {
+            "label": "terrain",
+            "pixels": 0
+          },
+          "10": {
+            "label": "sky",
+            "pixels": 0
+          },
+          "11": {
+            "label": "person",
+            "pixels": 0
+          },
+          "12": {
+            "label": "rider",
+            "pixels": 0
+          },
+          "13": {
+            "label": "car",
+            "pixels": 0
+          },
+          "14": {
+            "label": "truck",
+            "pixels": 0
+          },
+          "15": {
+            "label": "bus",
+            "pixels": 0
+          },
+          "16": {
+            "label": "train",
+            "pixels": 0
+          },
+          "17": {
+            "label": "motorcycle",
+            "pixels": 0
+          },
+          "18": {
+            "label": "bicycle",
+            "pixels": 0
+          }
+        },
+        "mask_pixels": 589824,
+        "mask_expected_pixels": 589824,
+        "status": "succeeded",
+        "reason_code": null,
+        "raw_width_m": 5.51671311,
+        "free_width_m": 5.21671311
+      },
+      "photo_identical": true,
+      "labels_comparable": true,
+      "label_comparison": "identical",
+      "label_payloads_identical": true,
+      "labels_identical": true,
+      "result_identical": true,
+      "model_identical": true
+    },
+    {
+      "direction": "gis-cctv-site-56:DM-193333-283645-JFYG:east",
+      "baseline": {
+        "segmentation_preview_available": true,
+        "measurement_evidence_available": true,
+        "label_mask_available": true,
+        "photo_sha256": "d93c224acf696f539d514f1025b30029fc0bc48bbda8833c69cb5584b3cf9e3b",
+        "label_mask_sha256": "74586ef070a5e1b3b3338925a4927cdba956c07c0b768186a0defc64b1f88382",
+        "label_pixel_counts": {
+          "0": {
+            "label": "road",
+            "pixels": 423564
+          },
+          "1": {
+            "label": "sidewalk",
+            "pixels": 0
+          },
+          "2": {
+            "label": "building",
+            "pixels": 141465
+          },
+          "3": {
+            "label": "wall",
+            "pixels": 0
+          },
+          "4": {
+            "label": "fence",
+            "pixels": 23767
+          },
+          "5": {
+            "label": "pole",
+            "pixels": 0
+          },
+          "6": {
+            "label": "traffic light",
+            "pixels": 0
+          },
+          "7": {
+            "label": "traffic sign",
+            "pixels": 165
+          },
+          "8": {
+            "label": "vegetation",
+            "pixels": 0
+          },
+          "9": {
+            "label": "terrain",
+            "pixels": 0
+          },
+          "10": {
+            "label": "sky",
+            "pixels": 0
+          },
+          "11": {
+            "label": "person",
+            "pixels": 103
+          },
+          "12": {
+            "label": "rider",
+            "pixels": 0
+          },
+          "13": {
+            "label": "car",
+            "pixels": 0
+          },
+          "14": {
+            "label": "truck",
+            "pixels": 0
+          },
+          "15": {
+            "label": "bus",
+            "pixels": 0
+          },
+          "16": {
+            "label": "train",
+            "pixels": 760
+          },
+          "17": {
+            "label": "motorcycle",
+            "pixels": 0
+          },
+          "18": {
+            "label": "bicycle",
+            "pixels": 0
+          }
+        },
+        "mask_pixels": 589824,
+        "mask_expected_pixels": 589824,
+        "status": "succeeded",
+        "reason_code": null,
+        "raw_width_m": 12.921560997,
+        "free_width_m": 12.621560997
+      },
+      "current": {
+        "segmentation_preview_available": true,
+        "measurement_evidence_available": true,
+        "label_mask_available": true,
+        "photo_sha256": "d93c224acf696f539d514f1025b30029fc0bc48bbda8833c69cb5584b3cf9e3b",
+        "label_mask_sha256": "74586ef070a5e1b3b3338925a4927cdba956c07c0b768186a0defc64b1f88382",
+        "label_pixel_counts": {
+          "0": {
+            "label": "road",
+            "pixels": 423564
+          },
+          "1": {
+            "label": "sidewalk",
+            "pixels": 0
+          },
+          "2": {
+            "label": "building",
+            "pixels": 141465
+          },
+          "3": {
+            "label": "wall",
+            "pixels": 0
+          },
+          "4": {
+            "label": "fence",
+            "pixels": 23767
+          },
+          "5": {
+            "label": "pole",
+            "pixels": 0
+          },
+          "6": {
+            "label": "traffic light",
+            "pixels": 0
+          },
+          "7": {
+            "label": "traffic sign",
+            "pixels": 165
+          },
+          "8": {
+            "label": "vegetation",
+            "pixels": 0
+          },
+          "9": {
+            "label": "terrain",
+            "pixels": 0
+          },
+          "10": {
+            "label": "sky",
+            "pixels": 0
+          },
+          "11": {
+            "label": "person",
+            "pixels": 103
+          },
+          "12": {
+            "label": "rider",
+            "pixels": 0
+          },
+          "13": {
+            "label": "car",
+            "pixels": 0
+          },
+          "14": {
+            "label": "truck",
+            "pixels": 0
+          },
+          "15": {
+            "label": "bus",
+            "pixels": 0
+          },
+          "16": {
+            "label": "train",
+            "pixels": 760
+          },
+          "17": {
+            "label": "motorcycle",
+            "pixels": 0
+          },
+          "18": {
+            "label": "bicycle",
+            "pixels": 0
+          }
+        },
+        "mask_pixels": 589824,
+        "mask_expected_pixels": 589824,
+        "status": "succeeded",
+        "reason_code": null,
+        "raw_width_m": 12.921560997,
+        "free_width_m": 12.621560997
+      },
+      "photo_identical": true,
+      "labels_comparable": true,
+      "label_comparison": "identical",
+      "label_payloads_identical": true,
+      "labels_identical": true,
+      "result_identical": true,
+      "model_identical": true
+    },
+    {
+      "direction": "gis-cctv-site-56:DM-193325-283628-1GLE:south",
+      "baseline": {
+        "segmentation_preview_available": true,
+        "measurement_evidence_available": true,
+        "label_mask_available": true,
+        "photo_sha256": "63feda1b0bbeb891732989e7fecdff975ea68c84821a6817b239ddf83fb5db79",
+        "label_mask_sha256": "7467de6339cf543308a362d39f75132a5648249a7b45da9813417a3fb1eef75f",
+        "label_pixel_counts": {
+          "0": {
+            "label": "road",
+            "pixels": 328190
+          },
+          "1": {
+            "label": "sidewalk",
+            "pixels": 25565
+          },
+          "2": {
+            "label": "building",
+            "pixels": 236069
+          },
+          "3": {
+            "label": "wall",
+            "pixels": 0
+          },
+          "4": {
+            "label": "fence",
+            "pixels": 0
+          },
+          "5": {
+            "label": "pole",
+            "pixels": 0
+          },
+          "6": {
+            "label": "traffic light",
+            "pixels": 0
+          },
+          "7": {
+            "label": "traffic sign",
+            "pixels": 0
+          },
+          "8": {
+            "label": "vegetation",
+            "pixels": 0
+          },
+          "9": {
+            "label": "terrain",
+            "pixels": 0
+          },
+          "10": {
+            "label": "sky",
+            "pixels": 0
+          },
+          "11": {
+            "label": "person",
+            "pixels": 0
+          },
+          "12": {
+            "label": "rider",
+            "pixels": 0
+          },
+          "13": {
+            "label": "car",
+            "pixels": 0
+          },
+          "14": {
+            "label": "truck",
+            "pixels": 0
+          },
+          "15": {
+            "label": "bus",
+            "pixels": 0
+          },
+          "16": {
+            "label": "train",
+            "pixels": 0
+          },
+          "17": {
+            "label": "motorcycle",
+            "pixels": 0
+          },
+          "18": {
+            "label": "bicycle",
+            "pixels": 0
+          }
+        },
+        "mask_pixels": 589824,
+        "mask_expected_pixels": 589824,
+        "status": "succeeded",
+        "reason_code": null,
+        "raw_width_m": 5.65486531,
+        "free_width_m": 5.35486531
+      },
+      "current": {
+        "segmentation_preview_available": true,
+        "measurement_evidence_available": true,
+        "label_mask_available": true,
+        "photo_sha256": "63feda1b0bbeb891732989e7fecdff975ea68c84821a6817b239ddf83fb5db79",
+        "label_mask_sha256": "7467de6339cf543308a362d39f75132a5648249a7b45da9813417a3fb1eef75f",
+        "label_pixel_counts": {
+          "0": {
+            "label": "road",
+            "pixels": 328190
+          },
+          "1": {
+            "label": "sidewalk",
+            "pixels": 25565
+          },
+          "2": {
+            "label": "building",
+            "pixels": 236069
+          },
+          "3": {
+            "label": "wall",
+            "pixels": 0
+          },
+          "4": {
+            "label": "fence",
+            "pixels": 0
+          },
+          "5": {
+            "label": "pole",
+            "pixels": 0
+          },
+          "6": {
+            "label": "traffic light",
+            "pixels": 0
+          },
+          "7": {
+            "label": "traffic sign",
+            "pixels": 0
+          },
+          "8": {
+            "label": "vegetation",
+            "pixels": 0
+          },
+          "9": {
+            "label": "terrain",
+            "pixels": 0
+          },
+          "10": {
+            "label": "sky",
+            "pixels": 0
+          },
+          "11": {
+            "label": "person",
+            "pixels": 0
+          },
+          "12": {
+            "label": "rider",
+            "pixels": 0
+          },
+          "13": {
+            "label": "car",
+            "pixels": 0
+          },
+          "14": {
+            "label": "truck",
+            "pixels": 0
+          },
+          "15": {
+            "label": "bus",
+            "pixels": 0
+          },
+          "16": {
+            "label": "train",
+            "pixels": 0
+          },
+          "17": {
+            "label": "motorcycle",
+            "pixels": 0
+          },
+          "18": {
+            "label": "bicycle",
+            "pixels": 0
+          }
+        },
+        "mask_pixels": 589824,
+        "mask_expected_pixels": 589824,
+        "status": "succeeded",
+        "reason_code": null,
+        "raw_width_m": 5.65486531,
+        "free_width_m": 5.35486531
+      },
+      "photo_identical": true,
+      "labels_comparable": true,
+      "label_comparison": "identical",
+      "label_payloads_identical": true,
+      "labels_identical": true,
+      "result_identical": true,
+      "model_identical": true
+    },
+    {
+      "direction": "gis-cctv-site-56:DM-193304-283639-JFYG:west",
+      "baseline": {
+        "segmentation_preview_available": true,
+        "measurement_evidence_available": true,
+        "label_mask_available": true,
+        "photo_sha256": "e2c8ba0e7af01b24df78de0f2c54c3be636061b92a5e0e87737aa1a87b1a2c78",
+        "label_mask_sha256": "9fa4d1c35d6abb411e13d41827aa5c0f2eba4d9cfb70a7743ba5e57d0a9fff7a",
+        "label_pixel_counts": {
+          "0": {
+            "label": "road",
+            "pixels": 370938
+          },
+          "1": {
+            "label": "sidewalk",
+            "pixels": 0
+          },
+          "2": {
+            "label": "building",
+            "pixels": 210017
+          },
+          "3": {
+            "label": "wall",
+            "pixels": 0
+          },
+          "4": {
+            "label": "fence",
+            "pixels": 8430
+          },
+          "5": {
+            "label": "pole",
+            "pixels": 439
+          },
+          "6": {
+            "label": "traffic light",
+            "pixels": 0
+          },
+          "7": {
+            "label": "traffic sign",
+            "pixels": 0
+          },
+          "8": {
+            "label": "vegetation",
+            "pixels": 0
+          },
+          "9": {
+            "label": "terrain",
+            "pixels": 0
+          },
+          "10": {
+            "label": "sky",
+            "pixels": 0
+          },
+          "11": {
+            "label": "person",
+            "pixels": 0
+          },
+          "12": {
+            "label": "rider",
+            "pixels": 0
+          },
+          "13": {
+            "label": "car",
+            "pixels": 0
+          },
+          "14": {
+            "label": "truck",
+            "pixels": 0
+          },
+          "15": {
+            "label": "bus",
+            "pixels": 0
+          },
+          "16": {
+            "label": "train",
+            "pixels": 0
+          },
+          "17": {
+            "label": "motorcycle",
+            "pixels": 0
+          },
+          "18": {
+            "label": "bicycle",
+            "pixels": 0
+          }
+        },
+        "mask_pixels": 589824,
+        "mask_expected_pixels": 589824,
+        "status": "succeeded",
+        "reason_code": null,
+        "raw_width_m": 8.991870166,
+        "free_width_m": 8.691870166
+      },
+      "current": {
+        "segmentation_preview_available": true,
+        "measurement_evidence_available": true,
+        "label_mask_available": true,
+        "photo_sha256": "e2c8ba0e7af01b24df78de0f2c54c3be636061b92a5e0e87737aa1a87b1a2c78",
+        "label_mask_sha256": "9fa4d1c35d6abb411e13d41827aa5c0f2eba4d9cfb70a7743ba5e57d0a9fff7a",
+        "label_pixel_counts": {
+          "0": {
+            "label": "road",
+            "pixels": 370938
+          },
+          "1": {
+            "label": "sidewalk",
+            "pixels": 0
+          },
+          "2": {
+            "label": "building",
+            "pixels": 210017
+          },
+          "3": {
+            "label": "wall",
+            "pixels": 0
+          },
+          "4": {
+            "label": "fence",
+            "pixels": 8430
+          },
+          "5": {
+            "label": "pole",
+            "pixels": 439
+          },
+          "6": {
+            "label": "traffic light",
+            "pixels": 0
+          },
+          "7": {
+            "label": "traffic sign",
+            "pixels": 0
+          },
+          "8": {
+            "label": "vegetation",
+            "pixels": 0
+          },
+          "9": {
+            "label": "terrain",
+            "pixels": 0
+          },
+          "10": {
+            "label": "sky",
+            "pixels": 0
+          },
+          "11": {
+            "label": "person",
+            "pixels": 0
+          },
+          "12": {
+            "label": "rider",
+            "pixels": 0
+          },
+          "13": {
+            "label": "car",
+            "pixels": 0
+          },
+          "14": {
+            "label": "truck",
+            "pixels": 0
+          },
+          "15": {
+            "label": "bus",
+            "pixels": 0
+          },
+          "16": {
+            "label": "train",
+            "pixels": 0
+          },
+          "17": {
+            "label": "motorcycle",
+            "pixels": 0
+          },
+          "18": {
+            "label": "bicycle",
+            "pixels": 0
+          }
+        },
+        "mask_pixels": 589824,
+        "mask_expected_pixels": 589824,
+        "status": "succeeded",
+        "reason_code": null,
+        "raw_width_m": 8.991870166,
+        "free_width_m": 8.691870166
+      },
+      "photo_identical": true,
+      "labels_comparable": true,
+      "label_comparison": "identical",
+      "label_payloads_identical": true,
+      "labels_identical": true,
+      "result_identical": true,
+      "model_identical": true
+    },
+    {
+      "direction": "gis-cctv-site-54:DM-193322-283550-1GLE:north",
+      "baseline": {
+        "segmentation_preview_available": true,
+        "measurement_evidence_available": true,
+        "label_mask_available": true,
+        "photo_sha256": "3d8684805b7044c9295328005644e4c0842df00027fd26ef2319dd6da1b3a4e9",
+        "label_mask_sha256": "22cb8f22ecddaedea8b3998f7b0f548ad109a9576ed89c78e552b54fa360ad3b",
+        "label_pixel_counts": {
+          "0": {
+            "label": "road",
+            "pixels": 179979
+          },
+          "1": {
+            "label": "sidewalk",
+            "pixels": 0
+          },
+          "2": {
+            "label": "building",
+            "pixels": 409845
+          },
+          "3": {
+            "label": "wall",
+            "pixels": 0
+          },
+          "4": {
+            "label": "fence",
+            "pixels": 0
+          },
+          "5": {
+            "label": "pole",
+            "pixels": 0
+          },
+          "6": {
+            "label": "traffic light",
+            "pixels": 0
+          },
+          "7": {
+            "label": "traffic sign",
+            "pixels": 0
+          },
+          "8": {
+            "label": "vegetation",
+            "pixels": 0
+          },
+          "9": {
+            "label": "terrain",
+            "pixels": 0
+          },
+          "10": {
+            "label": "sky",
+            "pixels": 0
+          },
+          "11": {
+            "label": "person",
+            "pixels": 0
+          },
+          "12": {
+            "label": "rider",
+            "pixels": 0
+          },
+          "13": {
+            "label": "car",
+            "pixels": 0
+          },
+          "14": {
+            "label": "truck",
+            "pixels": 0
+          },
+          "15": {
+            "label": "bus",
+            "pixels": 0
+          },
+          "16": {
+            "label": "train",
+            "pixels": 0
+          },
+          "17": {
+            "label": "motorcycle",
+            "pixels": 0
+          },
+          "18": {
+            "label": "bicycle",
+            "pixels": 0
+          }
+        },
+        "mask_pixels": 589824,
+        "mask_expected_pixels": 589824,
+        "status": "succeeded",
+        "reason_code": null,
+        "raw_width_m": 4.469929342,
+        "free_width_m": 4.169929342
+      },
+      "current": {
+        "segmentation_preview_available": true,
+        "measurement_evidence_available": true,
+        "label_mask_available": true,
+        "photo_sha256": "3d8684805b7044c9295328005644e4c0842df00027fd26ef2319dd6da1b3a4e9",
+        "label_mask_sha256": "22cb8f22ecddaedea8b3998f7b0f548ad109a9576ed89c78e552b54fa360ad3b",
+        "label_pixel_counts": {
+          "0": {
+            "label": "road",
+            "pixels": 179979
+          },
+          "1": {
+            "label": "sidewalk",
+            "pixels": 0
+          },
+          "2": {
+            "label": "building",
+            "pixels": 409845
+          },
+          "3": {
+            "label": "wall",
+            "pixels": 0
+          },
+          "4": {
+            "label": "fence",
+            "pixels": 0
+          },
+          "5": {
+            "label": "pole",
+            "pixels": 0
+          },
+          "6": {
+            "label": "traffic light",
+            "pixels": 0
+          },
+          "7": {
+            "label": "traffic sign",
+            "pixels": 0
+          },
+          "8": {
+            "label": "vegetation",
+            "pixels": 0
+          },
+          "9": {
+            "label": "terrain",
+            "pixels": 0
+          },
+          "10": {
+            "label": "sky",
+            "pixels": 0
+          },
+          "11": {
+            "label": "person",
+            "pixels": 0
+          },
+          "12": {
+            "label": "rider",
+            "pixels": 0
+          },
+          "13": {
+            "label": "car",
+            "pixels": 0
+          },
+          "14": {
+            "label": "truck",
+            "pixels": 0
+          },
+          "15": {
+            "label": "bus",
+            "pixels": 0
+          },
+          "16": {
+            "label": "train",
+            "pixels": 0
+          },
+          "17": {
+            "label": "motorcycle",
+            "pixels": 0
+          },
+          "18": {
+            "label": "bicycle",
+            "pixels": 0
+          }
+        },
+        "mask_pixels": 589824,
+        "mask_expected_pixels": 589824,
+        "status": "succeeded",
+        "reason_code": null,
+        "raw_width_m": 4.469929342,
+        "free_width_m": 4.169929342
+      },
+      "photo_identical": true,
+      "labels_comparable": true,
+      "label_comparison": "identical",
+      "label_payloads_identical": true,
+      "labels_identical": true,
+      "result_identical": true,
+      "model_identical": true
+    },
+    {
+      "direction": "gis-cctv-site-54:DM-193327-283490-U9HZ:east",
+      "baseline": {
+        "segmentation_preview_available": true,
+        "measurement_evidence_available": true,
+        "label_mask_available": true,
+        "photo_sha256": "ad975a598f1cf43cca7620ea65db563e09710e6d70361838e95171e2c90b7a36",
+        "label_mask_sha256": "24702aba6be0b79a8d64c123a2962f104b23d05b05d9dfb5a14bce48462c365f",
+        "label_pixel_counts": {
+          "0": {
+            "label": "road",
+            "pixels": 155681
+          },
+          "1": {
+            "label": "sidewalk",
+            "pixels": 2
+          },
+          "2": {
+            "label": "building",
+            "pixels": 434141
+          },
+          "3": {
+            "label": "wall",
+            "pixels": 0
+          },
+          "4": {
+            "label": "fence",
+            "pixels": 0
+          },
+          "5": {
+            "label": "pole",
+            "pixels": 0
+          },
+          "6": {
+            "label": "traffic light",
+            "pixels": 0
+          },
+          "7": {
+            "label": "traffic sign",
+            "pixels": 0
+          },
+          "8": {
+            "label": "vegetation",
+            "pixels": 0
+          },
+          "9": {
+            "label": "terrain",
+            "pixels": 0
+          },
+          "10": {
+            "label": "sky",
+            "pixels": 0
+          },
+          "11": {
+            "label": "person",
+            "pixels": 0
+          },
+          "12": {
+            "label": "rider",
+            "pixels": 0
+          },
+          "13": {
+            "label": "car",
+            "pixels": 0
+          },
+          "14": {
+            "label": "truck",
+            "pixels": 0
+          },
+          "15": {
+            "label": "bus",
+            "pixels": 0
+          },
+          "16": {
+            "label": "train",
+            "pixels": 0
+          },
+          "17": {
+            "label": "motorcycle",
+            "pixels": 0
+          },
+          "18": {
+            "label": "bicycle",
+            "pixels": 0
+          }
+        },
+        "mask_pixels": 589824,
+        "mask_expected_pixels": 589824,
+        "status": "succeeded",
+        "reason_code": null,
+        "raw_width_m": 3.830418796,
+        "free_width_m": 3.530418796
+      },
+      "current": {
+        "segmentation_preview_available": true,
+        "measurement_evidence_available": true,
+        "label_mask_available": true,
+        "photo_sha256": "ad975a598f1cf43cca7620ea65db563e09710e6d70361838e95171e2c90b7a36",
+        "label_mask_sha256": "24702aba6be0b79a8d64c123a2962f104b23d05b05d9dfb5a14bce48462c365f",
+        "label_pixel_counts": {
+          "0": {
+            "label": "road",
+            "pixels": 155681
+          },
+          "1": {
+            "label": "sidewalk",
+            "pixels": 2
+          },
+          "2": {
+            "label": "building",
+            "pixels": 434141
+          },
+          "3": {
+            "label": "wall",
+            "pixels": 0
+          },
+          "4": {
+            "label": "fence",
+            "pixels": 0
+          },
+          "5": {
+            "label": "pole",
+            "pixels": 0
+          },
+          "6": {
+            "label": "traffic light",
+            "pixels": 0
+          },
+          "7": {
+            "label": "traffic sign",
+            "pixels": 0
+          },
+          "8": {
+            "label": "vegetation",
+            "pixels": 0
+          },
+          "9": {
+            "label": "terrain",
+            "pixels": 0
+          },
+          "10": {
+            "label": "sky",
+            "pixels": 0
+          },
+          "11": {
+            "label": "person",
+            "pixels": 0
+          },
+          "12": {
+            "label": "rider",
+            "pixels": 0
+          },
+          "13": {
+            "label": "car",
+            "pixels": 0
+          },
+          "14": {
+            "label": "truck",
+            "pixels": 0
+          },
+          "15": {
+            "label": "bus",
+            "pixels": 0
+          },
+          "16": {
+            "label": "train",
+            "pixels": 0
+          },
+          "17": {
+            "label": "motorcycle",
+            "pixels": 0
+          },
+          "18": {
+            "label": "bicycle",
+            "pixels": 0
+          }
+        },
+        "mask_pixels": 589824,
+        "mask_expected_pixels": 589824,
+        "status": "succeeded",
+        "reason_code": null,
+        "raw_width_m": 3.830418796,
+        "free_width_m": 3.530418796
+      },
+      "photo_identical": true,
+      "labels_comparable": true,
+      "label_comparison": "identical",
+      "label_payloads_identical": true,
+      "labels_identical": true,
+      "result_identical": true,
+      "model_identical": true
+    },
+    {
+      "direction": "gis-cctv-site-54:DM-193315-283468-1GLE:south",
+      "baseline": {
+        "segmentation_preview_available": true,
+        "measurement_evidence_available": true,
+        "label_mask_available": true,
+        "photo_sha256": "9f2f7910320d36ba6ac17a2c9bed5f2ec1ddb1d9e1c38bef3c58aaad6efde884",
+        "label_mask_sha256": "e5c7b07d39f0c4275290a2032ed62b1f40b0a91caa857a7aaa62b1998c5e7268",
+        "label_pixel_counts": {
+          "0": {
+            "label": "road",
+            "pixels": 175675
+          },
+          "1": {
+            "label": "sidewalk",
+            "pixels": 3072
+          },
+          "2": {
+            "label": "building",
+            "pixels": 411077
+          },
+          "3": {
+            "label": "wall",
+            "pixels": 0
+          },
+          "4": {
+            "label": "fence",
+            "pixels": 0
+          },
+          "5": {
+            "label": "pole",
+            "pixels": 0
+          },
+          "6": {
+            "label": "traffic light",
+            "pixels": 0
+          },
+          "7": {
+            "label": "traffic sign",
+            "pixels": 0
+          },
+          "8": {
+            "label": "vegetation",
+            "pixels": 0
+          },
+          "9": {
+            "label": "terrain",
+            "pixels": 0
+          },
+          "10": {
+            "label": "sky",
+            "pixels": 0
+          },
+          "11": {
+            "label": "person",
+            "pixels": 0
+          },
+          "12": {
+            "label": "rider",
+            "pixels": 0
+          },
+          "13": {
+            "label": "car",
+            "pixels": 0
+          },
+          "14": {
+            "label": "truck",
+            "pixels": 0
+          },
+          "15": {
+            "label": "bus",
+            "pixels": 0
+          },
+          "16": {
+            "label": "train",
+            "pixels": 0
+          },
+          "17": {
+            "label": "motorcycle",
+            "pixels": 0
+          },
+          "18": {
+            "label": "bicycle",
+            "pixels": 0
+          }
+        },
+        "mask_pixels": 589824,
+        "mask_expected_pixels": 589824,
+        "status": "succeeded",
+        "reason_code": null,
+        "raw_width_m": 4.566427925,
+        "free_width_m": 4.266427925
+      },
+      "current": {
+        "segmentation_preview_available": true,
+        "measurement_evidence_available": true,
+        "label_mask_available": true,
+        "photo_sha256": "9f2f7910320d36ba6ac17a2c9bed5f2ec1ddb1d9e1c38bef3c58aaad6efde884",
+        "label_mask_sha256": "e5c7b07d39f0c4275290a2032ed62b1f40b0a91caa857a7aaa62b1998c5e7268",
+        "label_pixel_counts": {
+          "0": {
+            "label": "road",
+            "pixels": 175675
+          },
+          "1": {
+            "label": "sidewalk",
+            "pixels": 3072
+          },
+          "2": {
+            "label": "building",
+            "pixels": 411077
+          },
+          "3": {
+            "label": "wall",
+            "pixels": 0
+          },
+          "4": {
+            "label": "fence",
+            "pixels": 0
+          },
+          "5": {
+            "label": "pole",
+            "pixels": 0
+          },
+          "6": {
+            "label": "traffic light",
+            "pixels": 0
+          },
+          "7": {
+            "label": "traffic sign",
+            "pixels": 0
+          },
+          "8": {
+            "label": "vegetation",
+            "pixels": 0
+          },
+          "9": {
+            "label": "terrain",
+            "pixels": 0
+          },
+          "10": {
+            "label": "sky",
+            "pixels": 0
+          },
+          "11": {
+            "label": "person",
+            "pixels": 0
+          },
+          "12": {
+            "label": "rider",
+            "pixels": 0
+          },
+          "13": {
+            "label": "car",
+            "pixels": 0
+          },
+          "14": {
+            "label": "truck",
+            "pixels": 0
+          },
+          "15": {
+            "label": "bus",
+            "pixels": 0
+          },
+          "16": {
+            "label": "train",
+            "pixels": 0
+          },
+          "17": {
+            "label": "motorcycle",
+            "pixels": 0
+          },
+          "18": {
+            "label": "bicycle",
+            "pixels": 0
+          }
+        },
+        "mask_pixels": 589824,
+        "mask_expected_pixels": 589824,
+        "status": "succeeded",
+        "reason_code": null,
+        "raw_width_m": 4.566427925,
+        "free_width_m": 4.266427925
+      },
+      "photo_identical": true,
+      "labels_comparable": true,
+      "label_comparison": "identical",
+      "label_payloads_identical": true,
+      "labels_identical": true,
+      "result_identical": true,
+      "model_identical": true
+    },
+    {
+      "direction": "gis-cctv-site-65:DM-193450-283667-JFYG:north",
+      "baseline": {
+        "segmentation_preview_available": true,
+        "measurement_evidence_available": true,
+        "label_mask_available": true,
+        "photo_sha256": "a250e769ab1887ff57012caf6d413dabc785763db1decc9e3e3a436195f8f976",
+        "label_mask_sha256": "036cdea71fae09b4197ffe711cacaf9182bedb830d642a985187ec0ee2360ddb",
+        "label_pixel_counts": {
+          "0": {
+            "label": "road",
+            "pixels": 62630
+          },
+          "1": {
+            "label": "sidewalk",
+            "pixels": 0
+          },
+          "2": {
+            "label": "building",
+            "pixels": 522060
+          },
+          "3": {
+            "label": "wall",
+            "pixels": 3081
+          },
+          "4": {
+            "label": "fence",
+            "pixels": 0
+          },
+          "5": {
+            "label": "pole",
+            "pixels": 0
+          },
+          "6": {
+            "label": "traffic light",
+            "pixels": 0
+          },
+          "7": {
+            "label": "traffic sign",
+            "pixels": 934
+          },
+          "8": {
+            "label": "vegetation",
+            "pixels": 1119
+          },
+          "9": {
+            "label": "terrain",
+            "pixels": 0
+          },
+          "10": {
+            "label": "sky",
+            "pixels": 0
+          },
+          "11": {
+            "label": "person",
+            "pixels": 0
+          },
+          "12": {
+            "label": "rider",
+            "pixels": 0
+          },
+          "13": {
+            "label": "car",
+            "pixels": 0
+          },
+          "14": {
+            "label": "truck",
+            "pixels": 0
+          },
+          "15": {
+            "label": "bus",
+            "pixels": 0
+          },
+          "16": {
+            "label": "train",
+            "pixels": 0
+          },
+          "17": {
+            "label": "motorcycle",
+            "pixels": 0
+          },
+          "18": {
+            "label": "bicycle",
+            "pixels": 0
+          }
+        },
+        "mask_pixels": 589824,
+        "mask_expected_pixels": 589824,
+        "status": "succeeded",
+        "reason_code": null,
+        "raw_width_m": 1.335872569,
+        "free_width_m": 1.035872569
+      },
+      "current": {
+        "segmentation_preview_available": true,
+        "measurement_evidence_available": true,
+        "label_mask_available": true,
+        "photo_sha256": "a250e769ab1887ff57012caf6d413dabc785763db1decc9e3e3a436195f8f976",
+        "label_mask_sha256": "036cdea71fae09b4197ffe711cacaf9182bedb830d642a985187ec0ee2360ddb",
+        "label_pixel_counts": {
+          "0": {
+            "label": "road",
+            "pixels": 62630
+          },
+          "1": {
+            "label": "sidewalk",
+            "pixels": 0
+          },
+          "2": {
+            "label": "building",
+            "pixels": 522060
+          },
+          "3": {
+            "label": "wall",
+            "pixels": 3081
+          },
+          "4": {
+            "label": "fence",
+            "pixels": 0
+          },
+          "5": {
+            "label": "pole",
+            "pixels": 0
+          },
+          "6": {
+            "label": "traffic light",
+            "pixels": 0
+          },
+          "7": {
+            "label": "traffic sign",
+            "pixels": 934
+          },
+          "8": {
+            "label": "vegetation",
+            "pixels": 1119
+          },
+          "9": {
+            "label": "terrain",
+            "pixels": 0
+          },
+          "10": {
+            "label": "sky",
+            "pixels": 0
+          },
+          "11": {
+            "label": "person",
+            "pixels": 0
+          },
+          "12": {
+            "label": "rider",
+            "pixels": 0
+          },
+          "13": {
+            "label": "car",
+            "pixels": 0
+          },
+          "14": {
+            "label": "truck",
+            "pixels": 0
+          },
+          "15": {
+            "label": "bus",
+            "pixels": 0
+          },
+          "16": {
+            "label": "train",
+            "pixels": 0
+          },
+          "17": {
+            "label": "motorcycle",
+            "pixels": 0
+          },
+          "18": {
+            "label": "bicycle",
+            "pixels": 0
+          }
+        },
+        "mask_pixels": 589824,
+        "mask_expected_pixels": 589824,
+        "status": "succeeded",
+        "reason_code": null,
+        "raw_width_m": 1.335872569,
+        "free_width_m": 1.035872569
+      },
+      "photo_identical": true,
+      "labels_comparable": true,
+      "label_comparison": "identical",
+      "label_payloads_identical": true,
+      "labels_identical": true,
+      "result_identical": true,
+      "model_identical": true
+    },
+    {
+      "direction": "gis-cctv-site-65:DM-193450-283667-JFYG:south",
+      "baseline": {
+        "segmentation_preview_available": true,
+        "measurement_evidence_available": true,
+        "label_mask_available": true,
+        "photo_sha256": "c66faf4dbbce0386bb6e8630821f5138afe845a3e276bfbae9f5e2493177bbec",
+        "label_mask_sha256": "fda2a4e258ef3febe0d080770490f2f6ec82539dbdd564fd324558ee1e66dc70",
+        "label_pixel_counts": {
+          "0": {
+            "label": "road",
+            "pixels": 28559
+          },
+          "1": {
+            "label": "sidewalk",
+            "pixels": 0
+          },
+          "2": {
+            "label": "building",
+            "pixels": 561253
+          },
+          "3": {
+            "label": "wall",
+            "pixels": 0
+          },
+          "4": {
+            "label": "fence",
+            "pixels": 0
+          },
+          "5": {
+            "label": "pole",
+            "pixels": 0
+          },
+          "6": {
+            "label": "traffic light",
+            "pixels": 0
+          },
+          "7": {
+            "label": "traffic sign",
+            "pixels": 0
+          },
+          "8": {
+            "label": "vegetation",
+            "pixels": 0
+          },
+          "9": {
+            "label": "terrain",
+            "pixels": 0
+          },
+          "10": {
+            "label": "sky",
+            "pixels": 0
+          },
+          "11": {
+            "label": "person",
+            "pixels": 0
+          },
+          "12": {
+            "label": "rider",
+            "pixels": 0
+          },
+          "13": {
+            "label": "car",
+            "pixels": 12
+          },
+          "14": {
+            "label": "truck",
+            "pixels": 0
+          },
+          "15": {
+            "label": "bus",
+            "pixels": 0
+          },
+          "16": {
+            "label": "train",
+            "pixels": 0
+          },
+          "17": {
+            "label": "motorcycle",
+            "pixels": 0
+          },
+          "18": {
+            "label": "bicycle",
+            "pixels": 0
+          }
+        },
+        "mask_pixels": 589824,
+        "mask_expected_pixels": 589824,
+        "status": "succeeded",
+        "reason_code": null,
+        "raw_width_m": 1.690517332,
+        "free_width_m": 1.390517332
+      },
+      "current": {
+        "segmentation_preview_available": true,
+        "measurement_evidence_available": true,
+        "label_mask_available": true,
+        "photo_sha256": "c66faf4dbbce0386bb6e8630821f5138afe845a3e276bfbae9f5e2493177bbec",
+        "label_mask_sha256": "fda2a4e258ef3febe0d080770490f2f6ec82539dbdd564fd324558ee1e66dc70",
+        "label_pixel_counts": {
+          "0": {
+            "label": "road",
+            "pixels": 28559
+          },
+          "1": {
+            "label": "sidewalk",
+            "pixels": 0
+          },
+          "2": {
+            "label": "building",
+            "pixels": 561253
+          },
+          "3": {
+            "label": "wall",
+            "pixels": 0
+          },
+          "4": {
+            "label": "fence",
+            "pixels": 0
+          },
+          "5": {
+            "label": "pole",
+            "pixels": 0
+          },
+          "6": {
+            "label": "traffic light",
+            "pixels": 0
+          },
+          "7": {
+            "label": "traffic sign",
+            "pixels": 0
+          },
+          "8": {
+            "label": "vegetation",
+            "pixels": 0
+          },
+          "9": {
+            "label": "terrain",
+            "pixels": 0
+          },
+          "10": {
+            "label": "sky",
+            "pixels": 0
+          },
+          "11": {
+            "label": "person",
+            "pixels": 0
+          },
+          "12": {
+            "label": "rider",
+            "pixels": 0
+          },
+          "13": {
+            "label": "car",
+            "pixels": 12
+          },
+          "14": {
+            "label": "truck",
+            "pixels": 0
+          },
+          "15": {
+            "label": "bus",
+            "pixels": 0
+          },
+          "16": {
+            "label": "train",
+            "pixels": 0
+          },
+          "17": {
+            "label": "motorcycle",
+            "pixels": 0
+          },
+          "18": {
+            "label": "bicycle",
+            "pixels": 0
+          }
+        },
+        "mask_pixels": 589824,
+        "mask_expected_pixels": 589824,
+        "status": "succeeded",
+        "reason_code": null,
+        "raw_width_m": 1.690517332,
+        "free_width_m": 1.390517332
+      },
+      "photo_identical": true,
+      "labels_comparable": true,
+      "label_comparison": "identical",
+      "label_payloads_identical": true,
+      "labels_identical": true,
+      "result_identical": true,
+      "model_identical": true
+    },
+    {
+      "direction": "gis-cctv-site-49:DM-193282-283751-367J:north",
+      "baseline": {
+        "segmentation_preview_available": true,
+        "measurement_evidence_available": true,
+        "label_mask_available": true,
+        "photo_sha256": "7a169b132858dce118d945864cfd726ae5c0fbad8149c66412bc18a9a11eaec9",
+        "label_mask_sha256": "ce1dbe780e0281313f722fcef7ff8421f1ec9b10be38f0aeb676f3485eddddd0",
+        "label_pixel_counts": {
+          "0": {
+            "label": "road",
+            "pixels": 218105
+          },
+          "1": {
+            "label": "sidewalk",
+            "pixels": 5902
+          },
+          "2": {
+            "label": "building",
+            "pixels": 333910
+          },
+          "3": {
+            "label": "wall",
+            "pixels": 0
+          },
+          "4": {
+            "label": "fence",
+            "pixels": 16425
+          },
+          "5": {
+            "label": "pole",
+            "pixels": 0
+          },
+          "6": {
+            "label": "traffic light",
+            "pixels": 0
+          },
+          "7": {
+            "label": "traffic sign",
+            "pixels": 15482
+          },
+          "8": {
+            "label": "vegetation",
+            "pixels": 0
+          },
+          "9": {
+            "label": "terrain",
+            "pixels": 0
+          },
+          "10": {
+            "label": "sky",
+            "pixels": 0
+          },
+          "11": {
+            "label": "person",
+            "pixels": 0
+          },
+          "12": {
+            "label": "rider",
+            "pixels": 0
+          },
+          "13": {
+            "label": "car",
+            "pixels": 0
+          },
+          "14": {
+            "label": "truck",
+            "pixels": 0
+          },
+          "15": {
+            "label": "bus",
+            "pixels": 0
+          },
+          "16": {
+            "label": "train",
+            "pixels": 0
+          },
+          "17": {
+            "label": "motorcycle",
+            "pixels": 0
+          },
+          "18": {
+            "label": "bicycle",
+            "pixels": 0
+          }
+        },
+        "mask_pixels": 589824,
+        "mask_expected_pixels": 589824,
+        "status": "succeeded",
+        "reason_code": null,
+        "raw_width_m": 6.151996473,
+        "free_width_m": 5.851996473
+      },
+      "current": {
+        "segmentation_preview_available": true,
+        "measurement_evidence_available": true,
+        "label_mask_available": true,
+        "photo_sha256": "7a169b132858dce118d945864cfd726ae5c0fbad8149c66412bc18a9a11eaec9",
+        "label_mask_sha256": "ce1dbe780e0281313f722fcef7ff8421f1ec9b10be38f0aeb676f3485eddddd0",
+        "label_pixel_counts": {
+          "0": {
+            "label": "road",
+            "pixels": 218105
+          },
+          "1": {
+            "label": "sidewalk",
+            "pixels": 5902
+          },
+          "2": {
+            "label": "building",
+            "pixels": 333910
+          },
+          "3": {
+            "label": "wall",
+            "pixels": 0
+          },
+          "4": {
+            "label": "fence",
+            "pixels": 16425
+          },
+          "5": {
+            "label": "pole",
+            "pixels": 0
+          },
+          "6": {
+            "label": "traffic light",
+            "pixels": 0
+          },
+          "7": {
+            "label": "traffic sign",
+            "pixels": 15482
+          },
+          "8": {
+            "label": "vegetation",
+            "pixels": 0
+          },
+          "9": {
+            "label": "terrain",
+            "pixels": 0
+          },
+          "10": {
+            "label": "sky",
+            "pixels": 0
+          },
+          "11": {
+            "label": "person",
+            "pixels": 0
+          },
+          "12": {
+            "label": "rider",
+            "pixels": 0
+          },
+          "13": {
+            "label": "car",
+            "pixels": 0
+          },
+          "14": {
+            "label": "truck",
+            "pixels": 0
+          },
+          "15": {
+            "label": "bus",
+            "pixels": 0
+          },
+          "16": {
+            "label": "train",
+            "pixels": 0
+          },
+          "17": {
+            "label": "motorcycle",
+            "pixels": 0
+          },
+          "18": {
+            "label": "bicycle",
+            "pixels": 0
+          }
+        },
+        "mask_pixels": 589824,
+        "mask_expected_pixels": 589824,
+        "status": "succeeded",
+        "reason_code": null,
+        "raw_width_m": 6.151996473,
+        "free_width_m": 5.851996473
+      },
+      "photo_identical": true,
+      "labels_comparable": true,
+      "label_comparison": "identical",
+      "label_payloads_identical": true,
+      "labels_identical": true,
+      "result_identical": true,
+      "model_identical": true
+    },
+    {
+      "direction": "gis-cctv-site-49:DM-193324-283715-367J:east",
+      "baseline": {
+        "segmentation_preview_available": true,
+        "measurement_evidence_available": true,
+        "label_mask_available": true,
+        "photo_sha256": "811943654e6c4b8fde61842c05305b0fb0678785b425b0bca473a2eed18fae8d",
+        "label_mask_sha256": "b7ad00792e98222b4440aeaafa6216eec4611379a7350c4ef266571c5aebf8af",
+        "label_pixel_counts": {
+          "0": {
+            "label": "road",
+            "pixels": 180359
+          },
+          "1": {
+            "label": "sidewalk",
+            "pixels": 0
+          },
+          "2": {
+            "label": "building",
+            "pixels": 407499
+          },
+          "3": {
+            "label": "wall",
+            "pixels": 0
+          },
+          "4": {
+            "label": "fence",
+            "pixels": 0
+          },
+          "5": {
+            "label": "pole",
+            "pixels": 0
+          },
+          "6": {
+            "label": "traffic light",
+            "pixels": 0
+          },
+          "7": {
+            "label": "traffic sign",
+            "pixels": 1966
+          },
+          "8": {
+            "label": "vegetation",
+            "pixels": 0
+          },
+          "9": {
+            "label": "terrain",
+            "pixels": 0
+          },
+          "10": {
+            "label": "sky",
+            "pixels": 0
+          },
+          "11": {
+            "label": "person",
+            "pixels": 0
+          },
+          "12": {
+            "label": "rider",
+            "pixels": 0
+          },
+          "13": {
+            "label": "car",
+            "pixels": 0
+          },
+          "14": {
+            "label": "truck",
+            "pixels": 0
+          },
+          "15": {
+            "label": "bus",
+            "pixels": 0
+          },
+          "16": {
+            "label": "train",
+            "pixels": 0
+          },
+          "17": {
+            "label": "motorcycle",
+            "pixels": 0
+          },
+          "18": {
+            "label": "bicycle",
+            "pixels": 0
+          }
+        },
+        "mask_pixels": 589824,
+        "mask_expected_pixels": 589824,
+        "status": "succeeded",
+        "reason_code": null,
+        "raw_width_m": 3.436216861,
+        "free_width_m": 3.136216861
+      },
+      "current": {
+        "segmentation_preview_available": true,
+        "measurement_evidence_available": true,
+        "label_mask_available": true,
+        "photo_sha256": "811943654e6c4b8fde61842c05305b0fb0678785b425b0bca473a2eed18fae8d",
+        "label_mask_sha256": "b7ad00792e98222b4440aeaafa6216eec4611379a7350c4ef266571c5aebf8af",
+        "label_pixel_counts": {
+          "0": {
+            "label": "road",
+            "pixels": 180359
+          },
+          "1": {
+            "label": "sidewalk",
+            "pixels": 0
+          },
+          "2": {
+            "label": "building",
+            "pixels": 407499
+          },
+          "3": {
+            "label": "wall",
+            "pixels": 0
+          },
+          "4": {
+            "label": "fence",
+            "pixels": 0
+          },
+          "5": {
+            "label": "pole",
+            "pixels": 0
+          },
+          "6": {
+            "label": "traffic light",
+            "pixels": 0
+          },
+          "7": {
+            "label": "traffic sign",
+            "pixels": 1966
+          },
+          "8": {
+            "label": "vegetation",
+            "pixels": 0
+          },
+          "9": {
+            "label": "terrain",
+            "pixels": 0
+          },
+          "10": {
+            "label": "sky",
+            "pixels": 0
+          },
+          "11": {
+            "label": "person",
+            "pixels": 0
+          },
+          "12": {
+            "label": "rider",
+            "pixels": 0
+          },
+          "13": {
+            "label": "car",
+            "pixels": 0
+          },
+          "14": {
+            "label": "truck",
+            "pixels": 0
+          },
+          "15": {
+            "label": "bus",
+            "pixels": 0
+          },
+          "16": {
+            "label": "train",
+            "pixels": 0
+          },
+          "17": {
+            "label": "motorcycle",
+            "pixels": 0
+          },
+          "18": {
+            "label": "bicycle",
+            "pixels": 0
+          }
+        },
+        "mask_pixels": 589824,
+        "mask_expected_pixels": 589824,
+        "status": "succeeded",
+        "reason_code": null,
+        "raw_width_m": 3.436216861,
+        "free_width_m": 3.136216861
+      },
+      "photo_identical": true,
+      "labels_comparable": true,
+      "label_comparison": "identical",
+      "label_payloads_identical": true,
+      "labels_identical": true,
+      "result_identical": true,
+      "model_identical": true
+    },
+    {
+      "direction": "gis-cctv-site-49:DM-193299-283699-JFYG:south",
+      "baseline": {
+        "segmentation_preview_available": true,
+        "measurement_evidence_available": true,
+        "label_mask_available": true,
+        "photo_sha256": "d88c1cc35f0e086057a2b1239d315f091759e443e559e605c960c801c7b7a60d",
+        "label_mask_sha256": "9f611b612f2b11f86a0a13c566c92b16dec76b27bc242b04febc0c524b236fc5",
+        "label_pixel_counts": {
+          "0": {
+            "label": "road",
+            "pixels": 275339
+          },
+          "1": {
+            "label": "sidewalk",
+            "pixels": 19537
+          },
+          "2": {
+            "label": "building",
+            "pixels": 292421
+          },
+          "3": {
+            "label": "wall",
+            "pixels": 0
+          },
+          "4": {
+            "label": "fence",
+            "pixels": 0
+          },
+          "5": {
+            "label": "pole",
+            "pixels": 0
+          },
+          "6": {
+            "label": "traffic light",
+            "pixels": 0
+          },
+          "7": {
+            "label": "traffic sign",
+            "pixels": 2527
+          },
+          "8": {
+            "label": "vegetation",
+            "pixels": 0
+          },
+          "9": {
+            "label": "terrain",
+            "pixels": 0
+          },
+          "10": {
+            "label": "sky",
+            "pixels": 0
+          },
+          "11": {
+            "label": "person",
+            "pixels": 0
+          },
+          "12": {
+            "label": "rider",
+            "pixels": 0
+          },
+          "13": {
+            "label": "car",
+            "pixels": 0
+          },
+          "14": {
+            "label": "truck",
+            "pixels": 0
+          },
+          "15": {
+            "label": "bus",
+            "pixels": 0
+          },
+          "16": {
+            "label": "train",
+            "pixels": 0
+          },
+          "17": {
+            "label": "motorcycle",
+            "pixels": 0
+          },
+          "18": {
+            "label": "bicycle",
+            "pixels": 0
+          }
+        },
+        "mask_pixels": 589824,
+        "mask_expected_pixels": 589824,
+        "status": "succeeded",
+        "reason_code": null,
+        "raw_width_m": 5.794032263,
+        "free_width_m": 5.494032263
+      },
+      "current": {
+        "segmentation_preview_available": true,
+        "measurement_evidence_available": true,
+        "label_mask_available": true,
+        "photo_sha256": "d88c1cc35f0e086057a2b1239d315f091759e443e559e605c960c801c7b7a60d",
+        "label_mask_sha256": "9f611b612f2b11f86a0a13c566c92b16dec76b27bc242b04febc0c524b236fc5",
+        "label_pixel_counts": {
+          "0": {
+            "label": "road",
+            "pixels": 275339
+          },
+          "1": {
+            "label": "sidewalk",
+            "pixels": 19537
+          },
+          "2": {
+            "label": "building",
+            "pixels": 292421
+          },
+          "3": {
+            "label": "wall",
+            "pixels": 0
+          },
+          "4": {
+            "label": "fence",
+            "pixels": 0
+          },
+          "5": {
+            "label": "pole",
+            "pixels": 0
+          },
+          "6": {
+            "label": "traffic light",
+            "pixels": 0
+          },
+          "7": {
+            "label": "traffic sign",
+            "pixels": 2527
+          },
+          "8": {
+            "label": "vegetation",
+            "pixels": 0
+          },
+          "9": {
+            "label": "terrain",
+            "pixels": 0
+          },
+          "10": {
+            "label": "sky",
+            "pixels": 0
+          },
+          "11": {
+            "label": "person",
+            "pixels": 0
+          },
+          "12": {
+            "label": "rider",
+            "pixels": 0
+          },
+          "13": {
+            "label": "car",
+            "pixels": 0
+          },
+          "14": {
+            "label": "truck",
+            "pixels": 0
+          },
+          "15": {
+            "label": "bus",
+            "pixels": 0
+          },
+          "16": {
+            "label": "train",
+            "pixels": 0
+          },
+          "17": {
+            "label": "motorcycle",
+            "pixels": 0
+          },
+          "18": {
+            "label": "bicycle",
+            "pixels": 0
+          }
+        },
+        "mask_pixels": 589824,
+        "mask_expected_pixels": 589824,
+        "status": "succeeded",
+        "reason_code": null,
+        "raw_width_m": 5.794032263,
+        "free_width_m": 5.494032263
+      },
+      "photo_identical": true,
+      "labels_comparable": true,
+      "label_comparison": "identical",
+      "label_payloads_identical": true,
+      "labels_identical": true,
+      "result_identical": true,
+      "model_identical": true
+    },
+    {
+      "direction": "gis-cctv-site-49:DM-193243-283727-367J:west",
+      "baseline": {
+        "segmentation_preview_available": true,
+        "measurement_evidence_available": true,
+        "label_mask_available": true,
+        "photo_sha256": "ddc91fc1019c45f664ea7a88c2ec8fe6e67ad1bb60a0c7478f8e78760e8290ea",
+        "label_mask_sha256": "6dfcb2e31eae271a1131311d2a00f7f6fb924a471384101d4e5e14248d25c03e",
+        "label_pixel_counts": {
+          "0": {
+            "label": "road",
+            "pixels": 135683
+          },
+          "1": {
+            "label": "sidewalk",
+            "pixels": 0
+          },
+          "2": {
+            "label": "building",
+            "pixels": 454141
+          },
+          "3": {
+            "label": "wall",
+            "pixels": 0
+          },
+          "4": {
+            "label": "fence",
+            "pixels": 0
+          },
+          "5": {
+            "label": "pole",
+            "pixels": 0
+          },
+          "6": {
+            "label": "traffic light",
+            "pixels": 0
+          },
+          "7": {
+            "label": "traffic sign",
+            "pixels": 0
+          },
+          "8": {
+            "label": "vegetation",
+            "pixels": 0
+          },
+          "9": {
+            "label": "terrain",
+            "pixels": 0
+          },
+          "10": {
+            "label": "sky",
+            "pixels": 0
+          },
+          "11": {
+            "label": "person",
+            "pixels": 0
+          },
+          "12": {
+            "label": "rider",
+            "pixels": 0
+          },
+          "13": {
+            "label": "car",
+            "pixels": 0
+          },
+          "14": {
+            "label": "truck",
+            "pixels": 0
+          },
+          "15": {
+            "label": "bus",
+            "pixels": 0
+          },
+          "16": {
+            "label": "train",
+            "pixels": 0
+          },
+          "17": {
+            "label": "motorcycle",
+            "pixels": 0
+          },
+          "18": {
+            "label": "bicycle",
+            "pixels": 0
+          }
+        },
+        "mask_pixels": 589824,
+        "mask_expected_pixels": 589824,
+        "status": "succeeded",
+        "reason_code": null,
+        "raw_width_m": 3.506525996,
+        "free_width_m": 3.206525996
+      },
+      "current": {
+        "segmentation_preview_available": true,
+        "measurement_evidence_available": true,
+        "label_mask_available": true,
+        "photo_sha256": "ddc91fc1019c45f664ea7a88c2ec8fe6e67ad1bb60a0c7478f8e78760e8290ea",
+        "label_mask_sha256": "6dfcb2e31eae271a1131311d2a00f7f6fb924a471384101d4e5e14248d25c03e",
+        "label_pixel_counts": {
+          "0": {
+            "label": "road",
+            "pixels": 135683
+          },
+          "1": {
+            "label": "sidewalk",
+            "pixels": 0
+          },
+          "2": {
+            "label": "building",
+            "pixels": 454141
+          },
+          "3": {
+            "label": "wall",
+            "pixels": 0
+          },
+          "4": {
+            "label": "fence",
+            "pixels": 0
+          },
+          "5": {
+            "label": "pole",
+            "pixels": 0
+          },
+          "6": {
+            "label": "traffic light",
+            "pixels": 0
+          },
+          "7": {
+            "label": "traffic sign",
+            "pixels": 0
+          },
+          "8": {
+            "label": "vegetation",
+            "pixels": 0
+          },
+          "9": {
+            "label": "terrain",
+            "pixels": 0
+          },
+          "10": {
+            "label": "sky",
+            "pixels": 0
+          },
+          "11": {
+            "label": "person",
+            "pixels": 0
+          },
+          "12": {
+            "label": "rider",
+            "pixels": 0
+          },
+          "13": {
+            "label": "car",
+            "pixels": 0
+          },
+          "14": {
+            "label": "truck",
+            "pixels": 0
+          },
+          "15": {
+            "label": "bus",
+            "pixels": 0
+          },
+          "16": {
+            "label": "train",
+            "pixels": 0
+          },
+          "17": {
+            "label": "motorcycle",
+            "pixels": 0
+          },
+          "18": {
+            "label": "bicycle",
+            "pixels": 0
+          }
+        },
+        "mask_pixels": 589824,
+        "mask_expected_pixels": 589824,
+        "status": "succeeded",
+        "reason_code": null,
+        "raw_width_m": 3.506525996,
+        "free_width_m": 3.206525996
+      },
+      "photo_identical": true,
+      "labels_comparable": true,
+      "label_comparison": "identical",
+      "label_payloads_identical": true,
+      "labels_identical": true,
+      "result_identical": true,
+      "model_identical": true
+    },
+    {
+      "direction": "gis-cctv-site-58:DM-193345-283801-N84A:north",
+      "baseline": {
+        "segmentation_preview_available": true,
+        "measurement_evidence_available": true,
+        "label_mask_available": true,
+        "photo_sha256": "20b9a270ab496c7baace990f56d4db5aff5ee21aad3bfa8261ee184134f3ca88",
+        "label_mask_sha256": "c9aa68b2ab1260415ddd672e61eabeec9ca75e8f530990680f2d169d3bb193bb",
+        "label_pixel_counts": {
+          "0": {
+            "label": "road",
+            "pixels": 179064
+          },
+          "1": {
+            "label": "sidewalk",
+            "pixels": 59
+          },
+          "2": {
+            "label": "building",
+            "pixels": 410701
+          },
+          "3": {
+            "label": "wall",
+            "pixels": 0
+          },
+          "4": {
+            "label": "fence",
+            "pixels": 0
+          },
+          "5": {
+            "label": "pole",
+            "pixels": 0
+          },
+          "6": {
+            "label": "traffic light",
+            "pixels": 0
+          },
+          "7": {
+            "label": "traffic sign",
+            "pixels": 0
+          },
+          "8": {
+            "label": "vegetation",
+            "pixels": 0
+          },
+          "9": {
+            "label": "terrain",
+            "pixels": 0
+          },
+          "10": {
+            "label": "sky",
+            "pixels": 0
+          },
+          "11": {
+            "label": "person",
+            "pixels": 0
+          },
+          "12": {
+            "label": "rider",
+            "pixels": 0
+          },
+          "13": {
+            "label": "car",
+            "pixels": 0
+          },
+          "14": {
+            "label": "truck",
+            "pixels": 0
+          },
+          "15": {
+            "label": "bus",
+            "pixels": 0
+          },
+          "16": {
+            "label": "train",
+            "pixels": 0
+          },
+          "17": {
+            "label": "motorcycle",
+            "pixels": 0
+          },
+          "18": {
+            "label": "bicycle",
+            "pixels": 0
+          }
+        },
+        "mask_pixels": 589824,
+        "mask_expected_pixels": 589824,
+        "status": "succeeded",
+        "reason_code": null,
+        "raw_width_m": 4.584965022,
+        "free_width_m": 4.284965022
+      },
+      "current": {
+        "segmentation_preview_available": true,
+        "measurement_evidence_available": true,
+        "label_mask_available": true,
+        "photo_sha256": "20b9a270ab496c7baace990f56d4db5aff5ee21aad3bfa8261ee184134f3ca88",
+        "label_mask_sha256": "c9aa68b2ab1260415ddd672e61eabeec9ca75e8f530990680f2d169d3bb193bb",
+        "label_pixel_counts": {
+          "0": {
+            "label": "road",
+            "pixels": 179064
+          },
+          "1": {
+            "label": "sidewalk",
+            "pixels": 59
+          },
+          "2": {
+            "label": "building",
+            "pixels": 410701
+          },
+          "3": {
+            "label": "wall",
+            "pixels": 0
+          },
+          "4": {
+            "label": "fence",
+            "pixels": 0
+          },
+          "5": {
+            "label": "pole",
+            "pixels": 0
+          },
+          "6": {
+            "label": "traffic light",
+            "pixels": 0
+          },
+          "7": {
+            "label": "traffic sign",
+            "pixels": 0
+          },
+          "8": {
+            "label": "vegetation",
+            "pixels": 0
+          },
+          "9": {
+            "label": "terrain",
+            "pixels": 0
+          },
+          "10": {
+            "label": "sky",
+            "pixels": 0
+          },
+          "11": {
+            "label": "person",
+            "pixels": 0
+          },
+          "12": {
+            "label": "rider",
+            "pixels": 0
+          },
+          "13": {
+            "label": "car",
+            "pixels": 0
+          },
+          "14": {
+            "label": "truck",
+            "pixels": 0
+          },
+          "15": {
+            "label": "bus",
+            "pixels": 0
+          },
+          "16": {
+            "label": "train",
+            "pixels": 0
+          },
+          "17": {
+            "label": "motorcycle",
+            "pixels": 0
+          },
+          "18": {
+            "label": "bicycle",
+            "pixels": 0
+          }
+        },
+        "mask_pixels": 589824,
+        "mask_expected_pixels": 589824,
+        "status": "succeeded",
+        "reason_code": null,
+        "raw_width_m": 4.584965022,
+        "free_width_m": 4.284965022
+      },
+      "photo_identical": true,
+      "labels_comparable": true,
+      "label_comparison": "identical",
+      "label_payloads_identical": true,
+      "labels_identical": true,
+      "result_identical": true,
+      "model_identical": true
+    },
+    {
+      "direction": "gis-cctv-site-58:DM-193360-283767-N84A:east",
+      "baseline": {
+        "segmentation_preview_available": true,
+        "measurement_evidence_available": true,
+        "label_mask_available": true,
+        "photo_sha256": "d0ff4d4354e22b4efd192e5c860173b01edffb201d7d69f792e4ac37a9bad828",
+        "label_mask_sha256": "f34fc39010ac1a552662187a714f4eb77e0a744ea82a40e9459769dc8e65e300",
+        "label_pixel_counts": {
+          "0": {
+            "label": "road",
+            "pixels": 196856
+          },
+          "1": {
+            "label": "sidewalk",
+            "pixels": 0
+          },
+          "2": {
+            "label": "building",
+            "pixels": 392968
+          },
+          "3": {
+            "label": "wall",
+            "pixels": 0
+          },
+          "4": {
+            "label": "fence",
+            "pixels": 0
+          },
+          "5": {
+            "label": "pole",
+            "pixels": 0
+          },
+          "6": {
+            "label": "traffic light",
+            "pixels": 0
+          },
+          "7": {
+            "label": "traffic sign",
+            "pixels": 0
+          },
+          "8": {
+            "label": "vegetation",
+            "pixels": 0
+          },
+          "9": {
+            "label": "terrain",
+            "pixels": 0
+          },
+          "10": {
+            "label": "sky",
+            "pixels": 0
+          },
+          "11": {
+            "label": "person",
+            "pixels": 0
+          },
+          "12": {
+            "label": "rider",
+            "pixels": 0
+          },
+          "13": {
+            "label": "car",
+            "pixels": 0
+          },
+          "14": {
+            "label": "truck",
+            "pixels": 0
+          },
+          "15": {
+            "label": "bus",
+            "pixels": 0
+          },
+          "16": {
+            "label": "train",
+            "pixels": 0
+          },
+          "17": {
+            "label": "motorcycle",
+            "pixels": 0
+          },
+          "18": {
+            "label": "bicycle",
+            "pixels": 0
+          }
+        },
+        "mask_pixels": 589824,
+        "mask_expected_pixels": 589824,
+        "status": "succeeded",
+        "reason_code": null,
+        "raw_width_m": 5.326002038,
+        "free_width_m": 5.026002038
+      },
+      "current": {
+        "segmentation_preview_available": true,
+        "measurement_evidence_available": true,
+        "label_mask_available": true,
+        "photo_sha256": "d0ff4d4354e22b4efd192e5c860173b01edffb201d7d69f792e4ac37a9bad828",
+        "label_mask_sha256": "f34fc39010ac1a552662187a714f4eb77e0a744ea82a40e9459769dc8e65e300",
+        "label_pixel_counts": {
+          "0": {
+            "label": "road",
+            "pixels": 196856
+          },
+          "1": {
+            "label": "sidewalk",
+            "pixels": 0
+          },
+          "2": {
+            "label": "building",
+            "pixels": 392968
+          },
+          "3": {
+            "label": "wall",
+            "pixels": 0
+          },
+          "4": {
+            "label": "fence",
+            "pixels": 0
+          },
+          "5": {
+            "label": "pole",
+            "pixels": 0
+          },
+          "6": {
+            "label": "traffic light",
+            "pixels": 0
+          },
+          "7": {
+            "label": "traffic sign",
+            "pixels": 0
+          },
+          "8": {
+            "label": "vegetation",
+            "pixels": 0
+          },
+          "9": {
+            "label": "terrain",
+            "pixels": 0
+          },
+          "10": {
+            "label": "sky",
+            "pixels": 0
+          },
+          "11": {
+            "label": "person",
+            "pixels": 0
+          },
+          "12": {
+            "label": "rider",
+            "pixels": 0
+          },
+          "13": {
+            "label": "car",
+            "pixels": 0
+          },
+          "14": {
+            "label": "truck",
+            "pixels": 0
+          },
+          "15": {
+            "label": "bus",
+            "pixels": 0
+          },
+          "16": {
+            "label": "train",
+            "pixels": 0
+          },
+          "17": {
+            "label": "motorcycle",
+            "pixels": 0
+          },
+          "18": {
+            "label": "bicycle",
+            "pixels": 0
+          }
+        },
+        "mask_pixels": 589824,
+        "mask_expected_pixels": 589824,
+        "status": "succeeded",
+        "reason_code": null,
+        "raw_width_m": 5.326002038,
+        "free_width_m": 5.026002038
+      },
+      "photo_identical": true,
+      "labels_comparable": true,
+      "label_comparison": "identical",
+      "label_payloads_identical": true,
+      "labels_identical": true,
+      "result_identical": true,
+      "model_identical": true
+    },
+    {
+      "direction": "gis-cctv-site-58:DM-193306-283778-N84A:west",
+      "baseline": {
+        "segmentation_preview_available": true,
+        "measurement_evidence_available": true,
+        "label_mask_available": true,
+        "photo_sha256": "821d22b355e7a94d997dca4f63e561635f230fcdeb7233ef0201e8f7d3efad90",
+        "label_mask_sha256": "b7e26f99cfabc356d516f8ce8a9b49a3d8db846edec5144b57caa2989ca56152",
+        "label_pixel_counts": {
+          "0": {
+            "label": "road",
+            "pixels": 179573
+          },
+          "1": {
+            "label": "sidewalk",
+            "pixels": 8
+          },
+          "2": {
+            "label": "building",
+            "pixels": 409494
+          },
+          "3": {
+            "label": "wall",
+            "pixels": 0
+          },
+          "4": {
+            "label": "fence",
+            "pixels": 0
+          },
+          "5": {
+            "label": "pole",
+            "pixels": 0
+          },
+          "6": {
+            "label": "traffic light",
+            "pixels": 0
+          },
+          "7": {
+            "label": "traffic sign",
+            "pixels": 0
+          },
+          "8": {
+            "label": "vegetation",
+            "pixels": 0
+          },
+          "9": {
+            "label": "terrain",
+            "pixels": 0
+          },
+          "10": {
+            "label": "sky",
+            "pixels": 0
+          },
+          "11": {
+            "label": "person",
+            "pixels": 297
+          },
+          "12": {
+            "label": "rider",
+            "pixels": 0
+          },
+          "13": {
+            "label": "car",
+            "pixels": 452
+          },
+          "14": {
+            "label": "truck",
+            "pixels": 0
+          },
+          "15": {
+            "label": "bus",
+            "pixels": 0
+          },
+          "16": {
+            "label": "train",
+            "pixels": 0
+          },
+          "17": {
+            "label": "motorcycle",
+            "pixels": 0
+          },
+          "18": {
+            "label": "bicycle",
+            "pixels": 0
+          }
+        },
+        "mask_pixels": 589824,
+        "mask_expected_pixels": 589824,
+        "status": "succeeded",
+        "reason_code": null,
+        "raw_width_m": 4.65728111,
+        "free_width_m": 4.35728111
+      },
+      "current": {
+        "segmentation_preview_available": true,
+        "measurement_evidence_available": true,
+        "label_mask_available": true,
+        "photo_sha256": "821d22b355e7a94d997dca4f63e561635f230fcdeb7233ef0201e8f7d3efad90",
+        "label_mask_sha256": "b7e26f99cfabc356d516f8ce8a9b49a3d8db846edec5144b57caa2989ca56152",
+        "label_pixel_counts": {
+          "0": {
+            "label": "road",
+            "pixels": 179573
+          },
+          "1": {
+            "label": "sidewalk",
+            "pixels": 8
+          },
+          "2": {
+            "label": "building",
+            "pixels": 409494
+          },
+          "3": {
+            "label": "wall",
+            "pixels": 0
+          },
+          "4": {
+            "label": "fence",
+            "pixels": 0
+          },
+          "5": {
+            "label": "pole",
+            "pixels": 0
+          },
+          "6": {
+            "label": "traffic light",
+            "pixels": 0
+          },
+          "7": {
+            "label": "traffic sign",
+            "pixels": 0
+          },
+          "8": {
+            "label": "vegetation",
+            "pixels": 0
+          },
+          "9": {
+            "label": "terrain",
+            "pixels": 0
+          },
+          "10": {
+            "label": "sky",
+            "pixels": 0
+          },
+          "11": {
+            "label": "person",
+            "pixels": 297
+          },
+          "12": {
+            "label": "rider",
+            "pixels": 0
+          },
+          "13": {
+            "label": "car",
+            "pixels": 452
+          },
+          "14": {
+            "label": "truck",
+            "pixels": 0
+          },
+          "15": {
+            "label": "bus",
+            "pixels": 0
+          },
+          "16": {
+            "label": "train",
+            "pixels": 0
+          },
+          "17": {
+            "label": "motorcycle",
+            "pixels": 0
+          },
+          "18": {
+            "label": "bicycle",
+            "pixels": 0
+          }
+        },
+        "mask_pixels": 589824,
+        "mask_expected_pixels": 589824,
+        "status": "succeeded",
+        "reason_code": null,
+        "raw_width_m": 4.65728111,
+        "free_width_m": 4.35728111
+      },
+      "photo_identical": true,
+      "labels_comparable": true,
+      "label_comparison": "identical",
+      "label_payloads_identical": true,
+      "labels_identical": true,
+      "result_identical": true,
+      "model_identical": true
+    }
+  ],
+  "same_direction_reuse": [
+    {
+      "direction": "gis-cctv-site-63:DM-193450-283667-JFYG:north",
+      "status": "failed",
+      "publication_reason_code": "observation_kept",
+      "first_photo_id": "photo-2b831c11c8ef4619bcb2470ab769f134",
+      "current_photo_id": "photo-d5a5fe14783140408202325ac7323e74",
+      "new_photo_and_job": true,
+      "current_job_photo_matches": true,
+      "current_result_photo_matches": true,
+      "segmentation_preview_available": true,
+      "measurement_evidence_available": true,
+      "mask_same_as_same_direction_first": true,
+      "measurement_same_as_same_direction_first": true,
+      "width_same_as_same_direction_first": true
+    },
+    {
+      "direction": "gis-cctv-site-63:DM-193462-283645-JFYG:east",
+      "status": "succeeded",
+      "publication_reason_code": "same_frame",
+      "first_photo_id": "photo-c339e128ebe94527a0b482bc51066a0f",
+      "current_photo_id": "photo-0793dfb1d8b14348b4aceb36813b266b",
+      "new_photo_and_job": true,
+      "current_job_photo_matches": true,
+      "current_result_photo_matches": true,
+      "segmentation_preview_available": true,
+      "measurement_evidence_available": true,
+      "mask_same_as_same_direction_first": true,
+      "measurement_same_as_same_direction_first": true,
+      "width_same_as_same_direction_first": true
+    },
+    {
+      "direction": "gis-cctv-site-63:DM-193434-283634-JFYG:west",
+      "status": "succeeded",
+      "publication_reason_code": "same_frame",
+      "first_photo_id": "photo-547b54e227d842a4b4f971f0410c5931",
+      "current_photo_id": "photo-7020675fc9ce45ccaed6453f088978d3",
+      "new_photo_and_job": true,
+      "current_job_photo_matches": true,
+      "current_result_photo_matches": true,
+      "segmentation_preview_available": true,
+      "measurement_evidence_available": true,
+      "mask_same_as_same_direction_first": true,
+      "measurement_same_as_same_direction_first": true,
+      "width_same_as_same_direction_first": true
+    },
+    {
+      "direction": "gis-cctv-site-51:DM-193292-283547-YR44:north",
+      "status": "succeeded",
+      "publication_reason_code": "same_frame",
+      "first_photo_id": "photo-9a28d0de341b436f9efbd44f91ca5de7",
+      "current_photo_id": "photo-b9ab1cf8532a475b8989e50e10ac884a",
+      "new_photo_and_job": true,
+      "current_job_photo_matches": true,
+      "current_result_photo_matches": true,
+      "segmentation_preview_available": true,
+      "measurement_evidence_available": true,
+      "mask_same_as_same_direction_first": true,
+      "measurement_same_as_same_direction_first": true,
+      "width_same_as_same_direction_first": true
+    },
+    {
+      "direction": "gis-cctv-site-51:DM-193292-283547-YR44:south",
+      "status": "succeeded",
+      "publication_reason_code": "same_frame",
+      "first_photo_id": "photo-e010c9d8ec03451a8290395572d5fac3",
+      "current_photo_id": "photo-f001c275450844c69f19724130b560a2",
+      "new_photo_and_job": true,
+      "current_job_photo_matches": true,
+      "current_result_photo_matches": true,
+      "segmentation_preview_available": true,
+      "measurement_evidence_available": true,
+      "mask_same_as_same_direction_first": true,
+      "measurement_same_as_same_direction_first": true,
+      "width_same_as_same_direction_first": true
+    },
+    {
+      "direction": "gis-cctv-site-56:DM-193314-283654-JFYG:north",
+      "status": "succeeded",
+      "publication_reason_code": "same_frame",
+      "first_photo_id": "photo-976e4da704024ff0960592783bd4d6cc",
+      "current_photo_id": "photo-766c77d602664623b035e674ca88d814",
+      "new_photo_and_job": true,
+      "current_job_photo_matches": true,
+      "current_result_photo_matches": true,
+      "segmentation_preview_available": true,
+      "measurement_evidence_available": true,
+      "mask_same_as_same_direction_first": true,
+      "measurement_same_as_same_direction_first": true,
+      "width_same_as_same_direction_first": true
+    },
+    {
+      "direction": "gis-cctv-site-56:DM-193333-283645-JFYG:east",
+      "status": "succeeded",
+      "publication_reason_code": "same_frame",
+      "first_photo_id": "photo-e333743477054ffb96ebbbf028a449b0",
+      "current_photo_id": "photo-96f0cf4f24aa46db8b0a1eb744836318",
+      "new_photo_and_job": true,
+      "current_job_photo_matches": true,
+      "current_result_photo_matches": true,
+      "segmentation_preview_available": true,
+      "measurement_evidence_available": true,
+      "mask_same_as_same_direction_first": true,
+      "measurement_same_as_same_direction_first": true,
+      "width_same_as_same_direction_first": true
+    },
+    {
+      "direction": "gis-cctv-site-56:DM-193325-283628-1GLE:south",
+      "status": "succeeded",
+      "publication_reason_code": "same_frame",
+      "first_photo_id": "photo-05f4df99a2b04473917bb720ea265435",
+      "current_photo_id": "photo-0ac50b28117b44be9d34426d4e286ca4",
+      "new_photo_and_job": true,
+      "current_job_photo_matches": true,
+      "current_result_photo_matches": true,
+      "segmentation_preview_available": true,
+      "measurement_evidence_available": true,
+      "mask_same_as_same_direction_first": true,
+      "measurement_same_as_same_direction_first": true,
+      "width_same_as_same_direction_first": true
+    },
+    {
+      "direction": "gis-cctv-site-56:DM-193304-283639-JFYG:west",
+      "status": "succeeded",
+      "publication_reason_code": "same_frame",
+      "first_photo_id": "photo-28159d46bcb54e4795374bced230c9a0",
+      "current_photo_id": "photo-f6c97c0cc2bb4389aaa180db18f24878",
+      "new_photo_and_job": true,
+      "current_job_photo_matches": true,
+      "current_result_photo_matches": true,
+      "segmentation_preview_available": true,
+      "measurement_evidence_available": true,
+      "mask_same_as_same_direction_first": true,
+      "measurement_same_as_same_direction_first": true,
+      "width_same_as_same_direction_first": true
+    },
+    {
+      "direction": "gis-cctv-site-54:DM-193322-283550-1GLE:north",
+      "status": "succeeded",
+      "publication_reason_code": "same_frame",
+      "first_photo_id": "photo-202b37b57181415caa23267e247ae533",
+      "current_photo_id": "photo-083bf18dde8f4ae78cb7e33acc840bff",
+      "new_photo_and_job": true,
+      "current_job_photo_matches": true,
+      "current_result_photo_matches": true,
+      "segmentation_preview_available": true,
+      "measurement_evidence_available": true,
+      "mask_same_as_same_direction_first": true,
+      "measurement_same_as_same_direction_first": true,
+      "width_same_as_same_direction_first": true
+    },
+    {
+      "direction": "gis-cctv-site-54:DM-193327-283490-U9HZ:east",
+      "status": "succeeded",
+      "publication_reason_code": "same_frame",
+      "first_photo_id": "photo-e99aa85e41634566a5ca503ed3d195d1",
+      "current_photo_id": "photo-bbe806abd529481cb49c8df5533a60e0",
+      "new_photo_and_job": true,
+      "current_job_photo_matches": true,
+      "current_result_photo_matches": true,
+      "segmentation_preview_available": true,
+      "measurement_evidence_available": true,
+      "mask_same_as_same_direction_first": true,
+      "measurement_same_as_same_direction_first": true,
+      "width_same_as_same_direction_first": true
+    },
+    {
+      "direction": "gis-cctv-site-54:DM-193315-283468-1GLE:south",
+      "status": "succeeded",
+      "publication_reason_code": "same_frame",
+      "first_photo_id": "photo-289a13fb40e845c79247aef754abb9a7",
+      "current_photo_id": "photo-90b4fef8b673497796f87a96eab9e88a",
+      "new_photo_and_job": true,
+      "current_job_photo_matches": true,
+      "current_result_photo_matches": true,
+      "segmentation_preview_available": true,
+      "measurement_evidence_available": true,
+      "mask_same_as_same_direction_first": true,
+      "measurement_same_as_same_direction_first": true,
+      "width_same_as_same_direction_first": true
+    },
+    {
+      "direction": "gis-cctv-site-65:DM-193450-283667-JFYG:north",
+      "status": "succeeded",
+      "publication_reason_code": "same_frame",
+      "first_photo_id": "photo-ce20654a4cee4a6793c300ce236f20a8",
+      "current_photo_id": "photo-d32659b7b0694c3baf21ce4eb2fdb519",
+      "new_photo_and_job": true,
+      "current_job_photo_matches": true,
+      "current_result_photo_matches": true,
+      "segmentation_preview_available": true,
+      "measurement_evidence_available": true,
+      "mask_same_as_same_direction_first": true,
+      "measurement_same_as_same_direction_first": true,
+      "width_same_as_same_direction_first": true
+    },
+    {
+      "direction": "gis-cctv-site-65:DM-193450-283667-JFYG:south",
+      "status": "succeeded",
+      "publication_reason_code": "same_frame",
+      "first_photo_id": "photo-db2994cad4fa44e0b0d125bcfbcce3ff",
+      "current_photo_id": "photo-5b0c51b66a014dbc835b1f8133eef9de",
+      "new_photo_and_job": true,
+      "current_job_photo_matches": true,
+      "current_result_photo_matches": true,
+      "segmentation_preview_available": true,
+      "measurement_evidence_available": true,
+      "mask_same_as_same_direction_first": true,
+      "measurement_same_as_same_direction_first": true,
+      "width_same_as_same_direction_first": true
+    },
+    {
+      "direction": "gis-cctv-site-49:DM-193282-283751-367J:north",
+      "status": "succeeded",
+      "publication_reason_code": "same_frame",
+      "first_photo_id": "photo-3e39749c92054ae89471dd92dce20a6c",
+      "current_photo_id": "photo-edc630d3c55640d994a38e1ce2be1fcc",
+      "new_photo_and_job": true,
+      "current_job_photo_matches": true,
+      "current_result_photo_matches": true,
+      "segmentation_preview_available": true,
+      "measurement_evidence_available": true,
+      "mask_same_as_same_direction_first": true,
+      "measurement_same_as_same_direction_first": true,
+      "width_same_as_same_direction_first": true
+    },
+    {
+      "direction": "gis-cctv-site-49:DM-193324-283715-367J:east",
+      "status": "succeeded",
+      "publication_reason_code": "same_frame",
+      "first_photo_id": "photo-0586edb0ce004acc813d026d0923256f",
+      "current_photo_id": "photo-e64a9634d640428bb95fe593e259e603",
+      "new_photo_and_job": true,
+      "current_job_photo_matches": true,
+      "current_result_photo_matches": true,
+      "segmentation_preview_available": true,
+      "measurement_evidence_available": true,
+      "mask_same_as_same_direction_first": true,
+      "measurement_same_as_same_direction_first": true,
+      "width_same_as_same_direction_first": true
+    },
+    {
+      "direction": "gis-cctv-site-49:DM-193299-283699-JFYG:south",
+      "status": "succeeded",
+      "publication_reason_code": "same_frame",
+      "first_photo_id": "photo-348b15dcd0f84a14af31f2034709c7c7",
+      "current_photo_id": "photo-e58765f8b8c542789faca737daad8111",
+      "new_photo_and_job": true,
+      "current_job_photo_matches": true,
+      "current_result_photo_matches": true,
+      "segmentation_preview_available": true,
+      "measurement_evidence_available": true,
+      "mask_same_as_same_direction_first": true,
+      "measurement_same_as_same_direction_first": true,
+      "width_same_as_same_direction_first": true
+    },
+    {
+      "direction": "gis-cctv-site-49:DM-193243-283727-367J:west",
+      "status": "succeeded",
+      "publication_reason_code": "same_frame",
+      "first_photo_id": "photo-3c21b7b862bd46219fa75a94425f2492",
+      "current_photo_id": "photo-a56436c3c95b48488794085113b2686c",
+      "new_photo_and_job": true,
+      "current_job_photo_matches": true,
+      "current_result_photo_matches": true,
+      "segmentation_preview_available": true,
+      "measurement_evidence_available": true,
+      "mask_same_as_same_direction_first": true,
+      "measurement_same_as_same_direction_first": true,
+      "width_same_as_same_direction_first": true
+    },
+    {
+      "direction": "gis-cctv-site-58:DM-193345-283801-N84A:north",
+      "status": "succeeded",
+      "publication_reason_code": "same_frame",
+      "first_photo_id": "photo-f6749305dc7b40f18c864c67829c8944",
+      "current_photo_id": "photo-82747a96835f428dbfbea8d0089273f0",
+      "new_photo_and_job": true,
+      "current_job_photo_matches": true,
+      "current_result_photo_matches": true,
+      "segmentation_preview_available": true,
+      "measurement_evidence_available": true,
+      "mask_same_as_same_direction_first": true,
+      "measurement_same_as_same_direction_first": true,
+      "width_same_as_same_direction_first": true
+    },
+    {
+      "direction": "gis-cctv-site-58:DM-193360-283767-N84A:east",
+      "status": "succeeded",
+      "publication_reason_code": "same_frame",
+      "first_photo_id": "photo-a1fc46aa67234e04840001bfd6dfc005",
+      "current_photo_id": "photo-d6bf3150bf314d48b3bf65f8c107082d",
+      "new_photo_and_job": true,
+      "current_job_photo_matches": true,
+      "current_result_photo_matches": true,
+      "segmentation_preview_available": true,
+      "measurement_evidence_available": true,
+      "mask_same_as_same_direction_first": true,
+      "measurement_same_as_same_direction_first": true,
+      "width_same_as_same_direction_first": true
+    },
+    {
+      "direction": "gis-cctv-site-58:DM-193306-283778-N84A:west",
+      "status": "succeeded",
+      "publication_reason_code": "same_frame",
+      "first_photo_id": "photo-0ae43d98b6734205a1ea1c2d06adb92d",
+      "current_photo_id": "photo-46ce11a5d05b449988ce44c4e00fdf81",
+      "new_photo_and_job": true,
+      "current_job_photo_matches": true,
+      "current_result_photo_matches": true,
+      "segmentation_preview_available": true,
+      "measurement_evidence_available": true,
+      "mask_same_as_same_direction_first": true,
+      "measurement_same_as_same_direction_first": true,
+      "width_same_as_same_direction_first": true
+    }
+  ],
+  "photo_pairs": [
+    {
+      "round": 1,
+      "direction": "gis-cctv-site-63:DM-193450-283667-JFYG:north",
+      "identical": true
+    },
+    {
+      "round": 1,
+      "direction": "gis-cctv-site-63:DM-193462-283645-JFYG:east",
+      "identical": true
+    },
+    {
+      "round": 1,
+      "direction": "gis-cctv-site-63:DM-193434-283634-JFYG:west",
+      "identical": true
+    },
+    {
+      "round": 1,
+      "direction": "gis-cctv-site-51:DM-193292-283547-YR44:north",
+      "identical": true
+    },
+    {
+      "round": 1,
+      "direction": "gis-cctv-site-51:DM-193292-283547-YR44:south",
+      "identical": true
+    },
+    {
+      "round": 1,
+      "direction": "gis-cctv-site-56:DM-193314-283654-JFYG:north",
+      "identical": true
+    },
+    {
+      "round": 1,
+      "direction": "gis-cctv-site-56:DM-193333-283645-JFYG:east",
+      "identical": true
+    },
+    {
+      "round": 1,
+      "direction": "gis-cctv-site-56:DM-193325-283628-1GLE:south",
+      "identical": true
+    },
+    {
+      "round": 1,
+      "direction": "gis-cctv-site-56:DM-193304-283639-JFYG:west",
+      "identical": true
+    },
+    {
+      "round": 1,
+      "direction": "gis-cctv-site-54:DM-193322-283550-1GLE:north",
+      "identical": true
+    },
+    {
+      "round": 1,
+      "direction": "gis-cctv-site-54:DM-193327-283490-U9HZ:east",
+      "identical": true
+    },
+    {
+      "round": 1,
+      "direction": "gis-cctv-site-54:DM-193315-283468-1GLE:south",
+      "identical": true
+    },
+    {
+      "round": 1,
+      "direction": "gis-cctv-site-65:DM-193450-283667-JFYG:north",
+      "identical": true
+    },
+    {
+      "round": 1,
+      "direction": "gis-cctv-site-65:DM-193450-283667-JFYG:south",
+      "identical": true
+    },
+    {
+      "round": 1,
+      "direction": "gis-cctv-site-49:DM-193282-283751-367J:north",
+      "identical": true
+    },
+    {
+      "round": 1,
+      "direction": "gis-cctv-site-49:DM-193324-283715-367J:east",
+      "identical": true
+    },
+    {
+      "round": 1,
+      "direction": "gis-cctv-site-49:DM-193299-283699-JFYG:south",
+      "identical": true
+    },
+    {
+      "round": 1,
+      "direction": "gis-cctv-site-49:DM-193243-283727-367J:west",
+      "identical": true
+    },
+    {
+      "round": 1,
+      "direction": "gis-cctv-site-58:DM-193345-283801-N84A:north",
+      "identical": true
+    },
+    {
+      "round": 1,
+      "direction": "gis-cctv-site-58:DM-193360-283767-N84A:east",
+      "identical": true
+    },
+    {
+      "round": 1,
+      "direction": "gis-cctv-site-58:DM-193306-283778-N84A:west",
+      "identical": true
+    },
+    {
+      "round": 2,
+      "direction": "gis-cctv-site-63:DM-193450-283667-JFYG:north",
+      "identical": true
+    },
+    {
+      "round": 2,
+      "direction": "gis-cctv-site-63:DM-193462-283645-JFYG:east",
+      "identical": true
+    },
+    {
+      "round": 2,
+      "direction": "gis-cctv-site-63:DM-193434-283634-JFYG:west",
+      "identical": true
+    },
+    {
+      "round": 2,
+      "direction": "gis-cctv-site-51:DM-193292-283547-YR44:north",
+      "identical": true
+    },
+    {
+      "round": 2,
+      "direction": "gis-cctv-site-51:DM-193292-283547-YR44:south",
+      "identical": true
+    },
+    {
+      "round": 2,
+      "direction": "gis-cctv-site-56:DM-193314-283654-JFYG:north",
+      "identical": true
+    },
+    {
+      "round": 2,
+      "direction": "gis-cctv-site-56:DM-193333-283645-JFYG:east",
+      "identical": true
+    },
+    {
+      "round": 2,
+      "direction": "gis-cctv-site-56:DM-193325-283628-1GLE:south",
+      "identical": true
+    },
+    {
+      "round": 2,
+      "direction": "gis-cctv-site-56:DM-193304-283639-JFYG:west",
+      "identical": true
+    },
+    {
+      "round": 2,
+      "direction": "gis-cctv-site-54:DM-193322-283550-1GLE:north",
+      "identical": true
+    },
+    {
+      "round": 2,
+      "direction": "gis-cctv-site-54:DM-193327-283490-U9HZ:east",
+      "identical": true
+    },
+    {
+      "round": 2,
+      "direction": "gis-cctv-site-54:DM-193315-283468-1GLE:south",
+      "identical": true
+    },
+    {
+      "round": 2,
+      "direction": "gis-cctv-site-65:DM-193450-283667-JFYG:north",
+      "identical": true
+    },
+    {
+      "round": 2,
+      "direction": "gis-cctv-site-65:DM-193450-283667-JFYG:south",
+      "identical": true
+    },
+    {
+      "round": 2,
+      "direction": "gis-cctv-site-49:DM-193282-283751-367J:north",
+      "identical": true
+    },
+    {
+      "round": 2,
+      "direction": "gis-cctv-site-49:DM-193324-283715-367J:east",
+      "identical": true
+    },
+    {
+      "round": 2,
+      "direction": "gis-cctv-site-49:DM-193299-283699-JFYG:south",
+      "identical": true
+    },
+    {
+      "round": 2,
+      "direction": "gis-cctv-site-49:DM-193243-283727-367J:west",
+      "identical": true
+    },
+    {
+      "round": 2,
+      "direction": "gis-cctv-site-58:DM-193345-283801-N84A:north",
+      "identical": true
+    },
+    {
+      "round": 2,
+      "direction": "gis-cctv-site-58:DM-193360-283767-N84A:east",
+      "identical": true
+    },
+    {
+      "round": 2,
+      "direction": "gis-cctv-site-58:DM-193306-283778-N84A:west",
+      "identical": true
+    }
+  ]
+}

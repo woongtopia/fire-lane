@@ -1,4 +1,4 @@
-/* GIS의 CCTV 목록을 고정해 순차 촬영·등록한다. analyze 모드는 같은 대상으로 분석과 진행 보고도 잇는다. */
+/* GIS의 CCTV 목록을 고정해 순차 촬영한다. analyze 모드는 제한된 슬롯에서 등록·분석·보고를 겹쳐 진행한다. */
 import { captureCameraRegistration, isGisCctvId } from "./camera-registration.js";
 import { listAnalysisRoads } from "./analysis-input.js";
 import { readRequestedRoadIds } from "./capture-road-filter.js";
@@ -213,7 +213,7 @@ export function createCaptureBatch({ cameraData, roadSites, site, capture, creat
     context.interrupt(); notify();
   }
 
-  async function executeSlot(context, slot, epoch, registeredBarrier) {
+  async function executeSlot(context, slot, epoch, capturedBarrier) {
     const { item, target } = slot;
     try {
       if (!slot.frame) {
@@ -246,6 +246,9 @@ export function createCaptureBatch({ cameraData, roadSites, site, capture, creat
           item.captured_at = capturedAt; item.scene_version = sceneVersion;
         }
       }
+      // 렌더가 끝났으므로 다음 방향은 촬영할 수 있다. 사진 등록·선보고·분석은
+      // 현재 슬롯에 남겨 최대 동시 수를 지키며, 같은 사진의 선보고 순서도 유지한다.
+      capturedBarrier();
       item.status = "registering"; item.reason = null; notify();
       assertLive(context, epoch);
       slot.registrationStartedAt ??= monotonicNow();
@@ -268,8 +271,6 @@ export function createCaptureBatch({ cameraData, roadSites, site, capture, creat
             item.registration_ms ??= elapsed(slot.registrationStartedAt);
             slot.analysisStartedAt ??= monotonicNow();
             item.status = "analyzing"; notify();
-            // 다음 촬영은 사진 선보고가 끝난 뒤 시작한다. 분석 완료는 별도 슬롯에서 기다린다.
-            slot.registeredBarrier();
           } })).then(run => {
             if (slot.closed) { try { run?.dispose(); } catch { /* 중지 후 생성된 실행기만 정리한다. */ } return null; }
             slot.run = run; return run;
@@ -300,8 +301,12 @@ export function createCaptureBatch({ cameraData, roadSites, site, capture, creat
           item.status = "analysis_failed";
           const code = typeof registered.reason_code === "string" && /^[a-zA-Z0-9_-]{1,100}$/.test(registered.reason_code)
             ? registered.reason_code : "analysis_failed";
-          failAnalysis(item, code, registered.outcome === "analysis_unavailable" ? "해당 사진에서 통행 폭을 산출하지 못했습니다."
-            : registered.outcome === "execution_error" ? "분석 실행 환경에서 오류가 발생했습니다." : "사진 분석이 완료되지 않았습니다.");
+          const serverReason = registered.reason_message ?? registered.result?.reason_message;
+          const message = typeof serverReason === "string" && serverReason.trim() && serverReason.length <= 500
+            && !serverReason.includes("\0") ? reason({message:serverReason})
+            : registered.outcome === "analysis_unavailable" ? "해당 사진에서 통행 폭을 산출하지 못했습니다."
+              : registered.outcome === "execution_error" ? "분석 실행 환경에서 오류가 발생했습니다." : "사진 분석이 완료되지 않았습니다.";
+          failAnalysis(item, code, message);
         } else {
           const error = new Error(registered?.error?.message || "사진 등록·분석을 마치지 못했습니다. 같은 실행으로 재시도하세요.");
           error.code = registered?.error?.code; throw error;
@@ -318,7 +323,7 @@ export function createCaptureBatch({ cameraData, roadSites, site, capture, creat
       clearRun(slot); notify();
     } catch (error) { pause(context, epoch, error, slot.captureStartedAt === undefined ? undefined : item); }
     finally {
-      registeredBarrier();
+      capturedBarrier();
       if (slot.epoch === epoch) slot.active = false;
     }
   }
@@ -338,9 +343,10 @@ export function createCaptureBatch({ cameraData, roadSites, site, capture, creat
         await Promise.race([...active(), context.interrupted]); assertLive(context, epoch);
       }
       slot.epoch = epoch; slot.active = true;
-      const registered = new Promise(resolve => { slot.registeredBarrier = resolve; });
-      slot.task = executeSlot(context, slot, epoch, slot.registeredBarrier);
-      await Promise.race([registered, context.interrupted]); assertLive(context, epoch);
+      let capturedBarrier;
+      const captured = new Promise(resolve => { capturedBarrier = resolve; });
+      slot.task = executeSlot(context, slot, epoch, capturedBarrier);
+      await Promise.race([captured, context.interrupted]); assertLive(context, epoch);
     }
     await Promise.race([Promise.all(context.slots.filter(slot => slot.active).map(slot => slot.task)), context.interrupted]);
     if (live(context, epoch)) finish(context);

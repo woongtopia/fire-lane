@@ -9,11 +9,14 @@ import { ANALYSIS_TRIAL_DEFAULTS } from "./analysis-input.js";
 
 const ID = (value) => typeof value === "string" && value.trim().length > 0 && value.length <= 512;
 const OBJECT = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+// 작업 조회의 상세 사유를 촬영 회차의 기존 문자열 계약(500자·NUL 금지) 안에서만 전달한다.
+const reasonMessage = (value) => typeof value === "string" && value.trim() && value.length <= 500 && !value.includes("\0")
+  ? value : null;
 const JOB_STATUSES = new Set(["queued", "running", "succeeded", "failed", "cancelled"]);
 const RESULT_KEYS = ["analysis_result_id", "status", "publication_status", "publication_reason_code",
   "road_segment_id", "vehicle_profile_id", "config_id", "raw_free_width_m", "passage_deduction_m",
   "passage_deduction_state", "free_width_m", "vehicle_width_m", "vehicle_width_state", "margin_m",
-  "color", "road_status_version", "reason_code"];
+  "color", "road_status_version", "reason_code", "reason_message"];
 const ROAD_KEYS = ["road_segment_id", "vehicle_profile_id", "version", "observation_state", "has_cctv",
   "captured_at", "updated_at", "analysis_result_id", "ai_color", "raw_free_width_m", "free_width_m",
   "effective_passability", "reason_code", "manual_judgment"];
@@ -145,7 +148,7 @@ function createRun({ input, apiBase, token, fetcher = fetch, onChange = () => {}
   let disposed = false, epoch = 0, controller = null, activePromise = null, completedJob = null;
   const state = { client_run_id: clientRunId, photo_id: null, job_id: null,
     stage: "ready", status: "ready", busy: false, result: null, road_status: null,
-    publication_state: "pending", outcome: null, reason_code: null, error: null };
+    publication_state: "pending", outcome: null, reason_code: null, reason_message: null, error: null };
   const scrub = (value) => {
     if (typeof value === "string") {
       for (const known of secrets) value = value.split(known).join("[인증 정보 제거]");
@@ -348,7 +351,7 @@ function createRun({ input, apiBase, token, fetcher = fetch, onChange = () => {}
     }
     while (!state.job_id) {
       if (!current(run)) return;
-      update({ stage: "requesting", status: "requesting", reason_code: null }, run);
+      update({ stage: "requesting", status: "requesting", reason_code: null, reason_message: null }, run);
       if (beforeStep) await invokeHook(beforeStep, ["analysis", snapshot()], run);
       analysisRequest ??= request("/analysis-jobs", { method: "POST", headers: headers(analysisKey, true),
         body: JSON.stringify({ client_run_id: clientRunId, photo_id: state.photo_id, ...frozen.analysis }) });
@@ -374,8 +377,10 @@ function createRun({ input, apiBase, token, fetcher = fetch, onChange = () => {}
         checkJob(job);
         update({ status: job.status, reason_code: job.reason_code ?? null }, run);
         if (["succeeded", "failed", "cancelled"].includes(job.status)) {
+          const result = OBJECT(job.result) ? pick(job.result, RESULT_KEYS) : null;
+          if (result) result.reason_message = reasonMessage(result.reason_message);
           completedJob = { status: job.status, reason_code: job.reason_code,
-            result: OBJECT(job.result) ? pick(job.result, RESULT_KEYS) : null };
+            reason_message: reasonMessage(job.reason_message) ?? result?.reason_message ?? null, result };
           update({ result: completedJob.result }, run); break;
         }
         if (poll + 1 < maxPolls) await pause(run);
@@ -389,7 +394,7 @@ function createRun({ input, apiBase, token, fetcher = fetch, onChange = () => {}
     } else {
       // 통신 오류와 서버의 분석 실패를 분리한다. 원인 코드를 임의의 통행 불가로 바꾸지 않는다.
       update({ status: completedJob.status, outcome: failedOutcome(completedJob),
-        reason_code: completedJob.reason_code, publication_state: "unverified" }, run);
+        reason_code: completedJob.reason_code, reason_message: completedJob.reason_message, publication_state: "unverified" }, run);
     }
     update({ stage: "finished" }, run);
   }
