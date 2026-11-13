@@ -20,7 +20,7 @@ export class ScenarioApiError extends Error {
 }
 const invalid = message => { throw new ScenarioApiError('invalid_response', message); };
 const inputError = message => { throw new ScenarioApiError('invalid_input', message); };
-const stopped = () => new ScenarioApiError('aborted', '시나리오 요청을 중단했습니다. 이미 전송한 저장의 취소를 뜻하지 않습니다.');
+const stopped = () => new ScenarioApiError('aborted', '시나리오 요청을 중단했습니다. 이미 전송한 저장·삭제의 취소를 뜻하지 않습니다.');
 
 function checkDocument(value) {
   if (!object(value) || !/^[a-f0-9]{64}$/.test(value.scene_fingerprint ?? '')) inputError('시나리오 자료의 버전을 확인해 주세요.');
@@ -66,6 +66,23 @@ function checkItem(item) {
   return { scenario_id: item.scenario_id, name: item.name, created_at: item.created_at, scene_fingerprint: item.scene_fingerprint,
     summary: { object_count: item.summary.object_count, virtual_camera_count: item.summary.virtual_camera_count,
       period: item.summary.period, weather: item.summary.weather }, content_path: item.content_path, thumbnail_path: item.thumbnail_path };
+}
+
+function checkDeletion(value, scenarioId) {
+  const counts = ['virtual_cameras', 'photos', 'analysis_jobs', 'analysis_results', 'objects'];
+  if (!object(value) || value.scenario_id !== scenarioId || !identifier(value.name)
+      || typeof value.deleted_at !== 'string'
+      || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|\+00:00)$/.test(value.deleted_at)
+      || !Number.isFinite(Date.parse(value.deleted_at)) || !object(value.deleted)
+      || !counts.every(key => Number.isSafeInteger(value.deleted[key]) && value.deleted[key] >= 0)
+      || !Array.isArray(value.changed_roads)
+      || !value.changed_roads.every(road => object(road) && identifier(road.road_segment_id)
+        && identifier(road.vehicle_profile_id) && Number.isSafeInteger(road.version) && road.version >= 0)
+      || new Set(value.changed_roads.map(road => JSON.stringify([road.road_segment_id, road.vehicle_profile_id]))).size
+        !== value.changed_roads.length) {
+    invalid('시나리오 삭제 응답의 ID·시각·삭제 건수·도로 버전을 확인할 수 없습니다. 같은 요청으로 다시 확인해 주세요.');
+  }
+  return value;
 }
 
 const CAMERA_FIELDS = ['camera_id', 'display_number', 'longitude', 'latitude', 'heading_deg', 'road_segment_id'];
@@ -138,7 +155,7 @@ async function boundedBytes(response, limit, signal) {
   } finally { signal.removeEventListener('abort', cancel); reader.releaseLock(); }
 }
 
-function httpError(status, data, token, session = false) {
+function httpError(status, data, token, session = false, method = 'GET') {
   const messages = {
     401: session ? '로그인이 필요합니다. 팀 사이트에 다시 로그인한 뒤 같은 요청을 재시도해 주세요.'
       : '접속 토큰이 없거나 만료됐습니다. 토큰을 다시 입력해 주세요.',
@@ -152,7 +169,14 @@ function httpError(status, data, token, session = false) {
   };
   const code = typeof data?.error?.code === 'string' && /^[a-z_]{1,64}$/.test(data.error.code)
     && (!token || !data.error.code.includes(token)) ? data.error.code : 'http_error';
-  return new ScenarioApiError(code, messages[status] || `시나리오 API 요청이 실패했습니다 (HTTP ${status}).`, status);
+  const deletionMessages = {
+    job_not_ready: '이 시나리오의 촬영 또는 분석이 진행 중입니다. 촬영을 중지하거나 작업이 끝난 뒤 다시 삭제해 주세요.',
+    policy_unresolved: '경로 또는 관제 판단 이력이 이 시나리오의 근거를 참조하고 있어 삭제할 수 없습니다.',
+    idempotency_conflict: '시나리오 삭제 요청 키가 충돌했습니다. 목록과 이전 삭제 요청을 확인해 주세요.',
+  };
+  const deletionMessage = method === 'DELETE' && status === 409 ? (Object.hasOwn(deletionMessages, code)
+    ? deletionMessages[code] : '시나리오 삭제 요청이 충돌했습니다. 목록과 진행 중인 작업을 확인해 주세요.') : null;
+  return new ScenarioApiError(code, deletionMessage || messages[status] || `시나리오 API 요청이 실패했습니다 (HTTP ${status}).`, status);
 }
 
 /** 동일 키·내용은 multipart 바이트까지 동일하다. 토큰이나 서버 응답 경로는 본문에 포함하지 않는다. */
@@ -174,7 +198,8 @@ export function createScenarioClient({ getConnection, getVirtualCameras = null, 
       || requestTimeoutMs <= 0 || requestTimeoutMs > 60000
       || (getVirtualCameras !== null && typeof getVirtualCameras !== 'function')) inputError('시나리오 API 연결 설정을 확인해 주세요.');
   let disposed = false;
-  const pending = new Set(), saves = new Map();
+  const pending = new Set(), saves = new Map(), deletedScenarios = new Set();
+  const deletionKey = (base, scenarioId) => JSON.stringify([base, scenarioId]);
   let cameraRegistrations = new WeakMap();
   function rememberCameras(result, conn, scenarioId, cameraIds) {
     // 조회·저장 결과에만 연결하는 세션 증거다. 장면 JSON이나 파일에는 넣지 않는다.
@@ -209,7 +234,7 @@ export function createScenarioClient({ getConnection, getVirtualCameras = null, 
     let rejectAbort;
     const aborted = new Promise((_, reject) => {
       rejectAbort = () => reject(deadline.signal.aborted
-        ? new ScenarioApiError('request_timeout', '서버 응답 대기 시간이 지났습니다. 저장 요청은 같은 키로 다시 시도해 주세요.') : stopped());
+        ? new ScenarioApiError('request_timeout', '서버 응답 대기 시간이 지났습니다. 저장·삭제 요청은 같은 키로 다시 시도해 주세요.') : stopped());
       combined.addEventListener('abort', rejectAbort, { once: true });
     });
     const timeout = setTimeout(() => deadline.abort(), requestTimeoutMs);
@@ -228,7 +253,7 @@ export function createScenarioClient({ getConnection, getVirtualCameras = null, 
       const bytes = await boundedBytes(response, image && accepted ? MAX_SCENARIO_THUMBNAIL_BYTES : MAX_SCENARIO_BYTES, combined);
       if (!accepted) {
         let data; try { data = JSON.parse(new TextDecoder().decode(bytes)); } catch { /* 서버 원문·인증 정보는 오류 화면에 옮기지 않는다. */ }
-        throw httpError(response.status, data, conn.token, conn.session);
+        throw httpError(response.status, data, conn.token, conn.session, method);
       }
       if (image) {
         if (mediaType !== 'image/png') invalid('대표 이미지가 PNG 응답이 아닙니다.');
@@ -242,9 +267,9 @@ export function createScenarioClient({ getConnection, getVirtualCameras = null, 
     try { return await Promise.race([work, aborted]); }
     finally { clearTimeout(timeout); combined.removeEventListener('abort', rejectAbort); pending.delete(controller); }
   }
-  const resourcePath = (scenarioId, suffix) => {
-    if (!identifier(scenarioId)) inputError('불러올 시나리오 ID를 확인해 주세요.');
-    return `/scenarios/${encodeURIComponent(scenarioId)}/${suffix}`;
+  const resourcePath = (scenarioId, suffix = '') => {
+    if (!identifier(scenarioId)) inputError('시나리오 ID를 확인해 주세요.');
+    return `/scenarios/${encodeURIComponent(scenarioId)}${suffix ? `/${suffix}` : ''}`;
   };
   async function registerCameras(conn, scenarioId, cameras, signal, completed = new Set()) {
     if (signal?.aborted) throw stopped();
@@ -282,7 +307,7 @@ export function createScenarioClient({ getConnection, getVirtualCameras = null, 
   return {
     cameraRegistration(result) {
       const proof = !disposed && object(result) ? cameraRegistrations.get(result) : null;
-      if (!proof) return null;
+      if (!proof || deletedScenarios.has(deletionKey(proof.value.api_base, proof.value.scenario_id))) return null;
       try {
         // 반환 문서를 편집해도 기존 등록 확인을 그 새 위치·방향에 붙이지 않는다.
         return proof.content === JSON.stringify(result) ? structuredClone(proof.value) : null;
@@ -308,6 +333,9 @@ export function createScenarioClient({ getConnection, getVirtualCameras = null, 
             || item.summary.weather !== value.environment.weather?.weather?.mode) invalid('저장 응답의 장면 요약이 보낸 시나리오와 다릅니다.');
         saving.item = item;
       }
+      if (deletedScenarios.has(deletionKey(conn.base, saving.item.scenario_id))) {
+        inputError('이미 삭제한 시나리오의 저장 요청입니다. 현재 장면을 새 요청으로 저장해 주세요.');
+      }
       try { await registerCameras(conn, saving.item.scenario_id, cameras, signal, saving.completed); }
       catch (error) {
         error.scenario_saved = true;
@@ -332,6 +360,18 @@ export function createScenarioClient({ getConnection, getVirtualCameras = null, 
       if (new Set(items.map(item => item.scenario_id)).size !== items.length) invalid('시나리오 목록에 같은 ID가 중복되어 있습니다.');
       return { items, next_cursor: result.next_cursor };
     },
+    async remove(scenarioId, { idempotencyKey, signal } = {}) {
+      if (signal?.aborted) throw stopped();
+      if (typeof idempotencyKey !== 'string' || !/^[\x21-\x7e]{1,128}$/.test(idempotencyKey)) {
+        inputError('시나리오 삭제 요청의 재전송 키를 확인해 주세요.');
+      }
+      const path = resourcePath(scenarioId), conn = connection();
+      const value = checkDeletion(await exchange(conn, path, { method: 'DELETE', key: idempotencyKey, signal }), scenarioId);
+      // 같은 서버의 삭제된 ID에 저장 캐시나 기존 등록 증거를 다시 붙이지 않는다.
+      // 삭제 요청 자체는 같은 키로 재전송해 서버의 확정 응답을 다시 받을 수 있다.
+      deletedScenarios.add(deletionKey(conn.base, scenarioId));
+      return value;
+    },
     async document(scenarioId, { signal, sceneFingerprint } = {}) {
       if (sceneFingerprint !== undefined && !/^[a-f0-9]{64}$/.test(sceneFingerprint)) inputError('불러올 장면 자료의 버전을 확인해 주세요.');
       const path = resourcePath(scenarioId, 'content');
@@ -352,6 +392,6 @@ export function createScenarioClient({ getConnection, getVirtualCameras = null, 
     thumbnail(scenarioId, { signal } = {}) {
       return exchange(connection(), resourcePath(scenarioId, 'thumbnail'), { image: true, signal });
     },
-    dispose() { disposed = true; for (const controller of pending) controller.abort(); pending.clear(); saves.clear(); cameraRegistrations = new WeakMap(); },
+    dispose() { disposed = true; for (const controller of pending) controller.abort(); pending.clear(); saves.clear(); deletedScenarios.clear(); cameraRegistrations = new WeakMap(); },
   };
 }

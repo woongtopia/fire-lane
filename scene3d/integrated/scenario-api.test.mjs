@@ -533,3 +533,131 @@ test('incompatible saved scene content is rejected before looking up camera regi
     error => error.code === 'invalid_response' && /자료 버전/.test(error.message));
   assert.equal(f.calls.length, 1);
 });
+
+const deletion = (scenarioId = 'scenario-1') => ({ scenario_id: scenarioId, name: '시나리오 1',
+  deleted_at: '2026-11-12T01:02:03.123456Z',
+  deleted: { virtual_cameras: 1, photos: 2, analysis_jobs: 2, analysis_results: 2, objects: 5 },
+  changed_roads: [{ road_segment_id: 'DM-road-1', vehicle_profile_id: 'vehicle-1', version: 3,
+    observation_state: 'missing', has_cctv: null, captured_at: null, updated_at: '2026-11-12T01:02:03Z',
+    analysis_result_id: null, ai_color: 'gray', raw_free_width_m: null, free_width_m: null,
+    effective_passability: 'review_required', reason_code: 'no_observation', manual_judgment: null }],
+});
+
+test('remove sends a bodyless simulation DELETE with the requested ID, bearer token and required key', async () => {
+  const f = fixture(async () => json(deletion('scenario/a')));
+  assert.deepEqual(await f.client.remove('scenario/a', { idempotencyKey: 'delete-1' }), deletion('scenario/a'));
+  const [request] = f.calls;
+  assert.equal(request.url, 'https://team.example/api/v1/scenarios/scenario%2Fa');
+  assert.equal(request.method, 'DELETE'); assert.equal(await request.text(), '');
+  assert.equal(request.headers.get('Authorization'), 'Bearer original-secret');
+  assert.equal(request.headers.get('Idempotency-Key'), 'delete-1');
+  assert.equal(request.headers.get('X-Dataset-Id'), 'simulation');
+  assert.equal(request.credentials, 'omit'); assert.equal(request.redirect, 'error');
+});
+
+test('same-origin deletion uses session credentials and retries a lost response with the same key', async () => {
+  const f = fixture(async (_request, _options, count) => {
+    if (count === 1) throw new Error('reply lost');
+    return json(deletion());
+  }, 15000, { pageUrl: 'https://team.example/scene3d/integrated/',
+    getConnection: () => ({ apiBase: '/api/v1' }) });
+  await assert.rejects(f.client.remove('scenario-1', { idempotencyKey: 'delete-retry' }),
+    error => error.code === 'connection_failed');
+  assert.deepEqual(await f.client.remove('scenario-1', { idempotencyKey: 'delete-retry' }), deletion());
+  for (const request of f.calls) {
+    assert.equal(request.credentials, 'same-origin'); assert.equal(request.headers.get('Authorization'), null);
+    assert.equal(request.headers.get('Idempotency-Key'), 'delete-retry');
+    assert.equal(request.headers.get('X-Dataset-Id'), 'simulation');
+    assert.equal(request.method, 'DELETE'); assert.equal(await request.text(), '');
+  }
+});
+
+test('deletion reports permission, ongoing jobs and retained evidence separately without exposing server text', async () => {
+  for (const [status, code, message] of [[403, 'forbidden', /권한/], [409, 'job_not_ready', /촬영 또는 분석/],
+    [409, 'policy_unresolved', /근거를 참조/], [409, 'idempotency_conflict', /요청 키/],
+    [409, '__proto__', /삭제 요청이 충돌/], [404, 'not_found', /찾지 못/]]) {
+    const f = fixture(async () => json({ error: { code, message: 'original-secret' } }, status));
+    await assert.rejects(f.client.remove('scenario-1', { idempotencyKey: 'delete-1' }), error =>
+      error.http_status === status && error.code === code && message.test(error.message)
+      && !error.message.includes('original-secret'));
+  }
+});
+
+test('invalid deletion ID or key and pre-aborted requests never send DELETE', async () => {
+  const f = fixture(async () => json(deletion()));
+  for (const idempotencyKey of [undefined, '', 'bad key', '한글', 'x'.repeat(129)]) {
+    await assert.rejects(f.client.remove('scenario-1', { idempotencyKey }), error => error.code === 'invalid_input');
+  }
+  for (const id of ['..', '.', '', null, ' bad']) {
+    await assert.rejects(f.client.remove(id, { idempotencyKey: 'delete-1' }), error => error.code === 'invalid_input');
+  }
+  const controller = new AbortController(); controller.abort();
+  await assert.rejects(f.client.remove('scenario-1', { idempotencyKey: 'delete-1', signal: controller.signal }),
+    error => error.code === 'aborted');
+  assert.equal(f.calls.length, 0);
+});
+
+test('delete cancellation and timeout leave a retry possible with the original key', async () => {
+  let block = true;
+  const f = fixture(async () => block ? new Promise(() => {}) : json(deletion()), 20);
+  const controller = new AbortController();
+  const pending = f.client.remove('scenario-1', { idempotencyKey: 'delete-1', signal: controller.signal });
+  controller.abort();
+  await assert.rejects(pending, error => error.code === 'aborted' && /삭제의 취소를 뜻하지/.test(error.message));
+  await assert.rejects(f.client.remove('scenario-1', { idempotencyKey: 'delete-1' }), error => error.code === 'request_timeout');
+  block = false;
+  assert.deepEqual(await f.client.remove('scenario-1', { idempotencyKey: 'delete-1' }), deletion());
+  assert.ok(f.calls.every(request => request.headers.get('Idempotency-Key') === 'delete-1'));
+});
+
+test('deletion validates matching ID, UTC timestamp, counts and changed road identifiers/versions', async () => {
+  const cases = [null, {}, { ...deletion(), scenario_id: 'other-scenario' }, { ...deletion(), name: '' },
+    { ...deletion(), deleted_at: '2026-11-12T10:02:03+09:00' }, { ...deletion(), deleted_at: 'invalid' },
+    { ...deletion(), deleted: { ...deletion().deleted, photos: -1 } },
+    { ...deletion(), deleted: { ...deletion().deleted, analysis_jobs: 1.5 } },
+    { ...deletion(), deleted: { ...deletion().deleted, objects: '5' } },
+    { ...deletion(), deleted: {} }, { ...deletion(), changed_roads: null },
+    { ...deletion(), changed_roads: [null] },
+    { ...deletion(), changed_roads: [{ ...deletion().changed_roads[0], version: -1 }] },
+    { ...deletion(), changed_roads: [{ ...deletion().changed_roads[0], vehicle_profile_id: '' }] },
+    { ...deletion(), changed_roads: [...deletion().changed_roads, ...deletion().changed_roads] }];
+  for (const response of cases) {
+    const f = fixture(async () => json(response));
+    await assert.rejects(f.client.remove('scenario-1', { idempotencyKey: 'delete-1' }), error => error.code === 'invalid_response');
+  }
+  const f = fixture(async () => json(deletion(), 202));
+  await assert.rejects(f.client.remove('scenario-1', { idempotencyKey: 'delete-1' }), error => error.http_status === 202);
+});
+
+test('successful deletion revokes only that server/scenario proof and blocks cached save reuse', async () => {
+  let apiBase = 'https://team.example/api/v1';
+  const f = fixture(async request => {
+    if (request.method === 'DELETE') return json(deletion());
+    if (request.url.endsWith('/content')) return json(document());
+    return json(item(), 201);
+  }, 15000, { getConnection: () => ({ apiBase, token: 'explicit-secret' }) });
+  const saved = await f.client.create(input());
+  const loaded = await f.client.document('scenario-1');
+  const otherScenario = await f.client.document('scenario-2');
+  apiBase = 'https://other.example/api/v1';
+  const otherServer = await f.client.document('scenario-1');
+  apiBase = 'https://team.example/api/v1';
+  await f.client.remove('scenario-1', { idempotencyKey: 'delete-1' });
+  assert.equal(f.client.cameraRegistration(saved), null);
+  assert.equal(f.client.cameraRegistration(loaded), null);
+  assert.ok(f.client.cameraRegistration(otherScenario)); assert.ok(f.client.cameraRegistration(otherServer));
+  const count = f.calls.length;
+  await assert.rejects(f.client.create(input()), /이미 삭제한 시나리오/);
+  assert.equal(f.calls.length, count, 'cached save cannot return the deleted ID or register its cameras');
+  assert.deepEqual(await f.client.remove('scenario-1', { idempotencyKey: 'delete-1' }), deletion());
+});
+
+test('failed or malformed deletion response preserves existing camera registration proof', async () => {
+  for (const response of [() => json({ error: { code: 'forbidden' } }, 403),
+    () => json({ ...deletion(), scenario_id: 'other-scenario' })]) {
+    const f = fixture(async request => request.method === 'DELETE' ? response() : json(document()));
+    const loaded = await f.client.document('scenario-1');
+    await assert.rejects(f.client.remove('scenario-1', { idempotencyKey: 'delete-1' }));
+    assert.ok(f.client.cameraRegistration(loaded));
+  }
+});
