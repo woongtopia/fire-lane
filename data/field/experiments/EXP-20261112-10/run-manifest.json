@@ -1,0 +1,115 @@
+{
+  "dev_commit": "1c20c7f729f8445886e8a31bc1c7029dc57492e1",
+  "source_worktree": "C:/Users/aica_/AppData/Local/Temp/firelane-exp440-ground-20261112",
+  "python": "C:/Users/aica_/AppData/Local/FireLane/photo-ai-venv/Scripts/python.exe",
+  "model": "C:/Users/aica_/AppData/Local/FireLane/models/segformer-b2-cityscapes",
+  "weights_sha256": "9da37afadcec53d31c5f5c5c8a4eedd6b9d04f89bd1a31c7794c56599a97a550",
+  "cases": [
+    {
+      "camera": "3-1",
+      "photo": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV3\\GCTV3-1_0003.png",
+      "gt": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV3\\GCTV3-1_0003_road_mask.png",
+      "metadata": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV3\\GCTV3-1_0003.json",
+      "photo_sha256": "32f6aa880d3184248e0c264fb39d9edcd91786897b3ab26ebd62e7422cd81ce7",
+      "gt_sha256": "b130a591628e4d1537b530ebc76fc9d4f4dc18d3ae3c26c8829449685ee39150",
+      "metadata_sha256": "184dc6f031b5922c216a8756f3c76da4d36fb0906dd3b7f5825cfb66d1779c13",
+      "baseline_preview": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\3-1_grass.preview.json",
+      "baseline_preview_sha256": "b345a98ad348104d18bafbf435dbb68a5e54f5ed0d1bf5432f0598af9664d5f8"
+    },
+    {
+      "camera": "4-4",
+      "photo": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV4\\GCTV4-4_0003.png",
+      "gt": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV4\\GCTV4-4_0003_road_mask.png",
+      "metadata": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV4\\GCTV4-4_0003.json",
+      "photo_sha256": "3754e056dc911d51ab08d3590869a0e55a77059e8b1fc33fee1d199bbdabd15c",
+      "gt_sha256": "778a3d806f73af2d424d87af5a940c52fd11de6dce88ff5b0508ceb32fb578a7",
+      "metadata_sha256": "f7d19c827cd951664c23bcbd51ab706abfef7670b5794bb1e6c5f239b18f7d33",
+      "baseline_preview": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\4-4_grass.preview.json",
+      "baseline_preview_sha256": "edc8b9402edfa3c8dc080f06a87f1d36b6c91dce9912316816dc85021dd0e92e"
+    }
+  ],
+  "criteria": {
+    "3-1": {
+      "min_iou": 0.9810104459622339,
+      "min_recall": 0.9886953758948203,
+      "fp_less_than": 144457
+    },
+    "4-4": {
+      "min_iou": 0.9363090057360809,
+      "min_recall": 0.9746892074688926,
+      "fp_less_than": 16540
+    }
+  },
+  "experiment": "EXP-20261112-10",
+  "status": "completed",
+  "registered_at": "2026-11-12T15:22:28.756950+09:00",
+  "classification": "진단·튜닝용·KPI 없음",
+  "square_sizes": [
+    512,
+    768
+  ],
+  "candidates": [
+    "sidewalk_disagreement_square512",
+    "sidewalk_disagreement_square768"
+  ],
+  "expected_forward_calls": 0,
+  "recipe": {
+    "output_wh": [
+      1024,
+      576
+    ],
+    "base": "EXP16 original 19-class labels",
+    "correction": "Only where local label==sidewalk(1) AND square label==road(0), replace local with road(0); preserve all other pixels/classes",
+    "reason": "local_sidewalk_global_road",
+    "weights_modified": false
+  },
+  "ground_truth_use": "scoring_only",
+  "width_analysis": false,
+  "limits": [
+    "Post-hoc tuning hypothesis from earlier failures; same two reused synthetic scenes, not independent validation.",
+    "Experimental label-fusion postprocessing, not improved model weights or new training.",
+    "May turn a true sidewalk into road if global prediction is wrong; genuine-sidewalk holdout validation is absent.",
+    "No camera-specific rule, GT/RGB/ROI input or coordinate-based correction.",
+    "All original predictions retained; correction mask and recovered FN/added FP must be reported."
+  ],
+  "comparison_references": {
+    "EXP15_results": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-15\\results.json",
+    "EXP16_results": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-16\\results.json",
+    "EXP09_results": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-09\\results.json"
+  },
+  "reference_sha256": {
+    "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-15\\results.json": "303fabe82f762c6c652adfe6a94e5d76e716b1adbb5a3e01dfd141e5da61df62",
+    "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-16\\results.json": "959f5636be4d51070b583078188af98f2ba1a10cd4b5703a225d8f9635ba8459",
+    "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-09\\results.json": "312029696038d9faf3ab5a1e2f90cb39fe0fd05dde153ba61ba39d086c1a8caf",
+    "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-15\\3-1_512.preview.json": "85c6679212a75a7cfc3472dfa156775e07456d913910edcf81ba3259dc158ad9",
+    "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-15\\4-4_512.preview.json": "1a85325451274c7b26b7e554ea76acbb52f2385d0fe9edc45318269df66ee219",
+    "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-15\\3-1_768.labels.json": "592e047125cf870114b126257a2be69c621595906ce1f90dea1ef21ba047cdca",
+    "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-15\\4-4_768.labels.json": "11d1872ca91c5d2e9e5dca0f88b2233586b3289fe66ece29e291dd4864dd23bf",
+    "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-16\\3-1_sliding.labels.json": "64b9d9b3d5fe074a0c5c81fb0352e525b64175f713f7905ee2ae84c4e47250b6",
+    "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-16\\4-4_sliding.labels.json": "ea24eec4d0618411d84c986aa7750a16822c656b0585d7a70d4422e31be074f3"
+  },
+  "finished_at": "2026-11-12T15:25:10+09:00",
+  "diagnostic_expectation_met": true,
+  "independent_verification": "verification.json",
+  "visual_review": "comparison.png inspected",
+  "preferred_candidate": "sidewalk_disagreement_square768",
+  "preference_basis": "Both candidates passed; same 3-1 labels and same added FP, with more 4-4 missed-road recovery in square768 candidate.",
+  "product_applied": false,
+  "independent_sidewalk_validation": false,
+  "artifacts": {
+    "3-1_sidewalk_disagreement_square512.correction.json": "336412e42d8b86adf978cbf75e01f60347c5e10ff5e09e86b736aef8f0ac9e26",
+    "3-1_sidewalk_disagreement_square512.labels.json": "85f300cbe9482ad3954a7be75734db686b2381de0c2e22d0d8a746a64acb60f0",
+    "3-1_sidewalk_disagreement_square768.correction.json": "84eb0bf2649dad92f7c06fac7bd68d9729403687123eddf96ce22b4b24a0a469",
+    "3-1_sidewalk_disagreement_square768.labels.json": "ae3ae50e48eafd7febc717bb67f1ffb0951d3e61c75b0bf6f488ad680472a6c4",
+    "4-4_sidewalk_disagreement_square512.correction.json": "d7ab0f84ab94118c516946d798f805a5955246675186f8e0943b4aaf31403097",
+    "4-4_sidewalk_disagreement_square512.labels.json": "a6ead368847e1fd0a757a994c16b43cce69024ff0fc035c6bbe2a92c273dc36d",
+    "4-4_sidewalk_disagreement_square768.correction.json": "f1fd500f96bcfa2924a60c646926ed882e5a8a0ca53564aa537945a6cedc40ab",
+    "4-4_sidewalk_disagreement_square768.labels.json": "740eb7f9ef47a4c19f67f52b4287c277500ec18f38813cab99351dbe5797e425",
+    "comparison.png": "3a0369fcf48941b9cf212b817f9aedc4fa00bb68bae0bf02b35345dc0d29bf7a",
+    "EXP-20261112-10-figure.py": "408accfca18d408678f64b18bc55ce8c297861dd7d4b671918da6178b39cc489",
+    "EXP-20261112-10-segment.py": "e4a3d7fc5c9bafaebf78c118958617607dc25524e6c692ee043ec4d03416dfa6",
+    "inputs.md": "a24c4813542f45b16aca43d9bef4f46e67278188687ea60bc0c0d4d7838b60a8",
+    "results.json": "3e64a178d2169b5bcfc961fc5fddaf06a8d52c4a42c90a7dc67da59234385651",
+    "verification.json": "0c61e3bfeb983b3d86fe07c10749f5994ddd02403c4e4b81bd469ad35cce24ec"
+  }
+}

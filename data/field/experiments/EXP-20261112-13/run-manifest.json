@@ -1,0 +1,62 @@
+{
+  "experiment": "EXP-20261112-13",
+  "dev_commit": "1c20c7f729f8445886e8a31bc1c7029dc57492e1",
+  "temporary_source": "C:\\Users\\aica_\\AppData\\Local\\Packages\\openai.codex_2p2nqsd0c76g0\\AC\\#!sandbox.{6a3a721c-4423-4bd5-bce7-69946ae8cb20}\\Temp\\firelane440-resolution-4srzx9cy",
+  "python": "C:\\Users\\aica_\\AppData\\Local\\FireLane\\photo-ai-venv\\Scripts\\python.exe",
+  "model": "C:\\Users\\aica_\\AppData\\Local\\FireLane\\models\\segformer-b2-cityscapes",
+  "cases": [
+    {
+      "tag": "3-1",
+      "photo": "C:\\Users\\aica_\\Virtual_Environment_Image\\GCTV3\\GCTV3-1_0004.png",
+      "gt": "C:\\Users\\aica_\\Virtual_Environment_Image\\GCTV3\\GCTV3-1_0004_road_mask.png",
+      "metadata": "C:\\Users\\aica_\\Virtual_Environment_Image\\GCTV3\\GCTV3-1_0004.json",
+      "reference_width_m": 5.08,
+      "photo_sha256": "9033da75277a909813d4b0287a41212115d30dfddead9e62f6d603cc42105b9c",
+      "gt_sha256": "681af51d9d6d3bf158a2aef8225bc328953f785e5c4ec6c23ce33d592b84b114",
+      "metadata_sha256": "2a615990032873a179ade30ae2aac981f09cc9e91cd1e4eec91c0b421b3fd957"
+    },
+    {
+      "tag": "4-4",
+      "photo": "C:\\Users\\aica_\\Virtual_Environment_Image\\GCTV4\\GCTV4-4_0004.png",
+      "gt": "C:\\Users\\aica_\\Virtual_Environment_Image\\GCTV4\\GCTV4-4_0004_road_mask.png",
+      "metadata": "C:\\Users\\aica_\\Virtual_Environment_Image\\GCTV4\\GCTV4-4_0004.json",
+      "reference_width_m": 12.94,
+      "photo_sha256": "b085adf273d49fdb28a60be535d99f8b532e2ed4cf263553274ac000b4a01a22",
+      "gt_sha256": "990a3729d243a084a51de2f5c363e31ed064e8d0ed232bf56e0e91632ca70e6c",
+      "metadata_sha256": "cd743d652bbeb9d4ec4e236a349baea1e9bbc1caa272bb17d17af0784273a0be"
+    }
+  ],
+  "input_sizes": [
+    [
+      512,
+      512
+    ],
+    [
+      896,
+      504
+    ],
+    [
+      1024,
+      576
+    ]
+  ],
+  "cpu_threads": 4,
+  "repeats": 3,
+  "warmup_each_case": 1,
+  "expected": "후보는 3-1 정밀도>=0.45 및 추정폭>=4.5m, 4-4 정밀도>=0.75 및 추정폭>=11.5m를 모두 만족; 실패도 기록. 속도는 관찰값이며 전체5초 KPI 아님.",
+  "classification": "진단·튜닝용·KPI 없음",
+  "reference_note": "GIS 폭은 환산 참조이며 독립 실측 정답 아님. 11/10 빈 도로 적벽돌 장면, 벽 OFF 시험 아님.",
+  "source_hashes": {
+    "segment_dev": "cbe497efc56b4e5ec1596aa0219e2216bdf71532b9d92ee42b176ef9b7674928",
+    "segment_experimental": "e7cc2c16488601d94f3c5d11b68505d333b795e2b3d97f29e1846183db0ac088",
+    "decoder_dev": "dcf9f2a1c149744ee1aeff805f6a2824a4ab004cc146beb7748c63fa6a7c0055",
+    "decoder_experimental": "906ffa7555cdd6796c9af1bdbddaf5af77f3d85ce74b6c76c65da31ec07858f5",
+    "width_cli": "3b4ddba5e6fa59d533fca8f1b544331def0a1b1f159f1a624b90c6d669b61901",
+    "road_roi": "98ac0d1120a85a637e5e5b77339f10bcec26c42de76191c4b34e47d99fdb4762",
+    "road_minimum": "fba3ded5b2704be8913e3bda5263b6f4cee0fd46f5386716724d57614a9b21e2"
+  },
+  "script_path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-13\\EXP-20261112-13-measure.py",
+  "script_sha256": "8ced047c1e002b648172fb98d572a2e836a3f270ce84e7fd295fbd6a9ed40b11",
+  "started_at": "2026-11-12T13:52:40+0900",
+  "preflight_note": "First sandbox invocation prepared files but its temporary directory was unavailable in the next invocation; no inference ran. Recreated the identical registered patch inside this execution. Measurement driver retained as experiment evidence."
+}

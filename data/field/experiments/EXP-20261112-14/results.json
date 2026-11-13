@@ -1,0 +1,189 @@
+{
+  "experiment": "EXP-20261112-14",
+  "dev_commit": "1c20c7f729f8445886e8a31bc1c7029dc57492e1",
+  "classification": "진단·튜닝용·KPI 없음",
+  "started_at": "2026-11-12T14:31:04+09:00",
+  "rows": [
+    {
+      "camera": "3-1",
+      "variant": "neutral",
+      "status": "completed",
+      "tp": 177648,
+      "fp": 217691,
+      "fn": 181,
+      "tn": 194304,
+      "precision": 0.4493561222140998,
+      "recall": 0.9989821682627693,
+      "iou": 0.4491504854368932,
+      "fp_nonroad_rate": 0.5283826260027428,
+      "predicted_road_share": 0.6702660454644097,
+      "gt_road_share": 0.3014950222439236,
+      "inference_seconds": 1.698241499994765,
+      "mask_width": 1024,
+      "mask_height": 576,
+      "label_pixels_sha256": "a76ec7dc26ca0ccce203d77fbe1c0875ff0574a0b031f3c9b950e3ae5ec47906",
+      "photo_sha256": "0fff448eb2edfc5b83e25afc5b9cdc6c347e0879e18722e2d94dc5045fb1018e"
+    },
+    {
+      "camera": "4-4",
+      "variant": "neutral",
+      "status": "completed",
+      "tp": 304644,
+      "fp": 62151,
+      "fn": 15457,
+      "tn": 207572,
+      "precision": 0.8305565779249989,
+      "recall": 0.9517121158634306,
+      "iou": 0.7969716312798887,
+      "fp_nonroad_rate": 0.23042528816600735,
+      "predicted_road_share": 0.6218719482421875,
+      "gt_road_share": 0.5427059597439237,
+      "inference_seconds": 1.243073400008143,
+      "mask_width": 1024,
+      "mask_height": 576,
+      "label_pixels_sha256": "8e3458076df551026c6ecb6f9d33bd72f17b2106331317839644bebab415a0e0",
+      "photo_sha256": "686707f23aff1556e17849becf1e1a5208b4f784a99d94b1ffdfcdff92aece3e"
+    },
+    {
+      "camera": "3-1",
+      "variant": "soil",
+      "status": "completed",
+      "tp": 177809,
+      "fp": 226247,
+      "fn": 20,
+      "tn": 185748,
+      "precision": 0.44006028867285724,
+      "recall": 0.9998875324047259,
+      "iou": 0.44003850760747976,
+      "fp_nonroad_rate": 0.5491498683236447,
+      "predicted_road_share": 0.6850450303819444,
+      "gt_road_share": 0.3014950222439236,
+      "inference_seconds": 1.2767006999929436,
+      "mask_width": 1024,
+      "mask_height": 576,
+      "label_pixels_sha256": "6db1b2de130be72f5cea0ccd0a9cb22618dea425c57ffeb034f7afbb707ea0ac",
+      "photo_sha256": "10c66cc4ee61e9b5f34c1c75e1342158584916b70371b4311cffb8e97f746262"
+    },
+    {
+      "camera": "4-4",
+      "variant": "soil",
+      "status": "completed",
+      "tp": 319892,
+      "fp": 188624,
+      "fn": 209,
+      "tn": 81099,
+      "precision": 0.6290696851229853,
+      "recall": 0.9993470810775349,
+      "iou": 0.6288112437957639,
+      "fp_nonroad_rate": 0.6993248629149165,
+      "predicted_road_share": 0.8621487087673612,
+      "gt_road_share": 0.5427059597439237,
+      "inference_seconds": 1.4426829000003636,
+      "mask_width": 1024,
+      "mask_height": 576,
+      "label_pixels_sha256": "eb210ce64c62afa11ffd88c6ae2ee47907e6807d9e25d5b846da729a7b8c03a3",
+      "photo_sha256": "8f0dd97df7dea51c1c16b5fcbcf0d3aedc73d153b9083c2694b273775a156d92"
+    },
+    {
+      "camera": "3-1",
+      "variant": "grass",
+      "status": "completed",
+      "tp": 177223,
+      "fp": 144457,
+      "fn": 606,
+      "tn": 267538,
+      "precision": 0.5509294951504601,
+      "recall": 0.9965922318631945,
+      "iou": 0.5498935727893858,
+      "fp_nonroad_rate": 0.35062804160244665,
+      "predicted_road_share": 0.5453830295138888,
+      "gt_road_share": 0.3014950222439236,
+      "inference_seconds": 1.22802270000102,
+      "mask_width": 1024,
+      "mask_height": 576,
+      "label_pixels_sha256": "892e2a1613cc272cad4cd661bd302826b53733763d1fe9874a37c1f3c3d5b0af",
+      "photo_sha256": "32f6aa880d3184248e0c264fb39d9edcd91786897b3ab26ebd62e7422cd81ce7"
+    },
+    {
+      "camera": "4-4",
+      "variant": "grass",
+      "status": "completed",
+      "tp": 315200,
+      "fp": 16540,
+      "fn": 4901,
+      "tn": 253183,
+      "precision": 0.9501416772170977,
+      "recall": 0.9846892074688927,
+      "iou": 0.9363090057360809,
+      "fp_nonroad_rate": 0.061322171264593675,
+      "predicted_road_share": 0.56243896484375,
+      "gt_road_share": 0.5427059597439237,
+      "inference_seconds": 1.2733210000005784,
+      "mask_width": 1024,
+      "mask_height": 576,
+      "label_pixels_sha256": "fec09a7666b1da94e818c66c4e303a766cc4659dca5a4fd854855c503a1ae3ab",
+      "photo_sha256": "3754e056dc911d51ab08d3590869a0e55a77059e8b1fc33fee1d199bbdabd15c"
+    }
+  ],
+  "environment": {
+    "torch": "2.5.1+cpu",
+    "transformers": "4.57.3",
+    "cpu_threads": 4
+  },
+  "width_analysis": false,
+  "candidate_comparisons": [
+    {
+      "variant": "soil",
+      "improved_on_both_cameras": false,
+      "comparisons": [
+        {
+          "camera": "3-1",
+          "comparable": true,
+          "improved": false,
+          "iou_change": -0.00911197782941342,
+          "fp_change": 8556,
+          "precision_change": -0.009295833541242582,
+          "recall_change": 0.0009053641419566327,
+          "fp_nonroad_rate_change": 0.02076724232090188
+        },
+        {
+          "camera": "4-4",
+          "comparable": true,
+          "improved": false,
+          "iou_change": -0.16816038748412476,
+          "fp_change": 126473,
+          "precision_change": -0.2014868928020136,
+          "recall_change": 0.04763496521410426,
+          "fp_nonroad_rate_change": 0.4688995747489091
+        }
+      ]
+    },
+    {
+      "variant": "grass",
+      "improved_on_both_cameras": true,
+      "comparisons": [
+        {
+          "camera": "3-1",
+          "comparable": true,
+          "improved": true,
+          "iou_change": 0.1007430873524926,
+          "fp_change": -73234,
+          "precision_change": 0.10157337293636026,
+          "recall_change": -0.0023899363995748546,
+          "fp_nonroad_rate_change": -0.17775458440029612
+        },
+        {
+          "camera": "4-4",
+          "comparable": true,
+          "improved": true,
+          "iou_change": 0.1393373744561922,
+          "fp_change": -45611,
+          "precision_change": 0.11958509929209882,
+          "recall_change": 0.03297709160546203,
+          "fp_nonroad_rate_change": -0.16910311690141366
+        }
+      ]
+    }
+  ],
+  "finished_at": "2026-11-12T14:31:19+09:00"
+}

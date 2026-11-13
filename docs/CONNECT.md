@@ -112,6 +112,7 @@ S3 보관 용도(2026-10-27): 사용자 선택에 따라 기존 현장 사진 7�
 | `PUT·GET /incidents/{uuid}` · `POST …/judgments` · `POST …/judgments/{id}/revocation` · `POST …/judgments/{id}/recheck` | 신고 링크로 출발·도착·차량·판단을 복원한다. 서버는 같은 신고의 연속 프레임에서 변화 지속과 빨강·노랑이 확인된 판단만 재검토로 전환한다. 이전 [PR #414](https://github.com/woongtopia/fire-lane/pull/414)의 도로 단위 기한제 이력은 신고에 자동 이관하지 않는다. 요청·권한·버전은 [09 §6](../outputs/09_API명세서.md#6-사람의-검토), 공용 반영 순서는 [API README](../infra/api/README.md#신고별-관제-판단을-공용-서버에-연결할-때)를 따른다. | GIS·서버 | 화면·3D 촬영 회차 |
 | `GET /photos/{id}/frame-comparison` | 두 사진의 버전을 지정해 기존 비교기의 변화·무변화·비교 불가를 읽는다. GIS는 같은 신고·방향의 연속 사진에만 사용한다. 로컬 연결 준비, 배포 전. | 서버·GIS | GIS |
 | `POST /client-events` | 명세만. 발표까지 범위 밖(#264 종료) | 없음 | 없음 |
+| `POST /api/v1/capture-requests/{id}/display` | 서버 구현(DECISIONS §430, 09 §7.2). GIS가 보고한 표시 결과·표시 시각(UTC)·경과 시간을 `capture_display` 로그로 남긴다. dev·EC2 반영 전, GIS 전송은 #462의 G1 | 서버 | 없음(GIS 예정) |
 | `POST /api/scene3d/capture-requests` → 201 · `GET …?status=pending` · `PATCH …/{id}` | 있음(`tools/serve.py --scene3d`, #347 재웅 몫, 메모리 저장). GIS가 `{camera_id, road_segment_id, requested_by, client_run_id}`를 넣으면 3D가 목록을 보고 찍은 뒤 `{status:"done", photo_path}`로 보고. 30초 안에 보고가 없으면 `expired`. 공통 API(/api/v1)가 아니라 이 PC의 serve.py 주소이며 로컬 선택 구성의 nginx가 8080에서 8011로 넘긴다 | 재웅 | 지혜(넣기), 진욱(보기·완료) |
 | `POST /api/v1/capture-requests` · `GET` 목록/단건 · `PUT …/{id}` | 구현(DECISIONS §383, 09 §2.2). 그림 저장 7c2d91e4a6b8 → 촬영 요청 bf8dfba43a6e 순서이며 2026-10-30 dev `2dd8a514`와 함께 EC2에 반영했다. 실제 GIS·3D 전체 연결 검수는 별도다. simulation 도착지의 대상 CCTV 한 회차를 접수하고 지정 3D 탭이 방향별 촬영·등록·분석을 보고한다. Compose 웹 8080과 EC2 팀 화면에서 쓴다. 이번 신고 판단 연결로 로컬 `tools/serve.py`의 공용 API 중계에서도 같은 요청을 전달한다. 2026-11-05 작성·11-10 PR #438로 dev에 반영한 선택 필드 `road_segment_ids`(안전 경로가 지나는 도로만 촬영, 최대 200개, DECISIONS §418, 마이그레이션 `e7c41a9d3b52`)는 이번 PR #432의 3D 방향 필터가 사용한다. GIS의 실제 요청 연결·EC2 반영·전체 촬영 검증은 별도다 | 재웅(서버 접점) | 지혜(접수·소비·취소), 진욱(촬영·보고), 가연(비교·재사용) |
 
@@ -163,6 +164,7 @@ GIS 화면(PR #335)은 공유 모드에서 `POST /analysis-jobs`와 `GET /roads/
 | 출발 도로 노드 | `RN-1922625-2842561`, 126.915081·35.154657 | 시설과 도로 접점은 다르며 접근 구간의 실제 통행은 미검증 |
 | **도착 A 선택** | `RN-1933350-2834914`, 126.926858·35.147772 | 백서로224번길 안쪽. 마지막 `DM-193327-283490-U9HZ`를 막으면 경로 없음 |
 | 도착 B 보조 후보 | `RN-1933245-2836114`, 126.926741·35.148853 | 장동로43번길 앞. 첫 CCTV56 차단의 우회 비교용 |
+| 시연 PC 구성 | PC 한 대의 같은 브라우저에 GIS 탭과 3D 통합 화면 탭을 함께 띄운다. 두 탭의 시나리오와 촬영 탭 ID(기본 `tab-demo-1`)를 같게 둔다 | [#347](https://github.com/woongtopia/fire-lane/issues/347)의 전제. 3D 탭이 `GIS 요청 대기` 상태여야 새 사진이 찍힌다(§5.3). 3D 탭이 없으면 촬영 요청은 120초 뒤 만료되고 사진창은 마지막 저장 사진을 보여 준다. 지금 화면(§5.4)은 같은 브라우저의 탭끼리만 전달된다. 2026-11-13 팀 서버에서 이 구성으로 촬영·분석·경로 갱신과 3D 탭을 닫은 경우를 확인했다 |
 
 **차량 입력과 준비 상태**
 

@@ -1,0 +1,36 @@
+{
+  "experiment": "EXP-20261112-11",
+  "status": "completed-cause-diagnostic",
+  "dev_commit": "1c20c7f729f8445886e8a31bc1c7029dc57492e1",
+  "model_calls": 0,
+  "gt_changed": false,
+  "product_changed": false,
+  "tests": [
+    {
+      "command": "node --test --test-name-pattern=\"display-only junctions keep\" scene3d/cctv/capture-frame.test.mjs",
+      "pass": 1,
+      "fail": 0,
+      "skipped": 0,
+      "scope": "existing mock renderer contract test; not GPU"
+    }
+  ],
+  "known_unexplained_pixels": 66,
+  "input_hashes": {
+    "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV4\\GCTV4-4_0003.png": "3754e056dc911d51ab08d3590869a0e55a77059e8b1fc33fee1d199bbdabd15c",
+    "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV4\\GCTV4-4_0003_road_mask.png": "778a3d806f73af2d424d87af5a940c52fd11de6dce88ff5b0508ceb32fb578a7",
+    "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV4\\GCTV4-4_0003.json": "f7d19c827cd951664c23bcbd51ab706abfef7670b5794bb1e6c5f239b18f7d33",
+    "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV3\\GCTV3-1_0003.png": "32f6aa880d3184248e0c264fb39d9edcd91786897b3ab26ebd62e7422cd81ce7",
+    "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV3\\GCTV3-1_0003_road_mask.png": "b130a591628e4d1537b530ebc76fc9d4f4dc18d3ae3c26c8829449685ee39150",
+    "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV3\\GCTV3-1_0003.json": "184dc6f031b5922c216a8756f3c76da4d36fb0906dd3b7f5825cfb66d1779c13"
+  },
+  "prior_index_rows_sha256": "22679717169a540758f7feea97f227fcf25be215fd38586907c714718b280501",
+  "artifacts": {
+    "diagnose.py": "7ed4b667aa9debbb05f50b745642713edddc2a6139ae61c8bec2f00e6971d69c",
+    "diagnostic-overlay.png": "2c17c24d71301fda516abcaf4c114d2d1cd0d580410de8e3704243a1ae381e88",
+    "geometry.json": "3ff0727f02707e9b4ab786beb478408e9f2420759a5de630f04677136f2c1baf",
+    "geometry.mjs": "ad61c4f0655c82f87245f0900700a5152644a34a4029c79dfec6fa83d7367486",
+    "inputs.md": "2aff5c91c82439b650b98b0314284e0690cf9373d028dda12d115c9be71535fc",
+    "results.json": "f5ad995a5d32003b57469ac3cce118bac6dc70095334c691ff57c934397f54d8",
+    "verification.json": "7bc8853403ac666484cacfdc6f188b65116cbcc3c7514798cf73a7d46308ea30"
+  }
+}

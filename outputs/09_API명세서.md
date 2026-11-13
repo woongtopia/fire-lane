@@ -125,6 +125,7 @@ EC2 팀 화면의 `/api/v1` 프록시는 이전 화면 로그인 정보가 브�
 | GET /capture-requests?executor_tab_id=… | 지정 3D 탭의 회차 목록 | viewer | 재웅, 호출 진욱 |
 | GET /capture-requests/{capture_request_id} | 회차의 진행·사진·결과 조회 | viewer | 재웅, 호출 지혜 |
 | PUT /capture-requests/{capture_request_id} | 3D의 수령·진행·종료 보고, GIS의 취소 | operator | 재웅, 호출 진욱·지혜 |
+| POST /capture-requests/{capture_request_id}/display | GIS의 회차 화면 표시 보고(§7.2). 로그로만 남김 | operator | 재웅, 호출 지혜 |
 | GET /roads/status | 차량별 도로 상태·사람 판단 조회 | viewer | 가연·지혜 |
 | POST /control-sessions | GIS 작업 세션 생성 | operator | 지혜 |
 | POST /route-queries | 경로 추천 계산 접수 | operator | 지혜 |
@@ -207,6 +208,7 @@ EC2 팀 화면의 `/api/v1` 프록시는 이전 화면 로그인 정보가 브�
 | `GET /api/v1/capture-requests?executor_tab_id=…&status=pending` | 단일 활성 simulation 시연에서 지정 3D 탭의 대기 목록 `{items, next_cursor}`. 각 items는 전체 회차 자원이며 §1의 limit/cursor 적용. GET으로 작업을 확보하지 않음 | viewer, 서버의 조회 범위 검사 |
 | `GET /api/v1/capture-requests/{capture_request_id}` | GIS의 진행·사진·결과 조회, `200`과 회차 자원 | viewer, 서버의 조회 범위 검사 |
 | `PUT /api/v1/capture-requests/{capture_request_id}` | 지정 3D의 원자적 확보·진행·결과 보고 또는 요청 GIS의 취소. `200`과 변경한 회차 자원 | operator, 변경 주체 검사 |
+| `POST /api/v1/capture-requests/{capture_request_id}/display` | GIS가 그 회차의 결과·경로를 화면에 표시했는지와 걸린 시간을 보고(§7.2). 회차 자원은 바꾸지 않음. `200 {capture_request_id, outcome, recorded}` | operator |
 
 실행 탭 ID는 잘못된 탭의 수령을 줄이는 값이며 인증·권한을 대신하지 않는다. 서버는 요청자와 지정 실행 탭의 수령 주체를 구분해 조회·변경 범위를 확인한다. viewer의 목록 조회도 단일 활성 simulation 시연·지정 탭 범위로 제한하며 다른 탭·시연의 대기 목록 전체를 노출하지 않는다. 3D는 자기 탭 ID·현재 선택 시나리오가 맞는 요청만 확보한다.
 
@@ -695,7 +697,7 @@ GIS 화면의 경로 선택은 발표 범위이며, 이 절의 선택 서버 저
 
 ## 7. GIS 표시 기록과 KPI
 
-발표까지의 KPI는 #350과 07 검증계획서에 따라 수동 측정·실험 기록으로 남긴다. simulation의 처리시간은 촬영 회차 한 번의 GIS 촬영 요청부터 GIS의 그 회차 마지막 결과·안전 경로 표시까지이며(2026-11-12 정정, DECISIONS §427) 사진별 시간도 함께 기록한다. 저장 결과 재조회는 새 KPI 실행으로 세지 않는다. 아래 client-events·단조시계·재전송 자동 수집은 발표 뒤 설계이며 현재 측정 구간·경로 18회 기준은 PRD §5.5와 CONNECT §5.2를 따른다.
+발표까지의 KPI는 #350과 07 검증계획서에 따라 수동 측정·실험 기록으로 남긴다. simulation의 처리시간은 촬영 회차 한 번의 GIS 촬영 요청부터 GIS의 그 회차 마지막 결과·안전 경로 표시까지이며(2026-11-12 정정, DECISIONS §427) 사진별 시간도 함께 기록한다. 저장 결과 재조회는 새 KPI 실행으로 세지 않는다. 촬영 회차의 화면 표시 보고는 §7.2로 서버가 먼저 받는다(DECISIONS §430, GIS 전송은 #462의 G1). §7.1의 client-events·단조시계·재전송 자동 수집은 발표 뒤 설계이며 현재 측정 구간·경로 18회 기준은 PRD §5.5와 CONNECT §5.2를 따른다.
 
 ### 7.1 POST /client-events
 
@@ -745,6 +747,34 @@ GIS는 요청 전 실행 기록을 만들고 이벤트 전송이 실패하면 �
 5초 이내는 elapsed_ms <=5000이며 5초 초과·실패·미계측을 별도 기록한다. 모델 최초 로딩과 사진 사전 준비는 측정 조건으로 남기고 요청 이후 작업 대기·S3 다운로드·AI·경로·통신·폴링·GIS 표시·추가 재시도 최대 2회를 모두 포함한다. 202만 받고 타이머를 멈추지 않는다. 결과 표시가 5초를 넘겨 끝나도 실제 시간을 기록한다.
 
 통행폭 KPI는 차감 전 raw_free_width_m과 독립 정답으로 사진별 `100 − abs(AI 폭 − 정답 폭) / 정답 폭 × 100`을 계산한 뒤 유효 표본의 산술평균을 낸다. 가상환경과 현실사진의 평균 목표는 각각 95% 이상이며 표본·평균을 합산하지 않는다. 현실사진은 별도 실측 남은 통행 폭, 가상환경은 같은 위치·장애물 배치의 장면 기하에서 AI와 독립적으로 구한 남은 통행 폭을 정답으로 사용한다. 환산용 차도 기준 폭을 정답으로 재사용하지 않는다. 각 평가의 전체·유효·미산출 수와 사유를 보존하며 정답 0·음수·누락과 AI 실패를 임의 수치로 채우지 않는다. 30cm는 GIS 노랑의 잔여 여유 상한으로 측정 허용오차가 아니며 통행 판정용 단회 차감 0.3m와도 별개다. 경로 성공률은 3D 가상환경에서 측정하며 목표는 95% 이상이다. 독립 정답과 고정한 차량·경로 정책으로 기대 결과를 사전에 작성한다. 조건에 맞는 정상·우회 경로를 제시하거나 모든 경로 차단 시 경로 없음을 표시하면 성공이다. 통행 불가 구간 추천·가능한 경로 누락·예상하지 못한 분석 실패나 결과 누락은 실패다. 성공률은 `성공 실행 수 / 전체 평가 실행 수(18) × 100`으로 계산한다. 현재 경로 평가는 정상·한 골목 차단·모두 차단의 배치 3종 × 차량 2종 × 출발·도착 3쌍으로 18회이며, GIS 안전 경로와 같은 정책의 기대 경로·비용을 대조한다(PRD §5.5). 가중치 조정용 자료와 최종 평가 자료를 구분한다. API의 성공 응답·displayed를 KPI 성공으로 대체하지 않는다. 정답을 직접 넣은 경로 시험과 이미지부터 처리한 통합 시험도 구분한다. 사전학습된 기존 모델을 사용하며 추가 학습은 하지 않는다.
+
+### 7.2 POST /capture-requests/{capture_request_id}/display
+
+GIS가 촬영 회차 하나의 결과와 경로를 화면에 표시했는지와 그때까지 걸린 시간을 보고한다(DECISIONS §430, [#462](https://github.com/woongtopia/fire-lane/issues/462)). 서버는 DB에 저장하지 않고 `capture_display` 로그 한 줄로 남기며 회차 자원·도로 상태·판정을 바꾸지 않는다. §2.2와 같은 헤더(`X-Dataset-Id: simulation`, `Idempotency-Key` 필수)와 operator 권한을 쓴다.
+
+```json
+{
+  "outcome": "displayed",
+  "gis_displayed_at": "2026-11-13T01:02:04.250Z",
+  "elapsed_ms": 4250,
+  "results_ms": 4100,
+  "route_ms": 4250
+}
+```
+
+| 필드 | 필수·null | 의미 |
+| --- | --- | --- |
+| outcome | 필수 | displayed / cancelled / expired / superseded(다음 회차에 밀림) / failed(GIS 표시 실패). 회차의 `status`와 다른 값이며 `status`는 보내지 않는다 |
+| gis_displayed_at | 필수, null 가능 | GIS 기준 UTC 표시 시각. displayed일 때만 값이 있고 `capture_display`에 UTC ISO 8601로 남긴다. 그 외에는 null |
+| elapsed_ms | 필수, null 가능 | 촬영 요청을 보낸 순간부터 결과 반영과 경로 다시 그리기 중 늦은 쪽까지. displayed에는 필수 |
+| results_ms | 필수, null 가능 | 촬영 요청부터 결과를 화면에 반영할 때까지. displayed에는 필수 |
+| route_ms | 필수, null 가능 | 촬영 요청부터 경로를 다시 그릴 때까지. 다시 그리지 않았으면 null |
+
+세 시간은 GIS가 촬영 요청을 보낸 순간부터 같은 브라우저 단조 시계(`performance.now()`)로 잰 정수 ms(0 이상 3,600,000 이하)다. 서버 시각과 브라우저 시각을 빼서 만들지 않는다. displayed에서 `elapsed_ms`가 `results_ms`나 `route_ms`보다 작으면 422다. 표시하지 못한 회차도 그만둘 때까지 잰 시간은 보낼 수 있다. 서버는 회차가 있는지만 확인하며(없으면 404) 보고한 outcome을 회차 상태와 대조하지 않는다.
+
+200 응답은 `{capture_request_id, outcome, recorded: true}`다. 같은 키·본문의 재전송은 같은 응답이며 로그를 다시 남기지 않는다. 같은 키에 다른 본문은 409 `idempotency_conflict`다. 다른 키로 같은 회차를 다시 보고하면 로그가 한 줄 더 남으므로 GIS는 회차당 키 하나를 쓴다.
+
+5초 이내는 `displayed`의 `elapsed_ms <= 5000`이다. 접수에 성공한 고유 회차마다 최신 표시 보고를 대조해, 표시하지 못했다고 보고한 회차는 미표시로, 보고가 없는 회차는 미확인으로 센다. 둘 다 전체 건수에 포함하며 표시 시간의 평균·최대·5초 초과 건수에는 `displayed`만 넣는다. 로그는 CloudWatch에 30일 보관되므로(DECISIONS §429) 측정 결과는 실험 기록에 옮겨 남긴다.
 
 ## 8. 준비 상태
 

@@ -1,0 +1,277 @@
+{
+  "schema": "firelane.experimental-analysis-input-lock.v1",
+  "experiment": "EXP-20261112-12",
+  "prepared_at": "2026-11-12T17:48:22+09:00",
+  "ground_truth_decoded": false,
+  "snapshot": {
+    "manifest": {
+      "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\run-manifest.json",
+      "sha256": "9da5631cf0f60b87a0754b4a77c1bd24da607bb3c44f23284fd7ea25ea21fdbc",
+      "bytes": 11745
+    },
+    "inputs_document": {
+      "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\inputs.md",
+      "sha256": "a122f17e8169e156a0a014c9276bcd8a477e833fed7f1a8a6de5687ef010dbc0",
+      "bytes": 5097
+    },
+    "source": {
+      "path": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-exp440-ground-20261112\\tools\\segment_photo.py",
+      "sha256": "cbe497efc56b4e5ec1596aa0219e2216bdf71532b9d92ee42b176ef9b7674928",
+      "bytes": 20584
+    },
+    "cases": [
+      {
+        "camera": "5-1",
+        "files": {
+          "photo": {
+            "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\captures\\GCTV5\\GCTV5-1_0001.png",
+            "sha256": "4ed2e491fc8d7ab3ee57f2385bbdcd4cf4aff27245ce28035db2bcc36a3da891",
+            "bytes": 3963430
+          },
+          "gt": {
+            "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\captures\\GCTV5\\GCTV5-1_0001_road_mask.png",
+            "sha256": "383195be5a967f990fc8a4f353a125e1e4a1c776d333ebb33eebc657368ff1ad",
+            "bytes": 7951
+          },
+          "metadata": {
+            "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\captures\\GCTV5\\GCTV5-1_0001.json",
+            "sha256": "21993f5da90593088308f3e5cdec7417ae751cf2f7a2d913ca24cb206ad15f67",
+            "bytes": 15124
+          },
+          "scope_inclusive_gt": {
+            "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\captures\\GCTV5\\GCTV5-1_0002.png",
+            "sha256": "c19b6c9e0c6082f8d4c3c827c3f6f9a232de8d90a2a37823d09d4f8fbbec4e31",
+            "bytes": 52861
+          },
+          "scope_metadata": {
+            "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\captures\\GCTV5\\GCTV5-1_0002.json",
+            "sha256": "86ab823f9db04d07379c88a6112e9ee15f622071e6266e967d4d7573a2104830",
+            "bytes": 14862
+          },
+          "ignore": {
+            "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\derived\\GCTV5-1_ignore.png",
+            "sha256": "ba066b09aee8ba319e67e36883944ba5285b1a48941baa79ecd144182737c41d",
+            "bytes": 2090
+          }
+        }
+      },
+      {
+        "camera": "8-1",
+        "files": {
+          "photo": {
+            "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\captures\\GCTV8\\GCTV8-1_0001.png",
+            "sha256": "00d1b074059496f44ee2ea6451636328e5221bd800037c11ba184deab51e9edb",
+            "bytes": 3904722
+          },
+          "gt": {
+            "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\captures\\GCTV8\\GCTV8-1_0001_road_mask.png",
+            "sha256": "6c3c9d170cf0583c2397cc125f65a1e74d4e54cc0db0db4d589af15493223747",
+            "bytes": 7294
+          },
+          "metadata": {
+            "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\captures\\GCTV8\\GCTV8-1_0001.json",
+            "sha256": "e0e2da0eece1603d79e89f2cf861528f3de8bc22d07536acfba1b4df7325885d",
+            "bytes": 15124
+          },
+          "scope_inclusive_gt": {
+            "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\captures\\GCTV8\\GCTV8-1_0002.png",
+            "sha256": "3e46887dfdde70b343a088ecda310b40af5d00e612628d270540902ffcce7105",
+            "bytes": 49395
+          },
+          "scope_metadata": {
+            "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\captures\\GCTV8\\GCTV8-1_0002.json",
+            "sha256": "f742dc91d902928f12d0621ba1852088949ea33016da04e57d53cd2cddc82df6",
+            "bytes": 14862
+          },
+          "ignore": {
+            "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\derived\\GCTV8-1_ignore.png",
+            "sha256": "ba066b09aee8ba319e67e36883944ba5285b1a48941baa79ecd144182737c41d",
+            "bytes": 2090
+          }
+        }
+      },
+      {
+        "camera": "12-1",
+        "files": {
+          "photo": {
+            "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\captures\\GCTV12\\GCTV12-1_0001.png",
+            "sha256": "b23d67720bc16cd3d96d50a5cb1c726cb9cdfe584926139c1d430e90a609aa5d",
+            "bytes": 3850258
+          },
+          "gt": {
+            "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\captures\\GCTV12\\GCTV12-1_0001_road_mask.png",
+            "sha256": "d8674ff6b8fa23265b1209e12e9b913ea934b7314ce4e42526ef0325769e1fb8",
+            "bytes": 9785
+          },
+          "metadata": {
+            "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\captures\\GCTV12\\GCTV12-1_0001.json",
+            "sha256": "1c7a955b85fd200b22a68e472b8053206466421a63ef3235fdaa4b93bbf4da89",
+            "bytes": 15130
+          },
+          "scope_inclusive_gt": {
+            "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\captures\\GCTV12\\GCTV12-1_0002.png",
+            "sha256": "513826ffd3215139ef2929efcdf9777e9422e094898b4cefc4d7a469da13d8f3",
+            "bytes": 57240
+          },
+          "scope_metadata": {
+            "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\captures\\GCTV12\\GCTV12-1_0002.json",
+            "sha256": "77e311e227de049f19e164aa22207e74310f94794d28ff40edd7a594af604057",
+            "bytes": 14871
+          },
+          "ignore": {
+            "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\derived\\GCTV12-1_ignore.png",
+            "sha256": "ba066b09aee8ba319e67e36883944ba5285b1a48941baa79ecd144182737c41d",
+            "bytes": 2090
+          }
+        }
+      },
+      {
+        "camera": "16-1",
+        "files": {
+          "photo": {
+            "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\captures\\GCTV16\\GCTV16-1_0001.png",
+            "sha256": "79c627b3f2d90aead6ac6d5ba76bab16594748c2be4e3e417419761e428bfda6",
+            "bytes": 4093119
+          },
+          "gt": {
+            "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\captures\\GCTV16\\GCTV16-1_0001_road_mask.png",
+            "sha256": "978ab1b4b1b1ed59feeed761d8cc0fa4e864107ff552a854742308451e0f5979",
+            "bytes": 9434
+          },
+          "metadata": {
+            "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\captures\\GCTV16\\GCTV16-1_0001.json",
+            "sha256": "2b0c2d7d9819a701e8a19142b341e9f1806faa5832a02b195057429837769091",
+            "bytes": 15123
+          },
+          "scope_inclusive_gt": {
+            "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\captures\\GCTV16\\GCTV16-1_0002.png",
+            "sha256": "fd640f6c1e530bb6032fdee1a1f4d10cbfb2bbbdf94c3827d6d2fb13ade11761",
+            "bytes": 54430
+          },
+          "scope_metadata": {
+            "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\captures\\GCTV16\\GCTV16-1_0002.json",
+            "sha256": "fd145c9be03d64630e06ea876321d75752e326ceaaddeda26e9e590bb0d7dee2",
+            "bytes": 14864
+          },
+          "ignore": {
+            "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\derived\\GCTV16-1_ignore.png",
+            "sha256": "ba066b09aee8ba319e67e36883944ba5285b1a48941baa79ecd144182737c41d",
+            "bytes": 2090
+          }
+        }
+      },
+      {
+        "camera": "20-1",
+        "files": {
+          "photo": {
+            "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\captures\\GCTV20\\GCTV20-1_0001.png",
+            "sha256": "7ab881ef8696bb8355175c97107b5dcdf5f895960481642e141f03219938ed64",
+            "bytes": 3479614
+          },
+          "gt": {
+            "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\captures\\GCTV20\\GCTV20-1_0001_road_mask.png",
+            "sha256": "5cf0e03ee75c8b3f318672ee17b5b9ee0b91813d658aad3e41db1889934a854d",
+            "bytes": 6199
+          },
+          "metadata": {
+            "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\captures\\GCTV20\\GCTV20-1_0001.json",
+            "sha256": "5e926cd0ce4ea159c07377c3af064a7f4a1e0d7b0ca9f44308e2b08290cd6ee5",
+            "bytes": 15124
+          },
+          "scope_inclusive_gt": {
+            "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\captures\\GCTV20\\GCTV20-1_0002.png",
+            "sha256": "2dd9b14b96e1eda6e3c740a23a9b8929c951089b24fd9d770b44aba6a8a019c1",
+            "bytes": 47991
+          },
+          "scope_metadata": {
+            "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\captures\\GCTV20\\GCTV20-1_0002.json",
+            "sha256": "dc86d1c3ca2ccad10868a915594ab69ad75bb27518caa616d74ef381d88d4483",
+            "bytes": 14865
+          },
+          "ignore": {
+            "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\derived\\GCTV20-1_ignore.png",
+            "sha256": "ba066b09aee8ba319e67e36883944ba5285b1a48941baa79ecd144182737c41d",
+            "bytes": 2090
+          }
+        }
+      },
+      {
+        "camera": "24-1",
+        "files": {
+          "photo": {
+            "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\captures\\GCTV24\\GCTV24-1_0001.png",
+            "sha256": "a84c241ecbf0a0a2d331c660034b0bf55e792fb665ad6945dc13ddcf24807fe0",
+            "bytes": 3703253
+          },
+          "gt": {
+            "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\captures\\GCTV24\\GCTV24-1_0001_road_mask.png",
+            "sha256": "a9fa21c872f32281877152fd14a1bbfac0002424aeb73445be66192dfc56c0a5",
+            "bytes": 6458
+          },
+          "metadata": {
+            "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\captures\\GCTV24\\GCTV24-1_0001.json",
+            "sha256": "0191d431f0a84e5f8f3db49158f1017900b743e215d8c67be3fb52cddaeda8b6",
+            "bytes": 15119
+          },
+          "scope_inclusive_gt": {
+            "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\captures\\GCTV24\\GCTV24-1_0002.png",
+            "sha256": "b20db9deca13182ad1b5352d3499d2c6c710433802e0dfddc006d197c3754423",
+            "bytes": 48701
+          },
+          "scope_metadata": {
+            "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\captures\\GCTV24\\GCTV24-1_0002.json",
+            "sha256": "0c338e5ec432f9dd00cb423608673107ea1f682fd1c171ce84fa499c32607a24",
+            "bytes": 14860
+          },
+          "ignore": {
+            "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\derived\\GCTV24-1_ignore.png",
+            "sha256": "ba066b09aee8ba319e67e36883944ba5285b1a48941baa79ecd144182737c41d",
+            "bytes": 2090
+          }
+        }
+      }
+    ],
+    "model_files": {
+      "config.json": {
+        "path": "C:\\Users\\aica_\\AppData\\Local\\FireLane\\models\\segformer-b2-cityscapes\\config.json",
+        "sha256": "3bafe3a84c87270732bb383f6ef33801d1cd441907da8cedc2c8a4986276945d",
+        "bytes": 1681
+      },
+      "preprocessor_config.json": {
+        "path": "C:\\Users\\aica_\\AppData\\Local\\FireLane\\models\\segformer-b2-cityscapes\\preprocessor_config.json",
+        "sha256": "d96ab2cb112985c19d5ea32f1d1f2369104fc78b1379f5ce26e33ca8646202a7",
+        "bytes": 272
+      },
+      "model.safetensors": {
+        "path": "C:\\Users\\aica_\\AppData\\Local\\FireLane\\models\\segformer-b2-cityscapes\\model.safetensors",
+        "sha256": "9da37afadcec53d31c5f5c5c8a4eedd6b9d04f89bd1a31c7794c56599a97a550",
+        "bytes": 109496312
+      }
+    },
+    "driver": {
+      "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\analyze.py",
+      "sha256": "3e5b44171aecc0656b72c5846b523b3ed241f62841736bc6f94c81ad78d16abb",
+      "bytes": 25516
+    },
+    "prepare_driver": {
+      "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-12\\prepare-analysis.py",
+      "sha256": "79af719feddf58c257cc2c9114a9b97bb5dde1d7e0e313af893c5e08a3d39952",
+      "bytes": 438
+    },
+    "helper05": {
+      "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-15\\EXP-20261112-15-segment.py",
+      "sha256": "f8b9a5660d6f8d37bab8cf72bd5359cae7c8dff70a843edd5631c577ecb79629",
+      "bytes": 16609
+    },
+    "helper06": {
+      "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-16\\EXP-20261112-16-segment.py",
+      "sha256": "d61573be98b46bb5a05dcf6bfafc359062d8068557d499687468d127545a18c2",
+      "bytes": 8157
+    },
+    "reference10": {
+      "path": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-10\\EXP-20261112-10-segment.py",
+      "sha256": "e4a3d7fc5c9bafaebf78c118958617607dc25524e6c692ee043ec4d03416dfa6",
+      "bytes": 11003
+    }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "schema": "firelane.photo-width.v2",
+  "source": {
+    "sha256": "9033da75277a909813d4b0287a41212115d30dfddead9e62f6d603cc42105b9c",
+    "width": 1920,
+    "height": 1080
+  },
+  "reference_width_m": 5.08,
+  "status": "unavailable",
+  "width_m": null,
+  "ratio": null,
+  "reason": "사진 가장자리에서 잘리지 않은 도로 경계 단서가 부족합니다. 전체 도로 영역을 직접 지정해 주세요.",
+  "method": "connected-road-minimum-v1",
+  "measurement_kind": "image_roi_minimum",
+  "selection_policy": "widest_complete_corridor",
+  "scan": null,
+  "bottleneck": null,
+  "diagnostics": {
+    "branch_rows": 0,
+    "dead_end_runs": 0,
+    "far_endpoint_count": 0,
+    "multiple_complete_paths": false
+  },
+  "human_confirmed": false,
+  "review_required": true,
+  "whole_road_minimum_width_m": null,
+  "passability": null
+}

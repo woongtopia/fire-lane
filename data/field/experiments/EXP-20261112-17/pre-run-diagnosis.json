@@ -1,0 +1,408 @@
+{
+  "schema": "firelane.saved-segmentation-diagnosis.v1",
+  "camera": "4-4",
+  "inference_executed": false,
+  "reference_experiments": [
+    "EXP-20261112-15",
+    "EXP-20261112-16"
+  ],
+  "common_grid_wh": [
+    1024,
+    576
+  ],
+  "gt_resize": "PIL NEAREST",
+  "new_fn_definition": "GT road AND EXP15 512 argmax road AND candidate argmax nonroad",
+  "class_names": [
+    "road",
+    "sidewalk",
+    "building",
+    "wall",
+    "fence",
+    "pole",
+    "traffic light",
+    "traffic sign",
+    "vegetation",
+    "terrain",
+    "sky",
+    "person",
+    "rider",
+    "car",
+    "truck",
+    "bus",
+    "train",
+    "motorcycle",
+    "bicycle"
+  ],
+  "method_comparisons": [
+    {
+      "method": "512_square",
+      "tp": 315200,
+      "fp": 16540,
+      "fn": 4901,
+      "tn": 253183,
+      "precision": 0.9501416772170977,
+      "recall": 0.9846892074688927,
+      "iou": 0.9363090057360809,
+      "new_fn_vs512": 0,
+      "recovered_fn_vs512": 0,
+      "fn_class_histogram": {
+        "building": 467,
+        "fence": 84,
+        "pole": 10,
+        "traffic sign": 36,
+        "terrain": 4304
+      },
+      "classes_replacing_baseline_road": {},
+      "new_fn_bbox_xyxy": null,
+      "new_fn_y_quarter_counts": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "new_fn_road_score_median": null,
+      "same_pixels_baseline_road_score_median": null,
+      "near_internal_tile_boundary": {
+        "2": {
+          "new_fn_count": 0,
+          "new_fn_share": null,
+          "ground_truth_road_share": 0.023945567180358698
+        },
+        "8": {
+          "new_fn_count": 0,
+          "new_fn_share": null,
+          "ground_truth_road_share": 0.09404219293285557
+        },
+        "16": {
+          "new_fn_count": 0,
+          "new_fn_share": null,
+          "ground_truth_road_share": 0.16071177534590644
+        },
+        "32": {
+          "new_fn_count": 0,
+          "new_fn_share": null,
+          "ground_truth_road_share": 0.28177044120449485
+        }
+      }
+    },
+    {
+      "method": "768_square",
+      "tp": 316464,
+      "fp": 16535,
+      "fn": 3637,
+      "tn": 253188,
+      "precision": 0.9503451962318206,
+      "recall": 0.9886379611435141,
+      "iou": 0.9400777100488361,
+      "new_fn_vs512": 789,
+      "recovered_fn_vs512": 2053,
+      "fn_class_histogram": {
+        "sidewalk": 196,
+        "building": 187,
+        "pole": 33,
+        "traffic sign": 40,
+        "terrain": 3178,
+        "bus": 3
+      },
+      "classes_replacing_baseline_road": {
+        "sidewalk": 3,
+        "building": 153,
+        "pole": 33,
+        "traffic sign": 3,
+        "terrain": 594,
+        "bus": 3
+      },
+      "new_fn_bbox_xyxy": [
+        208,
+        2,
+        1023,
+        325
+      ],
+      "new_fn_y_quarter_counts": [
+        516,
+        269,
+        4,
+        0
+      ],
+      "new_fn_road_score_median": 0.34869706630706787,
+      "same_pixels_baseline_road_score_median": 0.5666362047195435,
+      "near_internal_tile_boundary": {
+        "2": {
+          "new_fn_count": 6,
+          "new_fn_share": 0.0076045627376425855,
+          "ground_truth_road_share": 0.023945567180358698
+        },
+        "8": {
+          "new_fn_count": 27,
+          "new_fn_share": 0.034220532319391636,
+          "ground_truth_road_share": 0.09404219293285557
+        },
+        "16": {
+          "new_fn_count": 54,
+          "new_fn_share": 0.06844106463878327,
+          "ground_truth_road_share": 0.16071177534590644
+        },
+        "32": {
+          "new_fn_count": 86,
+          "new_fn_share": 0.10899873257287707,
+          "ground_truth_road_share": 0.28177044120449485
+        }
+      }
+    },
+    {
+      "method": "1024_square",
+      "tp": 312358,
+      "fp": 16026,
+      "fn": 7743,
+      "tn": 253697,
+      "precision": 0.9511973786786202,
+      "recall": 0.9758107597289606,
+      "iou": 0.929285656909442,
+      "new_fn_vs512": 5594,
+      "recovered_fn_vs512": 2752,
+      "fn_class_histogram": {
+        "sidewalk": 4969,
+        "building": 608,
+        "pole": 4,
+        "terrain": 2140,
+        "person": 22
+      },
+      "classes_replacing_baseline_road": {
+        "sidewalk": 4964,
+        "building": 246,
+        "pole": 4,
+        "terrain": 358,
+        "person": 22
+      },
+      "new_fn_bbox_xyxy": [
+        209,
+        2,
+        1023,
+        460
+      ],
+      "new_fn_y_quarter_counts": [
+        5486,
+        64,
+        29,
+        15
+      ],
+      "new_fn_road_score_median": 0.3016882538795471,
+      "same_pixels_baseline_road_score_median": 0.999932050704956,
+      "near_internal_tile_boundary": {
+        "2": {
+          "new_fn_count": 417,
+          "new_fn_share": 0.0745441544511977,
+          "ground_truth_road_share": 0.023945567180358698
+        },
+        "8": {
+          "new_fn_count": 1618,
+          "new_fn_share": 0.2892384697890597,
+          "ground_truth_road_share": 0.09404219293285557
+        },
+        "16": {
+          "new_fn_count": 2414,
+          "new_fn_share": 0.43153378619949945,
+          "ground_truth_road_share": 0.16071177534590644
+        },
+        "32": {
+          "new_fn_count": 3838,
+          "new_fn_share": 0.6860922416875224,
+          "ground_truth_road_share": 0.28177044120449485
+        }
+      }
+    },
+    {
+      "method": "sliding",
+      "tp": 298088,
+      "fp": 15166,
+      "fn": 22013,
+      "tn": 254557,
+      "precision": 0.9515856142299859,
+      "recall": 0.931231080190315,
+      "iou": 0.8891062943862653,
+      "new_fn_vs512": 18260,
+      "recovered_fn_vs512": 1148,
+      "fn_class_histogram": {
+        "sidewalk": 19457,
+        "building": 364,
+        "fence": 29,
+        "pole": 107,
+        "terrain": 2055,
+        "person": 1
+      },
+      "classes_replacing_baseline_road": {
+        "sidewalk": 17571,
+        "building": 136,
+        "fence": 29,
+        "pole": 99,
+        "terrain": 424,
+        "person": 1
+      },
+      "new_fn_bbox_xyxy": [
+        0,
+        0,
+        1023,
+        328
+      ],
+      "new_fn_y_quarter_counts": [
+        17835,
+        411,
+        14,
+        0
+      ],
+      "new_fn_road_score_median": 0.16419903934001923,
+      "same_pixels_baseline_road_score_median": 0.997729480266571,
+      "near_internal_tile_boundary": {
+        "2": {
+          "new_fn_count": 282,
+          "new_fn_share": 0.015443592552026287,
+          "ground_truth_road_share": 0.023945567180358698
+        },
+        "8": {
+          "new_fn_count": 1248,
+          "new_fn_share": 0.0683461117196057,
+          "ground_truth_road_share": 0.09404219293285557
+        },
+        "16": {
+          "new_fn_count": 2378,
+          "new_fn_share": 0.13023001095290251,
+          "ground_truth_road_share": 0.16071177534590644
+        },
+        "32": {
+          "new_fn_count": 4538,
+          "new_fn_share": 0.2485213581599124,
+          "ground_truth_road_share": 0.28177044120449485
+        }
+      }
+    }
+  ],
+  "individual_tiles": [
+    {
+      "tile": 0,
+      "box": [
+        0,
+        0,
+        1024,
+        1024
+      ],
+      "new_fn_in_footprint": 18081,
+      "class_histogram_on_new_fn": {
+        "road": 4,
+        "sidewalk": 17571,
+        "building": 136,
+        "fence": 29,
+        "pole": 99,
+        "terrain": 241,
+        "person": 1
+      },
+      "median_road_score_on_new_fn": 0.13062144815921783,
+      "median_sidewalk_score_on_new_fn": 0.8601784110069275
+    },
+    {
+      "tile": 1,
+      "box": [
+        768,
+        0,
+        1792,
+        1024
+      ],
+      "new_fn_in_footprint": 1253,
+      "class_histogram_on_new_fn": {
+        "road": 1036,
+        "sidewalk": 3,
+        "building": 2,
+        "traffic sign": 3,
+        "terrain": 209
+      },
+      "median_road_score_on_new_fn": 0.6891055107116699,
+      "median_sidewalk_score_on_new_fn": 0.23308318853378296
+    },
+    {
+      "tile": 2,
+      "box": [
+        796,
+        0,
+        1820,
+        1024
+      ],
+      "new_fn_in_footprint": 958,
+      "class_histogram_on_new_fn": {
+        "road": 737,
+        "building": 2,
+        "terrain": 219
+      },
+      "median_road_score_on_new_fn": 0.7942171096801758,
+      "median_sidewalk_score_on_new_fn": 0.15744701027870178
+    }
+  ],
+  "new_fn_vote_summary": [
+    {
+      "covering_tiles": 1,
+      "new_fn": 17007,
+      "all_covering_tiles_nonroad": 17007,
+      "at_least_one_tile_road": 0,
+      "all_covering_tiles_sidewalk": 16563,
+      "new_fn_outside_2px_seam_band": 16878
+    },
+    {
+      "covering_tiles": 2,
+      "new_fn": 474,
+      "all_covering_tiles_nonroad": 161,
+      "at_least_one_tile_road": 313,
+      "all_covering_tiles_sidewalk": 0,
+      "new_fn_outside_2px_seam_band": 323
+    },
+    {
+      "covering_tiles": 3,
+      "new_fn": 779,
+      "all_covering_tiles_nonroad": 40,
+      "at_least_one_tile_road": 739,
+      "all_covering_tiles_sidewalk": 0,
+      "new_fn_outside_2px_seam_band": 777
+    }
+  ],
+  "new_fn_total": 18260,
+  "single_tile_new_fn_share": 0.9313800657174152,
+  "new_fn_with_any_covering_tile_road": 1052,
+  "reconstruction_check": {
+    "method": "Bilinear sample existing tile logits onto common grid; average valid tile samples",
+    "excluded_seam_distance_px": 2,
+    "seam_x_common_grid": [
+      432.1054945054945,
+      447.85934065934066,
+      576.1406593406593,
+      1008.2461538461539
+    ],
+    "checked_interior_pixels": 580608,
+    "argmax_mismatches_on_checked_pixels": 0
+  },
+  "preserve_3_1_reference": {
+    "experiment": "EXP-20261112-16",
+    "iou": 0.9910104459622339,
+    "fp": 1379,
+    "recall": 0.9986953758948203
+  },
+  "limits": [
+    "All values are post-hoc recomputations of saved outputs; no model loading, inference, or new capture.",
+    "Pixel labels use the project's visible-road ground-truth contract, not independent physical road truth.",
+    "Per-tile vote counts sample common-grid pixel centers; final averaging can differ near changing coverage boundaries.",
+    "Exact argmax correspondence was checked outside a 2-pixel internal-seam band only; counts still include seam-adjacent pixels unless named otherwise.",
+    "Far-road sidewalk confusion is observed; image scale, aspect ratio and lost crop context are candidate explanations, not established causes."
+  ],
+  "source_sha256": {
+    "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV4\\GCTV4-4_0003_road_mask.png": "778a3d806f73af2d424d87af5a940c52fd11de6dce88ff5b0508ceb32fb578a7",
+    "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV4\\GCTV4-4_0003.png": "3754e056dc911d51ab08d3590869a0e55a77059e8b1fc33fee1d199bbdabd15c",
+    "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-15\\4-4_512.scores.npz": "782b213b3276ab440b53c12bf26eb8c25556a2f873e4afc7d6900ed7334c9cff",
+    "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-15\\4-4_512.preview.json": "1a85325451274c7b26b7e554ea76acbb52f2385d0fe9edc45318269df66ee219",
+    "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-15\\4-4_768.scores.npz": "0df3483eafcc34b9bbc1b2837955a32a626d8f6db917e9cc8476d4ea775bb3f3",
+    "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-15\\4-4_768.labels.json": "11d1872ca91c5d2e9e5dca0f88b2233586b3289fe66ece29e291dd4864dd23bf",
+    "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-15\\4-4_1024.scores.npz": "35d672f96f1a37cd40ac975e5b4c079127f98e0a4580eef6728896f90463ac6b",
+    "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-15\\4-4_1024.labels.json": "78a3af4aa90793fb3ef2ebe991f717f52542cd60bf7bf00bbe0f1dcd14ff3a83",
+    "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-16\\4-4_sliding.scores.npz": "b53d6c16cf12962463a42a8c454ce4cdbf821f18ea9c8ca1a4f725f991b5a837",
+    "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-16\\4-4_sliding.labels.json": "ea24eec4d0618411d84c986aa7750a16822c656b0585d7a70d4422e31be074f3",
+    "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-16\\4-4_tile_0.npz": "2314ed12ca5377305e272d8f8629fc03eeaf7d68340d16ee50b4ff1aa803ce39",
+    "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-16\\4-4_tile_1.npz": "e47e22cc9551f644bdfdc0ba86f0a851343334cc4c77c82443fadd99c88b9e7e",
+    "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-16\\4-4_tile_2.npz": "94a144b5df74a028a0d5600c4f4a46f086fe1e94de47830d44d27f0556792cf6"
+  },
+  "script_sha256": "f5ee0dc3c55995e9d0348e8c76065d401ec65d7e52cb518c6f0f3b4803f47512"
+}

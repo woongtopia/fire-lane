@@ -1,0 +1,77 @@
+{
+  "schema": "firelane.photo-width.v2",
+  "source": {
+    "sha256": "b085adf273d49fdb28a60be535d99f8b532e2ed4cf263553274ac000b4a01a22",
+    "width": 1920,
+    "height": 1080
+  },
+  "reference_width_m": 12.94,
+  "status": "estimated",
+  "width_m": 11.530835975108609,
+  "ratio": 0.8911001526359049,
+  "reason": "분기 중 병목이 가장 넓은 완주 통로 후보의 최소 폭입니다. 인접 행 겹침을 포함하며 분기·경계·GIS 단면과 실차 통행은 확인 전입니다.",
+  "method": "connected-road-minimum-v1",
+  "measurement_kind": "image_roi_minimum",
+  "selection_policy": "widest_complete_corridor",
+  "scan": {
+    "mask_y_start": 36,
+    "mask_y_end": 165,
+    "rows_checked": 130,
+    "roi_points": [
+      {
+        "x": 581.25,
+        "y": 68.4375
+      },
+      {
+        "x": 907.5,
+        "y": 68.4375
+      },
+      {
+        "x": 1708.125,
+        "y": 310.3125
+      },
+      {
+        "x": 635.625,
+        "y": 310.3125
+      }
+    ]
+  },
+  "bottleneck": {
+    "kind": "row_overlap",
+    "mask_y": 108,
+    "mask_y_other": 107,
+    "reference_line": [
+      {
+        "x": 611.5988372093024,
+        "y": 203.4375
+      },
+      {
+        "x": 1354.3604651162789,
+        "y": 203.4375
+      }
+    ],
+    "free_line": [
+      {
+        "x": 616.875,
+        "y": 203.4375
+      },
+      {
+        "x": 1278.75,
+        "y": 203.4375
+      }
+    ],
+    "total_px": 742.7616279069765,
+    "free_px": 661.875,
+    "ratio": 0.8911001526359049
+  },
+  "diagnostics": {
+    "branch_rows": 6,
+    "dead_end_runs": 6,
+    "far_endpoint_count": 1,
+    "multiple_complete_paths": false
+  },
+  "human_confirmed": false,
+  "review_required": true,
+  "whole_road_minimum_width_m": null,
+  "passability": null
+}

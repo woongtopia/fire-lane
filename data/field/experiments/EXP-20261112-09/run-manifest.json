@@ -1,0 +1,116 @@
+{
+  "dev_commit": "1c20c7f729f8445886e8a31bc1c7029dc57492e1",
+  "source_worktree": "C:/Users/aica_/AppData/Local/Temp/firelane-exp440-ground-20261112",
+  "python": "C:/Users/aica_/AppData/Local/FireLane/photo-ai-venv/Scripts/python.exe",
+  "model": "C:/Users/aica_/AppData/Local/FireLane/models/segformer-b2-cityscapes",
+  "weights_sha256": "9da37afadcec53d31c5f5c5c8a4eedd6b9d04f89bd1a31c7794c56599a97a550",
+  "cpu_threads": 4,
+  "cases": [
+    {
+      "camera": "3-1",
+      "photo": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV3\\GCTV3-1_0003.png",
+      "gt": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV3\\GCTV3-1_0003_road_mask.png",
+      "metadata": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV3\\GCTV3-1_0003.json",
+      "photo_sha256": "32f6aa880d3184248e0c264fb39d9edcd91786897b3ab26ebd62e7422cd81ce7",
+      "gt_sha256": "b130a591628e4d1537b530ebc76fc9d4f4dc18d3ae3c26c8829449685ee39150",
+      "metadata_sha256": "184dc6f031b5922c216a8756f3c76da4d36fb0906dd3b7f5825cfb66d1779c13",
+      "baseline_preview": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\3-1_grass.preview.json",
+      "baseline_preview_sha256": "b345a98ad348104d18bafbf435dbb68a5e54f5ed0d1bf5432f0598af9664d5f8"
+    },
+    {
+      "camera": "4-4",
+      "photo": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV4\\GCTV4-4_0003.png",
+      "gt": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV4\\GCTV4-4_0003_road_mask.png",
+      "metadata": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV4\\GCTV4-4_0003.json",
+      "photo_sha256": "3754e056dc911d51ab08d3590869a0e55a77059e8b1fc33fee1d199bbdabd15c",
+      "gt_sha256": "778a3d806f73af2d424d87af5a940c52fd11de6dce88ff5b0508ceb32fb578a7",
+      "metadata_sha256": "f7d19c827cd951664c23bcbd51ab706abfef7670b5794bb1e6c5f239b18f7d33",
+      "baseline_preview": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\4-4_grass.preview.json",
+      "baseline_preview_sha256": "edc8b9402edfa3c8dc080f06a87f1d36b6c91dce9912316816dc85021dd0e92e"
+    }
+  ],
+  "criteria": {
+    "3-1": {
+      "min_iou": 0.9810104459622339,
+      "min_recall": 0.9886953758948203,
+      "fp_less_than": 144457
+    },
+    "4-4": {
+      "min_iou": 0.9363090057360809,
+      "min_recall": 0.9746892074688926,
+      "fp_less_than": 16540
+    }
+  },
+  "experiment": "EXP-20261112-09",
+  "status": "completed",
+  "registered_at": "2026-11-12T15:16:21.033781+09:00",
+  "classification": "진단·튜닝용·KPI 없음",
+  "square_sizes": [
+    512,
+    768
+  ],
+  "candidates": [
+    "square512_sliding_equal_probability",
+    "square768_sliding_equal_probability"
+  ],
+  "expected_forward_calls": 0,
+  "recipe": {
+    "output_wh": [
+      1024,
+      576
+    ],
+    "square": "Reconstruct EXP15 low logits directly to evaluation grid, matching its saved labels and road scores exactly",
+    "sliding": "Reconstruct EXP16 saved tile logits and two-stage merging; saved labels and road scores must match exactly",
+    "ensemble": "Mean of full 19-class softmax probabilities at common grid, square and sliding each0.5, argmax afterward"
+  },
+  "ground_truth_use": "scoring_only",
+  "width_analysis": false,
+  "limits": [
+    "Two reused empty synthetic images; tuning only.",
+    "Different aspect/scale/context recipes are combined; does not isolate each causal factor.",
+    "No new model forwards or training; no camera-specific weighting/selector, GT/RGB exclusion or ROI."
+  ],
+  "comparison_references": {
+    "EXP15_results": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-15\\results.json",
+    "EXP16_results": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-16\\results.json",
+    "EXP17_results": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-17\\results.json",
+    "EXP08_results": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-08\\results.json"
+  },
+  "reference_sha256": {
+    "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-15\\results.json": "303fabe82f762c6c652adfe6a94e5d76e716b1adbb5a3e01dfd141e5da61df62",
+    "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-16\\results.json": "959f5636be4d51070b583078188af98f2ba1a10cd4b5703a225d8f9635ba8459",
+    "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-17\\results.json": "fd74c3d857d491342a6c63a7c06bfbc3c56cc1217902d1afa5662367d24bccff",
+    "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-08\\results.json": "09516a708d657b91a3992b948787bb98c7f24f6258428649ab29351ecdf146f5",
+    "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-15\\3-1_1024.scores.npz": "ecc7194213d608c2b8b6b248282c5b8a2ec473a0f1e0d6d0138fea6ce513447d",
+    "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-15\\3-1_512.scores.npz": "78a424f92d4587f8555ae019c64cc174c54739050da38371ba9b5400c9f3a25c",
+    "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-15\\3-1_768.scores.npz": "eef7f5a9c0de85107fb6eb4f21c25ab09243776eda868ffb2884698a8c661b33",
+    "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-15\\4-4_1024.scores.npz": "35d672f96f1a37cd40ac975e5b4c079127f98e0a4580eef6728896f90463ac6b",
+    "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-15\\4-4_512.scores.npz": "782b213b3276ab440b53c12bf26eb8c25556a2f873e4afc7d6900ed7334c9cff",
+    "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-15\\4-4_768.scores.npz": "0df3483eafcc34b9bbc1b2837955a32a626d8f6db917e9cc8476d4ea775bb3f3",
+    "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-16\\3-1_sliding.scores.npz": "40d43278f0b52432a1cabca6a2e39b0a4a9b1e54cdad22e6988759653f1c3a2f",
+    "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-16\\3-1_tile_0.npz": "b710fae837564f9199b9fa69a0ea9d4971c4a313bc12f08175dc3fe0f5a8a84e",
+    "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-16\\3-1_tile_1.npz": "b46c9977947304efb75c9786b1b7b50904631accd9aed81ba6a3cbeae6f8d09b",
+    "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-16\\3-1_tile_2.npz": "7218a6e8e8a3653d50bb171846b956f1acd76f559ea91a486326ecf0bea51fcd",
+    "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-16\\4-4_sliding.scores.npz": "b53d6c16cf12962463a42a8c454ce4cdbf821f18ea9c8ca1a4f725f991b5a837",
+    "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-16\\4-4_tile_0.npz": "2314ed12ca5377305e272d8f8629fc03eeaf7d68340d16ee50b4ff1aa803ce39",
+    "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-16\\4-4_tile_1.npz": "e47e22cc9551f644bdfdc0ba86f0a851343334cc4c77c82443fadd99c88b9e7e",
+    "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-16\\4-4_tile_2.npz": "94a144b5df74a028a0d5600c4f4a46f086fe1e94de47830d44d27f0556792cf6"
+  },
+  "finished_at": "2026-11-12T15:18:59+09:00",
+  "diagnostic_expectation_met": false,
+  "independent_verification": "verification.json",
+  "artifacts": {
+    "3-1_square512_sliding_equal_probability.labels.json": "8d9224509f2c9ec2c3bdaf766bd508811886c2477b24a7d5e3188fbb41167c3a",
+    "3-1_square512_sliding_equal_probability.scores.npz": "b1619878e40e45f12f6aaa4778136388848c987819e2f55ec7edd27683c2a6bb",
+    "3-1_square768_sliding_equal_probability.labels.json": "1d240568f4fbebfd30430be4c7a6f3d411a43888277c69646deaaa86d2eec51f",
+    "3-1_square768_sliding_equal_probability.scores.npz": "838ed509d78a344ae9003b2bd7c57f7e3e13206ebb9dda42704303351e317d9d",
+    "4-4_square512_sliding_equal_probability.labels.json": "9211e7ff093024c1d5bacf4fa37cfb2d2de83e7a2dad381b1ffa8c55df817408",
+    "4-4_square512_sliding_equal_probability.scores.npz": "6e3b696354c8331e9b71c7ee7466f8bc6fc6c3f1f7624733d0a502800bd9e83b",
+    "4-4_square768_sliding_equal_probability.labels.json": "7306a9a846fe070ffe972f37616add42b7d32ca43e64ba33bc8f33d1a58f4936",
+    "4-4_square768_sliding_equal_probability.scores.npz": "14e2ab25d552a227bbca8ae27cbaebfbce6a333fe50278b8d31f98bbe9f7f3b0",
+    "EXP-20261112-09-segment.py": "3a89b58f9664200b88b1c5444bef5caa659085079268ef390b8a54152a1e36b3",
+    "inputs.md": "679acea711f8c5cedc6ef19569648fd00d5688f80e3487a1fcabb43a10709aeb",
+    "results.json": "312029696038d9faf3ab5a1e2f90cb39fe0fd05dde153ba61ba39d086c1a8caf",
+    "verification.json": "d6f24305618359dbc6849b45da0036534ddb967aff178af0bff58ca45861eee9"
+  }
+}

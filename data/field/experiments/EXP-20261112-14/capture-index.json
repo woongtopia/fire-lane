@@ -1,0 +1,53 @@
+{
+  "status": "real-browser-captures-complete",
+  "cases": [
+    {
+      "camera": "3-1",
+      "variant": "neutral",
+      "photo": "captures/GCTV3/GCTV3-1_0001.png",
+      "gt": "captures/GCTV3/GCTV3-1_0001_road_mask.png",
+      "metadata": "captures/GCTV3/GCTV3-1_0001.json",
+      "capture_url": "http://127.0.0.1:8023/scene3d/integrated/?groundExperiment=neutral"
+    },
+    {
+      "camera": "4-4",
+      "variant": "neutral",
+      "photo": "captures/GCTV4/GCTV4-4_0001.png",
+      "gt": "captures/GCTV4/GCTV4-4_0001_road_mask.png",
+      "metadata": "captures/GCTV4/GCTV4-4_0001.json",
+      "capture_url": "http://127.0.0.1:8023/scene3d/integrated/?groundExperiment=neutral"
+    },
+    {
+      "camera": "3-1",
+      "variant": "soil",
+      "photo": "captures/GCTV3/GCTV3-1_0002.png",
+      "gt": "captures/GCTV3/GCTV3-1_0002_road_mask.png",
+      "metadata": "captures/GCTV3/GCTV3-1_0002.json",
+      "capture_url": "http://127.0.0.1:8023/scene3d/integrated/?groundExperiment=soil"
+    },
+    {
+      "camera": "4-4",
+      "variant": "soil",
+      "photo": "captures/GCTV4/GCTV4-4_0002.png",
+      "gt": "captures/GCTV4/GCTV4-4_0002_road_mask.png",
+      "metadata": "captures/GCTV4/GCTV4-4_0002.json",
+      "capture_url": "http://127.0.0.1:8023/scene3d/integrated/?groundExperiment=soil"
+    },
+    {
+      "camera": "3-1",
+      "variant": "grass",
+      "photo": "captures/GCTV3/GCTV3-1_0003.png",
+      "gt": "captures/GCTV3/GCTV3-1_0003_road_mask.png",
+      "metadata": "captures/GCTV3/GCTV3-1_0003.json",
+      "capture_url": "http://127.0.0.1:8023/scene3d/integrated/?groundExperiment=grass"
+    },
+    {
+      "camera": "4-4",
+      "variant": "grass",
+      "photo": "captures/GCTV4/GCTV4-4_0003.png",
+      "gt": "captures/GCTV4/GCTV4-4_0003_road_mask.png",
+      "metadata": "captures/GCTV4/GCTV4-4_0003.json",
+      "capture_url": "http://127.0.0.1:8023/scene3d/integrated/?groundExperiment=grass"
+    }
+  ]
+}
