@@ -166,6 +166,12 @@ h1{font-size:15px;font-weight:700;letter-spacing:-.01em}
      top:0 이면 위에 20px 띠가 비치고 아래 버튼을 10px 덮는다(실측 2026-10-27). */
 .brand{position:sticky;top:-20px;z-index:20;margin:-20px -18px 10px;padding:20px 18px 10px;
   background:var(--panel);border-bottom:1px solid var(--line)}
+/* 글자 로고 그림. 테마에 맞는 한 장만 보인다(검정 글자는 다크 패널에서 안 읽힌다). */
+.brand-logo{line-height:0}
+.brand-logo svg{display:block;height:32px;width:auto;max-width:100%}
+.brand>.sub{margin-top:8px;letter-spacing:.04em}
+.brand-logo .on-light,[data-theme="light"] .brand-logo .on-dark{display:none}
+[data-theme="light"] .brand-logo .on-light{display:inline}
 #tip .rsn{margin:-3px 0 6px;font-size:10px;color:#8d97a8;line-height:1.4}
 #tip .nfa{margin-top:6px;padding:4px 7px;border-radius:4px;font-size:10px;
   background:rgba(255,77,61,.14);border:1px solid rgba(255,77,61,.3);color:#ff8b7d}
