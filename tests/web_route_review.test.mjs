@@ -116,9 +116,10 @@ test("분할된 노랑 구간에서 부모 도로로 판단을 저장하고 다�
   assert.equal(ui.popup.roads()[0].inRoute,true);
   const card = ui.card("road-a");
   assert.equal(card.querySelector('input[value="passable"]').checked,true);
-  ui.click(card.querySelector(".route-review-reset"));
+  assert.equal(card.querySelector(".route-review-reset,[data-review-reset]"),null,"별도 초기화 버튼은 두지 않는다(§436)");
+  ui.click(card.querySelector('input[value="passable"]'));
   await flush();
-  assert.equal(ui.review.revocations[0].roadId,"road-a");
+  assert.equal(ui.review.revocations[0].roadId,"road-a","선택된 판단을 한 번 더 누르면 철회한다");
 });
 
 test("경로가 뜨면 노랑 구간의 사진을 한 창에 모두 띄우고 사진 없는 구간은 안내만 한다",async t => {
@@ -153,16 +154,21 @@ test("통행 불가를 고르면 선택한 근거 사진·도로로 저장하고
   assert.equal(ui.card("road-a").querySelector('input[value="impassable"]').checked,true);
   assert.match(ui.card("road-a").querySelector(".route-review-summary").textContent,/저장됨 · 통행 불가 · 근거 합성 A 지점 · 남쪽/);
   assert.equal(ui.card("road-a").querySelector('[data-photo-url="./a-south.jpg"] .route-review-evidence').hidden,false);
-  // 재계산으로 road-a가 경로에서 빠져도 같은 출발·도착에서는 카드와 초기화 버튼이 남는다.
+  // 재계산으로 road-a가 경로에서 빠져도 같은 출발·도착에서는 카드가 남고, 선택된 판단을 다시 눌러 철회할 수 있다.
   ui.popup.setRoute(result(feature("road-b","needs_cv"),feature("road-e","needs_cv")),"od-1");
   assert.deepEqual(ui.findAll(".route-review-road").map(li => li.dataset.roadId),["road-a","road-b","road-e"]);
   assert.match(ui.card("road-a").querySelector(".route-review-road-state").textContent,/현재 추천 경로에서 제외됨 · 통행 불가 판단 적용/);
-  assert.equal(ui.card("road-a").querySelector(".route-review-reset").disabled,false);
-  ui.click(ui.card("road-a").querySelector(".route-review-reset"));
+  const toast=ui.find(".route-review-toast");
+  assert.equal(toast.hidden,false);assert.equal(toast.textContent,"선택이 경로에 반영되었습니다","저장에 성공하면 사진창과 같은 알림을 보인다");
+  t.mock.timers.enable({apis:["setTimeout"]});
+  assert.equal(ui.card("road-a").querySelector('input[value="impassable"]').disabled,false);
+  ui.click(ui.card("road-a").querySelector('input[value="impassable"]'));
   await flush();
   assert.deepEqual(ui.review.revocations,[{photoUrl:"./a-south.jpg",roadId:"road-a"}]);
   assert.equal(ui.card("road-a").querySelector('input:checked'),null);
-  assert.equal(ui.card("road-a").querySelector(".route-review-reset").disabled,true);
+  assert.equal(toast.hidden,false);assert.equal(toast.textContent,"선택이 초기화 되었습니다");
+  t.mock.timers.tick(1000);
+  assert.equal(toast.hidden,true,"알림은 1초 뒤 사라진다");assert.equal(toast.textContent,"");
 });
 
 test("통행 가능 판단은 초록 관제자 확인 안내를 보여 주고 저장 중에는 같은 도로의 조작을 막는다",async t => {
@@ -173,7 +179,6 @@ test("통행 가능 판단은 초록 관제자 확인 안내를 보여 주고 �
   await flush();
   assert.equal(ui.card("road-a").querySelector(".route-review-summary").textContent,"판단 저장 중…");
   assert.equal(ui.card("road-a").querySelector(".cctv-photo-review-decisions").disabled,true);
-  assert.equal(ui.card("road-a").querySelector(".route-review-reset").disabled,true);
   ui.choose("road-a","impassable");
   await flush();
   assert.equal(ui.review.saves.length,1,"저장 중 두 번째 선택은 보내지 않는다");
@@ -192,9 +197,16 @@ test("경로 검토 카드에는 사유 입력이 없고(#474) 다른 사진에 
   const ui=setup(t);ui.popup.setRoute(result(feature("road-a","needs_cv")),"od-1");
   const card=ui.card("road-a");
   assert.equal(card.querySelector('[name="reason"],[data-review-reason],.cctv-photo-review-reason'),null,"사유 버튼·입력칸을 두지 않는다");
+  assert.equal(card.querySelector(".route-review-summary").textContent,"","판단 전에는 '선택하면 …' 안내를 두지 않는다(§436)");
+  const open=card.querySelector("[data-review-open]");
+  assert.ok(open.classList.contains("route-review-zoom") && open.querySelector("img"),"사진 자체가 크게 보기 버튼이다(§436)");
+  assert.match(open.getAttribute("aria-label"),/크게 보기$/);
+  assert.equal(card.querySelector(".route-review-open"),null,"별도 + 버튼은 두지 않는다");
+  const pick=card.querySelector("[data-review-pick]");
+  assert.equal(pick.closest("figcaption") !== null && pick.querySelector("img"),null,"판단 근거 선택은 사진 아래 이름이 맡는다");
   ui.choose("road-a","passable");await flush();
   assert.equal(ui.review.records.get("road-a").reason,"관제자 확인","사유는 기본값으로 저장한다");
-  assert.match(card.querySelector(".cctv-photo-review-original").textContent,/AI 원본: 노랑/);
+  assert.equal(card.querySelector(".cctv-photo-review-original"),null,"AI 원본 줄은 두지 않는다(§436)");
   assert.doesNotMatch(card.querySelector(".route-review-summary").textContent,/사유/,"저장 요약에 사유를 적지 않는다");
   card.querySelector('input[value="impassable"]').click();await flush();
   assert.equal(ui.review.records.get("road-a").decision,"impassable");
