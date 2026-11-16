@@ -221,7 +221,7 @@ EC2 팀 화면의 `/api/v1` 프록시는 이전 화면 로그인 정보가 브�
 | `scenario_id` | 예. 지정 3D가 불러온 시나리오와 대조할 ID. 이 요청이 시나리오 서버 등록을 대신하지 않음 |
 | `destination` | 예. `{lon, lat}` 경도·위도 숫자. GIS가 선택한 도착지이며 실측 출입구를 보장하지 않음 |
 | `radius_m` | 예. 이번 사용자 지정값 `150`. 분석·통행 판정 숫자가 아니라 촬영 대상 선택 반경 |
-| `camera_ids` | 예. 위 반경에서 GIS가 고른 중복 없는 CCTV ID 목록. 기존 CCTV 대장의 ID와, 같은 `scenario_id`에 등록한 가상 CCTV ID(§2.1의 `virtual-cctv-…`)를 함께 넣을 수 있다(2026-11-16, 이슈 #482). 화면 번호로 ID를 만들지 않음 |
+| `camera_ids` | 예. 위 반경에서 GIS가 고른 중복 없는 기존 CCTV ID 목록. 화면 번호로 ID를 만들지 않음 |
 | `road_segment_ids` | 아니오(DECISIONS §418). 이번 회차에 찍을 도로 대장 ID(중복 없이 1~200개). 안내 경로가 도착지 150m 안에서 지나는 도로를 먼저, 이번 출동의 차단 도로를 다음에 넣는다. 빼거나 null이면 요청 CCTV의 모든 방향을 찍는다. 회차를 만든 뒤에는 바꾸지 않으며, 경로가 바뀌면 다음 회차에 새 목록을 보낸다 |
 | `vehicle_profile_id` | 예. `/catalog`에서 확인한 선택 차량 ID |
 | `config_id` | 예. `/catalog`에서 확인한 `cfg-segformer-b2-corridor-v1`. 2026-11-10 #436에 따라 DaCUP 설정은 새 촬영 회차·분석 접수에서 422 `invalid_input`으로 거절한다. 기존 요청의 동일 재전송과 저장된 결과 조회는 유지한다 |
@@ -239,7 +239,7 @@ EC2 팀 화면의 `/api/v1` 프록시는 이전 화면 로그인 정보가 브�
 }
 ```
 
-예시 UUID·카메라·시나리오 번호는 형식 설명용이며 실제 등록·촬영 성공을 뜻하지 않는다. GIS가 보낸 ID와 3D의 기존 대응표가 맞는지는 수령 때 확인한다. 서버·3D가 지원하지 않는 지역, 없는 카메라·방향·도로 대응은 사유를 반환한다. 사용자 설치 가상 CCTV는 2026-11-16부터 서버가 회차 대상으로 받는다([이슈 #482](https://github.com/woongtopia/fire-lane/issues/482), DECISIONS §437). 그 시나리오에 등록한 ID만 받으며, 가상 CCTV 항목의 사진도 같은 시나리오에 등록한 사진이어야 한다. 이는 서버 접수·보고 검사까지다. 3D가 가상 CCTV를 회차에서 촬영·보고하고 GIS가 대상에 넣는 연결은 아직 없으므로, 서버가 받는다는 사실을 전체 연결 완료로 적지 않는다.
+예시 UUID·카메라·시나리오 번호는 형식 설명용이며 실제 등록·촬영 성공을 뜻하지 않는다. GIS가 보낸 ID와 3D의 기존 대응표가 맞는지는 수령 때 확인한다. 서버·3D가 지원하지 않는 지역, 없는 카메라·방향·도로 대응은 사유를 반환한다. 현재 사용자 설치 가상 CCTV의 공통 사진 등록은 §3.2에서 막히므로 §2.1의 확장 전에는 그 대상으로 성공을 꾸미지 않는다.
 
 **회차 자원·PUT과 원자적 확보**
 
@@ -323,8 +323,6 @@ GIS는 이번 photo_id의 원본을 먼저 표시하고, 분석 대기·실패�
 | --- | --- |
 | `X-Dataset-Id`가 simulation이 아님 | 422 `invalid_input` |
 | `radius_m`이 `src/contracts/cctv.py`의 `DESTINATION_CAPTURE_RADIUS_M`(150)과 다름, `camera_ids` 비었거나 중복·CCTV 대장에 없음, 등록 팀 차량·분석 설정이 아님, `context_id`가 UUID가 아님 | 422 `invalid_input`. 서버는 반경을 다시 계산하지 않고 GIS가 고른 목록을 받는다 |
-| `camera_ids`의 가상 CCTV ID가 요청한 `scenario_id`에 등록돼 있지 않음(다른 시나리오에만 있는 같은 ID 포함, §437) | 422 `invalid_input`, `fields.camera_ids`. 대장 CCTV와 섞어 보내도 가상 CCTV는 시나리오 등록 표로 확인한다 |
-| 가상 CCTV 항목에 다른 시나리오로 등록한 사진을 보고(§437) | 422 `invalid_input`, `fields.photo_id`. 회차 상태·버전은 바뀌지 않는다 |
 | `road_segment_ids`가 빈 목록이거나 중복·도로 대장에 없는 ID를 가짐(§418) | 422 `invalid_input`, `fields.road_segment_ids`. 서버는 경로를 다시 계산하지 않고 GIS가 고른 도로를 받는다 |
 | 도로 목록이 있는 회차에서 그 밖의 도로를 찍은 방향을 보고(§418) | 422 `invalid_input`, `fields.items`. 방향·도로 null의 실패 항목은 허용한다 |
 | 같은 데이터셋에 미종료 회차(pending·running)가 있음 | 409 `version_conflict`, `fields.capture_request_id`·`status` |

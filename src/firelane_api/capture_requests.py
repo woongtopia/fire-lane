@@ -7,7 +7,6 @@ GIS가 도착지 반경 안 CCTV로 회차를 만들고, 지정 3D 탭이 수령
 거절한다(DECISIONS §416).
 회차에 도로 목록(road_segment_ids)이 있으면 3D는 그 도로를 찍는 방향만 보고한다(§418).
 어느 방향이 어느 도로인지는 3D의 대응표가 정하므로 서버는 보고한 도로가 목록 안인지만 본다.
-대상 CCTV에는 CCTV 대장의 지점과 이 회차의 시나리오에 등록한 가상 CCTV를 함께 받는다(이슈 #482).
 
 IN    GIS의 회차 생성 값, 3D·GIS의 상태 변경(PUT)
 OUT   데이터셋 스키마의 capture_request 행과 그 공개 자원
@@ -29,11 +28,7 @@ from psycopg.types.json import Jsonb
 from contracts.analysis_models import ACTIVE_CONFIG_IDS
 from firelane_api.errors import ApiError
 from firelane_api.idempotency import ScopedTransaction
-from firelane_api.scenario_repository import (
-    get_virtual_camera,
-    is_virtual_camera_id,
-    lock_for_scenario_write,
-)
+from firelane_api.scenario_repository import lock_for_scenario_write
 
 # 3D가 회차를 수령할 때까지와 수령 뒤 회차를 끝낼 때까지의 기한. 판정 숫자가 아니라 연결
 # 기본값이며 다방향 촬영·분석을 실측한 뒤 조정한다(CONNECT §6).
@@ -142,13 +137,6 @@ def create(tx: ScopedTransaction, values: dict[str, Any]) -> dict[str, Any]:
         if unknown:
             raise ApiError("invalid_input", "도로 대장에 없는 도로 ID가 있습니다.",
                            fields={"road_segment_ids": unknown[:10]})
-    # 가상 CCTV는 같은 ID가 여러 시나리오에 있을 수 있으므로 이 회차의 시나리오에 등록한 것만 받는다.
-    # 사진 등록(features/photos.py)과 같은 기준이다(이슈 #482).
-    unregistered = [camera for camera in values["camera_ids"] if is_virtual_camera_id(camera)
-                    and get_virtual_camera(tx, values["scenario_id"], camera) is None]
-    if unregistered:
-        raise ApiError("invalid_input", "이 시나리오에 등록된 가상 CCTV가 아닙니다.",
-                       fields={"camera_ids": unregistered[:10]})
     request_id = f"capture-request-{uuid.uuid4().hex}"
     tx.execute(sql.SQL("""INSERT INTO {} (id, context_id, executor_tab_id, scenario_id,
         destination_lon, destination_lat, radius_m, camera_ids, road_segment_ids, vehicle_profile_id,
@@ -351,13 +339,6 @@ def _check_references(tx: ScopedTransaction, row: dict[str, Any], item: dict[str
                 or photo[3] < row["created_at"]):
             raise ApiError("invalid_input", "이번 회차 뒤 이 CCTV·도로로 등록한 3D 사진이 아닙니다.",
                            fields={"photo_id": item["photo_id"]})
-        # 가상 CCTV ID는 시나리오마다 다시 쓰이므로 다른 시나리오의 같은 ID 사진을 받지 않는다.
-        if is_virtual_camera_id(item["camera_id"]):
-            scenario = tx.execute(sql.SQL("SELECT scenario_id FROM {} WHERE id = %s").format(
-                tx.table("photo")), (item["photo_id"],)).fetchone()
-            if scenario is None or scenario[0] != row["scenario_id"]:
-                raise ApiError("invalid_input", "이 회차의 시나리오에 등록한 가상 CCTV 사진이 아닙니다.",
-                               fields={"photo_id": item["photo_id"]})
     if item["job_id"] is not None:
         job = tx.execute(sql.SQL("SELECT photo_id, client_run_id, vehicle_profile_id FROM {} WHERE id = %s").format(
             tx.table("analysis_job")), (item["job_id"],)).fetchone()

@@ -3,7 +3,6 @@
 GIS가 도착지 반경 안 CCTV로 회차를 만들고, 지정 3D 탭이 목록에서 회차를 찾아 PUT으로 수령·진행·
 종료를 보고한다. 사진·분석은 기존 /photos·/analysis-jobs가 만든다. simulation 데이터셋만 쓴다.
 GIS가 안전 경로의 도로를 road_segment_ids로 보내면 3D는 그 도로를 찍는 방향만 촬영한다(§418).
-camera_ids에는 CCTV 대장의 지점과 그 시나리오에 등록한 가상 CCTV를 함께 넣을 수 있다(이슈 #482).
 """
 from __future__ import annotations
 
@@ -24,7 +23,6 @@ from firelane_api.features.photos import registered_camera_ids
 from firelane_api.idempotency import ScopedTransaction, StoredResponse, execute_idempotent
 from firelane_api.reads import read_scoped
 from firelane_api.routing import api_router
-from firelane_api.scenario_repository import is_virtual_camera_id
 from firelane_api.validation import FiniteFloat, RequestModel, UtcDateTime
 
 # 식별자에는 제어 문자를 받지 않는다. NUL은 PostgreSQL이 거절해 500이 되기 때문이다.
@@ -179,10 +177,7 @@ def _simulation_only(request: Request) -> None:
 @write_router.post("/capture-requests", status_code=201)
 def create_capture_request(request: Request, body: CreateCaptureRequestIn) -> JSONResponse:
     _simulation_only(request)
-    # 사용자 설치 가상 CCTV는 CCTV 대장이 아니라 그 시나리오의 등록 표에 있다. 사진 등록과 같이
-    # 트랜잭션 안(capture_requests.create)에서 확인한다(이슈 #482).
-    listed = {camera for camera in body.camera_ids if not is_virtual_camera_id(camera)}
-    unknown = sorted(listed - registered_camera_ids(request)) if listed else []
+    unknown = sorted(set(body.camera_ids) - registered_camera_ids(request))
     if unknown:
         raise ApiError("invalid_input", "CCTV 대장에 없는 ID가 있습니다.", fields={"camera_ids": unknown[:10]})
     values = body.model_dump(mode="python")
