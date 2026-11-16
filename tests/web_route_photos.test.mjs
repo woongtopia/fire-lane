@@ -656,7 +656,7 @@ test("종료 시 구독과 열린 사진을 정리하고 대기 중인 알림·�
   assert.equal(photos.opened.length,0);
 });
 
-test("CCTV별 통행 판단은 대표 도로의 현재 판정을 배지로 보이고 같은 도로의 여러 조각은 가장 나쁜 판정을 쓴다",()=>{
+test("CCTV별 통행 판단은 대표 도로의 현재 판정을 아이콘 대체 글로 남기고 같은 도로의 여러 조각은 가장 나쁜 판정을 쓴다",()=>{
   const clear=syntheticRoad("clear-road",[[0,0],[.001,0]],"제봉로222번길");
   clear.properties.demo_effective_verdict="clear";
   // 같은 도로의 두 조각: 하나는 초록, 하나는 노랑 → 노랑(주의)이 대표다.
@@ -668,11 +668,13 @@ test("CCTV별 통행 판단은 대표 도로의 현재 판정을 배지로 보�
     {cctvFeatures:[syntheticCamera("a",[.0005,.0001]),syntheticCamera("b",[.0025,.0001]),syntheticCamera("c",[.0035,.0001])],radiusM:25});
   assert.deepEqual(evidence.sites.map(site=>[site.siteId,site.primaryRoad.verdict]),[["a","clear"],["b","needs_cv"],["c",null]]);
   const html=fragment(routePhotosHTML(evidence,{iconUrl}));
-  const badge=id=>html.querySelector(`[data-act="route-photo:${id}"] .route-photo-verdict`);
-  assert.equal(badge("a").textContent,"통행 가능");assert.equal(badge("a").dataset.verdict,"clear");
-  assert.equal(badge("b").textContent,"통행 가능 · 주의");assert.equal(badge("b").dataset.verdict,"needs_cv");
-  assert.equal(badge("c"),null,"판정이 없는 도로는 배지를 만들지 않는다");
-  assert.match(badge("b").title,/장동로: 통행 가능 · 주의/);
+  const row=id=>html.querySelector(`[data-act="route-photo:${id}"]`),camera=id=>row(id).querySelector(".route-photo-camera");
+  assert.equal(html.querySelector(".route-photo-verdict"),null,"글자 배지는 표시하지 않는다(2026-11-16 사용자 요청)");
+  assert.equal(camera("a").getAttribute("alt"),"통행 가능");assert.equal(row("a").dataset.verdict,"clear");
+  assert.equal(camera("b").getAttribute("alt"),"통행 가능 · 주의");assert.equal(row("b").dataset.verdict,"needs_cv");
+  assert.equal(camera("c").getAttribute("alt"),"","판정이 없는 도로는 판단 문구를 만들지 않는다");
+  assert.equal(camera("c").hasAttribute("title"),false);
+  assert.match(camera("b").getAttribute("title"),/장동로: 통행 가능 · 주의/);
 });
 
 test("CCTV 목록 아이콘은 통행 판단색 그림을 쓰고 판정이 없으면 기본 아이콘을 쓴다",()=>{
@@ -692,6 +694,6 @@ test("CCTV 목록 아이콘은 통행 판단색 그림을 쓰고 판정이 없�
   evidence.sites[0].iconVerdict="blocked";evidence.sites[0].recheck=true;
   const updated=fragment(routePhotosHTML(evidence,{getIconUrl,selectedSiteId:"a"}));
   const checked=updated.querySelector('[data-act="route-photo:a"]');
-  assert.equal(checked.querySelector(".route-photo-verdict").textContent,"통행 가능");
+  assert.match(checked.querySelector(".route-photo-camera").getAttribute("title"),/제봉로 222번길: 통행 가능/);
   assert.equal(checked.querySelector(".cctv-icon-recheck").getAttribute("src"),"icon:blocked:true");
 });

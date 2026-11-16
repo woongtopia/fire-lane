@@ -456,12 +456,9 @@ test("기본 지도는 방향·기울기를 유지하는 위치 이동과 현재
   assert.equal(routeRefreshes[0].frame,false);
   assert.equal(capture.calls.vehicles,1,"선택 차량이 바뀌면 촬영 요청 조건도 갱신한다");
   assert.deepEqual(events,["panel-resize","panel-collapse","support","map","od","attach"]);
-  assert.equal(evidenceButton.disabled,false);
-  evidenceButton.click();assert.deepEqual(openedSites,["camera-a"]);
-  groups=[];catalogListener();assert.equal(evidenceButton.disabled,true);
-  groups=[{siteId:"camera-b",photos:[{url:"./later.jpg"}]}];catalogListener();
-  assert.equal(evidenceButton.disabled,false,"비동기 공유 사진 도착 시 분석 진입 버튼을 다시 활성화한다");
-  evidenceButton.click();assert.deepEqual(openedSites,["camera-a","camera-b"]);
+  // 상단 「사진별 분석 보기」 버튼은 2026-11-16 사용자 요청으로 없앴다(DECISIONS §438). 같은 id의 요소가 남아 있어도 건드리지 않는다.
+  assert.equal(evidenceButton.disabled,true);assert.equal(evidenceButton.click,undefined);
+  assert.equal(catalogListener,undefined,"버튼용 사진 목록 구독도 없다");assert.deepEqual(openedSites,[]);
   const nextCameras=[{id:"updated-camera"}],nextRoads=[{id:"updated-road"}];
   S.DATA.cctv={features:nextCameras};S.DATA.segRaw=nextRoads;
   assert.equal(captureOptions.getCctvs(),nextCameras,"촬영 대상은 최신 CCTV 설치 자료에서 선택한다");
@@ -633,7 +630,7 @@ test("종료한 실제 촬영 패널은 페이지 복원 때 마지막 근거를
   assert.ok(packets.length>heldCounts.packets,"새 회차의 수신 사진을 다시 반영한다");
 });
 
-for(const mode of ["shared","local"])test(`${mode} 사진 목록이 늦게 도착하거나 비워지면 상단 사진 버튼을 갱신하고 지도 제거 시 구독을 해제한다`,async()=>{
+for(const mode of ["shared","local"])test(`${mode} 사진 목록이 늦게 도착해도 상단 사진 버튼을 만들거나 갱신하지 않고 지도 제거 시 화면 자원을 정리한다`,async()=>{
   const source=readFileSync(new URL("../web/js/main.js",import.meta.url),"utf8")
     .replace(/^import .+;\r?$/gm,"");
   const listeners=new Set(),mapEvents=new Map(),buttonEvents=new Map(),openedSites=[];
@@ -659,26 +656,18 @@ for(const mode of ["shared","local"])test(`${mode} 사진 목록이 늦게 도�
     createPhotoReview:reviewStub,createCctvPhotoSupport:()=>photos,startMap:async()=>{},initPanelResize(){},initPanelCollapse(){},
     createCapturePanel:capture.create,
   });
-  assert.equal(evidenceButton.disabled,true,"목록을 기다리는 동안 사진 버튼을 비활성화한다");
+  // 2026-11-16 사용자 요청(DECISIONS §438): 상단 「사진별 분석 보기」 버튼을 없앴다. 사진은 CCTV 마커·경로 목록에서 연다.
   resolveReady();await new Promise(resolve=>setImmediate(resolve));
   assert.equal(refreshes,1,"정적 목록 준비 뒤 저장된 사진 목록을 요청한다");
   resolveList([{siteId:"camera-a",photos:[{url:"./first.jpg"}]}]);
   await new Promise(resolve=>setImmediate(resolve));
-  assert.equal(evidenceButton.disabled,false,"나중에 받은 사진 1건으로 버튼이 활성화된다");
-  replaceGroups([{siteId:"camera-a",photos:[]},{siteId:"camera-b",photos:[{url:"./latest.jpg"}]}]);
-  buttonEvents.get("click")();
-  assert.deepEqual(openedSites,["camera-b"],"클릭 시 초기 사진 대신 최신 목록의 첫 사진을 연다");
-  replaceGroups([{siteId:"camera-b",photos:[]}]);
-  assert.equal(evidenceButton.disabled,true,"사진이 모두 없어지면 다시 비활성화한다");
-  replaceGroups([{siteId:"camera-c",photos:[{url:"./restored.jpg"}]}]);
-  assert.equal(evidenceButton.disabled,false,"사진 재등록 뒤에도 버튼을 갱신한다");
+  assert.equal(evidenceButton.disabled,true,"같은 id의 요소가 있어도 사진 도착으로 활성화하지 않는다");
+  assert.equal(buttonEvents.size,0,"상단 사진 버튼에 클릭 처리를 붙이지 않는다");
+  assert.equal(listeners.size,0,"버튼용 사진 목록 구독을 만들지 않는다");
+  assert.deepEqual(openedSites,[]);
   mapEvents.get("remove")();
   assert.equal(capture.calls.destroys,1,"지도 제거 시 촬영 반복과 요청 결과 연결도 해제한다");
   assert.equal(ui.calls.destroyed,1,"저장 방식에 관계없이 지도 제거 시 별도 사진창을 정리한다");
-  assert.equal(listeners.size,0,"지도 제거 시 카탈로그 구독을 해제한다");
-  assert.equal(buttonEvents.has("click"),false,"지도 제거 시 사진 버튼의 클릭 처리도 해제한다");
-  replaceGroups([]);
-  assert.equal(evidenceButton.disabled,false,"제거한 지도의 버튼은 이후 목록 알림에 반응하지 않는다");
 });
 
 test("도착지를 비운 뒤 데이터셋을 바꾸면 이전 real 도로색과 분석 근거를 지우고 조회는 멈춘 채 유지한다",async t=>{

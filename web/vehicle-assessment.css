@@ -1,15 +1,22 @@
 /* 기본 GIS의 차량 폭 비교 패널. 기존 밝은/어두운 테마 변수를 공유한다. */
-.vehicle-assessment{margin:10px 0;padding:11px;border:1px solid var(--line);border-radius:9px;background:var(--panel-up);color:var(--text)}
+.vehicle-assessment{margin:10px 0;padding:11px;border:1px solid var(--line);border-radius:10px;background:var(--panel-up);color:var(--text)}
 .vehicle-assessment-title{display:block;font-size:12px;line-height:1.5}
 .vehicle-assessment-ai{display:flex;align-items:flex-start;gap:7px;margin:9px 0;font-size:12px;line-height:1.5;cursor:pointer}
-.vehicle-assessment-ai input{flex:none;margin:3px 0 0;accent-color:#439bff}
-.vehicle-assessment-ai input:focus-visible{outline:2px solid #439bff;outline-offset:3px}
+.vehicle-assessment-ai input{flex:none;margin:3px 0 0;accent-color:var(--accent)}
+.vehicle-assessment-ai input:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .vehicle-assessment-basis,.vehicle-assessment-source{margin:7px 0;font-size:11px;line-height:1.6;overflow-wrap:anywhere}
+/* 기준을 한 줄에 하나씩: 차량 이름 · 숫자 두 줄(값은 오른쪽) · 근거 메모(2026-11-16, DECISIONS §438). */
+.vehicle-assessment-basis ul{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.vehicle-assessment-basis li{display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+.vehicle-assessment-basis li:last-child{border-bottom:0}
+.vehicle-assessment-basis li.is-name{font-size:12px;font-weight:700}
+.vehicle-assessment-basis li.is-note{color:var(--dim)}
+.vehicle-assessment-basis b{font-weight:600;white-space:nowrap}
 .vehicle-assessment-source,.vehicle-assessment-rule{color:var(--dim)}
-.vehicle-assessment-rule{margin-top:8px;font-size:10px;line-height:1.6}
+.vehicle-assessment-rule{margin-top:8px;font-size:11px;line-height:1.6}
 .vehicle-assessment-rule summary{cursor:pointer;color:var(--text)}
 .vehicle-assessment-rule p{margin:6px 0}
-#shared-incident{margin:10px 0;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:var(--panel-up);font-size:12px}
+#shared-incident{margin:10px 0;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel-up);font-size:12px}
 #shared-incident p{margin:5px 0;color:var(--dim);line-height:1.5}
 #shared-incident button{padding:5px 8px;border:1px solid var(--line);border-radius:5px;background:var(--panel);color:var(--text);cursor:pointer}
 #shared-incident [data-review]{margin-top:8px;border-top:1px solid var(--line);padding-top:7px}
@@ -21,11 +28,11 @@
 .shared-review-question[open]{display:flex;flex-direction:column;gap:12px}
 .shared-review-question::backdrop{background:#0008}
 .shared-review-question [hidden]{display:none!important}
-.shared-review-question h2{margin:0;font-size:17px;letter-spacing:-.03em;font-weight:750}
+.shared-review-question h2{margin:0;font-size:17px;letter-spacing:-.03em;font-weight:700}
 .shared-review-question button{font:inherit;color:var(--text);background:var(--panel-up);border:1px solid var(--line);border-radius:8px;min-height:40px;padding:8px 12px;cursor:pointer;white-space:nowrap}
 .shared-review-question button:hover:not(:disabled){border-color:var(--dim)}
 .shared-review-question button:disabled{opacity:.4;cursor:default}
-.shared-review-question button:focus-visible{outline:2px solid #439bff;outline-offset:3px}
+.shared-review-question button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .shared-review-question .cctv-photo-close{flex:0 0 40px;width:40px;height:40px;padding:0;font-size:20px}
 .shared-review-question .cctv-photo-body{min-height:160px}
 /* 제목은 가운데에 두고 닫기 버튼은 오른쪽 끝에 둔다. 왼쪽 빈 칸이 닫기 버튼과 같은 너비라 제목이 밀리지 않는다. */
@@ -34,7 +41,7 @@
 .shared-review-question .cctv-photo-close{grid-column:3}
 .shared-review-question [data-status]:empty{display:none}
 /* 사진창의 O·X 라디오와 같은 모양이지만 여기서는 누르면 바로 저장하는 버튼이다. 글자를 위에, 표시를 아래에 둔다. */
-.shared-review-question .cctv-photo-review-decisions button{display:flex;flex-direction:column-reverse;align-items:center;gap:4px;min-height:32px;padding:0;border:0;border-radius:8px;background:transparent;font-weight:650}
+.shared-review-question .cctv-photo-review-decisions button{display:flex;flex-direction:column-reverse;align-items:center;gap:4px;min-height:32px;padding:0;border:0;border-radius:8px;background:transparent;font-weight:600}
 .shared-review-question .cctv-photo-review-decisions .cctv-photo-decision-passable{color:var(--clear,#4ad18f)}
 .shared-review-question .cctv-photo-review-decisions .cctv-photo-decision-impassable{color:var(--blocked,#ff4d3d)}
 .shared-review-question .cctv-photo-review-decisions button:disabled{opacity:1}

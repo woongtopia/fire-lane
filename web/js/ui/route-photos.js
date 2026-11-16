@@ -143,27 +143,29 @@ export function routePhotosHTML(evidence,{iconUrl="",selectedIconUrl=iconUrl,get
     : site.photoUrls.length ? `사진 ${site.photoUrls.length}장` : "사진 없음";
   const selectionNote = moveOnSelect ? "항목을 누르면 실제 CCTV 설치 위치로 이동합니다."
     : "항목을 누르면 CCTV와 해당 도로 영역을 표시합니다.";
-  // CCTV별 통행 판단: 대표 도로의 현재 판정. 다른 연결 도로의 판정은 제목(title)에 함께 둔다.
-  const verdictBadge = site => {
+  /* CCTV별 통행 판단: 대표 도로의 현재 판정. 2026-11-16 사용자 요청으로 글자 배지를 빼고 CCTV 아이콘 색으로만 보인다.
+     색만으로는 읽을 수 없는 경우를 위해 판단 문구는 아이콘의 대체 글(alt)에, 다른 연결 도로의 판정은 제목(title)에 둔다. */
+  const verdictText = site => {
     const verdict = site.primaryRoad?.verdict;
-    if(!verdict) return "";
+    if(!verdict) return {label:"",title:""};
     const others = site.roads.filter(road => road.id !== site.primaryRoad.id && road.verdict)
       .map(road => `${displayRoadName(road.label)}: ${PASSABILITY_LABELS[road.verdict]}`);
-    const title = [`${displayRoadName(site.primaryRoad.label)}: ${PASSABILITY_LABELS[verdict]}`,...others].join(" · ");
-    return `<span class="route-photo-verdict" data-verdict="${verdict}" title="${esc(title)}">${PASSABILITY_LABELS[verdict]}</span>`;
+    return {label:PASSABILITY_LABELS[verdict],
+      title:[`${displayRoadName(site.primaryRoad.label)}: ${PASSABILITY_LABELS[verdict]}`,...others].join(" · ")};
   };
   return `<section class="route-photos" aria-label="추천 경로의 CCTV" style="--route-cctv-selected:${PHOTO_ROAD_COLOR}">${heading}
     <p>출발 → 목적지 순서 · ${evidence.sites.length}개 CCTV</p>${locationNotice}${notice}
     <ul class="route-photo-sites">${evidence.sites.map(site => {
       const selected = site.siteId === selectedSiteId, verdict = site.primaryRoad?.verdict ?? null;
-      // getIconUrl 을 받으면 CCTV 아이콘 원판을 통행 판단색으로 칠한다(2026-11-10 사용자 요청).
+      // getIconUrl 을 받으면 CCTV 아이콘 원판을 통행 판단색으로 칠한다(2026-11-10 사용자 요청). 선택하면 테두리만 보라다.
       const iconVerdict = site.iconVerdict === undefined ? verdict : site.iconVerdict;
+      const passability = verdictText(site);
       const imageUrl = (getIconUrl ? getIconUrl({selected,verdict:iconVerdict}) : "") || (selected ? selectedIconUrl : iconUrl);
       const title = moveOnSelect ? `${site.address || site.label || "CCTV 지점"} 위치로 이동${site.photoUrls.length ? " · 연결 사진 보기" : ""}`
         : "도로 영역 표시";
       return `<li>
       <button type="button" data-act="route-photo:${esc(site.siteId)}" data-cctv-site-id="${esc(site.siteId)}"${verdict ? ` data-verdict="${verdict}"` : ""} aria-pressed="${selected}"${selected ? ' class="is-selected"' : ""} title="${esc(title)}">
-        <span class="route-photo-main"><span class="route-photo-order" aria-label="${site.order}번째 CCTV">${site.order}</span><strong class="route-photo-road-name">${esc(displayRoadName(site.primaryRoad.label))}</strong>${verdictBadge(site)}<img class="route-photo-camera${site.recheck ? " cctv-icon-recheck" : ""}" data-icon-verdict="${iconVerdict || ""}"${imageUrl ? ` src="${esc(imageUrl)}"` : ""} alt="${site.recheck ? "관제 재확인 필요" : ""}"></span>
+        <span class="route-photo-main"><span class="route-photo-order" aria-label="${site.order}번째 CCTV">${site.order}</span><strong class="route-photo-road-name">${esc(displayRoadName(site.primaryRoad.label))}</strong><img class="route-photo-camera${site.recheck ? " cctv-icon-recheck" : ""}" data-icon-verdict="${iconVerdict || ""}"${imageUrl ? ` src="${esc(imageUrl)}"` : ""} alt="${site.recheck ? "관제 재확인 필요" : esc(passability.label)}"${passability.title ? ` title="${esc(passability.title)}"` : ""}></span>
         <span class="route-photo-address">설치 주소 · ${esc(site.address || "주소 미제공")}</span>
         <span class="route-photo-detail"><span class="route-photo-selection"${selected ? "" : " hidden"}>선택됨 · </span>${photoStatus(site)}</span>
       </button>

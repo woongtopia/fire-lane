@@ -49,7 +49,7 @@ for(const state of [
     const noop=()=>{};
     const context=vm.createContext({S,CONFIG,document,
       initVehicleSelect:()=>count("vehicle"),restyleSegments:noop,setOrthoValidation:noop,
-      setTheme:noop,syncOrthoView:noop,apartmentImageryLayers:()=>[],
+      setTheme:noop,syncOrthoView:noop,makePressable:noop,apartmentImageryLayers:()=>[],
       loadInitial:async()=>data,createMap:()=>map,apartmentView:view=>view,
       addMask:add("mask-l"),addBoundary:add("bnd-l"),addBuildings:add("bld-3d"),
       addHydrantPulse:noop,addSegments:add("seg-l"),addApartmentCandidates:noop,addCoverage:noop,

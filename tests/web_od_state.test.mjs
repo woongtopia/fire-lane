@@ -185,7 +185,8 @@ test("공유 신고 복원은 두 장소를 한 번에 알리고 허용 구간 �
   assert.deepEqual(shown(),["short-yellow"]);
   await new Promise(done=>setTimeout(done,0));
   assert.deepEqual(shown(),["blocked-red"]);
-  assert.match(ui.find("[data-route-summary]").textContent,/구간을 경유/);
+  // 관제 판단을 반영한 뒤에는 거리만 보인다(2026-11-16 사용자 요청, DECISIONS §438).
+  assert.equal(ui.find("[data-route-summary]").textContent.trim(),"50 m");
   ui.routing.refresh(); // 이전 신고의 두 번째 작업이 예약된 시점에 새 신고를 연다.
   review=null;
   ui.routing.restoreEndpoints(to,from);
@@ -1571,24 +1572,13 @@ test("시계에서 직접 넣은 사건 시각은 도착지를 바꿔도 유지�
   assert.notEqual(S.od.incidentAt, 1000, "비운 뒤 다시 넣으면 자동 시각이다");
 });
 
-test("거리는 강조해 보이고 「N구간」을 누르면 판정 색별 구간 수·길이를 펼쳤다 접는다", async t => {
+test("경로 요약 카드에는 거리만 보이고 「N구간」 버튼과 판정 색별 펼침은 없다", async t => {
+  // 2026-11-16 사용자 요청(DECISIONS §438). 2026-11-10의 「N구간」 펼침을 뺐다.
   const ui = await setup(t);
   await routeChoiceFixture();
   chooseStation(ui.find); chooseShop(ui);
   assert.equal(ui.find(".od-rt-top .od-rt-km").textContent,"160 m","거리 숫자만 따로 강조한다");
-  const toggle = () => ui.find('[data-act="route-breakdown"]');
-  assert.match(toggle().textContent,/^\d+구간$/);
-  assert.equal(toggle().getAttribute("aria-expanded"),"false");
-  assert.equal(ui.find(".od-rt-breakdown"),null,"누르기 전에는 접혀 있다");
-  toggle().click();
-  assert.equal(toggle().getAttribute("aria-expanded"),"true");
-  const row = key => ui.find(`.od-rt-breakdown li[data-verdict="${key}"]`);
-  assert.match(row("clear").textContent,/초록[\s\S]*160 m · 100%/);
-  assert.match(row("needs_cv").textContent,/노랑[\s\S]*0 m · 0%/);
-  assert.match(row("unknown").textContent,/회색[\s\S]*0 m · 0%/);
-  assert.equal(row("blocked"),null,"지나지 않는 빨강은 숨긴다");
-  ui.routing.refresh({frame:false});
-  assert.ok(ui.find(".od-rt-breakdown"),"경로를 다시 계산해도 펼친 상태를 유지한다");
-  toggle().click();
+  assert.equal(ui.find(".od-rt-top").textContent.trim(),"160 m","거리 말고 다른 글자는 없다");
+  assert.equal(ui.find('[data-act="route-breakdown"]'),null);
   assert.equal(ui.find(".od-rt-breakdown"),null);
 });
