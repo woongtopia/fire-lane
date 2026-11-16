@@ -1083,3 +1083,81 @@ def test_concurrent_deletes_sharing_a_road_both_succeed_and_leave_missing(scenar
         assert admin.execute("SELECT count(*) FROM simulation.analysis_result").fetchone() == (0,)
         assert admin.execute("SELECT count(*) FROM simulation.scenario").fetchone() == (0,)
         assert admin.execute("SELECT count(*) FROM simulation.scenario_deletion").fetchone() == (2,)
+
+
+def capture_round_body(scenario_id, camera_ids, **values):
+    return {"context_id": str(uuid.uuid4()), "executor_tab_id": "tab-demo-1", "scenario_id": scenario_id,
+            "destination": {"lon": 126.92676, "lat": 35.14899}, "radius_m": 150, "camera_ids": camera_ids,
+            "vehicle_profile_id": VEHICLE_ID, "config_id": CONFIG_ID} | values
+
+
+def test_capture_round_takes_virtual_cameras_registered_in_its_scenario(scenario_pg):
+    """이슈 #482: 도착지 촬영 회차가 그 시나리오의 가상 CCTV를 받고, 다른 시나리오의 같은 ID는 받지 않는다."""
+    seed_roads(scenario_pg)
+    png, other_png = photo_png("green"), photo_png("blue")
+    app, _ = full_app(scenario_pg, {hashlib.sha256(png).hexdigest(): 4.0,
+                                    hashlib.sha256(other_png).hexdigest(): 4.0})
+    virtual = VIRTUAL["camera_id"]
+
+    def post(key, body):
+        return client.post("/api/v1/capture-requests", headers={**HEADERS, "Idempotency-Key": key}, json=body)
+
+    def put(key, request_id, body):
+        return client.put(f"/api/v1/capture-requests/{request_id}",
+                          headers={**HEADERS, "Idempotency-Key": key}, json=body)
+
+    with TestClient(app) as client:
+        scenario = upload(client, key="save-1").json()["scenario_id"]
+        other = upload(client, key="save-2").json()["scenario_id"]
+        # 등록 전에는 가상 CCTV ID 모양이어도 받지 않는다. 대장 CCTV와 섞어 보내도 같다.
+        early = post("round-early", capture_round_body(scenario, [CAMERA_ID, virtual]))
+        assert (early.status_code, early.json()["error"]["code"]) == (422, "invalid_input"), early.text
+        assert early.json()["error"]["fields"] == {"camera_ids": [virtual]}
+        for target in (scenario, other):
+            created = client.post(f"/api/v1/scenarios/{target}/virtual-cameras",
+                                  headers={**HEADERS, "Idempotency-Key": f"cam-{target}"}, json=VIRTUAL)
+            assert created.status_code == 201, created.text
+        # 대장에 없는 일반 ID는 지금처럼 거절한다.
+        unknown = post("round-unknown", capture_round_body(scenario, [virtual, "CCTV-not-listed"]))
+        assert unknown.status_code == 422 and unknown.json()["error"]["fields"] == {"camera_ids": ["CCTV-not-listed"]}
+
+        accepted = post("round-1", capture_round_body(scenario, [virtual], road_segment_ids=[ROAD_A]))
+        assert accepted.status_code == 201, accepted.text
+        request_id = accepted.json()["capture_request_id"]
+        run = str(uuid.uuid4())
+        target = {"camera_id": virtual, "direction_id": f"{virtual}:{ROAD_A}:east", "road_segment_id": ROAD_A,
+                  "client_run_id": run, "analysis_status": "pending", "photo_id": None, "captured_at": None,
+                  "scene_version": None, "analysis_photo_id": None, "job_id": None,
+                  "analysis_result_id": None, "reason_code": None, "reason_message": None}
+        claimed = put("claim", request_id, {"expected_version": 1, "executor_tab_id": "tab-demo-1",
+                                            "status": "running", "items": [target]})
+        assert claimed.status_code == 200, claimed.text
+        assert claimed.json()["camera_ids"] == [virtual]
+
+        # 같은 가상 CCTV ID라도 다른 시나리오에 등록한 사진은 이 회차의 사진으로 보고할 수 없다.
+        foreign = register_photo(client, key="photo-other", png=other_png, scenario_id=other,
+                                 camera_id=virtual, road_id=ROAD_A).json()
+        seen = {"photo_id": foreign["photo_id"], "captured_at": foreign["captured_at"],
+                "scene_version": foreign["scene_version"]}
+        wrong = put("wrong", request_id, {"expected_version": 2, "executor_tab_id": "tab-demo-1",
+                                          "status": "running", "items": [target | seen]})
+        assert (wrong.status_code, wrong.json()["error"]["code"]) == (422, "invalid_input"), wrong.text
+        assert wrong.json()["error"]["fields"] == {"photo_id": foreign["photo_id"]}
+
+        photo = register_photo(client, key="photo-own", png=png, scenario_id=scenario,
+                               camera_id=virtual, road_id=ROAD_A).json()
+        # 분석 작업의 client_run_id는 수령 때 고정한 방향의 실행 ID와 같아야 한다.
+        job = analysis_job(client, key=run, photo_id=photo["photo_id"])
+        assert job["status"] == "succeeded", job
+        result = job["result"]
+        done = target | {"photo_id": photo["photo_id"], "captured_at": photo["captured_at"],
+                         "scene_version": photo["scene_version"], "analysis_status": "succeeded",
+                         "analysis_photo_id": photo["photo_id"], "job_id": job["job_id"],
+                         "analysis_result_id": result["analysis_result_id"]}
+        finished = put("finish", request_id, {"expected_version": 2, "executor_tab_id": "tab-demo-1",
+                                              "status": "completed", "items": [done]})
+        assert finished.status_code == 200, finished.text
+        body = finished.json()
+        assert body["status"] == "completed" and body["items"][0]["camera_id"] == virtual
+        # 회차 결과는 그 시나리오의 도로 상태로 게시된다.
+        assert road_status(client, road=ROAD_A, scenario_id=scenario)["analysis_result_id"] == result["analysis_result_id"]

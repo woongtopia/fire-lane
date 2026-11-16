@@ -11387,3 +11387,25 @@ simulation 분석 보기의 설명 줄(`AI 폭 판정 · 통행 불가`, 2026-10
 - 초기화 버튼은 판단 기록 없이 서버 이력만 남은 경우(`cancelId`)의 취소도 맡았다. 이 창에서는 그 길이 없어졌고, 사진창의 "이 신고에서 저장한 판단 이력 취소" 버튼으로 한다.
 
 강제자 — `tests/web_route_review.test.mjs`(초기화 버튼 없음, 같은 판단 재클릭 철회, 저장·초기화 알림과 1초 뒤 사라짐). 화면은 로컬에서 확인용 경로로만 확인했고 dev 병합은 별도다.
+
+## 437. 촬영 회차의 대상 CCTV에 그 시나리오의 가상 CCTV를 받는다
+
+> 2026-11-16 · 사용자 요청 · [이슈 #482](https://github.com/woongtopia/fire-lane/issues/482)의 서버 몫
+
+도착지 촬영 회차(`POST /capture-requests`)는 CCTV 대장(`web/data/cctv.geojson`)에 있는 ID만 받았다. 3D에 설치한 가상 CCTV는 대장에 없어 회차에 넣으면 422로 거절됐고, 그래서 가상 CCTV가 본 도로는 출동 중 신고의 확정 도로색에 들어갈 길이 없었다(2026-11-16 dev `6919858e` 점검, [#481](https://github.com/woongtopia/fire-lane/issues/481)).
+
+서버를 다음처럼 고쳤다.
+
+- `camera_ids`의 가상 CCTV ID(`virtual-cctv-…`)는 대장 대신 회차의 `scenario_id`에 등록한 가상 CCTV 표로 확인한다. 등록돼 있지 않으면 422 `invalid_input`, `fields.camera_ids`다. 대장 CCTV와 섞어 보낼 수 있고, 대장에 없는 일반 ID는 전처럼 거절한다.
+- 가상 CCTV 항목으로 보고하는 사진은 그 회차의 시나리오로 등록한 사진이어야 한다. 아니면 422 `invalid_input`, `fields.photo_id`다.
+- 요청·응답 필드, 상태 전이, DB 구조는 바꾸지 않았다. 마이그레이션은 없다.
+
+판단 이유는 세 가지다. 첫째, 사진 등록(§411)이 이미 "그 시나리오에 등록한 가상 CCTV만 받는다"로 정해져 있어 같은 기준과 같은 조회 함수(`get_virtual_camera`)를 다시 썼다. 둘째, 같은 가상 CCTV ID가 여러 시나리오에 있을 수 있어(§407-4) ID 모양만 보고 받으면 다른 시나리오의 카메라·사진이 섞인다. 셋째, 대장 CCTV 항목의 사진에는 시나리오 대조를 더하지 않았다. 기존 3D 회차의 동작을 바꾸지 않기 위해서이며, 대장 CCTV ID는 시나리오마다 다시 쓰이지 않는다.
+
+기각한 것: 가상 CCTV ID 모양이면 등록 확인 없이 받는 방법. 서버가 없는 카메라의 회차를 접수하고 3D가 실패로 보고하게 되는데, 접수 단계에서 사유를 알려 주는 편이 원인을 찾기 쉽다.
+
+이 변경은 서버 접수·보고 검사까지다. 3D가 가상 CCTV를 회차에서 촬영·보고하는 것과 GIS가 150m 안의 가상 CCTV를 대상에 넣는 것은 #482에 남아 있고, 발표 전에 할지도 거기서 정한다. 로컬 구현과 임시 PostgreSQL 검사이며 dev 병합·EC2 반영·3D·GIS와의 통합 실행은 하지 않았다.
+
+강제자 — `tests/test_api_scenarios_postgres.py::test_capture_round_takes_virtual_cameras_registered_in_its_scenario`(등록 전 거절, 대장 밖 일반 ID 거절, 등록 뒤 접수·수령·종료, 다른 시나리오 사진 거절, 시나리오 도로 상태 게시). 기존 `tests/test_api_capture_requests.py` 70개는 그대로 통과했다.
+
+재현    uv run python tools/test_api_postgres.py tests/test_api_scenarios_postgres.py -k capture_round
