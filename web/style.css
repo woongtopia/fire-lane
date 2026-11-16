@@ -166,6 +166,12 @@ h1{font-size:15px;font-weight:700;letter-spacing:-.01em}
      top:0 이면 위에 20px 띠가 비치고 아래 버튼을 10px 덮는다(실측 2026-10-27). */
 .brand{position:sticky;top:-20px;z-index:20;margin:-20px -18px 10px;padding:20px 18px 10px;
   background:var(--panel);border-bottom:1px solid var(--line)}
+/* 글자 로고 그림. 테마에 맞는 한 장만 보인다(검정 글자는 다크 패널에서 안 읽힌다). */
+.brand-logo{line-height:0}
+.brand-logo svg{display:block;height:32px;width:auto;max-width:100%}
+.brand>.sub{margin-top:8px;letter-spacing:.04em}
+.brand-logo .on-light,[data-theme="light"] .brand-logo .on-dark{display:none}
+[data-theme="light"] .brand-logo .on-light{display:inline}
 #tip .rsn{margin:-3px 0 6px;font-size:10px;color:#8d97a8;line-height:1.4}
 #tip .nfa{margin-top:6px;padding:4px 7px;border-radius:4px;font-size:10px;
   background:rgba(255,77,61,.14);border:1px solid rgba(255,77,61,.3);color:#ff8b7d}
@@ -711,18 +717,23 @@ html.panel-collapsed .panel-collapse-toggle svg{transform:rotate(180deg)}
 .route-review-road-head strong{font-size:14px}
 .route-review-margin{font-size:11px;color:var(--dim)}
 .route-review-road-state{margin:0;font-size:11px;line-height:1.5;color:var(--text)}
-.route-review-photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
-.route-review-photo{margin:0;min-width:0}
-.route-review-pick{position:relative;display:block;width:100%;padding:0;overflow:hidden;aspect-ratio:4/3;border-radius:8px;background:#080c12}
-.route-review-pick img{display:block;width:100%;height:100%;object-fit:cover}
-.route-review-pick[aria-pressed="true"]{outline:3px solid #439bff;outline-offset:-3px}
+/* 사진 줄은 flex로 가운데에 모으고, 사진 아래 방향 문구도 가운데로 맞춘다(2026-11-15 사용자 요청). */
+.route-review-photos{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.route-review-photo{display:flex;flex-direction:column;align-items:center;flex:0 1 180px;margin:0;min-width:0}
+/* 사진은 누르면 크게 보는 버튼이라 돋보기(확대) 커서를 쓴다. 판단 근거로 고른 사진은 파란 테두리로 표시한다. */
+.route-review-dialog .route-review-zoom{position:relative;display:block;width:100%;min-height:0;padding:0;overflow:hidden;aspect-ratio:4/3;border-radius:8px;background:#080c12;cursor:zoom-in}
+.route-review-zoom img{display:block;width:100%;height:100%;object-fit:cover}
+.route-review-photo.is-selected .route-review-zoom{outline:3px solid #439bff;outline-offset:-3px}
 .route-review-evidence{position:absolute;left:6px;top:6px;padding:2px 6px;border-radius:6px;background:#439bffe6;color:#fff;font-size:10px;font-weight:700}
-.route-review-photo figcaption{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:4px;font-size:11px;line-height:1.4;color:var(--dim);overflow-wrap:anywhere}
-.route-review-open{flex:0 0 auto;min-height:26px;padding:3px 7px;font-size:10px}
+.route-review-photo figcaption{width:100%;margin-top:4px;text-align:center;font-size:11px;line-height:1.4;color:var(--dim);overflow-wrap:anywhere}
+/* 사진 이름은 판단 근거 사진을 고르는 버튼이다. 글자처럼 보이게 두고 고른 사진의 이름만 진하게 적는다. */
+.route-review-dialog .route-review-pick{display:block;width:100%;min-height:0;padding:2px 0;border:0;background:transparent;color:inherit;font:inherit;text-align:center;white-space:normal;cursor:pointer}
+.route-review-dialog .route-review-pick[aria-pressed="true"]{color:var(--text);font-weight:650}
 .route-review-empty{margin:0;padding:8px 10px;border:1px dashed var(--line);border-radius:8px;font-size:11px;line-height:1.5;color:var(--dim)}
 .route-review-controls{justify-content:flex-start}
-.route-review-dialog .route-review-reset{display:grid;place-items:center;width:32px;height:32px;min-height:32px;padding:5px;border:0;background:transparent;color:var(--dim)}
-.route-review-dialog .route-review-reset:hover:not(:disabled){background:var(--panel);color:var(--text)}
+/* 판단 성공 알림은 사진창과 같은 모양으로 창 아래쪽 가운데에 1초 겹쳐 보인다(DECISIONS §436). */
+.route-review-dialog .route-review-toast{bottom:20px}
+.route-review-summary:empty{display:none}
 .route-review-summary{margin:0;font-size:11px;line-height:1.5;color:var(--text)}
 .route-review-pager{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0 6px}
 .route-review-pager .route-review-page{min-height:34px;padding:6px 12px;font-size:12px;font-weight:700}
@@ -731,5 +742,5 @@ html.panel-collapsed .panel-collapse-toggle svg{transform:rotate(180deg)}
 @media(max-width:820px){
   .route-review-dialog{inset:8px 8px auto 8px;width:auto;max-height:46dvh;padding:10px;border-radius:10px}
   .route-review-dialog h2{font-size:15px}
-  .route-review-photos{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}
+  .route-review-photo{flex-basis:140px}
 }
