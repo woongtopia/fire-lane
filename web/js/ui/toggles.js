@@ -9,6 +9,7 @@
    ════════════════════════════════════════════════════════════ */
 import { CONFIG } from "../config-access.js";
 import { S } from "../state.js";
+import { makePressable } from "../dom.js";
 import { restyleSegments } from "../layers/segments.js";
 import { setOrthoValidation } from "./ortho-validation.js";
 import { setTheme, syncOrthoView } from "./theme.js";
@@ -85,8 +86,8 @@ export function bindToggles(){
        실행된다. 등록 순서가 곧 실행 순서다. 이 줄을 위로 옮기면 아직 없는
        레이어를 건드려 아무 일도 안 일어난다. */
   map.once("style.load", syncFacilitySigns);
-/* 토글 */
-document.querySelectorAll(".row").forEach(r => r.onclick = () => {
+/* 토글. 줄마다 키보드 초점과 Enter·Space 를 붙인다(dom.js makePressable). */
+document.querySelectorAll(".row").forEach(r => { makePressable(r); r.onclick = () => {
   const t = r.dataset.t, tg = r.querySelector(".tg");
   const on = !tg.classList.contains("on");
   tg.classList.toggle("on", on);
@@ -169,7 +170,7 @@ document.querySelectorAll(".row").forEach(r => r.onclick = () => {
     }
     setDispatchMode(on);
   }
-});
+}; });
 }
 
 /* 출동 모드 표시를 켜고 끈다. 통행 불가 도로 흐리기·소화전 표지판·반경 원을 한 규칙으로 맞춘다.

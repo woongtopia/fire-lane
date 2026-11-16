@@ -221,6 +221,29 @@ test("서버 준비 전·연결 실패는 모든 도로를 미확인으로 남�
   }
 });
 
+test("분석 API가 없는 정적 서버(404)는 도면 폭으로 비교하고 서버 장애는 미확인으로 남긴다",async()=>{
+  // DECISIONS §438. 5500 Live Server처럼 조회 주소가 없을 때만 도면 폭으로 넘긴다.
+  const evaluateWith=async fetchImpl=>{
+    const store=createRoadWidths({fetchImpl});
+    await store.start();
+    const result=widthEdgePolicy(vehicleWidth,{photoStore:store})(props(),{meters:100});
+    store.stop();
+    return result;
+  };
+  const missing=await evaluateWith(async()=>({ok:false,status:404}));
+  assert.equal(missing.denied,false);
+  assert.equal(missing.cost,100);
+  assert.equal(missing.properties.demo_verdict,"clear");
+  assert.equal(missing.properties.demo_width_source,"gis");
+  for(const fetchImpl of [async()=>({ok:false,status:500}),async()=>{throw new Error("network");},
+    async()=>({ok:true,json:async()=>({schema:"other",roads:[]})})]){
+    const failed=await evaluateWith(fetchImpl);
+    assert.equal(failed.cost,null);
+    assert.equal(failed.properties.demo_verdict,"unknown");
+    assert.equal(failed.properties.demo_width_source,"photo_unavailable");
+  }
+});
+
 test("온라인 미등록 도로는 기존 GIS 비교를 사용하고 AI 옵션 없는 호출은 그대로 동작한다",()=>{
   const store=photoStore();
   for(const p of [props(),props("other",{verdict:"unknown"}),props("no-width",{width_min_m:null})]){

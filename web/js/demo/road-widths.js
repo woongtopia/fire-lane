@@ -134,7 +134,9 @@ export function createRoadWidths({
     } catch { unavailable(revision); next(revision); }
   }
   return {
-    get(roadId){ return {connection, running, pollExpired, source, snapshotCapturedAt, road:roads.get(roadId) ?? null}; },
+    /* apiAbsent: 조회 주소 자체가 없는 정적 서버(404)다. 서버 장애·시간 초과·잘못된 응답과 구분한다(DECISIONS §438). */
+    get(roadId){ return {connection, running, pollExpired, source, snapshotCapturedAt, road:roads.get(roadId) ?? null,
+      apiAbsent:endpointMissing && connection !== "online"}; },
     subscribe(listener){ listeners.add(listener); return () => listeners.delete(listener); },
     start,pause,
     async resume(){
@@ -213,7 +215,11 @@ export function minimumEvidence(observation){
 
 // 데모의 사진별 비교 입력. 전체 도로 폭·정식 passability는 생성하지 않는다.
 export function photoWidthObservations(roadId, referenceWidth, store = roadWidths){
-  const {connection, road, pollExpired} = store.get(roadId);
+  const {connection, road, pollExpired, apiAbsent} = store.get(roadId);
+  // 분석 API가 없거나(404) 토큰·로그인 없이 연결하지 않은 화면(5500 Live Server 등)에는 사진 근거가 없다.
+  // AI를 끈 것과 같이 도면 폭으로 비교한다. 연결한 서버의 장애는 아래의 미확인으로 남긴다(DECISIONS §438).
+  if(apiAbsent === true && connection === "unavailable")
+    return {kind:"unregistered", observations:[], total:0, reason:"사진 AI 서버 연결 안 함 · 도면 폭 비교"};
   if(connection !== "online") return {kind:"unavailable", observations:[], total:0,
     reason:connection === "idle" || connection === "connecting" ? "AI 서버 확인 중" : "AI 서버 미연결"};
   if(!road) return {kind:"unregistered", observations:[], total:0, reason:"연결 사진 없음 · 도면 폭 비교"};

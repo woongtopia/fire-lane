@@ -78,7 +78,6 @@ let ROUTE_CHOICES = null; // 일반 GIS의 빠른·안전 후보. 판정·계산
 const ROUTE_POLICY = "safe";
 let ROUTE_REVIEW = null; // 현재 선택 경로의 노랑 구간 CCTV 사진 모아보기·판단 창. 경로 계산과 분리한다.
 let ROUTE_PHOTOS = null; // 기본 GIS의 현재 선택 경로 CCTV 조회. 경로 계산과 분리한다.
-let ROUTE_BREAKDOWN_OPEN = false; // 요약 카드의 「N구간」을 눌러 판정별 길이를 펼친 상태. 경로를 다시 계산해도 유지한다.
 let ROUTE_OPTIONS = () => ({}); // 현재 차량·사진·유효 판단의 평가 함수.
 let ON_ENDPOINTS_CHANGE = () => {}; // 사용자 입력 변경만 전달한다. 분석 뒤 경로 재계산과 구분한다.
 let ON_ROUTE_SHOWN = () => {}; // 경로를 다시 그릴 때마다 전달한다(#462 G1 응답시간 계측).
@@ -205,6 +204,8 @@ function fieldHTML(key){
 }
 
 /* ── 경로 요약 ───────────────────────────────────────────────
+   ★ 2026-11-16 사용자 요청으로 카드에는 거리만 남긴다(DECISIONS §437). 「N구간」 버튼과 판정 색별 펼침,
+     관제 판단을 반영한 뒤의 「확인한 구간을 경유합니다」 문구를 뺐다. 재계산 중·실패·재확인 대기 안내는 남긴다.
    ★ 2026-10-28 사용자 요청으로 카드에는 제목 줄(경로 종류·거리·구간 수)만 남겼다
      (DECISIONS §365). 예상 시간·판정별 구간 수·아파트 통로 경고·선택 차량 줄과
      「시설 접근 미확인」 블록(출발·도착과 도로 지점 거리, 골목 진입 제한 설명)은
@@ -228,42 +229,13 @@ function routeHTML(){
     : entrances.some(a => a.role === "to") ? "골목 입구까지"
     : entrances.length ? "골목 입구부터" : ""; // 「안전 경로」 문구는 2026-11-10 사용자 요청으로 뺐다. 거리만 남긴다.
   const reviewMessage={pending:"관제 허용 구간 이후를 재계산 중입니다. 현재 가능한 경로를 안내합니다.",
-    applied:"관제가 통행 가능으로 확인한 구간을 경유합니다.",
     awaiting:"재확인이 필요한 도로는 지도에서 현재 AI 색으로 표시합니다.",
     holdUnavailable:"이전 안내 경로를 현재 도로 상태에서 확인할 수 없어 가능한 경로를 다시 표시합니다.",
     error:"관제 허용 구간 이후 경로를 계산하지 못해 현재 가능한 경로를 안내합니다.",
     unreachable:"관제 허용 구간에서 목적지까지 이어지는 경로가 없어 현재 가능한 경로를 안내합니다."}[ROUTE_CHOICES?.reviewStatus];
   return `
     <div class="od-route${ROUTE_CHOICES ? " od-route-choice-summary" : ""}"${ROUTE_CHOICES ? ` style="${routeColorStyle(ROUTE_POLICY)}"` : ""}>
-      <div class="od-rt-top"><b>${title ? `${title} · ` : ""}<strong class="od-rt-km">${metersText(ROUTE.meters)}</strong></b>
-        <button type="button" class="od-rt-segs" data-act="route-breakdown" aria-expanded="${ROUTE_BREAKDOWN_OPEN}"
-          title="판정 색별 구간 수와 길이 보기">${ROUTE.segCount}구간</button></div>${reviewMessage ? `<p role="status">${reviewMessage}</p>` : ""}
-      ${ROUTE_BREAKDOWN_OPEN ? routeBreakdownHTML() : ""}
-    </div>`;
-}
-
-/* 「N구간」을 누르면 펼치는 판정 색별 구간 수·길이(2026-11-10 사용자 요청). §365에서 뺀 판정별 구간 수를
-   항상 보이는 줄 대신 눌렀을 때만 보이게 되살린 것이다. 길이는 경로 조각의 length_m 합(ROUTE.meters와 같은 기준),
-   구간 수는 ROUTE.verdicts(원본 구간 기준)를 쓴다. 안전 경로는 차단(빨강)을 지나지 않으므로 0이면 숨긴다. */
-const ROUTE_VERDICT_ROWS = [["clear","초록","통행 가능"],["needs_cv","노랑","통행 가능 · 주의"],["unknown","회색","미확인"],["blocked","빨강","통행 불가"]];
-export function routeVerdictMeters(route){
-  const meters = {clear:0,needs_cv:0,unknown:0,blocked:0};
-  for(const feature of route?.features || []){
-    const p = feature.properties || {};
-    const verdict = p.demo_effective_verdict ?? p.demo_verdict ?? p.verdict;
-    if(Object.hasOwn(meters,verdict)) meters[verdict] += p.length_m || 0;
-  }
-  return meters;
-}
-function routeBreakdownHTML(){
-  const meters = routeVerdictMeters(ROUTE), counts = ROUTE.verdicts || {};
-  const total = Object.values(meters).reduce((sum,value) => sum+value,0) || 1;
-  const rows = ROUTE_VERDICT_ROWS.filter(([key]) => key !== "blocked" || counts[key] || meters[key] > 0);
-  const bar = rows.map(([key]) => `<i data-verdict="${key}" style="flex-grow:${Math.round(meters[key])}"></i>`).join("");
-  return `<div class="od-rt-breakdown" role="group" aria-label="판정 색별 구간">
-      <div class="od-rt-bar" aria-hidden="true">${bar}</div>
-      <ul>${rows.map(([key,color,label]) => `<li data-verdict="${key}"><i aria-hidden="true"></i><span>${color} · ${label}</span>
-        <b>${counts[key] || 0}구간</b><em>${metersText(meters[key])} · ${Math.round(meters[key]/total*100)}%</em></li>`).join("")}</ul>
+      <div class="od-rt-top"><b>${title ? `${title} · ` : ""}<strong class="od-rt-km">${metersText(ROUTE.meters)}</strong></b></div>${reviewMessage ? `<p role="status">${reviewMessage}</p>` : ""}
     </div>`;
 }
 
@@ -655,13 +627,6 @@ function bindPanel(){
       case "swap" : return swap();
       case "reset": return reset();
       case "route-frame": return frameBoth({overview:true});
-      case "route-breakdown": {
-        ROUTE_BREAKDOWN_OPEN = !ROUTE_BREAKDOWN_OPEN;
-        const summary = HOST.querySelector("[data-route-summary]");
-        if(summary) summary.innerHTML = routeHTML();
-        summary?.querySelector(".od-rt-segs")?.focus({preventScroll:true});
-        return;
-      }
     }
   });
   /* 줄을 누를 때 입력칸이 먼저 blur 되면 목록이 닫혀 클릭이 허공을 친다.

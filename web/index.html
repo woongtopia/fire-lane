@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Fire-Lane · 동명동 소방차 진입 판정</title>
+<title>Firelane · 동명동 소방차 진입 판정</title>
 <link rel="icon" type="image/png" sizes="32x32" href="./assets/brand/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="./assets/brand/favicon-192.png">
 <link href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.1.0/dist/maplibre-gl.css" rel="stylesheet">
@@ -49,7 +49,6 @@
     </h1>
     <div class="sub">전남광주통합특별시 동구 동명동</div>
   </div>
-  <button type="button" id="photo-analysis" class="page-switch" disabled>사진별 분석 보기</button>
   <!-- 출동 모드. 갈 수 있는 길만 남기고 나머지를 죽인다. @marscoolcat
        ★ 2026-09-15 에 제목 바로 아래로 올렸다. 종전에 이 자리에 있던
          주의 상자(도면 기반 1차 분류)는 뺐고, 같은 문장은 「진입 판정」
@@ -121,8 +120,9 @@
        차종 선택(#veh)은 2026-10-30 위로 올렸지만 이 비교 패널은 원래대로 출발·도착 아래에 둔다(DECISIONS §394). -->
   <div id="veh-assessment"></div>
 
-  <h2>선택 차량의 폭 비교</h2>
-  <div id="legend"></div>
+  <!-- 바로 위 카드 제목(선택 차량의 도로 폭 비교)과 거의 같아 2026-11-16 이름을 바꿨다(DECISIONS §437). -->
+  <h2>도로 색 범례</h2>
+  <div id="legend" role="group" aria-label="도로 색 범례"></div>
 
   <h2>레이어</h2>
   <div class="row" data-t="buildings"><span>건물 3D</span><i class="tg on"></i></div>

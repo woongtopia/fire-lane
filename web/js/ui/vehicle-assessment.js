@@ -6,7 +6,8 @@ import { ANALYSIS_DEFAULTS } from "../api-client.js";
 import { CAUTION_MARGIN_M, WIDTH_DEDUCTION_M, STATUS_WEIGHT,
   demoPassLine, widthEdgePolicy, evaluateWidthOverview } from "../road-assessment/width-policy.js";
 
-export function createVehicleAssessment(onChange,{photoStore=null,manualReview=null,aiEnabled=true,getConfirmedRoadColors=()=>null}={}){
+export function createVehicleAssessment(onChange,{photoStore=null,manualReview=null,aiEnabled=true,getConfirmedRoadColors=()=>null,
+  getIncidentScenarioId=()=>null}={}){
   const host = document.getElementById("veh");
   const controls = host ? document.createElement("section") : null;
   let vehicle = S.vehicle, destroyed = false;
@@ -20,14 +21,16 @@ export function createVehicleAssessment(onChange,{photoStore=null,manualReview=n
   const syncReviewVehicle = () => manualReview?.setVehicle({id:vehicle?.id,...describe()});
   const policyOptions = () => ({photoStore:aiEnabled ? photoStore : null,manualReview,
     vehicleProfileId:analysisVehicleProfileId(),sharedWidthComparison:true,
-    confirmedRoadColors:aiEnabled ? getConfirmedRoadColors() : null});
+    confirmedRoadColors:aiEnabled ? getConfirmedRoadColors() : null,
+    // 신고와 같은 시나리오에 저장된 가상 CCTV 결과만 출동 중 판정에 쓴다(#481).
+    incidentScenarioId:aiEnabled ? getIncidentScenarioId() : null});
 
   if(controls){
     controls.className = "vehicle-assessment";
     controls.setAttribute("aria-label","선택 차량의 도로 폭 비교");
     controls.innerHTML = `<b class="vehicle-assessment-title">선택 차량의 도로 폭 비교</b>
       ${photoStore ? `<label class="vehicle-assessment-ai"><input type="checkbox" ${aiEnabled ? "checked" : ""}>사진 AI 추정 폭 반영</label>` : ""}
-      <p class="vehicle-assessment-basis" role="status"></p>
+      <div class="vehicle-assessment-basis" role="status"></div>
       <p class="vehicle-assessment-source" role="status"></p>
       <details class="vehicle-assessment-rule"><summary>비교 기준</summary>
         <p>잔여 여유 = 원본 비교 폭 − ${WIDTH_DEDUCTION_M}m − 차량 전폭<br>
@@ -49,10 +52,23 @@ export function createVehicleAssessment(onChange,{photoStore=null,manualReview=n
     controls.querySelector(".vehicle-assessment-missing-rule").textContent=shared
       ? `서버 관측이 없는 도로는 도면 폭을 비교합니다. 정적 상태도 미확인이면 회색 ×${STATUS_WEIGHT.unknown}입니다.`
       : "회색은 미확인 · 사진 근거가 부족한 도로는 경로에서 제외합니다.";
-    controls.querySelector(".vehicle-assessment-basis").textContent = current.width == null
-      ? "선택 차량의 전폭 미확인 · 도로 색·경로 계산 보류"
-      : `${current.label} · 전폭 ${current.width.toFixed(3)} m · 원본 폭 통과선 ${current.required.toFixed(3)} m`
-        + (current.widthBasis ? ` · ${current.widthBasis}` : "");
+    /* 기준을 한 줄에 하나씩 적는다(2026-11-16, DECISIONS §437). 가운뎃점으로 이은 한 문단에서는 숫자를 찾기 어려웠다.
+       전폭을 모르면 표 없이 보류 문구만 적는다. 없는 값을 0으로 보이게 하지 않는다. */
+    const basis = controls.querySelector(".vehicle-assessment-basis");
+    if(current.width == null) basis.textContent = "선택 차량의 전폭 미확인 · 도로 색·경로 계산 보류";
+    else {
+      const doc = controls.ownerDocument,list = doc.createElement("ul");
+      const row = (className,label,value) => {
+        const li = doc.createElement("li");li.className = className;li.append(label);
+        if(value){ const b = doc.createElement("b");b.textContent = value;li.append(" ",b); }
+        list.append(li);
+      };
+      row("is-name",current.label);
+      row("is-value","전폭",`${current.width.toFixed(3)} m`);
+      row("is-value","원본 폭 통과선",`${current.required.toFixed(3)} m`);
+      for(const note of (current.widthBasis || "").split(" · ").filter(Boolean)) row("is-note",note);
+      basis.replaceChildren(list);
+    }
   }
   function changeAi(event){
     if(destroyed) return;
@@ -96,6 +112,8 @@ export function createVehicleAssessment(onChange,{photoStore=null,manualReview=n
         !feature.properties.demo_manual_decision).length;
       controls.querySelector(".vehicle-assessment-source").textContent = !aiEnabled
         ? `도면 폭 비교${manualCount ? " · 유효한 사람 판단 반영" : ""} · 사진 AI 반영 끔`
+        : current?.apiAbsent === true && current.connection === "unavailable"
+          ? `사진 AI 서버 연결 안 함 · 도면 폭 비교${manualCount ? " · 유효한 사람 판단 반영" : ""}`
         : current?.connection !== "online"
           ? `사진 AI 근거 ${current?.connection === "connecting" || current?.connection === "idle" ? "조회 중" : "연결 실패"} · ${manualCount ? "유효한 사람 판단이 없는 도로는 경로 제외" : "경로 계산 보류"}`
           : `${current.source === "snapshot"

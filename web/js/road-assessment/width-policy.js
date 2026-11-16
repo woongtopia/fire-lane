@@ -38,7 +38,7 @@ export function assessmentRoadId(properties, {evidenceRoadId = properties.seg_ui
   return evidenceRoadId;
 }
 
-export function widthEdgePolicy(width,{photoStore=null,manualReview=null,vehicleProfileId=null,sharedWidthComparison=false,forRouting=false,confirmedRoadColors=null}={}){
+export function widthEdgePolicy(width,{photoStore=null,manualReview=null,vehicleProfileId=null,sharedWidthComparison=false,forRouting=false,confirmedRoadColors=null,incidentScenarioId=null}={}){
   const required = demoPassLine(width);
   return (p,context) => {
     const {meters,blocked=false,opened=false} = context;
@@ -72,7 +72,11 @@ export function widthEdgePolicy(width,{photoStore=null,manualReview=null,vehicle
       && published.raw_free_width_m===null && published.free_width_m===null;
     // 어댑터가 미관측으로 확인한 경우만 정적 폭을 쓴다. 정상 AI 게시값이나 잘못된 근거를 덮지 않는다.
     // 이번 신고에서 아직 확정하지 않은 도로는 다른 신고·촬영 회차의 게시색으로 막지 않는다.
-    const awaitingIncidentEvidence = confirmedRoadColors != null && !confirmedVerdict;
+    // 예외(#481): 이 신고와 같은 시나리오에 저장된 가상 CCTV 결과는 회차가 그 도로를 확정하기 전에도 쓴다.
+    // 촬영 회차의 결과(captureContextId)나 다른 시나리오의 결과는 여기에 해당하지 않는다.
+    const savedScenarioResult = common && confirmedRoadColors != null && typeof incidentScenarioId === "string"
+      && Boolean(incidentScenarioId) && shared.scenarioId === incidentScenarioId && !shared.captureContextId;
+    const awaitingIncidentEvidence = confirmedRoadColors != null && !confirmedVerdict && !savedScenarioResult;
     const observed = common ? current : photo?.kind === "complete";
     const useGis = !failedObservation && (awaitingIncidentEvidence && observed
       || shared?.useGisWidth === true && missing && comparisonReady && (sharedWidthComparison || sameVehicle));
@@ -108,6 +112,7 @@ export function widthEdgePolicy(width,{photoStore=null,manualReview=null,vehicle
             : `${shared.captureContextId ? "촬영 회차 판정" : "공통 API 게시 상태"} · ${shared.dataset==="simulation" ? "가상 사진" : "현장 사진"} · ${shared.statusVehicle.name}`)
             +(shared.road?.analysisReused ? " · 이전 분석 재사용" : "");
           if(shared.road?.capturePhotoTotal>1)reason+=` · 같은 도로 ${shared.road.capturePhotoTotal}방향에서 확인한 최소폭`;
+          if(savedScenarioResult && !confirmedVerdict)reason+=" · 이번 신고의 촬영 전 · 선택한 시나리오에 저장된 가상 CCTV 결과";
         }
         if(shared.road?.previousCapture)reason+=" · 같은 신고의 앞 회차 근거";
         if(shared.captureRoutingPending)reason+=" · 새 촬영 결과 확인 중";

@@ -5,3 +5,15 @@
 export const $ = sel => document.querySelector(sel) || (
   console.warn("DOM 없음:", sel), {style:{}, classList:{toggle(){},add(){},remove(){}},
                                    set textContent(v){}, set innerHTML(v){}});
+
+/* div·줄로 만든 누름 요소를 키보드로 쓸 수 있게 한다(2026-11-16, DECISIONS §437).
+   Tab 으로 초점을 받고 Enter·Space 가 클릭과 같은 동작을 한다. 초점 테두리는 style.css 가 그린다. */
+export function makePressable(el){
+  el.tabIndex = 0;
+  if(!el.getAttribute?.("role")) el.setAttribute?.("role","button");
+  el.onkeydown = event => {
+    if(event.target !== el || (event.key !== "Enter" && event.key !== " ")) return;
+    event.preventDefault();
+    el.click();
+  };
+}

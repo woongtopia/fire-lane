@@ -12,6 +12,8 @@ export function createSharedPhotoWidths({base,request=apiFetch,session=readSessi
   let stopped=false,paused=false,started=false,baseStarted=false,timer=null,timeoutTimer=null,controller=null,generation=0;
   let identity=null,roads=new Map(),connection="idle",running=false,serverAvailable=null;
   let endpointMissing=false;
+  // 토큰·로그인 없이 아직 서버에 연결하지 않았다. 요청을 보내지 않은 상태라 서버 장애와 구분한다(DECISIONS §438).
+  let unconnected=false;
   let browserPhotos=false,replacedSources=new Set();
   let dataset=null,statusVehicle=null,vehicleProfiles=[];
   let analysisPublisher=null;
@@ -41,7 +43,7 @@ export function createSharedPhotoWidths({base,request=apiFetch,session=readSessi
     // 일시 중단은 조회만 막는다. 연결 초기화는 이전 판정·근거를 먼저 무효화한다.
     if(stopped || (paused && !once && !reset)) return;
     // 404 뒤에는 자동 예약만 중단한다. 명시 재조회·인증 변경은 다시 연결할 수 있다.
-    cancel(timer);timer=null;endpointMissing=false;
+    cancel(timer);timer=null;endpointMissing=false;unconnected=false;
     const nextIdentity=currentIdentity(),revision=++generation,requestedVehicleProfileId=vehicleProfileId;
     const requestController=new AbortController();
     const isCurrent=()=>!stopped && (!paused || once) && revision===generation && nextIdentity===currentIdentity()
@@ -118,6 +120,7 @@ export function createSharedPhotoWidths({base,request=apiFetch,session=readSessi
     }catch(error){
       if(isCurrent()){
         endpointMissing=error?.status===404;
+        unconnected=error?.code==="authentication_required";
         // catalog가 확인된 공통 서버의 후속 오류는 로컬 사진 결과로 대체하지 않는다.
         if(catalogReceived)serverAvailable=true;
         if(!captureScope && serverSession && serverAvailable!==true && endpointMissing){serverAvailable=false;await startBase();}
@@ -332,7 +335,8 @@ export function createSharedPhotoWidths({base,request=apiFetch,session=readSessi
       if(virtual)return virtual;
       const original=base.get(roadId);
       if(!identity || identity !== currentIdentity() || serverAvailable===false) return original;
-      if(connection !== "online") return {...original,connection,running,source:"live",snapshotCapturedAt:null};
+      if(connection !== "online") return {...original,connection,running,source:"live",snapshotCapturedAt:null,
+        apiAbsent:connection==="unavailable" && (unconnected || original?.apiAbsent===true)};
       if(!roadId && roads.size && browserPhotos) return {connection,running,pollExpired:false,source:"live",snapshotCapturedAt:null,road:null};
       let road=roads.get(roadId);
       if(browserPhotos){
