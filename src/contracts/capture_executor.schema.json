@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://firelane.local/contracts/capture_executor.schema.json",
+  "title": "FireLane capture executor tab messages",
+  "description": "Same-origin BroadcastChannel firelane-capture-executor; CONNECT §5.3, issue #484. No credentials, images or HTTP commands.",
+  "oneOf": [
+    {
+      "type": "object",
+      "required": ["version", "type", "scenario_id", "executor_tab_id"],
+      "additionalProperties": false,
+      "properties": {
+        "version": { "const": 1 },
+        "type": { "const": "probe" },
+        "scenario_id": { "$ref": "#/$defs/identifier" },
+        "executor_tab_id": { "$ref": "#/$defs/identifier" }
+      }
+    },
+    {
+      "type": "object",
+      "required": ["version", "type", "scenario_id", "executor_tab_id", "instance_id", "state"],
+      "additionalProperties": false,
+      "properties": {
+        "version": { "const": 1 },
+        "type": { "const": "status" },
+        "scenario_id": { "$ref": "#/$defs/identifier" },
+        "executor_tab_id": { "$ref": "#/$defs/identifier" },
+        "instance_id": { "$ref": "#/$defs/identifier" },
+        "state": { "enum": ["starting", "waiting", "running", "stopped", "error"] },
+        "message": { "type": "string", "minLength": 1, "maxLength": 1000 }
+      }
+    }
+  ],
+  "$defs": {
+    "identifier": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,128}$" }
+  }
+}

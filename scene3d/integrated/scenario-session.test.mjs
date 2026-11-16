@@ -191,6 +191,45 @@ test('서버 저장 버튼은 파일 다운로드 없이 장면 문서와 썸네
   f.click('scenario-export'); assert.equal(f.downloads.length, 1);
 });
 
+test('주소 시나리오는 이전 자동 복원 뒤 기존 검사·복원을 거쳐 등록 근거를 연결한다',async t=>{
+  const next=makeState();next.placements=[];next.environment.period='night';
+  const loaded=JSON.parse(encoded(next)),calls=[],proof={scenario_id:'scenario-auto',camera_ids:[]};
+  const f=fixture(t,{initial:encoded(),libraryClient:{
+    async document(id,options){calls.push({id,options});return loaded;},
+    cameraRegistration(value){assert.equal(value,loaded);return proof;},
+  }});
+  assert.equal(f.restores.length,1,'브라우저의 이전 장면을 먼저 복원한다');
+  await f.ui.loadServerScenario('scenario-auto');
+  assert.equal(f.restores.length,2);assert.equal(f.state.environment.period,'night');
+  assert.equal(calls[0].id,'scenario-auto');assert.equal(calls[0].options.sceneFingerprint,FINGERPRINT);
+  assert.deepEqual(f.identities,['scenario-auto']);assert.deepEqual(f.identityRegistrations,[proof]);
+  assert.deepEqual(f.busy,[true,false]);assert.equal(f.ui.isBusy(),false);
+  assert.equal(JSON.parse(f.storage.get(SCENARIO_STORAGE_KEY)).environment.period,'night');
+  assert.equal(f.doc.querySelector('#scenario-library-dialog').open,false,'자동 로드는 보관함을 열지 않는다');
+});
+
+test('주소 복원은 조회 실패·지문 불일치·작업 중 편집·중지·종료 때 현재 장면을 보존한다',async t=>{
+  for(const mode of ['failure','fingerprint','edited','abort','dispose']) {
+    let resolve,requestSignal;
+    const pending=new Promise(done=>{resolve=done;});
+    const loaded=JSON.parse(encoded());loaded.placements=[];
+    if(mode==='fingerprint')loaded.scene_fingerprint='b'.repeat(64);
+    const f=fixture(t,{libraryClient:{async document(_id,{signal}){requestSignal=signal;
+      await pending;if(mode==='failure')throw new Error('시나리오 없음');return loaded;}}});
+    const controller=new AbortController();
+    const loading=f.ui.loadServerScenario('scenario-auto',{signal:controller.signal});
+    const rejected=assert.rejects(loading);
+    if(mode==='edited'){const next=f.state;next.environment.period='night';f.setState(next);}
+    const before=f.state;
+    if(mode==='abort')controller.abort(new Error('중지'));
+    if(mode==='dispose')f.ui.dispose();
+    resolve();await rejected;
+    assert.deepEqual(f.state,before,mode);assert.equal(f.restores.length,0,mode);assert.equal(f.identities.length,0,mode);
+    if(['abort','dispose'].includes(mode))assert.equal(requestSignal.aborted,true);
+    if(mode!=='dispose')assert.equal(f.busy.at(-1),false);
+  }
+});
+
 test('서버 보관함의 선택 항목도 기존 JSON 검사·장면 복원·브라우저 저장을 거친다', async t => {
   const next = makeState(); next.placements = []; next.environment.period = 'night';
   const loaded = JSON.parse(encoded(next));

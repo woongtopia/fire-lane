@@ -7,6 +7,7 @@ import {createCapturePanel} from "../web/js/ui/capture-panel.js";
 import {createCaptureExample} from "../web/js/ui/capture-example.js";
 import {createSharedPhotoWidths} from "../web/js/demo/shared-photo-widths.js";
 import {apiFetch} from "../web/js/api-client.js";
+import {createCaptureExecutor} from "../web/js/ui/capture-executor.js";
 
 const {JSDOM}=createRequire(import.meta.url)("jsdom");
 const data=JSON.parse(readFileSync(new URL("../web/data/capture-request-example.json",import.meta.url),"utf8"));
@@ -20,10 +21,12 @@ const settle=async()=>{for(let n=0;n<4;n++)await new Promise(resolve=>setImmedia
 const deferred=()=>{let resolve;const promise=new Promise(done=>{resolve=done;});return {promise,resolve};};
 
 async function setup(t,{dataset="real",read,connect,session,exampleData=data,integratedVehicle=false,incidentOptions={},
-  cameraIds=[...new Set(exampleData.directions.map(item=>item.camera_id))]}={}){
+  executorId=exampleData.executor_tab_id,prepareWindow=()=>{},cameraIds=[...new Set(exampleData.directions.map(item=>item.camera_id))]}={}){
   t.mock.timers.enable({apis:["setTimeout","Date"],now:Date.UTC(2026,9,29)});
   const dom=new JSDOM('<!doctype html><div id="veh"></div><div id="host"></div>',{url:"http://localhost:8080/index.html"});
+  prepareWindow(dom.window);
   const actualCalls=[],photoPackets=[],photoScopes=[],opens=[],refreshPhotos=[],destinationCalls=[];
+  const executorCalls={ensure:[],reset:0,open:0,destroy:0};let executorStatus;
   let selectedVehicle=exampleData.catalog.vehicle_profiles[0].id,cancelCount=0;
   const actualRequest=async(path,options={})=>{
     actualCalls.push({path,...options});
@@ -63,6 +66,11 @@ async function setup(t,{dataset="real",read,connect,session,exampleData=data,int
       properties:{cctv_site_id:id},geometry:{type:"Point",coordinates:[data.destination.lon,data.destination.lat]}})),
     distance:()=>1,getVehicleProfileId:()=>integratedVehicle ? assessment.captureVehicleProfileId() : selectedVehicle,
     setDestination:point=>{destinationCalls.push(point);void panel.updateDestination(point);},
+    createExecutor:options=>{executorStatus=options.onChange;return {
+      ensure:scope=>{executorCalls.ensure.push(scope);return true;},
+      reset:()=>{executorCalls.reset++;executorStatus({status:"idle",message:"",canOpen:false});},
+      open:()=>{executorCalls.open++;return true;},destroy:()=>{executorCalls.destroy++;},
+    };},
     request:actualRequest,session,...incidentOptions,loadExample:async()=>structuredClone(exampleData),
     fetchImpl:()=>assert.fail("예시 화면 연결 검사가 실제 네트워크에 접근하면 안 됩니다.")});
   t.after(()=>{
@@ -74,12 +82,86 @@ async function setup(t,{dataset="real",read,connect,session,exampleData=data,int
   const find=name=>panel.element.querySelector(`[data-capture="${name}"]`);
   const change=async(name,value)=>{find(name).value=value;find(name).dispatchEvent(new dom.window.Event("change"));await settle();};
   const click=async name=>{find(name).click();await settle();};
+  // 기존 합성 전송기의 고정 ID는 수동 설정으로 명시한다. 제품 자동 ID와 혼동하지 않는다.
+  if(executorId!==null)await change("executor",executorId);
   return {panel,store,photos,actualCalls,photoPackets,photoScopes,opens,refreshPhotos,destinationCalls,pauses,resumes,assessment,
+    executorCalls,executorStatus:value=>executorStatus(value),window:dom.window,
     find,change,click,setVehicle:id=>{selectedVehicle=id;},get cancelCount(){return cancelCount;},
     selectVehicle:async id=>{const select=dom.window.document.querySelector("#veh select");select.value=id;
       select.dispatchEvent(new dom.window.Event("change"));await settle();},
     vehicleSelect:()=>dom.window.document.querySelector("#veh select"),
     advance:async ms=>{t.mock.timers.tick(ms);await settle();}};
+}
+
+test("새 문서는 복사된 촬영 탭 대신 새 UUID를 쓰고 HTTP 환경·수동 설정을 구분한다",async t=>{
+  const fixture=structuredClone(data),api=createCaptureExample(fixture);
+  const f=await setup(t,{dataset:"simulation",read:api.request,executorId:null,prepareWindow:win=>{
+    win.sessionStorage.setItem("firelane.capture.executor","tab-copied");
+    Object.defineProperty(win.crypto,"randomUUID",{value:undefined});
+  }});
+  const id=f.find("executor").value;
+  assert.match(id,/^tab-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/);
+  assert.notEqual(id,"tab-demo-1");assert.notEqual(id,"tab-copied");
+  assert.deepEqual(f.executorCalls.ensure,[],"실제 촬영 대상을 정하기 전에는 3D 탭을 열지 않는다");
+  fixture.executor_tab_id=id;
+  await f.change("scenario",fixture.scenario_id);
+  await f.panel.updateDestination({c:[data.destination.lon,data.destination.lat]});await settle();
+  const post=f.actualCalls.find(call=>call.path==="/capture-requests" && call.method==="POST");
+  assert.equal(post.body.executor_tab_id,id);
+  assert.deepEqual(f.executorCalls.ensure.at(-1),{scenarioId:fixture.scenario_id,executorTabId:id});
+  fixture.executor_tab_id="tab-manual";await f.change("executor","tab-manual");
+  await f.change("mode","example");assert.equal(f.find("executor").value,data.executor_tab_id);
+  await f.change("mode","server");assert.equal(f.find("executor").value,"tab-manual");
+  const otherDom=new JSDOM('<div id="host"></div>',{url:f.window.location.href});
+  otherDom.window.sessionStorage.setItem("firelane.capture.executor",id);
+  const other=createCapturePanel({host:otherDom.window.document.querySelector("#host"),photos:f.photos,roadWidths:f.store,
+    access:{connection:async()=>({mode:"local",dataset:"real"})},
+    createExecutor:()=>({reset(){},destroy(){}})});
+  assert.notEqual(other.element.querySelector('[data-capture="executor"]').value,id);
+  other.destroy();otherDom.window.close();
+  assert.equal(f.window.sessionStorage.getItem("firelane.capture.executor"),"tab-manual");
+});
+
+test("실제 회차 시작의 팝업 차단 안내와 열기 버튼은 접힌 설정 밖에 표시한다",async t=>{
+  const opened=[],api=createCaptureExample(structuredClone(data));let allowOpen=false;
+  const f=await setup(t,{dataset:"simulation",read:api.request,incidentOptions:{
+    createExecutor:options=>createCaptureExecutor({...options,Channel:null,
+      openWindow:(url,name)=>{opened.push({url,name});return allowOpen ? {closed:false} : null;}}),
+  }});
+  await f.change("scenario",data.scenario_id);
+  await f.panel.updateDestination({c:[data.destination.lon,data.destination.lat]});await settle();
+  await f.advance(300);
+  const button=f.find("executor-open"),status=f.find("executor-status");
+  assert.equal(opened.length,1);assert.equal(button.hidden,false);assert.equal(status.hidden,false);
+  assert.equal(button.closest("details"),null);assert.equal(status.closest("details"),null);
+  assert.match(status.textContent,/열리지 않았습니다/);
+  allowOpen=true;button.click();assert.equal(opened.length,2,"사용자 클릭 안에서 즉시 연다");
+  assert.deepEqual(opened[0],opened[1]);assert.equal(button.hidden,true);
+  const url=new URL(opened[0].url);assert.equal(url.origin,"http://localhost:8080");
+  assert.equal(url.searchParams.get("scenario_id"),data.scenario_id);
+  assert.equal(url.searchParams.get("executor_tab_id"),data.executor_tab_id);
+  await f.advance(2000);
+  assert.equal(f.panel.getState().status,"completed","탭 연결 안내가 기존 결과 수신을 막지 않는다");
+  assert.ok(f.photoPackets.at(-1).photos.length>0);
+});
+
+for(const action of ["끝내기","관제 종료","예시 전환","공유 신고 보기","페이지 중단","정리"]){
+  test(`${action} 뒤 대기하던 자동 열기는 실행되지 않는다`,async t=>{
+    const opened=[],api=createCaptureExample(structuredClone(data));let observer=false;
+    const f=await setup(t,{dataset:"simulation",read:api.request,incidentOptions:{isIncidentObserver:()=>observer,
+      createExecutor:options=>createCaptureExecutor({...options,Channel:null,
+        openWindow:url=>{opened.push(url);return {closed:false};}}),
+    }});
+    await f.change("scenario",data.scenario_id);
+    await f.panel.updateDestination({c:[data.destination.lon,data.destination.lat]});await settle();
+    if(action==="끝내기")await f.click("stop");
+    else if(action==="관제 종료")await f.panel.endSituation();
+    else if(action==="예시 전환")await f.change("mode","example");
+    else if(action==="공유 신고 보기"){observer=true;await f.panel.refreshVehicle();}
+    else if(action==="페이지 중단")f.panel.pause();
+    else f.panel.destroy();
+    await f.advance(1000);assert.deepEqual(opened,[]);
+  });
 }
 
 test("저장 시나리오 목록을 끝까지 읽고 직접 입력한 ID와 촬영 상태를 유지한다",async t=>{
@@ -511,4 +593,87 @@ test("서버가 토큰을 보관하는 연결은 탭 세션 없이 촬영과 표
   assert.equal(report.headers.Authorization,undefined);
   assert.equal(report.headers["X-Dataset-Id"],undefined,"프록시가 회차의 simulation 헤더를 붙인다");
   assert.equal(report.headers["Idempotency-Key"],`display-${f.panel.getState().requestId}`);
+});
+
+// 기존 패널→회차 처리기→결과 반영을 함께 실행한다. HTTP 409만 추가 주입하며,
+// 저장된 진행 회차·사진·분석·완료 응답은 기존 합성 전송기가 제공한다.
+for(const navigation of ["reload","back_forward"]){
+  test(`담당 GIS ${navigation}는 저장한 촬영 탭으로 409 기존 회차와 사진 수신을 이어 간다`,async t=>{
+    const incidentId="00000000-0000-4000-8000-000000000484",executorId="tab-original-owner";
+    const fixture=structuredClone(data);fixture.executor_tab_id=executorId;
+    const cameraIds=[...new Set(fixture.directions.map(item=>item.camera_id))];
+    const api=createCaptureExample(fixture,{now:()=>"2026-10-29T00:00:00Z"});
+    const original=await api.request("/capture-requests",{method:"POST",idempotencyKey:"before-reload",body:{
+      context_id:incidentId,incident_id:incidentId,executor_tab_id:executorId,scenario_id:fixture.scenario_id,
+      destination:fixture.destination,radius_m:150,camera_ids:cameraIds,
+      vehicle_profile_id:fixture.catalog.vehicle_profiles[0].id,config_id:fixture.catalog.analysis_configs[0].id,
+    }});
+    const f=await setup(t,{dataset:"simulation",executorId:null,exampleData:fixture,
+      prepareWindow:win=>{
+        win.history.replaceState(null,"",`?incident=${incidentId}&incidentDataset=simulation`);
+        win.sessionStorage.setItem("firelane.capture-owner.v1",incidentId);
+        win.sessionStorage.setItem("firelane.capture.executor",executorId);
+        Object.defineProperty(win.performance,"getEntriesByType",{value:type=>type==="navigation" ? [{type:navigation}] : []});
+      },
+      incidentOptions:{getIncidentId:()=>incidentId,isIncidentObserver:()=>false},
+      read:async(path,options)=>{
+        if(path==="/scenarios")return {items:[{scenario_id:fixture.scenario_id,name:"복원할 합성 시나리오"}],next_cursor:null};
+        if(path==="/capture-requests" && options.method==="POST"){
+          assert.equal(options.body.incident_id,incidentId);
+          throw Object.assign(new Error("이 신고는 기존 촬영 회차가 진행 중입니다."),
+            {status:409,fields:{capture_request_id:original.capture_request_id}});
+        }
+        return api.request(path,options);
+      },
+    });
+    await f.panel.updateDestination({c:[fixture.destination.lon,fixture.destination.lat]});await settle();
+    const submissions=()=>f.actualCalls.filter(call=>call.path==="/capture-requests" && call.method==="POST");
+    assert.equal(submissions().length,1);
+    assert.ok(f.actualCalls.some(call=>call.path===`/capture-requests/${original.capture_request_id}`
+      && !call.method),"POST 409 뒤 기존 회차의 GET 응답까지 검증한다");
+    assert.equal(f.panel.getState().status,"running",f.find("status").textContent);
+    assert.equal(f.find("executor").value,executorId,"현재 담당 신고를 복원하는 문서만 같은 촬영 탭을 사용한다");
+    assert.equal(submissions()[0].body.executor_tab_id,executorId);
+    assert.equal(f.panel.getState().requestId,original.capture_request_id);
+    assert.deepEqual(f.executorCalls.ensure.at(-1),{scenarioId:fixture.scenario_id,executorTabId:executorId});
+    assert.ok(f.photoPackets.at(-1).photos.length>0,"복원한 진행 중 회차의 사진도 기존 사진창에 전달한다");
+    await f.advance(2000);
+    assert.equal(f.panel.getState().status,"completed",f.find("status").textContent);
+    assert.equal(f.panel.getState().requestId,original.capture_request_id);
+    assert.equal(submissions().length,1,"409 뒤에는 새 회차를 만들지 않고 기존 회차를 계속 조회한다");
+    assert.equal(f.photoPackets.at(-1).photos.length,fixture.directions.length);
+    assert.ok(f.photoPackets.at(-1).photos.every(photo=>photo.captureRequestId===original.capture_request_id
+      && photo.captureItem.analysis_status==="succeeded"));
+  });
+}
+
+for(const value of [
+  {label:"새 navigate 문서",navigation:"navigate",owner:"00000000-0000-4000-8000-000000000484",saved:"tab-copied",withIncident:true},
+  {label:"다른 신고의 담당 저장소",navigation:"reload",owner:"00000000-0000-4000-8000-000000000485",saved:"tab-copied",withIncident:true},
+  {label:"신고 주소가 없는 문서",navigation:"reload",owner:"00000000-0000-4000-8000-000000000484",saved:"tab-copied",withIncident:false},
+  {label:"잘못된 저장 탭 ID",navigation:"reload",owner:"00000000-0000-4000-8000-000000000484",saved:"../unsafe",withIncident:true},
+]){
+  test(`${value.label}는 복사된 실행기 ID를 복원하지 않는다`,async t=>{
+    const f=await setup(t,{executorId:null,prepareWindow:win=>{
+      if(value.withIncident)win.history.replaceState(null,"","?incident=00000000-0000-4000-8000-000000000484&incidentDataset=simulation");
+      win.sessionStorage.setItem("firelane.capture-owner.v1",value.owner);
+      win.sessionStorage.setItem("firelane.capture.executor",value.saved);
+      Object.defineProperty(win.performance,"getEntriesByType",{value:()=>[{type:value.navigation}]});
+    }});
+    assert.match(f.find("executor").value,/^tab-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/);
+    assert.notEqual(f.find("executor").value,value.saved);assert.equal(f.executorCalls.ensure.length,0);
+  });
+}
+
+test("수동으로 정한 유효 탭 ID는 보존하고 잘못된 입력·예시 탭은 저장값을 덮지 않는다",async t=>{
+  const api=createCaptureExample(structuredClone(data));
+  const f=await setup(t,{dataset:"simulation",read:api.request,executorId:null});
+  await f.change("executor","tab-manual-resume");
+  assert.equal(f.window.sessionStorage.getItem("firelane.capture.executor"),"tab-manual-resume");
+  await f.change("executor","../invalid");
+  assert.equal(f.window.sessionStorage.getItem("firelane.capture.executor"),"tab-manual-resume");
+  await f.change("executor","tab-manual-resume");
+  await f.change("mode","example");assert.equal(f.find("executor").value,data.executor_tab_id);
+  assert.equal(f.window.sessionStorage.getItem("firelane.capture.executor"),"tab-manual-resume");
+  await f.change("mode","server");assert.equal(f.find("executor").value,"tab-manual-resume");
 });

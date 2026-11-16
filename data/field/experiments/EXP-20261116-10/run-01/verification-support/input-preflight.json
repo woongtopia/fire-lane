@@ -1,0 +1,25 @@
+{
+  "status": "passed",
+  "scope": "Read-only preflight using current worktree input validation; no prepare_scene3d() regeneration, server, DB or model start",
+  "module_paths": {
+    "prepare": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-484-wall-integration-20261116\\tools\\prepare_scene3d.py",
+    "seed": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-484-wall-integration-20261116\\tools\\db_load_roads.py",
+    "app": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-484-wall-integration-20261116\\src\\firelane_api\\app.py",
+    "fixtures": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-484-wall-integration-20261116\\tests\\test_api_postgres.py",
+    "analysis_runtime": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-484-wall-integration-20261116\\src\\firelane_api\\analysis_runtime.py"
+  },
+  "analysis_tools_root": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-484-wall-integration-20261116\\tools",
+  "input_hashes": {
+    "roads": "b50bc8b89de681e50459ba0d49e6d851bfa3276697f0e74c2b47850d6658bfc1",
+    "buildings": "2d075ba1b031b7598c6c8ef5c16e7d38c1acef19aaefd664bf882071936414ed",
+    "poi": "1d099ac177ff64e5c4b7296fa432ac632f0040352ef5acb0f1643cd9ac95568c",
+    "site": "5895d4ed9ebb672b59b5daf830bae13025daf9cfeb572620bcde99dde371202b",
+    "scope": "3596db53db64141129f4721d70c2a4ab6219b28b1a26e5f291ab707fd5c68325",
+    "building_ledger": "8c8ab97ba1779c019bf2ae2d496874debf4ddf966002477686eaebcbe05e8323",
+    "base_cameras": "0c868343a64c6079ea42b54d365167d9881ebc7a105bb253cad1979c8e1a9512",
+    "source": "b9cf7d4b88c01c7e509f889e5f4f7b2bbfc539b677dd7e22891044d784fc22a9"
+  },
+  "copied_expansion_matches": true,
+  "copied_camera_expansion_matches": true,
+  "input_count": 8
+}

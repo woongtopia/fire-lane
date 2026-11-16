@@ -1,0 +1,27 @@
+{
+  "source_root": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-484-wall-integration-20261116",
+  "artifact_root": "C:\\Users\\aica_\\fire-lane",
+  "helper_root": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-484-wall-verify-20261116",
+  "generated_input_copies": [
+    {
+      "path": "scene3d/gis/generated/expansion.json",
+      "source": "C:\\Users\\aica_\\fire-lane\\scene3d\\gis\\generated\\expansion.json",
+      "target": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-484-wall-integration-20261116\\scene3d\\gis\\generated\\expansion.json",
+      "bytes": 10791535,
+      "source_sha256": "4a7c0d5779106f268cf96ec0e0a78cb175003656fc8459e799646da14775ad83",
+      "target_sha256": "4a7c0d5779106f268cf96ec0e0a78cb175003656fc8459e799646da14775ad83"
+    },
+    {
+      "path": "scene3d/cctv/generated/camera-expansion.json",
+      "source": "C:\\Users\\aica_\\fire-lane\\scene3d\\cctv\\generated\\camera-expansion.json",
+      "target": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-484-wall-integration-20261116\\scene3d\\cctv\\generated\\camera-expansion.json",
+      "bytes": 62576,
+      "source_sha256": "c03ca2d469b7aba7fd2da99ad1ff02b421f5387c242b0103d725b8d99468dea8",
+      "target_sha256": "c03ca2d469b7aba7fd2da99ad1ff02b421f5387c242b0103d725b8d99468dea8"
+    }
+  ],
+  "server_started": false,
+  "database_started": false,
+  "capture_started": false,
+  "no_product_override": true
+}

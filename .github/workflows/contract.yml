@@ -194,7 +194,7 @@ jobs:
         run: node --test tests/web_api_client.test.mjs
 
       - name: 도착지 촬영·예시 JSON·회차 근거 회귀
-        run: node --test tests/web_destination_capture.test.mjs tests/web_capture_results.test.mjs tests/web_capture_example.test.mjs tests/web_capture_panel.test.mjs
+        run: node --test tests/web_destination_capture.test.mjs tests/web_capture_results.test.mjs tests/web_capture_example.test.mjs tests/web_capture_panel.test.mjs tests/web_capture_executor.test.mjs
 
       - name: CCTV 사진 저장·로컬 분석 연결 회귀
         run: node --test tests/web_cctv_photo_api.test.mjs tests/web_cctv_photo_local.test.mjs tests/web_cctv_photo_access.test.mjs tests/web_cctv_photo_editor.test.mjs tests/web_shared_photo_widths.test.mjs tests/web_original_cctv_entry.test.mjs tests/web_vehicle_assessment.test.mjs
@@ -221,6 +221,12 @@ jobs:
       # 필수 체크 이름을 새로 만들지 않도록 같은 job 의 스텝으로 붙인다.
       - name: 3D 모듈 그래프 검사
         run: node tools/js_graph_check.mjs scene3d
+
+      - name: 3D 촬영 탭 자동 연결·시나리오 복원·기대 결과 회귀
+        run: node --test scene3d/integrated/capture-executor.test.mjs scene3d/integrated/capture-connection.test.mjs scene3d/integrated/scenario-session.test.mjs scene3d/integrated/capture-request-worker.test.mjs scene3d/integrated/automatic-capture.test.mjs scene3d/cctv/analysis-input.test.mjs
+
+      - name: 3D 도로·창문 외벽 재질과 자원 해제 회귀
+        run: node --test scene3d/gis/roadside-walls.test.mjs scene3d/gis/surface-materials.test.mjs scene3d/gis/appearance.test.mjs scene3d/gis/roadview-materials.test.mjs
 
       - name: 3D 입력 검증·차량 편집·화면 오류·수치 회귀
         run: node --test tests/scene3d_scene_package.test.mjs tests/scene3d_placement.test.mjs tests/scene3d_view_fault.test.mjs tests/scene3d_numeric.test.mjs

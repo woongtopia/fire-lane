@@ -1,0 +1,13 @@
+{
+  "observed_at": "2026-11-16T11:31:40.8490691Z",
+  "owned_api_process_id": 28220,
+  "owned_container": "firelane-484-check-6d4f30f5b3fc",
+  "remaining_owned_descendants": [],
+  "remaining_worktree_model_processes": [],
+  "owned_container_present": false,
+  "port_8080_result": "ConnectionRefused",
+  "docker_desktop_preserved": true,
+  "raw_artifacts_preserved": true,
+  "harness_result": "failed after completed E2E: 50-minute safety timeout then final DB snapshot connection timeout; outer runner container cleanup succeeded",
+  "last_successful_database_snapshot_local": "2026-11-16T17:46:38+09:00"
+}

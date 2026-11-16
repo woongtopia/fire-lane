@@ -14,6 +14,35 @@ const deferred = () => {
   return { promise, resolve, reject };
 };
 
+test('주소 자동 연결은 복원 완료를 기다리고 기대 판정 없이 기존 시작 함수를 한 번 호출한다',async t=>{
+  const f=fixture(t),pending=deferred();
+  const context={scenarioId:'scenario-auto',executorTabId:'tab-auto'};
+  const starting=f.ui.startAutomatic(context,()=>pending.promise);
+  assert.equal(f.starts.length,0);assert.equal(f.get('start').disabled,true);assert.equal(f.get('stop').disabled,false);
+  await f.ui.startAutomatic(context,async()=>assert.fail('중복 준비'));
+  pending.resolve();await starting;
+  assert.equal(f.starts.length,1);
+  assert.equal(f.starts[0].expectationMode,'unassessed');assert.equal(f.starts[0].expectedOutcome,null);
+  assert.equal(f.starts[0].expectedBasis,null);assert.equal(f.starts[0].expectedFreeWidthM,null);
+  assert.equal(f.get('scenario').value,'scenario-auto');assert.equal(f.get('tab').value,'tab-auto');
+  assert.equal(f.get('status').dataset.state,'connected');
+});
+
+test('자동 복원 실패·중지·종료·문맥 변경 뒤 늦은 응답으로 대기를 시작하지 않는다',async t=>{
+  for(const mode of ['failure','stop','dispose','context']) {
+    const f=fixture(t),pending=deferred();let signal;
+    const starting=f.ui.startAutomatic({scenarioId:'scenario-auto',executorTabId:'tab-auto'},next=>{signal=next;return pending.promise;});
+    if(mode==='stop')await f.ui.stop();
+    if(mode==='dispose')f.ui.dispose();
+    if(mode==='context')f.ui.setScenarioId('scenario-other');
+    if(mode==='failure')pending.reject(new Error('시나리오 자료 버전 불일치'));
+    else pending.resolve();
+    await starting;assert.equal(f.starts.length,0,mode);
+    if(['stop','dispose'].includes(mode))assert.equal(signal.aborted,true);
+    if(mode==='failure')assert.match(f.get('status').textContent,/자료 버전/);
+  }
+});
+
 function fixture(t, { shared = {}, onStart, onStop } = {}) {
   const dom = new JSDOM(HTML, { url: 'https://firelane.example/scene3d/integrated/' });
   const win = dom.window, doc = win.document;
@@ -68,6 +97,7 @@ test('실제 진입점의 GIS 대기 시작은 토큰 입력칸 없이 로그인
   // 실제 진입점과 DOM·연결 폼을 실행한다. 서버 요청 처리기는 호출 설정을 받는 대역이다.
   const ui = runInNewContext(`let captureConnection; ${source.slice(start, end)} captureConnection;`, {
     document: doc, $: id => doc.getElementById(id), bindCaptureConnection,
+    captureExecutor: null,
     captureWorker: {
       start(settings) { starts.push(settings); return { active: true, status: 'waiting' }; },
       stop() { return { active: false, status: 'stopped' }; },

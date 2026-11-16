@@ -60,6 +60,7 @@ export function bindScenarioSession({ root, fingerprint, getState, restoreState,
   const initialState = structuredClone(getState());
   let disposed = false, loading = false, restoring = false, timer = null, storageBlocked = false;
   let lastContent = null, currentScenarioId = null;
+  let serverLoad = null;
   function identify(id, saved, registration) {
     currentScenarioId = id;
     onSceneIdentity(id, saved, registration);
@@ -70,8 +71,7 @@ export function bindScenarioSession({ root, fingerprint, getState, restoreState,
   const library = libraryClient ? bindScenarioLibrary({ root, client: libraryClient, fingerprint,
     getDocument: () => current(), getThumbnail, canUse: () => !loading && !restoring && canUse(), onBusy,
     restoreDocument(text, item, registration) {
-      const saved = restoreText(text);
-      persist(true); identify(item?.scenario_id ?? null, saved, registration);
+      applyServerDocument(text, item?.scenario_id ?? null, registration);
     },
     onStored(item, saved, registration) {
       // 재시도는 과거 저장본일 수 있다. 다른 현재 장면에 그 서버 ID를 붙이지 않는다.
@@ -127,6 +127,48 @@ export function bindScenarioSession({ root, fingerprint, getState, restoreState,
     finally { restoring = false; }
     storageBlocked = false; lastContent = null;
     return value;
+  }
+  function applyServerDocument(text, id, registration) {
+    const saved = restoreText(text);
+    persist(true); identify(id, saved, registration);
+    return saved;
+  }
+  async function loadServerScenario(id, {signal} = {}) {
+    if (disposed || loading || restoring || library?.isBusy() || !canUse()) {
+      throw new Error('진행 중인 편집·촬영을 마친 뒤 시나리오를 불러와 주세요.');
+    }
+    if (!libraryClient || typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(id)) {
+      throw new Error('자동 연결에 필요한 서버 시나리오 ID를 확인해 주세요.');
+    }
+    const controller = new AbortController();
+    const combined = AbortSignal.any([controller.signal,...(signal ? [signal] : [])]);
+    if (combined.aborted) throw combined.reason;
+    const before = scenarioSceneContent(current());
+    serverLoad = controller; loading = true; disable(true); onBusy(true);
+    report('자동 촬영에 사용할 서버 시나리오를 불러오고 있습니다.');
+    let locked = true;
+    try {
+      const value = await libraryClient.document(id,{signal:combined,sceneFingerprint:fingerprint});
+      if (combined.aborted || disposed) throw combined.reason || new Error('시나리오 연결이 종료됐습니다.');
+      if (!canUse() || before !== scenarioSceneContent(current())) {
+        throw new Error('불러오는 동안 장면이 변경됐습니다. 현재 장면을 유지하며 수동 연결을 기다립니다.');
+      }
+      const registration = libraryClient.cameraRegistration?.(value) ?? null;
+      // 기존 복원 제어기는 잠긴 장면 변경을 거절하므로 동기 적용 직전에만 잠금을 푼다.
+      onBusy(false); locked = false; loading = false;
+      const saved = applyServerDocument(typeof value === 'string' ? value : JSON.stringify(value),id,registration);
+      report('서버 시나리오를 불러왔습니다. GIS 촬영 요청 대기를 준비합니다.');
+      return saved;
+    } catch (error) {
+      if (!disposed) report(error.sceneApplied
+        ? `장면은 변경됐으나 화면 갱신에 실패했습니다. ${error.message}`
+        : `자동 불러오기 실패 · ${error.message} 수동으로 시나리오를 확인해 주세요.`,true);
+      throw error;
+    } finally {
+      if (serverLoad === controller) serverLoad = null;
+      loading = false;
+      if (!disposed) { if (locked) onBusy(false); disable(false); }
+    }
   }
   function exportFile() {
     if (loading || disposed || library?.isBusy()) return;
@@ -222,9 +264,10 @@ export function bindScenarioSession({ root, fingerprint, getState, restoreState,
     storageBlocked = true;
     report(`자동 복원 실패 · ${error.message} 기존 저장본을 보존합니다. 화면 초기화 또는 파일 저장·불러오기 후 자동 저장을 재개합니다.`, true);
   }
-  return { schedule, flush, isBusy: () => loading || restoring || Boolean(library?.isBusy()), dispose() {
+  return { schedule, flush, loadServerScenario, isBusy: () => loading || restoring || Boolean(library?.isBusy()), dispose() {
     if (disposed) return;
-    win.clearTimeout(timer); cleanups.splice(0).forEach(fn => fn()); library?.dispose(); disposed = true;
+    disposed = true; serverLoad?.abort(new Error('시나리오 연결이 종료됐습니다.'));
+    win.clearTimeout(timer); cleanups.splice(0).forEach(fn => fn()); library?.dispose();
     disable(true);
   } };
 }
