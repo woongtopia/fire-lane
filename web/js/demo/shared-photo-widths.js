@@ -120,7 +120,7 @@ export function createSharedPhotoWidths({base,request=apiFetch,session=readSessi
     }catch(error){
       if(isCurrent()){
         endpointMissing=error?.status===404;
-        unconnected=error?.code==="authentication_required";
+        unconnected=error?.status===0 && error?.code==="authentication_required";
         // catalog가 확인된 공통 서버의 후속 오류는 로컬 사진 결과로 대체하지 않는다.
         if(catalogReceived)serverAvailable=true;
         if(!captureScope && serverSession && serverAvailable!==true && endpointMissing){serverAvailable=false;await startBase();}
@@ -334,9 +334,10 @@ export function createSharedPhotoWidths({base,request=apiFetch,session=readSessi
       }
       if(virtual)return virtual;
       const original=base.get(roadId);
-      if(!identity || identity !== currentIdentity() || serverAvailable===false) return original;
+      // 로컬 조회 결과는 현재 공통 API가 404일 때만 대신 쓴다. 지난 404로 새 401을 덮지 않는다.
+      if(!identity || identity !== currentIdentity() || (serverAvailable===false && endpointMissing)) return original;
       if(connection !== "online") return {...original,connection,running,source:"live",snapshotCapturedAt:null,
-        apiAbsent:connection==="unavailable" && (unconnected || original?.apiAbsent===true)};
+        apiAbsent:connection==="unavailable" && unconnected};
       if(!roadId && roads.size && browserPhotos) return {connection,running,pollExpired:false,source:"live",snapshotCapturedAt:null,road:null};
       let road=roads.get(roadId);
       if(browserPhotos){

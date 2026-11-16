@@ -463,11 +463,33 @@ test("토큰·로그인 없이 연결하지 않은 화면은 도면 폭으로 �
   let result=evaluate();
   assert.equal(result.cost,100);assert.equal(result.properties.demo_verdict,"clear");
   assert.equal(result.properties.demo_width_source,"gis");
-  for(const failure of [Object.assign(new Error("서버 오류"),{status:500}),new Error("network")]){
+  for(const failure of [
+    Object.assign(new Error("인증 만료"),{status:401,code:"authentication_required"}),
+    Object.assign(new Error("서버 오류"),{status:500}),
+    Object.assign(new Error("통신 실패"),{status:0,code:"network_error"}),
+  ]){
     error=failure;await store.refreshShared();
     assert.equal(store.get("r1").apiAbsent,false);
     result=evaluate();
-    assert.equal(result.cost,null);assert.equal(result.properties.demo_width_source,"photo_unavailable");
+    assert.equal(result.cost,null);assert.equal(result.properties.demo_verdict,"unknown");
+    assert.equal(result.properties.demo_width_source,"photo_unavailable");
+  }
+});
+
+test("로컬 조회가 404였어도 공통 서버가 재조회에서 401을 보내면 그 도로는 미확인이다",async t=>{
+  for(const reset of [false,true]){
+    let failure={status:404};
+    const base=createRoadWidths({fetchImpl:async()=>({ok:false,status:404})});
+    const store=createSharedPhotoWidths({base,request:async()=>{throw Object.assign(new Error(),failure);},
+      schedule:()=>1,cancel(){}});
+    t.after(()=>store.stop());
+    await store.start();
+    assert.equal(store.get("r1").apiAbsent,true);
+    failure={status:401,code:"authentication_required"};
+    await store.refreshShared({reset});
+    assert.equal(store.get("r1").apiAbsent,false);
+    const result=widthEdgePolicy(1.9,{photoStore:store})({seg_uid:"r1",width_min_m:4,verdict:"clear"},{meters:100});
+    assert.equal(result.properties.demo_verdict,"unknown");assert.equal(result.cost,null);
   }
 });
 
