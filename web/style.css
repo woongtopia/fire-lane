@@ -12,7 +12,7 @@
   --panel-up:#1e2634;
   --blocked:#ff4d3d; --needs:#ffab2e; --clear:#4ad18f; --unknown:#5a6272;
   /* 숫자 줄용 글꼴. IBM Plex Mono 는 불러온 적이 없어 PC 기본 고정폭으로 나왔다. 본문 글꼴로 맞추고
-     숫자 폭은 html 의 font-variant-numeric:tabular-nums 로 고정한다(2026-11-16, DECISIONS §437). */
+     숫자 폭은 html 의 font-variant-numeric:tabular-nums 로 고정한다(2026-11-16, DECISIONS §438). */
   --mono:Pretendard,-apple-system,system-ui,sans-serif;
   /* 선택·켜짐·초점에 쓰는 파랑 하나와 줄 hover 바탕. 종전에는 비슷한 파랑 다섯 가지가 흩어져 있었다. */
   --accent:#439bff;--hover:rgba(255,255,255,.05);
@@ -186,7 +186,7 @@ h1{font-size:15px;font-weight:700;letter-spacing:-.01em}
 h2{font-size:10px;font-weight:600;letter-spacing:.09em;color:var(--dim);
   text-transform:uppercase;margin:24px 0 9px}
 /* 패널 섹션 제목은 본문(12px)보다 한 단계 크게 적는다. 종전의 10px·넓은 자간·흐린 색은 본문보다 작아
-   제목으로 읽히지 않았다(2026-11-16, DECISIONS §437). 창(dialog) 제목은 각자 규칙을 쓰므로 위 기본값은 남긴다. */
+   제목으로 읽히지 않았다(2026-11-16, DECISIONS §438). 창(dialog) 제목은 각자 규칙을 쓰므로 위 기본값은 남긴다. */
 #panel>h2{font-size:13px;letter-spacing:0;text-transform:none;color:var(--text);margin:22px 0 8px}
 
 h2.veh-heading{display:flex;align-items:center;gap:7px}
@@ -403,7 +403,7 @@ kbd{font-family:var(--mono);font-size:11px;background:#202834;border:1px solid v
 #od .od-rt-top span{font-size:11px;color:var(--dim);font-family:var(--mono)}
 /* 예상 시간·판정별 구간 수·선택 차량 줄·시설 접근 블록은 2026-10-28 화면에서 뺐다(DECISIONS §365). */
 /* 거리 강조(2026-11-10 사용자 요청). 거리는 요약에서 가장 먼저 읽는 숫자라 크게 둔다.
-   「N구간」 버튼과 판정 색별 펼침은 2026-11-16 사용자 요청으로 뺐다(DECISIONS §437). */
+   「N구간」 버튼과 판정 색별 펼침은 2026-11-16 사용자 요청으로 뺐다(DECISIONS §438). */
 #od .od-rt-km{font-size:28px;line-height:1.2;font-weight:800;letter-spacing:.02em;font-family:var(--mono);color:var(--clear)}
 #od .od-route.bad b{display:block;font-size:12px;color:var(--needs)}
 #od .od-route.bad span{display:block;margin-top:2px;font-size:11px;color:var(--text);

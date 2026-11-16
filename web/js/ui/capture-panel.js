@@ -28,7 +28,7 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,getCa
     </details><p data-capture="virtual-status" role="status" hidden></p><p data-capture="notice"></p><p data-capture="status" role="status" aria-live="polite"></p>
     <button type="button" data-capture="retry" hidden>같은 요청 다시 확인</button>
     <ul data-capture="items" aria-label="이번 촬영의 방향별 사진"></ul>`;
-  /* 시험용 연결 설정과 촬영 근거 목록은 패널 맨 아래에 둔다(2026-11-16, DECISIONS §437).
+  /* 시험용 연결 설정과 촬영 근거 목록은 패널 맨 아래에 둔다(2026-11-16, DECISIONS §438).
      출발·도착 바로 아래는 경로·판단이 먼저 읽혀야 하는 자리다. 패널 밖에서 쓰면 종전처럼 host 바로 뒤다. */
   const panel=host.closest?.("#panel");
   if(panel)panel.append(section);else host.after(section);

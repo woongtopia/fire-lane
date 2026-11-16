@@ -5,7 +5,7 @@
 .vehicle-assessment-ai input{flex:none;margin:3px 0 0;accent-color:var(--accent)}
 .vehicle-assessment-ai input:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .vehicle-assessment-basis,.vehicle-assessment-source{margin:7px 0;font-size:11px;line-height:1.6;overflow-wrap:anywhere}
-/* 기준을 한 줄에 하나씩: 차량 이름 · 숫자 두 줄(값은 오른쪽) · 근거 메모(2026-11-16, DECISIONS §437). */
+/* 기준을 한 줄에 하나씩: 차량 이름 · 숫자 두 줄(값은 오른쪽) · 근거 메모(2026-11-16, DECISIONS §438). */
 .vehicle-assessment-basis ul{list-style:none;margin:0;padding:0;display:grid;gap:2px}
 .vehicle-assessment-basis li{display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
 .vehicle-assessment-basis li:last-child{border-bottom:0}

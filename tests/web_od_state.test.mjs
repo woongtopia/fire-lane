@@ -185,7 +185,7 @@ test("공유 신고 복원은 두 장소를 한 번에 알리고 허용 구간 �
   assert.deepEqual(shown(),["short-yellow"]);
   await new Promise(done=>setTimeout(done,0));
   assert.deepEqual(shown(),["blocked-red"]);
-  // 관제 판단을 반영한 뒤에는 거리만 보인다(2026-11-16 사용자 요청, DECISIONS §437).
+  // 관제 판단을 반영한 뒤에는 거리만 보인다(2026-11-16 사용자 요청, DECISIONS §438).
   assert.equal(ui.find("[data-route-summary]").textContent.trim(),"50 m");
   ui.routing.refresh(); // 이전 신고의 두 번째 작업이 예약된 시점에 새 신고를 연다.
   review=null;
@@ -1573,7 +1573,7 @@ test("시계에서 직접 넣은 사건 시각은 도착지를 바꿔도 유지�
 });
 
 test("경로 요약 카드에는 거리만 보이고 「N구간」 버튼과 판정 색별 펼침은 없다", async t => {
-  // 2026-11-16 사용자 요청(DECISIONS §437). 2026-11-10의 「N구간」 펼침을 뺐다.
+  // 2026-11-16 사용자 요청(DECISIONS §438). 2026-11-10의 「N구간」 펼침을 뺐다.
   const ui = await setup(t);
   await routeChoiceFixture();
   chooseStation(ui.find); chooseShop(ui);

@@ -134,7 +134,7 @@ export function createRoadWidths({
     } catch { unavailable(revision); next(revision); }
   }
   return {
-    /* apiAbsent: 조회 주소 자체가 없는 정적 서버(404)다. 서버 장애·시간 초과·잘못된 응답과 구분한다(DECISIONS §438). */
+    /* apiAbsent: 조회 주소 자체가 없는 정적 서버(404)다. 서버 장애·시간 초과·잘못된 응답과 구분한다(DECISIONS §439). */
     get(roadId){ return {connection, running, pollExpired, source, snapshotCapturedAt, road:roads.get(roadId) ?? null,
       apiAbsent:endpointMissing && connection !== "online"}; },
     subscribe(listener){ listeners.add(listener); return () => listeners.delete(listener); },
@@ -217,7 +217,7 @@ export function minimumEvidence(observation){
 export function photoWidthObservations(roadId, referenceWidth, store = roadWidths){
   const {connection, road, pollExpired, apiAbsent} = store.get(roadId);
   // 분석 API가 없거나(404) 토큰·로그인 없이 연결하지 않은 화면(5500 Live Server 등)에는 사진 근거가 없다.
-  // AI를 끈 것과 같이 도면 폭으로 비교한다. 연결한 서버의 장애는 아래의 미확인으로 남긴다(DECISIONS §438).
+  // AI를 끈 것과 같이 도면 폭으로 비교한다. 연결한 서버의 장애는 아래의 미확인으로 남긴다(DECISIONS §439).
   if(apiAbsent === true && connection === "unavailable")
     return {kind:"unregistered", observations:[], total:0, reason:"사진 AI 서버 연결 안 함 · 도면 폭 비교"};
   if(connection !== "online") return {kind:"unavailable", observations:[], total:0,

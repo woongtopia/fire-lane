@@ -236,7 +236,6 @@ await startMap({
         const snapshot=getIncidentEvidence();
         return snapshot ? incidentRoadColors(snapshot) : null;
       },
-      getIncidentScenarioId:()=>getIncidentEvidence()?.scenario_id ?? null,
       onRouteChange:() => {routing?.refresh({frame:false});void capture?.refreshVehicle();}});
     assessment.refresh();
   },

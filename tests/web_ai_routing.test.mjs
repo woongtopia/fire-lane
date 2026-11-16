@@ -222,7 +222,7 @@ test("서버 준비 전·연결 실패는 모든 도로를 미확인으로 남�
 });
 
 test("분석 API가 없는 정적 서버(404)는 도면 폭으로 비교하고 서버 장애는 미확인으로 남긴다",async()=>{
-  // DECISIONS §438. 5500 Live Server처럼 조회 주소가 없을 때만 도면 폭으로 넘긴다.
+  // DECISIONS §439. 5500 Live Server처럼 조회 주소가 없을 때만 도면 폭으로 넘긴다.
   const evaluateWith=async fetchImpl=>{
     const store=createRoadWidths({fetchImpl});
     await store.start();

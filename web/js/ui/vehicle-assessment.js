@@ -6,8 +6,7 @@ import { ANALYSIS_DEFAULTS } from "../api-client.js";
 import { CAUTION_MARGIN_M, WIDTH_DEDUCTION_M, STATUS_WEIGHT,
   demoPassLine, widthEdgePolicy, evaluateWidthOverview } from "../road-assessment/width-policy.js";
 
-export function createVehicleAssessment(onChange,{photoStore=null,manualReview=null,aiEnabled=true,getConfirmedRoadColors=()=>null,
-  getIncidentScenarioId=()=>null}={}){
+export function createVehicleAssessment(onChange,{photoStore=null,manualReview=null,aiEnabled=true,getConfirmedRoadColors=()=>null}={}){
   const host = document.getElementById("veh");
   const controls = host ? document.createElement("section") : null;
   let vehicle = S.vehicle, destroyed = false;
@@ -21,9 +20,7 @@ export function createVehicleAssessment(onChange,{photoStore=null,manualReview=n
   const syncReviewVehicle = () => manualReview?.setVehicle({id:vehicle?.id,...describe()});
   const policyOptions = () => ({photoStore:aiEnabled ? photoStore : null,manualReview,
     vehicleProfileId:analysisVehicleProfileId(),sharedWidthComparison:true,
-    confirmedRoadColors:aiEnabled ? getConfirmedRoadColors() : null,
-    // 신고와 같은 시나리오에 저장된 가상 CCTV 결과만 출동 중 판정에 쓴다(#481).
-    incidentScenarioId:aiEnabled ? getIncidentScenarioId() : null});
+    confirmedRoadColors:aiEnabled ? getConfirmedRoadColors() : null});
 
   if(controls){
     controls.className = "vehicle-assessment";
@@ -52,7 +49,7 @@ export function createVehicleAssessment(onChange,{photoStore=null,manualReview=n
     controls.querySelector(".vehicle-assessment-missing-rule").textContent=shared
       ? `서버 관측이 없는 도로는 도면 폭을 비교합니다. 정적 상태도 미확인이면 회색 ×${STATUS_WEIGHT.unknown}입니다.`
       : "회색은 미확인 · 사진 근거가 부족한 도로는 경로에서 제외합니다.";
-    /* 기준을 한 줄에 하나씩 적는다(2026-11-16, DECISIONS §437). 가운뎃점으로 이은 한 문단에서는 숫자를 찾기 어려웠다.
+    /* 기준을 한 줄에 하나씩 적는다(2026-11-16, DECISIONS §438). 가운뎃점으로 이은 한 문단에서는 숫자를 찾기 어려웠다.
        전폭을 모르면 표 없이 보류 문구만 적는다. 없는 값을 0으로 보이게 하지 않는다. */
     const basis = controls.querySelector(".vehicle-assessment-basis");
     if(current.width == null) basis.textContent = "선택 차량의 전폭 미확인 · 도로 색·경로 계산 보류";

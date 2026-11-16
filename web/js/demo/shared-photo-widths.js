@@ -12,7 +12,7 @@ export function createSharedPhotoWidths({base,request=apiFetch,session=readSessi
   let stopped=false,paused=false,started=false,baseStarted=false,timer=null,timeoutTimer=null,controller=null,generation=0;
   let identity=null,roads=new Map(),connection="idle",running=false,serverAvailable=null;
   let endpointMissing=false;
-  // 토큰·로그인 없이 아직 서버에 연결하지 않았다. 요청을 보내지 않은 상태라 서버 장애와 구분한다(DECISIONS §438).
+  // 토큰·로그인 없이 아직 서버에 연결하지 않았다. 요청을 보내지 않은 상태라 서버 장애와 구분한다(DECISIONS §439).
   let unconnected=false;
   let browserPhotos=false,replacedSources=new Set();
   let dataset=null,statusVehicle=null,vehicleProfiles=[];

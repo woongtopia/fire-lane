@@ -5,10 +5,10 @@ import { buildVerdictLegend } from "./legend.js";
 import { refreshAssessmentTooltip } from "./tooltip.js";
 import { assessmentRoadId, STATUS_WEIGHT } from "../road-assessment/width-policy.js";
 
-export function createMapAssessment({photoStore,manualReview,getConfirmedRoadColors,getIncidentScenarioId,onRouteChange=() => {}}={}){
+export function createMapAssessment({photoStore,manualReview,getConfirmedRoadColors,onRouteChange=() => {}}={}){
   const map = S.map;
   let destroyed = false;
-  const vehicle = createVehicleAssessment(refresh,{photoStore,manualReview,getConfirmedRoadColors,getIncidentScenarioId});
+  const vehicle = createVehicleAssessment(refresh,{photoStore,manualReview,getConfirmedRoadColors});
   const unsubscribeAI = photoStore?.subscribe(refresh);
   const unsubscribeReview = manualReview?.subscribe(refresh);
 

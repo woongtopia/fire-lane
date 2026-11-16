@@ -361,42 +361,39 @@ test("공유 실패·측정값 불일치는 확정 대기 중에도 도면색으
   assert.equal(ui.routes.safe.ok,true);
 });
 
-test("출동 중에도 신고와 같은 시나리오에 저장된 가상 CCTV 결과로 도로를 막고 회차 확정 색을 우선한다",async t=>{
-  // #481의 재현 입력: 가상 CCTV 도로의 게시 빨강(차감 전 1.8m), 차량 2.5m. 합성 도로의 도면 폭은 5m다.
+test("같은 시나리오의 저장된 빨강은 신고 전 경로에 쓰고 신고 중에는 이번 신고가 확정한 색만 쓴다",async t=>{
+  // §437: 시나리오별 도로 상태에는 사진을 찍은 CCTV나 신고 ID가 없다. 이전 신고의 빨강도 이 형식으로 들어온다.
   const confirmed=new Map(),profile={id:ANALYSIS_DEFAULTS.vehicleProfileId,name:"합성 차량",input_width_m:2.5};
   const status={road_segment_id:"road",vehicle_profile_id:profile.id,observation_state:"current",version:1,
-    analysis_result_id:"result-virtual",ai_color:"red",raw_free_width_m:1.8,free_width_m:1.5};
+    analysis_result_id:"previous-result",ai_color:"red",raw_free_width_m:1.8,free_width_m:1.5};
   const base={connection:"online",source:"shared",dataset:"simulation",statusVehicle:profile};
-  let saved={scenarioId:"scene-a"},incidentScenario="scene-a",incident=true;
-  const store={get:id=>id==="road" ? {...base,...saved,road:{road_status:status}} : {...base,useGisWidth:true,road:null},
+  const scenarioId="scene-a";
+  let incident=false;
+  const store={get:id=>id==="road" ? {...base,scenarioId,road:{road_status:status}} : {...base,useGisWidth:true,road:null},
     subscribe:()=>()=>{}};
+  // PR #485의 기존 호출처럼 같은 시나리오 ID를 넘겨도 이번 신고의 확정 근거가 되지 않는다.
   const ui=await setup(t,{photoStore:store,detour:true,getConfirmedRoadColors:()=>incident ? confirmed : null,
-    getIncidentScenarioId:()=>incident ? incidentScenario : null});
+    getIncidentScenarioId:()=>incident ? scenarioId : null});
   const ids=()=>ui.routes.safe.features.map(f=>f.properties.seg_uid);
-  // 이번 신고가 아직 확정하지 않은 도로여도 같은 시나리오의 저장 결과는 경로에서 뺀다.
   assert.equal(ui.current().demo_width_source,"shared");
   assert.equal(ui.current().demo_effective_verdict,"blocked");
-  assert.match(ui.current().demo_reason,/저장된 가상 CCTV 결과/);
   assert.deepEqual(ids(),["detour"]);
-  // 촬영 회차가 그 도로를 확정하면 회차의 색이 우선한다.
-  confirmed.set("road","green");ui.assessment.refresh();
-  assert.equal(ui.current().demo_verdict,"blocked");
+  incident=true;ui.assessment.refresh();
+  assert.equal(ui.current().demo_width_source,"gis");
   assert.equal(ui.current().demo_effective_verdict,"clear");
-  assert.doesNotMatch(ui.current().demo_reason,/저장된 가상 CCTV 결과/);
+  assert.deepEqual(ids(),["road"]);
+  confirmed.set("road","red");ui.assessment.refresh();
+  assert.equal(ui.current().demo_effective_verdict,"blocked");
+  assert.deepEqual(ids(),["detour"]);
+  confirmed.set("road","green");ui.assessment.refresh();
+  assert.equal(ui.current().demo_effective_verdict,"clear");
   assert.deepEqual(ids(),["road"]);
   confirmed.clear();ui.assessment.refresh();
-  assert.deepEqual(ids(),["detour"]);
-  // 다른 시나리오의 저장 결과와 다른 촬영 회차의 게시색은 전처럼 쓰지 않고 도면 폭으로 안내한다.
-  incidentScenario="scene-b";ui.assessment.refresh();
   assert.equal(ui.current().demo_width_source,"gis");
   assert.deepEqual(ids(),["road"]);
-  incidentScenario="scene-a";saved={scenarioId:"scene-a",captureContextId:"other-round"};ui.assessment.refresh();
-  assert.equal(ui.current().demo_width_source,"gis");
-  assert.deepEqual(ids(),["road"]);
-  // 신고가 없을 때의 시나리오 보기는 바뀌지 않는다.
-  incident=false;saved={scenarioId:"scene-a"};ui.assessment.refresh();
+  incident=false;ui.assessment.refresh();
+  assert.equal(ui.current().demo_width_source,"shared");
   assert.equal(ui.current().demo_effective_verdict,"blocked");
-  assert.doesNotMatch(ui.current().demo_reason,/이번 신고/);
   assert.deepEqual(ids(),["detour"]);
 });
 

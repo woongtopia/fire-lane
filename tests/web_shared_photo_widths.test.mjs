@@ -453,7 +453,7 @@ test("최초 서버 404만 정적 배포로 취급하고 연결 뒤 실패는 �
 });
 
 test("토큰·로그인 없이 연결하지 않은 화면은 도면 폭으로 비교하고 연결한 서버의 실패는 미확인으로 남긴다",async t=>{
-  // DECISIONS §438. 5500 Live Server처럼 /api/photo-mode가 없고 토큰도 넣지 않은 상태다.
+  // DECISIONS §439. 5500 Live Server처럼 /api/photo-mode가 없고 토큰도 넣지 않은 상태다.
   let error=Object.assign(new Error("인증 필요"),{status:0,code:"authentication_required"});
   const store=createSharedPhotoWidths({base:{get:()=>({connection:"idle",road:null}),subscribe:()=>()=>{},start:async()=>{},stop(){}},
     request:async()=>{throw error;},schedule:()=>1,cancel(){}});
