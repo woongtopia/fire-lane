@@ -72,9 +72,7 @@ export function widthEdgePolicy(width,{photoStore=null,manualReview=null,vehicle
       && published.raw_free_width_m===null && published.free_width_m===null;
     // 어댑터가 미관측으로 확인한 경우만 정적 폭을 쓴다. 정상 AI 게시값이나 잘못된 근거를 덮지 않는다.
     // 이번 신고에서 아직 확정하지 않은 도로는 다른 신고·촬영 회차의 게시색으로 막지 않는다.
-    // 선택한 시나리오의 가상 CCTV 게시 결과는 출동 중에도 쓴다. 촬영 회차 결과에는 captureContextId가 있다(#481).
-    const scenarioEvidence = common && Boolean(shared.scenarioId) && !shared.captureContextId;
-    const awaitingIncidentEvidence = confirmedRoadColors != null && !confirmedVerdict && !scenarioEvidence;
+    const awaitingIncidentEvidence = confirmedRoadColors != null && !confirmedVerdict;
     const observed = common ? current : photo?.kind === "complete";
     const useGis = !failedObservation && (awaitingIncidentEvidence && observed
       || shared?.useGisWidth === true && missing && comparisonReady && (sharedWidthComparison || sameVehicle));

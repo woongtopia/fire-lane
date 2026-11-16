@@ -361,44 +361,6 @@ test("공유 실패·측정값 불일치는 확정 대기 중에도 도면색으
   assert.equal(ui.routes.safe.ok,true);
 });
 
-test("선택한 시나리오의 가상 CCTV 결과는 출동 중에도 경로에 쓰고 회차 확정색이 우선한다 (#481)",async t=>{
-  let confirmed=null;
-  const profile={id:ANALYSIS_DEFAULTS.vehicleProfileId,name:"합성 차량",input_width_m:2.5};
-  const status={road_segment_id:"road",vehicle_profile_id:profile.id,observation_state:"current",
-    analysis_result_id:"result-virtual",ai_color:"red",raw_free_width_m:2.3,free_width_m:2};
-  // scenario-road-widths.js의 get()처럼 scenarioId만 있고 촬영 회차 표시는 없는 게시 결과.
-  let origin={scenarioId:"scenario-a"};
-  const store={get:id=>id==="road"
-    ? {connection:"online",source:"shared",dataset:"simulation",statusVehicle:profile,captureReason:null,
-      road:{road_id:"road",observations:[],road_status:status},...origin}
-    : {connection:"online",source:"live",road:null,running:false,pollExpired:false},subscribe:()=>()=>{}};
-  const ui=await setup(t,{photoStore:store,detour:true,getConfirmedRoadColors:()=>confirmed});
-  const ids=()=>ui.routes.safe.features.map(f=>f.properties.seg_uid);
-  const blockedByScenario=message=>{
-    assert.equal(ui.current().demo_effective_verdict,"blocked",message);
-    assert.equal(ui.current().demo_width_source,"shared",message);
-    assert.equal(ui.current().demo_effective_width_m,2.3,message);
-    assert.deepEqual(ids(),["detour"],message);
-  };
-  blockedByScenario("신고가 없을 때는 시나리오의 빨강으로 우회한다");
-  confirmed=new Map();ui.assessment.refresh();
-  blockedByScenario("신고가 연결되고 회차가 이 도로를 아직 확정하지 않아도 같다");
-  confirmed.set("road","green");ui.assessment.refresh();
-  assert.equal(ui.current().demo_effective_verdict,"clear","회차가 초록으로 확정하면 저장된 빨강을 이긴다");
-  assert.deepEqual(ids(),["road"]);
-  confirmed.set("road","red");ui.assessment.refresh();
-  assert.equal(ui.current().demo_effective_verdict,"blocked");
-  assert.deepEqual(ids(),["detour"]);
-  // #448: 시나리오 구분이 없는 전체 최신값과 다른 촬영 회차의 값은 이번 신고의 경로를 막지 않는다.
-  confirmed.clear();
-  for(const other of [{},{captureContextId:"other-dispatch"},{scenarioId:"scenario-a",captureContextId:"other-dispatch"}]){
-    origin=other;ui.assessment.refresh();
-    assert.equal(ui.current().demo_width_source,"gis",JSON.stringify(other));
-    assert.equal(ui.current().demo_effective_verdict,"clear",JSON.stringify(other));
-    assert.deepEqual(ids(),["road"],JSON.stringify(other));
-  }
-});
-
 test("열린 도로 설명은 AI·차종 최신값으로 갱신하고 지도 제거 후에는 구독과 재계산을 멈춘다",async t=>{
   const ui=await setup(t,{width:4});ui.hover();
   const tip=document.querySelector("#tip");
