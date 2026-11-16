@@ -1,0 +1,297 @@
+{
+  "experiment_id": "EXP-20261113-08",
+  "date": "2026-11-13",
+  "time_kst": "14:35~14:41",
+  "time_server_utc": "05:35:51Z~05:41:08Z",
+  "operator": "재웅(diyon13)·Claude",
+  "kind": "진단",
+  "kpi": "처리시간",
+  "kpi_sample": false,
+  "kpi_sample_note": "진단이므로 #350 처리시간 표본으로 세지 않는다. 참고값이다",
+  "record_source": "서버 기록에서 읽은 값을 실행 뒤에 옮겨 적은 요약이다. 서버 응답 원본·사진·화면 캡처는 이 폴더에 없다.",
+  "related_issues": [412, 397, 396],
+  "environment": {
+    "server": "팀 서버(EC2, dev 배포판)",
+    "deployed_commit": "59380c08",
+    "deployed_commit_note": "배포된 capture-batch.js에 capturedBarrier가 있음을 확인",
+    "browser": "Claude 앱 내장 브라우저 한 개에 GIS 탭과 3D 통합 탭. 3D 탭을 앞에 둠"
+  },
+  "inputs": {
+    "analysis_config_id": "cfg-segformer-b2-corridor-v1",
+    "config_changed": false,
+    "vehicle_profile_id": "vehicle-midsize-pumper-team-v1",
+    "origin": "동부소방서",
+    "destination_search": "장동로43번길 11",
+    "destination_stored": {
+      "lon": 126.9262255,
+      "lat": 35.1485643
+    },
+    "scene3d_expected_result_field": "'정상 통행'으로 두었고 2차(시나리오 4)에서도 바꾸지 않음. 시간 관찰용이며 판정 검증이 아니다",
+    "measured_span": "서버 기록의 회차 접수 created_at → 종료 updated_at. GIS 화면 표시 시각은 포함하지 않는다(DECISIONS §427 측정 구간의 끝점과 다름)"
+  },
+  "ground_truth": {
+    "source": "없음",
+    "note": "시간과 개수를 관찰한다"
+  },
+  "batch_rule": {
+    "fixed_before_run": true,
+    "rule": "재사용이 아닌 실제 추론 작업 2개 이상의 finished_at이 서로 0.3초 안이면 묶음으로 본다",
+    "limit": "간접 증거다. 서버 로그로 묶음 크기를 직접 본 것이 아니다"
+  },
+  "expected": {
+    "written_before_run": true,
+    "written_where": "index.csv의 기대값 열과 inputs.md의 \"실행 전 기대값\"",
+    "items": {
+      "1_photo_arrival_interval": "중앙값 3초 이하(이전 3.7초~10초보다 짧음)",
+      "2_batch": "실제 추론이 2장 이상인 회차에서 묶음(finished_at 0.3초 안 기준)이 한 번 이상 만들어진다",
+      "3_four_direction_round_time": "10~18초(이전 평균 24.7초보다 짧음). 15초 이내는 일부만",
+      "4_kpi_5s": "전 회차 미달",
+      "5_repeated_scene_round": "서버 재사용(same_frame)이 나올 수 있고, 그 회차에서는 추론이 없어 묶음이 생기지 않는다(묶음 실패로 세지 않음)"
+    }
+  },
+  "every_round": {
+    "requested_road_segment_ids": [
+      "DM-193141-283638-JFYG",
+      "DM-193208-283602-JFYG",
+      "DM-193267-283624-JFYG",
+      "DM-193292-283547-YR44"
+    ],
+    "target_cctv_count": 6,
+    "captured_cctv_ids": ["gis-cctv-site-46", "gis-cctv-site-51"],
+    "skipped_cctv_count": 4,
+    "skipped_reason": "no_requested_road",
+    "captured_direction_count": 4,
+    "status": "partial",
+    "status_note": "건너뛴 CCTV 때문에 모두 partial. 각 실행의 마지막 회차는 끝내기로 취소"
+  },
+  "run_1": {
+    "scenario_label": "시나리오 3",
+    "scene": "빈 장면",
+    "incident_id": "46969c38-d2a7-414b-8d3e-d869e6bd2128",
+    "rounds_total": 7,
+    "rounds_counted": 6,
+    "rounds_cancelled": 1,
+    "rounds_cancelled_note": "마지막 1개는 끝내기로 취소. 집계에서 제외",
+    "rounds": [
+      {
+        "order": 1,
+        "created_to_end_s": 11.7,
+        "directions_registered": 4,
+        "photo_received_at_s_from_created": [4.31, 5.99, 7.51, 8.74],
+        "photo_interval_s": [1.68, 1.52, 1.23],
+        "counted": true
+      },
+      {
+        "order": 2,
+        "created_to_end_s": 4.4,
+        "directions_registered": 2,
+        "directions_registered_note": "2방향만 등록됨(site-46 서·동)",
+        "photo_received_at_s_from_created": null,
+        "counted": true
+      },
+      {
+        "order": 3,
+        "created_to_end_s": 5.4,
+        "directions_registered": 4,
+        "photo_received_at_s_from_created": [2.47, 2.72, 2.97, 3.10],
+        "counted": true
+      },
+      {
+        "order": 4,
+        "created_to_end_s": 5.0,
+        "directions_registered": 4,
+        "photo_received_at_s_from_created": [2.01, 2.25, 2.47, 2.60],
+        "counted": true
+      },
+      {
+        "order": 5,
+        "created_to_end_s": 5.7,
+        "directions_registered": 4,
+        "photo_received_at_s_from_created": [2.97, 3.25, 3.46, 3.59],
+        "counted": true
+      },
+      {
+        "order": 6,
+        "created_to_end_s": 4.8,
+        "directions_registered": 4,
+        "photo_received_at_s_from_created": [1.90, 2.15, 2.38, 2.48],
+        "counted": true
+      },
+      {
+        "order": 7,
+        "created_to_end_s": null,
+        "status": "cancelled",
+        "counted": false,
+        "note": "끝내기로 취소. 집계에서 제외"
+      }
+    ],
+    "summary": {
+      "mean_s": 6.2,
+      "within_15s": "6/6",
+      "within_5s": "2/6",
+      "within_5s_note": "4.4초·4.8초 회차. 5.0초 회차는 경계값이라 여기서는 세지 않았다",
+      "four_direction_only": {
+        "rounds_counted": 5,
+        "excluded": "2회차(2방향만 등록, 4.4초)",
+        "mean_s": 6.5,
+        "within_15s": "5/5",
+        "within_5s": "1/5"
+      },
+      "photo_interval_from_round_2_s": "0.10~0.28",
+      "photo_size_mb": "3.7~3.9"
+    },
+    "analysis": {
+      "reused_same_frame": [
+        {"cctv_id": "gis-cctv-site-46", "direction": "서", "width_m": 8.76},
+        {"cctv_id": "gis-cctv-site-51", "direction": "북", "width_m": 2.17},
+        {"cctv_id": "gis-cctv-site-51", "direction": "남", "width_m": 3.72}
+      ],
+      "reused_note": "전 회차 same_frame 재사용. 작업 0.03~0.06초",
+      "inferred_every_round": {
+        "cctv_id": "gis-cctv-site-46",
+        "direction": "동",
+        "result": "매 회차 실제 추론 뒤 실패",
+        "failure_code": "width_unavailable",
+        "failure_message": "멀고 가까운 위치를 비교할 도로 영역의 길이가 부족합니다",
+        "publication_reason_code": "observation_kept",
+        "inference_s": "1.85~2.15",
+        "inference_s_round_1": 4.72
+      },
+      "real_inference_per_round": 1,
+      "batch_possible": false,
+      "batch_note": "회차마다 실제 추론이 1건뿐이라 묶음이 생길 수 없었다(기대값 5에 해당). 사전 계획의 대체 조건(AI 추론 0건)에는 해당하지 않았다. 1건으로는 묶음 분석을 확인할 수 없어 실행 중 판단으로 시나리오 4로 2차를 실행했다"
+    }
+  },
+  "run_2": {
+    "scenario_id": "scenario-34407464fad74aed8f0acd523fe34f53",
+    "scenario_label": "시나리오 4",
+    "scene": "객체 891개. 3D에서 서버 시나리오 4를 불러옴",
+    "incident_id": "57ec1894-6508-4340-aba4-dd4e7ef2e8cc",
+    "rounds_total": 5,
+    "rounds_counted": 4,
+    "rounds_cancelled": 1,
+    "rounds_cancelled_note": "마지막 1개는 끝내기로 cancelled 표시지만 4방향 분석은 끝남. 집계에서 제외",
+    "rounds": [
+      {"order": 1, "created_to_end_s": 9.6, "counted": true, "analysis": "4방향 모두 실제 추론"},
+      {"order": 2, "created_to_end_s": 4.7, "counted": true, "analysis": "4방향 전부 same_frame 재사용"},
+      {"order": 3, "created_to_end_s": 4.6, "counted": true, "analysis": "4방향 전부 same_frame 재사용"},
+      {"order": 4, "created_to_end_s": 4.6, "counted": true, "analysis": "4방향 전부 same_frame 재사용"},
+      {"order": 5, "created_to_end_s": 5.0, "status": "cancelled", "counted": false, "analysis": "4방향 전부 same_frame 재사용"}
+    ],
+    "reused_rounds_note": "2~5회차는 작업 0.03~0.05초, 사진 도착 간격 0.10~0.45초",
+    "round_1_detail": {
+      "capture_request_id": "capture-request-2d96c0c635374dda98482ada3b41211b",
+      "created_at_utc": "05:39:48.363Z",
+      "updated_at_utc": "05:39:57.924Z",
+      "jobs": [
+        {
+          "cctv_id": "gis-cctv-site-46",
+          "direction": "서",
+          "photo_received_at_utc": "05:39:50.850",
+          "requested_at_utc": "05:39:51.241",
+          "started_at_utc": "05:39:51.260",
+          "finished_at_utc": "05:39:53.409",
+          "width_m": 8.68,
+          "color": "초록"
+        },
+        {
+          "cctv_id": "gis-cctv-site-46",
+          "direction": "동",
+          "photo_received_at_utc": "05:39:51.063",
+          "requested_at_utc": "05:39:51.397",
+          "started_at_utc": "05:39:51.415",
+          "finished_at_utc": "05:39:55.935",
+          "width_m": 5.77,
+          "color": "초록"
+        },
+        {
+          "cctv_id": "gis-cctv-site-51",
+          "direction": "북",
+          "photo_received_at_utc": "05:39:51.361",
+          "requested_at_utc": "05:39:51.684",
+          "started_at_utc": "05:39:51.725",
+          "finished_at_utc": "05:39:55.933",
+          "width_m": 2.17,
+          "color": "빨강",
+          "publication_reason_code": "superseded_input"
+        },
+        {
+          "cctv_id": "gis-cctv-site-51",
+          "direction": "남",
+          "photo_received_at_utc": "05:39:51.514",
+          "requested_at_utc": "05:39:51.914",
+          "started_at_utc": "05:39:51.943",
+          "finished_at_utc": "05:39:57.558",
+          "width_m": 2.16,
+          "color": "빨강"
+        }
+      ],
+      "photo_interval_s": [0.21, 0.30, 0.15],
+      "analysis_requests_arrived_within_s": 0.67,
+      "batch": {
+        "batches_found": 1,
+        "batch_size": 2,
+        "members": ["site-46 동", "site-51 북"],
+        "finished_at_diff_s": 0.002,
+        "rule_threshold_s": 0.3,
+        "sequence": [
+          {"photos": ["site-46 서"], "mode": "혼자", "duration_s": 2.15},
+          {"photos": ["site-46 동", "site-51 북"], "mode": "2장 묶음", "duration_s_approx": 2.53, "duration_note": "앞 작업 종료 뒤부터"},
+          {"photos": ["site-51 남"], "mode": "혼자", "duration_s_approx": 1.62}
+        ],
+        "analysis_span_s": 6.32,
+        "analysis_span_note": "05:39:51.24 → 05:39:57.56",
+        "why_not_four": "첫 장은 다른 대기 작업이 없어 바로 혼자 실행됐고, 묶음 대기 0.4초는 선두 작업 도착부터 세므로 넷째 장(선두보다 0.53초 늦음)은 들어가지 못했다",
+        "why_not_four_basis": "코드로 본 해석이다. 로그로 확인한 것이 아니다"
+      }
+    }
+  },
+  "summary": {
+    "rounds_counted": 10,
+    "rounds_cancelled": 2,
+    "created_to_end_s_range": "4.4~11.7",
+    "created_to_end_s_range_note": "완료 10회차 전체. 2방향만 등록된 1차 2회차(4.4초)를 포함한다",
+    "four_direction_only": {
+      "rounds_counted": 9,
+      "excluded": "1차 2회차(2방향만 등록, 4.4초)",
+      "created_to_end_s_range": "4.6~11.7",
+      "within_15s": "9/9",
+      "within_5s_or_equal": 5,
+      "within_5s_or_equal_values": [5.0, 4.8, 4.7, 4.6, 4.6]
+    },
+    "within_15s": "10/10",
+    "within_5s_or_equal": 6,
+    "within_5s_or_equal_values": [4.4, 5.0, 4.8, 4.7, 4.6, 4.6],
+    "within_5s_or_equal_note": "5.0초 회차는 경계값이다. 이를 빼면 5개. 4.4초 회차는 2방향만 등록된 회차다. 서버 기록 구간이며 GIS 화면 표시는 포함하지 않는다",
+    "new_scene_round_samples_s": [11.7, 9.6],
+    "new_scene_round_note": "재사용이 대부분이라 새 장면 회차 시간 표본은 2개뿐이다",
+    "rounds_with_2plus_real_inference": 1,
+    "rounds_with_batch": 1
+  },
+  "checks": [
+    {"item": "1_photo_arrival_interval", "matches_expected": true, "note": "도착 간격 0.1~1.7초"},
+    {"item": "2_batch", "matches_expected": true, "note": "실제 추론이 2장 이상인 회차 1개 중 1개에서 2장 묶음 1개. 간접 증거"},
+    {"item": "3_four_direction_round_time", "matches_expected": false, "note": "기대보다 빠름. 4방향 9회차는 4.6~11.7초이고 전부 15초 이내. 2방향만 등록된 회차 1개(4.4초)를 포함한 완료 10회차는 4.4~11.7초"},
+    {"item": "4_kpi_5s", "matches_expected": false, "note": "4방향 9회차 중 5초 이하 5개, 2방향 회차를 포함한 완료 10회차 중 6개(둘 다 5.0초 경계 1개 포함). 서버 기록 구간이며 GIS 화면 표시는 포함하지 않는다"},
+    {"item": "5_repeated_scene_round", "matches_expected": true, "note": "재사용 회차에서는 묶음 없음"}
+  ],
+  "verdict": "실패",
+  "verdict_reason": "기대와 일부 다름(더 빠름). 4방향 회차 시간과 5초 KPI 기대가 실제와 달랐다. 묶음 생성은 간접 증거로 확인했고 도착 간격·재사용 회차 기대는 맞았다",
+  "verdict_caller_wording": "묶음 생성 확인(간접 증거) / 일부 기대와 다름(더 빠름)",
+  "limits": [
+    "묶음 여부는 서버 로그가 아니라 작업 종료 시각으로 본 간접 증거",
+    "실제 추론이 2장 이상인 회차 표본이 1개뿐",
+    "4장·21장 묶음, 단건 3번 대 묶음 1번 비교, 메모리는 미측정(#412 남은 항목)",
+    "회차 시간은 서버 기록(접수→종료)이며 GIS 화면 표시 시각 미포함",
+    "재사용이 대부분이라 새 장면 회차 시간 표본은 2개(11.7초·9.6초)",
+    "EXP-20261113-07과 브라우저가 다를 수 있음",
+    "조건 통제 약함",
+    "3D 기대 결과 칸은 '정상 통행'으로 두었고 2차(시나리오 4)에서도 바꾸지 않음(시간 관찰용, 판정 검증 아님)",
+    "실행 중 3D 화면의 '결과 기록 저장' 버튼이 의도치 않게 두 번 눌림(브라우저 내려받기 발생 가능, 서버 자료 변화 없음)",
+    "원자료(사진·분석 결과)는 팀 서버에만 있음",
+    "GIS 탭에서 도착지 선택이 처음에 반영되지 않아 화면을 새로 고쳐 다시 입력함(실행 전 단계)",
+    "회차 ID는 2차 1회차 하나만 기록",
+    "정답 없음(시간·개수 관찰)"
+  ],
+  "photo_ids": []
+}

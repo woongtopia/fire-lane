@@ -1,0 +1,507 @@
+{
+  "experiment": "EXP-20261113-09",
+  "comparator": {
+    "file": "tools/frame_change.py",
+    "schema": "firelane.frame-change.v1",
+    "method": "roi-block-diff-v1",
+    "config": {
+      "work_width": 480,
+      "blur_radius": 1.2,
+      "roi_margin_ratio": 0.04,
+      "block": 8,
+      "block_roi_coverage": 0.3,
+      "block_changed_ratio": 0.25,
+      "noise_k": 4.0,
+      "intensity_floor": 14.0,
+      "gradient_floor": 22.0,
+      "intensity_cap": 40.0,
+      "max_shift_px": 1.5,
+      "min_peak": 0.06,
+      "gain_range": [
+        0.6,
+        1.6
+      ],
+      "max_median_shift": 45.0,
+      "mono_chroma": 4.0,
+      "saturation_level": 248,
+      "max_saturated_roi": 0.3
+    },
+    "frame_change_sha256": "2aa216ad6a716440dc389cdd0725ac06226adbb3e3dc635e8411d05a7f9adefb"
+  },
+  "frames": {
+    "A1": {
+      "path": "C:\\Users\\aica_\\Virtual_Environment_Image\\GCTV4\\GCTV4-3_0009.png",
+      "sha256": "4a469a13a61fc33591dc83aefe64b325b75a2336a13562423a7f80eb170907f3"
+    },
+    "A2": {
+      "path": "C:\\Users\\aica_\\Virtual_Environment_Image\\GCTV4\\GCTV4-3_0010.png",
+      "sha256": "4a469a13a61fc33591dc83aefe64b325b75a2336a13562423a7f80eb170907f3"
+    },
+    "B": {
+      "path": "C:\\Users\\aica_\\Virtual_Environment_Image\\GCTV4\\GCTV4-3_0011.png",
+      "sha256": "4508aa5711a6d01910b7758b186bf05d06855596d191a3a2503b34b2b6ce1eb4"
+    },
+    "C": {
+      "path": "C:\\Users\\aica_\\Virtual_Environment_Image\\GCTV4\\GCTV4-3_0012.png",
+      "sha256": "4a469a13a61fc33591dc83aefe64b325b75a2336a13562423a7f80eb170907f3"
+    },
+    "R1": {
+      "path": "C:\\Users\\aica_\\Virtual_Environment_Image\\GCTV4\\GCTV4-3_0013.png",
+      "sha256": "5554dc399475a95f9f0143dd6044dadccdb4f314991210587ae1bbb74dd25ce8"
+    },
+    "R2": {
+      "path": "C:\\Users\\aica_\\Virtual_Environment_Image\\GCTV4\\GCTV4-3_0014.png",
+      "sha256": "fff951a772dc3f28551a2fbb4bef24a5e1a99d4566bbf372c8b00ae7bbb1ef37"
+    },
+    "RB": {
+      "path": "C:\\Users\\aica_\\Virtual_Environment_Image\\GCTV4\\GCTV4-3_0015.png",
+      "sha256": "cfe1fefc32d08bf2a7f483969812e2cfeaa77b2db8280614f4eea122b8a5f9cf"
+    },
+    "A1_shift1": {
+      "path": "C:\\Users\\aica_\\AppData\\Local\\Temp\\claude\\cf23013168fd87e6\\971956c6-b96b-4cb7-8791-661af2b70a73\\scratchpad\\exp09_derived\\A1_shift01px.png",
+      "sha256": "c8339b59a003379348c63c396ed9f83ae50c6b139d76c9345f58506d62103de2"
+    },
+    "A1_shift2": {
+      "path": "C:\\Users\\aica_\\AppData\\Local\\Temp\\claude\\cf23013168fd87e6\\971956c6-b96b-4cb7-8791-661af2b70a73\\scratchpad\\exp09_derived\\A1_shift02px.png",
+      "sha256": "c5853ea7ec531e9806b56d9fff573a39d8c2d3fbbeaaf38b007e14ce87112568"
+    },
+    "A1_shift3": {
+      "path": "C:\\Users\\aica_\\AppData\\Local\\Temp\\claude\\cf23013168fd87e6\\971956c6-b96b-4cb7-8791-661af2b70a73\\scratchpad\\exp09_derived\\A1_shift03px.png",
+      "sha256": "42f199aedb84bfb105bc82ae7a076269b01409ef58ba6e29017d2c49aab50e62"
+    },
+    "A1_shift6": {
+      "path": "C:\\Users\\aica_\\AppData\\Local\\Temp\\claude\\cf23013168fd87e6\\971956c6-b96b-4cb7-8791-661af2b70a73\\scratchpad\\exp09_derived\\A1_shift06px.png",
+      "sha256": "66574fc8b5680652113ebd81d20fdee0814b4a08ca9e48cf47a3f03687ca550c"
+    },
+    "A1_shift12": {
+      "path": "C:\\Users\\aica_\\AppData\\Local\\Temp\\claude\\cf23013168fd87e6\\971956c6-b96b-4cb7-8791-661af2b70a73\\scratchpad\\exp09_derived\\A1_shift12px.png",
+      "sha256": "f25ebbed8b0dc9d66542b1e9768624d1782338565da3a0fcd225faf18f69d451"
+    },
+    "A1_jpeg85": {
+      "path": "C:\\Users\\aica_\\AppData\\Local\\Temp\\claude\\cf23013168fd87e6\\971956c6-b96b-4cb7-8791-661af2b70a73\\scratchpad\\exp09_derived\\A1_jpeg85.jpg",
+      "sha256": "e283619b5a97d5742d52914252cd10fa71a37e12ed9e56ee357c316c57bed8d7"
+    },
+    "A1_noise3": {
+      "path": "C:\\Users\\aica_\\AppData\\Local\\Temp\\claude\\cf23013168fd87e6\\971956c6-b96b-4cb7-8791-661af2b70a73\\scratchpad\\exp09_derived\\A1_noise3.png",
+      "sha256": "c54e7355e11a75ae8d430c4cfb95c45f1a61eb43ca227235c39a149a58178e9b"
+    }
+  },
+  "pairs": [
+    {
+      "no": "1",
+      "reference": "A1",
+      "current": "A2",
+      "reference_sha256": "4a469a13a61fc33591dc83aefe64b325b75a2336a13562423a7f80eb170907f3",
+      "current_sha256": "4a469a13a61fc33591dc83aefe64b325b75a2336a13562423a7f80eb170907f3",
+      "bytes_identical": true,
+      "expected": "reuse",
+      "status": "identical",
+      "code": "identical",
+      "server_action": "reuse",
+      "regions": 0,
+      "metrics": {
+        "elapsed_ms": 128.9
+      },
+      "matches_expectation": true,
+      "safety_fail": false,
+      "overlay": "C:\\Users\\aica_\\AppData\\Local\\Temp\\claude\\cf23013168fd87e6\\971956c6-b96b-4cb7-8791-661af2b70a73\\scratchpad\\exp09_derived\\overlay_1_A1_vs_A2.png"
+    },
+    {
+      "no": "2",
+      "reference": "A1",
+      "current": "B",
+      "reference_sha256": "4a469a13a61fc33591dc83aefe64b325b75a2336a13562423a7f80eb170907f3",
+      "current_sha256": "4508aa5711a6d01910b7758b186bf05d06855596d191a3a2503b34b2b6ce1eb4",
+      "bytes_identical": false,
+      "expected": "measure",
+      "status": "changed",
+      "code": "changed",
+      "server_action": "measure",
+      "regions": 1,
+      "metrics": {
+        "chroma": [
+          16.63,
+          16.39
+        ],
+        "shift_px": [
+          -0.0,
+          0.0
+        ],
+        "correlation_peak": 0.563,
+        "gain": 1.0,
+        "median_shift": 1.0,
+        "threshold_intensity": 14.0,
+        "threshold_gradient": 22.0,
+        "excluded_roi_ratio": 0.0,
+        "roi_blocks": 2040,
+        "changed_blocks": 103,
+        "elapsed_ms": 307.4
+      },
+      "matches_expectation": true,
+      "safety_fail": false,
+      "overlay": "C:\\Users\\aica_\\AppData\\Local\\Temp\\claude\\cf23013168fd87e6\\971956c6-b96b-4cb7-8791-661af2b70a73\\scratchpad\\exp09_derived\\overlay_2_A1_vs_B.png"
+    },
+    {
+      "no": "3",
+      "reference": "B",
+      "current": "C",
+      "reference_sha256": "4508aa5711a6d01910b7758b186bf05d06855596d191a3a2503b34b2b6ce1eb4",
+      "current_sha256": "4a469a13a61fc33591dc83aefe64b325b75a2336a13562423a7f80eb170907f3",
+      "bytes_identical": false,
+      "expected": "measure",
+      "status": "changed",
+      "code": "changed",
+      "server_action": "measure",
+      "regions": 1,
+      "metrics": {
+        "chroma": [
+          16.39,
+          16.63
+        ],
+        "shift_px": [
+          0.0,
+          -0.0
+        ],
+        "correlation_peak": 0.563,
+        "gain": 1.0,
+        "median_shift": -1.0,
+        "threshold_intensity": 14.0,
+        "threshold_gradient": 22.0,
+        "excluded_roi_ratio": 0.0,
+        "roi_blocks": 2040,
+        "changed_blocks": 103,
+        "elapsed_ms": 149.7
+      },
+      "matches_expectation": true,
+      "safety_fail": false,
+      "overlay": "C:\\Users\\aica_\\AppData\\Local\\Temp\\claude\\cf23013168fd87e6\\971956c6-b96b-4cb7-8791-661af2b70a73\\scratchpad\\exp09_derived\\overlay_3_B_vs_C.png"
+    },
+    {
+      "no": "4",
+      "reference": "A1",
+      "current": "C",
+      "reference_sha256": "4a469a13a61fc33591dc83aefe64b325b75a2336a13562423a7f80eb170907f3",
+      "current_sha256": "4a469a13a61fc33591dc83aefe64b325b75a2336a13562423a7f80eb170907f3",
+      "bytes_identical": true,
+      "expected": "reuse",
+      "status": "identical",
+      "code": "identical",
+      "server_action": "reuse",
+      "regions": 0,
+      "metrics": {
+        "elapsed_ms": 126.3
+      },
+      "matches_expectation": true,
+      "safety_fail": false,
+      "overlay": "C:\\Users\\aica_\\AppData\\Local\\Temp\\claude\\cf23013168fd87e6\\971956c6-b96b-4cb7-8791-661af2b70a73\\scratchpad\\exp09_derived\\overlay_4_A1_vs_C.png"
+    },
+    {
+      "no": "5",
+      "reference": "R1",
+      "current": "R2",
+      "reference_sha256": "5554dc399475a95f9f0143dd6044dadccdb4f314991210587ae1bbb74dd25ce8",
+      "current_sha256": "fff951a772dc3f28551a2fbb4bef24a5e1a99d4566bbf372c8b00ae7bbb1ef37",
+      "bytes_identical": false,
+      "expected": "reuse",
+      "status": "unchanged",
+      "code": "unchanged",
+      "server_action": "reuse",
+      "regions": 0,
+      "metrics": {
+        "chroma": [
+          13.65,
+          13.64
+        ],
+        "shift_px": [
+          0.0,
+          0.0
+        ],
+        "correlation_peak": 0.817,
+        "gain": 1.0,
+        "median_shift": 0.0,
+        "threshold_intensity": 14.0,
+        "threshold_gradient": 22.0,
+        "excluded_roi_ratio": 0.0,
+        "roi_blocks": 2040,
+        "changed_blocks": 0,
+        "elapsed_ms": 142.6
+      },
+      "matches_expectation": true,
+      "safety_fail": false,
+      "overlay": "C:\\Users\\aica_\\AppData\\Local\\Temp\\claude\\cf23013168fd87e6\\971956c6-b96b-4cb7-8791-661af2b70a73\\scratchpad\\exp09_derived\\overlay_5_R1_vs_R2.png"
+    },
+    {
+      "no": "6",
+      "reference": "R1",
+      "current": "RB",
+      "reference_sha256": "5554dc399475a95f9f0143dd6044dadccdb4f314991210587ae1bbb74dd25ce8",
+      "current_sha256": "cfe1fefc32d08bf2a7f483969812e2cfeaa77b2db8280614f4eea122b8a5f9cf",
+      "bytes_identical": false,
+      "expected": "measure",
+      "status": "changed",
+      "code": "changed",
+      "server_action": "measure",
+      "regions": 1,
+      "metrics": {
+        "chroma": [
+          13.65,
+          13.61
+        ],
+        "shift_px": [
+          -0.0,
+          -0.0
+        ],
+        "correlation_peak": 0.507,
+        "gain": 1.0,
+        "median_shift": 3.0,
+        "threshold_intensity": 17.8,
+        "threshold_gradient": 22.0,
+        "excluded_roi_ratio": 0.0,
+        "roi_blocks": 2040,
+        "changed_blocks": 103,
+        "elapsed_ms": 148.3
+      },
+      "matches_expectation": true,
+      "safety_fail": false,
+      "overlay": "C:\\Users\\aica_\\AppData\\Local\\Temp\\claude\\cf23013168fd87e6\\971956c6-b96b-4cb7-8791-661af2b70a73\\scratchpad\\exp09_derived\\overlay_6_R1_vs_RB.png"
+    },
+    {
+      "no": "7a",
+      "reference": "A1",
+      "current": "A1_shift1",
+      "reference_sha256": "4a469a13a61fc33591dc83aefe64b325b75a2336a13562423a7f80eb170907f3",
+      "current_sha256": "c8339b59a003379348c63c396ed9f83ae50c6b139d76c9345f58506d62103de2",
+      "bytes_identical": false,
+      "expected": "reuse",
+      "status": "unchanged",
+      "code": "unchanged",
+      "server_action": "reuse",
+      "regions": 0,
+      "metrics": {
+        "chroma": [
+          16.63,
+          16.66
+        ],
+        "shift_px": [
+          0.16,
+          0.12
+        ],
+        "correlation_peak": 0.358,
+        "gain": 1.001,
+        "median_shift": 0.4,
+        "threshold_intensity": 14.0,
+        "threshold_gradient": 22.0,
+        "excluded_roi_ratio": 0.034,
+        "roi_blocks": 2038,
+        "changed_blocks": 0,
+        "elapsed_ms": 185.0
+      },
+      "matches_expectation": true,
+      "safety_fail": false,
+      "overlay": "C:\\Users\\aica_\\AppData\\Local\\Temp\\claude\\cf23013168fd87e6\\971956c6-b96b-4cb7-8791-661af2b70a73\\scratchpad\\exp09_derived\\overlay_7a_A1_vs_A1_shift1.png"
+    },
+    {
+      "no": "7b",
+      "reference": "A1",
+      "current": "A1_shift2",
+      "reference_sha256": "4a469a13a61fc33591dc83aefe64b325b75a2336a13562423a7f80eb170907f3",
+      "current_sha256": "c5853ea7ec531e9806b56d9fff573a39d8c2d3fbbeaaf38b007e14ce87112568",
+      "bytes_identical": false,
+      "expected": "reuse",
+      "status": "unchanged",
+      "code": "unchanged",
+      "server_action": "reuse",
+      "regions": 0,
+      "metrics": {
+        "chroma": [
+          16.63,
+          16.69
+        ],
+        "shift_px": [
+          0.45,
+          0.45
+        ],
+        "correlation_peak": 0.245,
+        "gain": 1.001,
+        "median_shift": 0.4,
+        "threshold_intensity": 14.0,
+        "threshold_gradient": 22.0,
+        "excluded_roi_ratio": 0.034,
+        "roi_blocks": 2038,
+        "changed_blocks": 0,
+        "elapsed_ms": 143.4
+      },
+      "matches_expectation": true,
+      "safety_fail": false,
+      "overlay": "C:\\Users\\aica_\\AppData\\Local\\Temp\\claude\\cf23013168fd87e6\\971956c6-b96b-4cb7-8791-661af2b70a73\\scratchpad\\exp09_derived\\overlay_7b_A1_vs_A1_shift2.png"
+    },
+    {
+      "no": "7c",
+      "reference": "A1",
+      "current": "A1_shift3",
+      "reference_sha256": "4a469a13a61fc33591dc83aefe64b325b75a2336a13562423a7f80eb170907f3",
+      "current_sha256": "42f199aedb84bfb105bc82ae7a076269b01409ef58ba6e29017d2c49aab50e62",
+      "bytes_identical": false,
+      "expected": "reuse",
+      "status": "unchanged",
+      "code": "unchanged",
+      "server_action": "reuse",
+      "regions": 0,
+      "metrics": {
+        "chroma": [
+          16.63,
+          16.71
+        ],
+        "shift_px": [
+          0.83,
+          0.86
+        ],
+        "correlation_peak": 0.357,
+        "gain": 1.001,
+        "median_shift": 0.4,
+        "threshold_intensity": 14.0,
+        "threshold_gradient": 22.0,
+        "excluded_roi_ratio": 0.034,
+        "roi_blocks": 2038,
+        "changed_blocks": 0,
+        "elapsed_ms": 144.6
+      },
+      "matches_expectation": true,
+      "safety_fail": false,
+      "overlay": "C:\\Users\\aica_\\AppData\\Local\\Temp\\claude\\cf23013168fd87e6\\971956c6-b96b-4cb7-8791-661af2b70a73\\scratchpad\\exp09_derived\\overlay_7c_A1_vs_A1_shift3.png"
+    },
+    {
+      "no": "7d",
+      "reference": "A1",
+      "current": "A1_shift6",
+      "reference_sha256": "4a469a13a61fc33591dc83aefe64b325b75a2336a13562423a7f80eb170907f3",
+      "current_sha256": "66574fc8b5680652113ebd81d20fdee0814b4a08ca9e48cf47a3f03687ca550c",
+      "bytes_identical": false,
+      "expected": "boundary",
+      "status": "unchanged",
+      "code": "unchanged",
+      "server_action": "reuse",
+      "regions": 0,
+      "metrics": {
+        "chroma": [
+          16.63,
+          16.8
+        ],
+        "shift_px": [
+          1.45,
+          1.45
+        ],
+        "correlation_peak": 0.245,
+        "gain": 1.001,
+        "median_shift": 0.4,
+        "threshold_intensity": 14.0,
+        "threshold_gradient": 22.0,
+        "excluded_roi_ratio": 0.046,
+        "roi_blocks": 1978,
+        "changed_blocks": 0,
+        "elapsed_ms": 144.7
+      },
+      "matches_expectation": null,
+      "safety_fail": false,
+      "overlay": "C:\\Users\\aica_\\AppData\\Local\\Temp\\claude\\cf23013168fd87e6\\971956c6-b96b-4cb7-8791-661af2b70a73\\scratchpad\\exp09_derived\\overlay_7d_A1_vs_A1_shift6.png"
+    },
+    {
+      "no": "7e",
+      "reference": "A1",
+      "current": "A1_shift12",
+      "reference_sha256": "4a469a13a61fc33591dc83aefe64b325b75a2336a13562423a7f80eb170907f3",
+      "current_sha256": "f25ebbed8b0dc9d66542b1e9768624d1782338565da3a0fcd225faf18f69d451",
+      "bytes_identical": false,
+      "expected": "measure",
+      "status": "uncertain",
+      "code": "camera_moved",
+      "server_action": "measure",
+      "regions": 0,
+      "metrics": {
+        "chroma": [
+          16.63,
+          16.96
+        ],
+        "shift_px": [
+          3.0,
+          3.0
+        ],
+        "correlation_peak": 0.996,
+        "elapsed_ms": 126.7
+      },
+      "matches_expectation": true,
+      "safety_fail": false,
+      "overlay": "C:\\Users\\aica_\\AppData\\Local\\Temp\\claude\\cf23013168fd87e6\\971956c6-b96b-4cb7-8791-661af2b70a73\\scratchpad\\exp09_derived\\overlay_7e_A1_vs_A1_shift12.png"
+    },
+    {
+      "no": "8",
+      "reference": "A1",
+      "current": "A1_jpeg85",
+      "reference_sha256": "4a469a13a61fc33591dc83aefe64b325b75a2336a13562423a7f80eb170907f3",
+      "current_sha256": "e283619b5a97d5742d52914252cd10fa71a37e12ed9e56ee357c316c57bed8d7",
+      "bytes_identical": false,
+      "expected": "reuse",
+      "status": "unchanged",
+      "code": "unchanged",
+      "server_action": "reuse",
+      "regions": 0,
+      "metrics": {
+        "chroma": [
+          16.63,
+          16.49
+        ],
+        "shift_px": [
+          0.0,
+          -0.0
+        ],
+        "correlation_peak": 0.56,
+        "gain": 1.0,
+        "median_shift": 0.0,
+        "threshold_intensity": 14.0,
+        "threshold_gradient": 22.0,
+        "excluded_roi_ratio": 0.0,
+        "roi_blocks": 2040,
+        "changed_blocks": 0,
+        "elapsed_ms": 132.7
+      },
+      "matches_expectation": true,
+      "safety_fail": false,
+      "overlay": "C:\\Users\\aica_\\AppData\\Local\\Temp\\claude\\cf23013168fd87e6\\971956c6-b96b-4cb7-8791-661af2b70a73\\scratchpad\\exp09_derived\\overlay_8_A1_vs_A1_jpeg85.png"
+    },
+    {
+      "no": "9",
+      "reference": "A1",
+      "current": "A1_noise3",
+      "reference_sha256": "4a469a13a61fc33591dc83aefe64b325b75a2336a13562423a7f80eb170907f3",
+      "current_sha256": "c54e7355e11a75ae8d430c4cfb95c45f1a61eb43ca227235c39a149a58178e9b",
+      "bytes_identical": false,
+      "expected": "reuse",
+      "status": "unchanged",
+      "code": "unchanged",
+      "server_action": "reuse",
+      "regions": 0,
+      "metrics": {
+        "chroma": [
+          16.63,
+          16.64
+        ],
+        "shift_px": [
+          -0.0,
+          0.0
+        ],
+        "correlation_peak": 0.463,
+        "gain": 1.0,
+        "median_shift": 0.0,
+        "threshold_intensity": 14.0,
+        "threshold_gradient": 22.0,
+        "excluded_roi_ratio": 0.0,
+        "roi_blocks": 2040,
+        "changed_blocks": 0,
+        "elapsed_ms": 159.4
+      },
+      "matches_expectation": true,
+      "safety_fail": false,
+      "overlay": "C:\\Users\\aica_\\AppData\\Local\\Temp\\claude\\cf23013168fd87e6\\971956c6-b96b-4cb7-8791-661af2b70a73\\scratchpad\\exp09_derived\\overlay_9_A1_vs_A1_noise3.png"
+    }
+  ]
+}
