@@ -107,7 +107,7 @@
 - 촬영 PNG 위치는 `C:\Users\aica_\Virtual_Environment_Image\GCTV4\`이다. 저장소에는 복사하지 않았다. 사진마다 SHA-256은 `EXP-20261113-09-result.json`의 `frames`에 있다.
 - A1·A2·C는 SHA-256이 같다.
 - 파생 사진 7장(평행이동 5장·JPEG q85·잡음 σ3)은 세션 임시 폴더에만 있다. SHA-256은 result.json에 있다.
-  - `EXP-20261113-09-compare.py`로 다시 만들 수 있다.
+  - `EXP-20261113-09-compare.py`로 다시 만들 수 있다. 이 스크립트는 재웅 PC의 실험 폴더에 있고 저장소에는 올리지 않았다.
   - 평행이동은 오른쪽·아래로 밀고, 드러난 가장자리는 가장자리 픽셀을 반복했다. 잡음 seed는 20261113이다.
 
 ### 비교 결과
@@ -132,7 +132,7 @@
 
 - ②·⑥의 변화 블록 위치는 비교 그림(`overlays/overlay_2_A1_vs_B.png`·`overlays/overlay_6_R1_vs_RB.png`)에서 차량 자리 한 곳임을 확인했다.
 - ⑤·⑦d의 그림은 `overlays/overlay_5_R1_vs_R2.png`·`overlays/overlay_7d_A1_vs_A1_shift6.png`이다.
-- 비교 그림 4장과 3D 촬영 조건 JSON 7개(`captures-json/`)는 재웅 PC의 실험 폴더에만 두고 저장소에는 올리지 않았다. 저장소에는 이 파일, 결과 JSON, 비교 스크립트만 둔다.
+- 비교 그림 4장과 3D 촬영 조건 JSON 7개(`captures-json/`)는 재웅 PC의 실험 폴더에만 두고 저장소에는 올리지 않았다. 비교 스크립트(`EXP-20261113-09-compare.py`)도 같은 폴더에만 있다. 저장소에는 이 파일과 결과 JSON만 둔다.
 
 ### 판정
 
