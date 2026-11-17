@@ -3,6 +3,7 @@ export const CAPTURE_EXECUTOR_CHANNEL = 'firelane-capture-executor';
 export const CAPTURE_EXECUTOR_STATES = Object.freeze(['starting','waiting','running','stopped','error']);
 export const isExecutorIdentifier = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value);
 const activeStates = new Set(['starting','waiting','running']);
+const statePriority = {running:0,waiting:1,starting:2};
 const same = (left,right) => left?.scenarioId === right?.scenarioId && left?.executorTabId === right?.executorTabId;
 const duplicate = () => new Error('같은 시나리오·촬영 탭의 3D가 이미 연결돼 있습니다. 기존 탭을 사용하거나 다른 탭 ID로 수동 연결하세요.');
 
@@ -34,9 +35,17 @@ export function createCaptureExecutor({connection,loadScenario,onStatus=()=>{},C
   if (!isExecutorIdentifier(instanceId)) throw new Error('촬영 탭 식별자를 만들지 못했습니다.');
   let channel = null, context = null, state = 'stopped', timer = null, claim = null, disposed = false, attempted = false;
   let automatic = false;
+  let duplicateTimer = null, yielding = false;
+  const candidates = new Map();
   try { if (typeof Channel === 'function') channel = new Channel(CAPTURE_EXECUTOR_CHANNEL); } catch { /* 수동 연결 유지 */ }
   const getContext = () => ({scenarioId:connection.getScenarioId(),executorTabId:connection.getExecutorTabId()});
   const validContext = value => isExecutorIdentifier(value?.scenarioId) && isExecutorIdentifier(value?.executorTabId);
+  const preferred = (peerState,peerId) => activeStates.has(peerState)
+    && (statePriority[peerState] < statePriority[state] || peerState === state && peerId < instanceId);
+  function clearDuplicateCheck() {
+    if (duplicateTimer !== null) cancel(duplicateTimer);
+    duplicateTimer = null; candidates.clear();
+  }
   function send(type) {
     if (!channel || !validContext(context)) return;
     const message = {version:1,type,scenario_id:context.scenarioId,executor_tab_id:context.executorTabId};
@@ -57,6 +66,7 @@ export function createCaptureExecutor({connection,loadScenario,onStatus=()=>{},C
   function contextChanged() {
     const next = getContext();
     if (same(context,next)) return;
+    clearDuplicateCheck();
     automatic = false;
     claim?.abort(new Error('시나리오·촬영 탭이 바뀌어 자동 연결을 중지했습니다.'));
     if (validContext(context)) announce('stopped');
@@ -77,20 +87,35 @@ export function createCaptureExecutor({connection,loadScenario,onStatus=()=>{},C
       const note = automatic && ['waiting','running'].includes(next) ? ' · 사전 기대 결과 미설정' : '';
       onStatus(`${snapshot.message || fallback[next]}${note}`,next === 'error' ? 'error' : undefined);
     }
-    if (next === 'stopped' || next === 'error') automatic = false;
+    if (next === 'stopped' || next === 'error') { automatic = false; clearDuplicateCheck(); }
   }
   function receive(event) {
     const message = readExecutorMessage(event?.data);
     if (disposed || !message || !same(context,{scenarioId:message.scenario_id,executorTabId:message.executor_tab_id})) return;
     if (message.type === 'probe') { send('status'); return; }
-    if (message.instance_id === instanceId || !activeStates.has(message.state)) return;
-    // 이미 대기·처리 중인 탭을 우선한다. 동시에 준비한 탭은 같은 정렬 기준으로 한 탭만 남긴다.
-    if (state === 'starting' && (message.state !== 'starting' || message.instance_id < instanceId)) {
+    if (message.instance_id === instanceId) return;
+    if (duplicateTimer !== null) candidates.set(message.instance_id,message.state);
+    if (!activeStates.has(message.state)) return;
+    // 촬영 중인 탭을 보존한다. 같은 상태의 중복만 ID 순서로 결정한다.
+    if (!preferred(message.state,message.instance_id)) return;
+    if (state === 'starting') {
       claim?.abort(duplicate());
-    } else if (['waiting','running'].includes(state) && ['waiting','running'].includes(message.state)
-        && message.instance_id < instanceId) {
-      void connection.stop().then(()=>connection.update({active:false,status:'error',message:duplicate().message}))
-        .catch(()=>connection.update({active:false,status:'error',message:'중복 촬영 탭의 연결 중지를 확인하지 못했습니다. 이 탭을 닫아 주세요.'}));
+    } else if ((state === 'waiting' || state === 'running') && duplicateTimer === null && !yielding) {
+      candidates.set(message.instance_id,message.state);
+      duplicateTimer = schedule(()=>{
+        duplicateTimer = null;
+        const shouldYield = [...candidates].some(([id,peerState])=>preferred(peerState,id));
+        candidates.clear();
+        if (disposed || !['waiting','running'].includes(state) || !shouldYield) return;
+        yielding = true;
+        const owner = context;
+        const report = message => { if (!disposed && same(owner,context)) connection.update({active:false,status:'error',message}); };
+        void connection.stop().then(()=>report(duplicate().message))
+          .catch(()=>report('중복 촬영 탭의 연결 중지를 확인하지 못했습니다. 이 탭을 닫아 주세요.'))
+          .finally(()=>{yielding = false;});
+      },probeMs);
+      // 늦은 running 뒤 waiting·종료 응답까지 받은 뒤 판단해 양쪽 탭의 동시 양보를 막는다.
+      send('probe');
     }
   }
   channel?.addEventListener('message',receive);
@@ -135,6 +160,7 @@ export function createCaptureExecutor({connection,loadScenario,onStatus=()=>{},C
   }
   return {startFromUrl,update,contextChanged,dispose() {
     if (disposed) return;
+    clearDuplicateCheck();
     claim?.abort(new Error('촬영 탭이 종료됐습니다.'));
     announce('stopped'); disposed = true;
     channel?.removeEventListener('message',receive);

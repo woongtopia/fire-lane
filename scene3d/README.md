@@ -307,6 +307,8 @@ Node 자식 프로세스가 제한된 환경에서는 지원되는 Node의 `--ex
 
 [#484](https://github.com/woongtopia/fire-lane/issues/484)의 자동 연결은 같은 출처의 `/scene3d/integrated/?scenario_id=<ID>&executor_tab_id=<ID>`로 연다. 장면 준비와 서버 시나리오 복원이 모두 끝난 뒤 기존 요청 대기를 시작한다. 주소 값·서버 조회·자료 지문·장면 복원에 문제가 있으면 수동 화면에 이유를 표시하고 요청을 시작하지 않는다. GIS는 새 문서마다 고유한 `tab-<UUID>`를 만들고 이미 대기 중인 탭은 재사용한다. 담당 신고의 실제 새로고침·뒤로가기에서는 기존 ID를 복원해 같은 촬영 탭으로 이어 간다. 팝업 차단 시 GIS의 **3D 촬영 탭 열기**를 누른다. 주소·상태 알림·중복 방지 규약은 [CONNECT §5.3](../docs/CONNECT.md#destination-capture-flow)과 `src/contracts/capture_executor.schema.json`을 따른다.
 
+자동 촬영 주소로 연 탭의 장면 초안은 탭 세션에만 보관해 수동 편집기의 브라우저 자동 저장본을 보존한다. 시나리오 ID는 복원이 성공한 뒤 확정하므로 실패·취소한 저장본의 ID로 수동 촬영을 시작하지 않는다. 중복 탭을 늦게 발견해도 촬영 중인 탭을 대기·준비 탭보다 우선한다.
+
 자동 연결은 사전 기대 결과를 입력한 실험이 아니므로 내부 `expectationMode: unassessed`와 사진 기록의 `declared_before_analysis: false`로 구분한다. 기대 판정·폭·근거는 `null`로 기록하며 실제 AI 분석 결과는 기존대로 보존한다. 수동 촬영의 기대 결과·근거 필수 입력은 유지한다. #482의 가상 CCTV 자동 회차 추가는 포함하지 않는다.
 
 `capture-request-worker.js`는 `/api/v1/capture-requests`에서 지정 탭의 대기 요청을 조회하고 현재 시나리오와 맞는 회차만 받는다. GIS가 선정한 **고유 CCTV ID**를 각 지점의 설정 방향으로 펼치며, 요청에 `road_segment_ids`가 있으면 그 도로를 찍는 방향만 남긴다. 방향별 도로 ID·실행 UUID를 PUT으로 먼저 수령 보고하고, 수령에 성공해야 촬영한다. `/api/v1/photos` 등록 직후 사진 ID를 먼저 보고하고 분석 요청·조회·최종 결과 보고를 이어간다. 표시 번호로 지점을 추정하거나 3D에서 도착지 반경을 다시 계산하지 않는다. 촬영·등록·분석 전 서버 상태를 확인해 GIS 취소·만료 회차의 후속 작업을 막는다. 공통 API 계약과 GIS 코드는 이 연결에서 바꾸지 않는다.

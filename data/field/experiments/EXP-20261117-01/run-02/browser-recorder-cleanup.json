@@ -1,0 +1,7 @@
+{
+  "reason": "Owned browser recorder waited for pending HTTP observations after auxiliary close-button timeout",
+  "product_success_evidence_preserved": true,
+  "owned_node_pid": 32072,
+  "action": "Terminated verified owned Node and Chrome process tree to let Python finally close model, API, and dedicated DB",
+  "owned_parent_pid": 22640
+}

@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { runInNewContext } from 'node:vm';
 import { bindCaptureConnection } from './capture-connection.js';
+import { createCaptureExecutor } from './capture-executor.js';
+import { bindScenarioSession, scenarioDocument } from './scenario-session.js';
 
 const { JSDOM } = createRequire(import.meta.url)('jsdom');
 const HTML = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
@@ -43,7 +45,72 @@ test('자동 복원 실패·중지·종료·문맥 변경 뒤 늦은 응답으�
   }
 });
 
-function fixture(t, { shared = {}, onStart, onStop } = {}) {
+test('자동 복원 실패·취소 뒤 수동 대기는 복원 전 장면의 ID만 사용한다', async t => {
+  for (const mode of ['failure', 'stop']) {
+    const f = fixture(t), pending = deferred(); f.valid();
+    f.ui.setScenarioId('scene-before');
+    const starting = f.ui.startAutomatic({ scenarioId: 'scene-failed', executorTabId: 'tab-auto' }, () => pending.promise);
+    assert.equal(f.ui.getScenarioId(), 'scene-before', '복원이 끝나기 전에는 현재 장면 ID를 바꾸지 않는다');
+    if (mode === 'failure') pending.reject(new Error('시나리오 자료 버전 불일치'));
+    else { await f.ui.stop(); pending.resolve(); }
+    await starting;
+    assert.equal(f.ui.getScenarioId(), 'scene-before');
+    f.submit(); await tick();
+    assert.equal(f.starts.length, 1);
+    assert.equal(f.starts[0].scenarioId, 'scene-before');
+  }
+});
+
+test('실제 시나리오 복원·연결 폼·탭 실행기는 성공한 장면만 확정하고 실패·중지를 보존한다', async t => {
+  for (const mode of ['success', 'fingerprint', 'stop', 'applied-error']) {
+    const pending = deferred(), timers = new Map(), messages = []; let executor, serial = 0;
+    const f = fixture(t, { onContextChange: () => executor?.contextChanged() });
+    f.valid(); f.ui.setScenarioId('scene-before');
+    const fingerprint = 'a'.repeat(64);
+    let state = { placements: [], virtual_cameras: [], environment: { period: 'day' }, view: {},
+      faults: [], selection: {}, panels: {} };
+    const next = scenarioDocument({ ...state, environment: { period: 'night' } },
+      mode === 'fingerprint' ? 'b'.repeat(64) : fingerprint);
+    const session = bindScenarioSession({ root: f.doc.body, fingerprint, getState: () => structuredClone(state),
+      restoreState(value) {
+        state = structuredClone(value);
+        if (mode === 'applied-error') { const error = new Error('장면 적용 뒤 화면 오류'); error.sceneApplied = true; throw error; }
+      },
+      libraryClient: { document: () => pending.promise }, onSceneIdentity: id => f.ui.setScenarioId(id),
+    });
+    class Channel {
+      addEventListener() {} removeEventListener() {} close() {}
+      postMessage(value) { messages.push(value); }
+    }
+    executor = createCaptureExecutor({ connection: f.ui, loadScenario: (id, options) => session.loadServerScenario(id, options),
+      Channel, uuid: () => 'instance-test', schedule: (fn, delay) => { const id = ++serial; timers.set(id, { fn, delay }); return id; },
+      cancel: id => timers.delete(id),
+    });
+    t.after(() => { executor.dispose(); session.dispose(); });
+    const starting = executor.startFromUrl('https://firelane.example/scene3d/integrated/?scenario_id=scene-next&executor_tab_id=tab-auto');
+    assert.equal(f.ui.getScenarioId(), 'scene-before');
+    for (const [id, timer] of [...timers]) if (timer.delay === 300) { timers.delete(id); timer.fn(); }
+    await tick();
+    if (mode === 'stop') await f.ui.stop();
+    pending.resolve(next); await starting;
+    if (mode === 'success') {
+      assert.equal(state.environment.period, 'night');
+      assert.equal(f.starts.length, 1); assert.equal(f.starts[0].scenarioId, 'scene-next');
+      assert.equal(f.ui.getScenarioId(), 'scene-next');
+      assert.ok(messages.some(value => value.state === 'waiting' && value.scenario_id === 'scene-next'));
+    } else {
+      assert.equal(f.starts.length, 0, mode);
+      assert.equal(f.ui.getScenarioId(), mode === 'applied-error' ? '' : 'scene-before', mode);
+      f.submit(); await tick();
+      assert.equal(f.starts.length, mode === 'applied-error' ? 0 : 1, mode);
+      if (mode !== 'applied-error') {
+        assert.equal(state.environment.period, 'day'); assert.equal(f.starts[0].scenarioId, 'scene-before');
+      }
+    }
+  }
+});
+
+function fixture(t, { shared = {}, onStart, onStop, onContextChange } = {}) {
   const dom = new JSDOM(HTML, { url: 'https://firelane.example/scene3d/integrated/' });
   const win = dom.window, doc = win.document;
   const get = name => doc.querySelector(`#capture-connection-${name}`);
@@ -59,7 +126,7 @@ function fixture(t, { shared = {}, onStart, onStop } = {}) {
       stops++;
       return onStop ? onStop() : { active: false, status: 'stopped', message: '연결 중지됨' };
     },
-    onContextChange: value => contexts.push(value),
+    onContextChange(value) { contexts.push(value); onContextChange?.(value); },
   });
   t.after(() => { ui.dispose(); win.close(); });
   return { ui, get, doc, starts, contexts, get stops() { return stops; },

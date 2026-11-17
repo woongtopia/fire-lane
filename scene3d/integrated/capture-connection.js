@@ -70,13 +70,15 @@ export function bindCaptureConnection({ root, getSettings, onStart, onStop, onCo
     event?.preventDefault();
     if (disposed || active || starting || stopping) return;
     const epoch = ++generation;
+    const before = context();
     try {
       let config;
       if (automatic) {
         if (!identifier(automatic.scenarioId) || !identifier(automatic.executorTabId) || typeof prepare !== 'function') {
           throw new Error('자동 연결의 시나리오·촬영 탭을 확인해 주세요.');
         }
-        scenario.value = automatic.scenarioId; tab.value = automatic.executorTabId;
+        // 시나리오 ID는 실제 장면 복원이 성공한 뒤 확정한다. 실패한 URL의 ID를 수동 촬영에 남기지 않는다.
+        tab.value = automatic.executorTabId;
         const shared = getSettings() ?? {};
         if (typeof shared.token === 'string' && shared.token) secrets.add(shared.token);
         config = {...shared,...automatic,expectationMode:'unassessed',expectedOutcome:null,
@@ -84,15 +86,18 @@ export function bindCaptureConnection({ root, getSettings, onStart, onStop, onCo
       } else config = settings();
       starting = true; active = true; render();
       report(automatic ? '서버 시나리오를 준비한 뒤 GIS 촬영 요청을 기다립니다.' : 'GIS 촬영 요청을 확인하고 있습니다.');
-      notifyContext();
+      if (!automatic) notifyContext();
       if (automatic) {
         preparation = new AbortController();
         await prepare(preparation.signal);
         if (disposed || epoch !== generation || preparation.signal.aborted) return {active:false,status:'stopped'};
         preparation = null;
-        if (scenario.value !== automatic.scenarioId || tab.value !== automatic.executorTabId) {
+        if (![before.scenarioId, automatic.scenarioId].includes(scenario.value.trim())
+            || tab.value !== automatic.executorTabId) {
           throw new Error('시나리오·촬영 탭이 바뀌어 자동 대기를 시작하지 않았습니다.');
         }
+        scenario.value = automatic.scenarioId;
+        notifyContext();
       }
       const snapshot = await onStart(config);
       if (!disposed && epoch === generation && snapshot && typeof snapshot.active === 'boolean') update(snapshot);

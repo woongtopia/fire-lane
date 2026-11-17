@@ -75,6 +75,47 @@ test("응답이 없으면 한 번 열고 준비 중 반복 요청과 침묵으�
   assert.equal(f.opened.length,1);
 });
 
+test("새 촬영 문맥에서도 같은 설정으로 준비 중인 창은 다시 열지 않고 최초 대기 시간을 유지한다",t=>{
+  const f=fixture(t);f.executor.ensure(scope);f.tick(300);
+  f.tick(4000);f.executor.reset();f.executor.ensure({...scope});f.tick(300);
+  assert.equal(f.opened.length,1,"회차 문맥 초기화는 이미 연 3D 창을 다시 탐색시키지 않는다");
+  assert.equal(f.executor.getState().status,"opening");
+  f.tick(4000);
+  assert.equal(f.executor.getState().status,"unconfirmed","문맥 변경으로 응답 제한시간을 다시 시작하지 않는다");
+  f.executor.reset();f.executor.ensure({...scope});f.tick(300);
+  assert.equal(f.opened.length,1,"오래 응답하지 않은 창도 자동으로 다시 열지 않는다");
+  assert.equal(f.executor.getState().canOpen,true);
+  f.emit(message());assert.equal(f.executor.getState().status,"waiting");
+});
+
+test("새 문맥에서는 닫힌 창을 다시 열고 다른 시나리오는 새 주소로 준비한다",t=>{
+  const f=fixture(t);f.executor.ensure(scope);f.tick(300);
+  f.windowRef.closed=true;f.executor.reset();f.executor.ensure(scope);f.tick(300);
+  assert.equal(f.opened.length,2);
+  f.windowRef.closed=false;
+  f.executor.reset();f.executor.ensure({...scope,scenarioId:"scenario-b"});f.tick(300);
+  assert.equal(f.opened.length,3);
+  assert.equal(new URL(f.opened.at(-1).url).searchParams.get("scenario_id"),"scenario-b");
+});
+
+for(const state of ["stopped","error"]){
+  test(`최초 탐색에서 ${state}인 이전 탭만 있으면 새 연결을 연다`,t=>{
+    const f=fixture(t);f.executor.ensure(scope);f.emit(message(state));f.tick(300);
+    assert.equal(f.opened.length,1);
+    assert.equal(f.executor.getState().status,"opening");
+    f.emit(message("starting",{instance_id:"new-worker"}));
+    f.emit(message(state));
+    assert.equal(f.executor.getState().status,"starting","이전 종료 탭은 새 준비 탭을 덮지 않는다");
+  });
+
+  test(`연결된 탭의 ${state} 응답은 자동 재시작 없이 수동 재개를 제공한다`,t=>{
+    const f=fixture(t);f.executor.ensure(scope);f.emit(message("waiting"));f.tick(300);
+    f.emit(message(state));f.tick(10000);
+    assert.equal(f.opened.length,0);assert.equal(f.executor.getState().status,state);
+    assert.equal(f.executor.getState().canOpen,true);
+  });
+}
+
 test("팝업이 막히면 사용자 클릭에서 동기적으로 같은 창을 다시 연다",t=>{
   const f=fixture(t,{open:false});f.executor.ensure(scope);f.tick(300);
   assert.equal(f.executor.getState().status,"blocked");assert.equal(f.executor.getState().canOpen,true);

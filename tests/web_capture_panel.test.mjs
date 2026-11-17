@@ -145,6 +145,46 @@ test("실제 회차 시작의 팝업 차단 안내와 열기 버튼은 접힌 �
   assert.ok(f.photoPackets.at(-1).photos.length>0);
 });
 
+for(const field of ["scenario","executor"]){
+  test(`${field} 입력 중인 다음 회차도 서버에 제출한 설정으로 3D를 연결한다`,async t=>{
+    const api=createCaptureExample(structuredClone(data));
+    const f=await setup(t,{dataset:"simulation",read:api.request});
+    await f.change("scenario",data.scenario_id);
+    await f.panel.updateDestination({c:[data.destination.lon,data.destination.lat]});await settle();
+    await f.advance(2000);
+    f.find(field).focus();f.find(field).value="unfinished-input";
+    f.find(field).dispatchEvent(new f.window.Event("input"));
+    await f.advance(13000);
+    const posts=f.actualCalls.filter(call=>call.path==="/capture-requests" && call.method==="POST");
+    assert.equal(posts.length,2);assert.equal(f.window.document.activeElement,f.find(field));
+    for(const post of posts){
+      assert.equal(post.body.scenario_id,data.scenario_id);assert.equal(post.body.executor_tab_id,data.executor_tab_id);
+    }
+    assert.deepEqual(f.executorCalls.ensure.at(-1),{
+      scenarioId:posts.at(-1).body.scenario_id,executorTabId:posts.at(-1).body.executor_tab_id,
+    });
+    f.executorStatus({status:"blocked",message:"팝업 차단",canOpen:true});
+    f.find("executor-open").click();
+    assert.equal(f.executorCalls.open,1,"수동 열기도 입력 중인 값 대신 현재 제출 회차의 연결을 연다");
+  });
+}
+
+test("출발지 변경으로 새 회차를 접수해도 같은 설정의 준비 중 3D 창을 재로드하지 않는다",async t=>{
+  const opened=[],api=createCaptureExample(structuredClone(data));
+  const f=await setup(t,{dataset:"simulation",read:api.request,incidentOptions:{
+    createExecutor:options=>createCaptureExecutor({...options,Channel:null,
+      openWindow:(url,name)=>{opened.push({url,name});return {closed:false};}}),
+  }});
+  await f.change("scenario",data.scenario_id);
+  const point={c:[data.destination.lon,data.destination.lat]};
+  await f.panel.updateDestination(point,"station-a-to-site");await f.advance(300);
+  assert.equal(opened.length,1);
+  await f.panel.updateDestination(point,"station-b-to-site");await f.advance(300);
+  const posts=f.actualCalls.filter(call=>call.path==="/capture-requests" && call.method==="POST");
+  assert.equal(posts.length,2);assert.notEqual(posts[0].body.context_id,posts[1].body.context_id);
+  assert.equal(opened.length,1,"3D 응답 전 경로를 바꿔도 창 초기화를 다시 시작하지 않는다");
+});
+
 for(const action of ["끝내기","관제 종료","예시 전환","공유 신고 보기","페이지 중단","정리"]){
   test(`${action} 뒤 대기하던 자동 열기는 실행되지 않는다`,async t=>{
     const opened=[],api=createCaptureExample(structuredClone(data));let observer=false;

@@ -8,16 +8,18 @@ const url='https://firelane.example/scene3d/integrated/?scenario_id=scenario-tes
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 const deferred=()=>{let resolve;const promise=new Promise(done=>{resolve=done;});return {promise,resolve};};
 function network() {
-  const peers=new Set(),messages=[];
+  const peers=new Set(),messages=[],pending=[];let delayed=false;
   class Channel {
     constructor(name){assert.equal(name,CAPTURE_EXECUTOR_CHANNEL);this.listeners=new Set();peers.add(this);}
     addEventListener(_event,listener){this.listeners.add(listener);}
     removeEventListener(_event,listener){this.listeners.delete(listener);}
-    postMessage(data){messages.push(structuredClone(data));for(const peer of peers)if(peer!==this)
-      queueMicrotask(()=>{if(peers.has(peer))for(const listener of peer.listeners)listener({data:structuredClone(data)});});}
+    postMessage(data){messages.push(structuredClone(data));for(const peer of peers)if(peer!==this){
+      const deliver=()=>{if(peers.has(peer))for(const listener of peer.listeners)listener({data:structuredClone(data)});};
+      if(delayed)pending.push(deliver);else queueMicrotask(deliver);
+    }}
     close(){peers.delete(this);}
   }
-  return {Channel,messages,peers};
+  return {Channel,messages,peers,pause(){delayed=true;},resume(){delayed=false;for(const deliver of pending.splice(0))queueMicrotask(deliver);}};
 }
 function fixture(t,{net=network(),id='instance-b',loadScenario=async()=>{},noChannel=false}={}) {
   let scenarioId='',executorTabId='',starts=0,stops=0,controller=null;
@@ -151,6 +153,62 @@ test('동시에 연 두 탭은 하나만 복원·대기하며 페이지 종료 �
   const pending=deferred(),late=fixture(t,{loadScenario:()=>pending.promise});
   const loading=late.executor.startFromUrl(url);late.run(300);await tick();late.executor.dispose();
   assert.equal(late.loads[0].options.signal.aborted,true);pending.resolve();await loading;assert.equal(late.starts,0);
+});
+
+test('응답 지연으로 새 탭이 대기해도 촬영 중인 기존 탭을 보존한다',async t=>{
+  for(const [existingId,nextId] of [['instance-z','instance-a'],['instance-a','instance-z']]) {
+    const net=network(),existing=fixture(t,{net,id:existingId});
+    existing.context('scenario-test','tab-test');existing.executor.update({active:true,status:'running'});
+    net.pause();
+    const next=fixture(t,{net,id:nextId}),starting=next.executor.startFromUrl(url);
+    next.run(300);await starting;
+    assert.equal(next.starts,1,'기존 탭의 응답을 받기 전에 새 탭이 대기를 시작한 조건');
+    net.resume();await tick();
+    existing.run(300);next.run(300);await tick();
+    assert.equal(existing.stops,0,'촬영 중인 탭은 대기 탭의 ID가 더 작아도 중지하지 않는다');
+    assert.equal(next.stops,1,'대기 탭이 기존 촬영 탭에 양보한다');
+    existing.executor.update({active:true,status:'waiting'});await tick();
+    assert.equal(existing.stops,0,'기존 촬영을 마친 뒤에도 중복 탭이 되살아나지 않는다');
+  }
+});
+
+test('같은 진행 상태로 늦게 발견한 중복 탭은 ID 순서로 한 탭만 남긴다',async t=>{
+  for(const status of ['waiting','running']) {
+    const net=network(),first=fixture(t,{net,id:'instance-a'}),second=fixture(t,{net,id:'instance-z'});
+    first.context('scenario-test','tab-test');second.context('scenario-test','tab-test');
+    net.pause();first.executor.update({active:true,status});second.executor.update({active:true,status});
+    net.resume();await tick();
+    first.run(300);second.run(300);await tick();
+    assert.equal(first.stops,0,status);assert.equal(second.stops,1,status);
+  }
+});
+
+test('촬영 종료 상태가 늦게 도착해도 두 탭이 서로 양보해 모두 중지하지 않는다',async t=>{
+  const net=network(),existing=fixture(t,{net,id:'instance-z'}),next=fixture(t,{net,id:'instance-a'});
+  existing.context('scenario-test','tab-test');next.context('scenario-test','tab-test');
+  net.pause();
+  existing.executor.update({active:true,status:'running'});
+  existing.executor.update({active:true,status:'waiting'});
+  next.executor.update({active:true,status:'waiting'});
+  net.resume();await tick();
+  existing.run(300);next.run(300);await tick();
+  assert.equal(existing.stops,1,'현재 두 탭이 모두 대기 중이면 ID가 큰 쪽만 중지한다');
+  assert.equal(next.stops,0,'지연된 촬영 중 응답 뒤 최신 대기 상태를 확인한다');
+});
+
+test('중복 재확인 중 상대 종료·내 문맥 변경·페이지 종료는 예정된 중지를 해제한다',async t=>{
+  for(const mode of ['peer-stop','context','dispose']) {
+    const net=network(),first=fixture(t,{net,id:'instance-a'}),second=fixture(t,{net,id:'instance-z'});
+    first.context('scenario-test','tab-test');second.context('scenario-test','tab-test');
+    net.pause();first.executor.update({active:true,status:'waiting'});second.executor.update({active:true,status:'waiting'});
+    net.resume();await tick();
+    assert.ok([...second.timers.values()].some(timer=>timer.delay===300),'중복 중지 전 재확인이 예약된다');
+    if(mode==='peer-stop')await first.connection.stop();
+    if(mode==='context')second.context('scenario-other','tab-other');
+    if(mode==='dispose')second.executor.dispose();
+    await tick();second.run(300);await tick();
+    assert.equal(second.stops,0,mode);
+  }
 });
 
 test('복원 실패와 사용자가 중지한 뒤 응답은 자동 대기를 시작하지 않는다',async t=>{

@@ -11470,6 +11470,18 @@ GIS가 촬영 회차를 요청해도 3D에서 사람이 별도로 대기를 시�
 
 강제자 — `tests/web_capture_executor.test.mjs`·`tests/web_capture_panel.test.mjs`의 열기·재사용·차단·종료·담당 신고 새로고침·기존 회차 재연결 검사, `scene3d/integrated/capture-executor.test.mjs`·`capture-connection.test.mjs`·`scenario-session.test.mjs`와 촬영 처리기·분석 입력 회귀가 자동 복원·취소·기대값 구분을 확인한다. 이번 통합 환경의 실제 화면 검증은 [EXP-20261116-10](../data/field/experiments/EXP-20261116-10/inputs.md)에 별도로 계획·기록한다. 과거 로컬 실행의 검사 수·사진 결과를 이번 통합 결과로 승계하지 않으며 공개 서버 배포·현장 검증과 구분한다.
 
+### 441-1. 자동 촬영 탭의 초안과 확정 연결을 편집기에서 분리한다
+
+> 2026-11-17 · [PR #487 리뷰의 여섯 수정 요청](https://github.com/woongtopia/fire-lane/pull/487#pullrequestreview-5931190882) · 사용자 수정·검증 요청
+
+자동 서버 복원이 수동 편집 초안을 덮고, 복원 실패 뒤 새 시나리오 ID가 남을 수 있었다. 자동 촬영 주소의 장면 세션을 탭 세션 저장소로 분리하고 실제 복원 성공 뒤에만 연결 ID를 확정한다. URL 없이 연 편집기의 기존 자동 저장과 구형 초안 보호는 유지한다.
+
+GIS의 편집 중인 입력과 접수 회차가 다른 ID를 쓰지 않도록 해당 촬영 문맥의 확정 설정으로 탭을 연결한다. 경로 변경 때 같은 설정으로 이미 연 창은 최초 개방 시각과 창 참조를 유지해 준비를 다시 시작하지 않는다. 최초 탐색에서는 준비·대기·촬영 중인 탭만 인정하고, 연결 후 중지는 수동 재개로 남긴다. 중복 탭 우선순위는 촬영 중 → 대기 → 준비이며, 같은 상태에서만 실행 페이지 ID를 비교한다. 기존 HTTP·DB·채널 필드·촬영 범위·회차·판정 숫자는 바꾸지 않는다.
+
+교차 검토에서 촬영 중 → 대기 응답이 늦게 전달되면 양쪽 탭이 서로 양보하는 경합도 재현했다. 대기·촬영 중인 탭의 중지는 기존 300ms 탐색 기간에 최신 상태를 다시 모아 현재 상태로 결정한다. 상대 종료도 반영하고 문맥 변경·페이지 종료 때 예약을 해제한다. 이 유한 시간 확인이 무한 통신 지연의 합의를 보장하는 것은 아니며 기존 서버 수령 검사를 유지한다.
+
+강제자 — 기존 `scenario-session.test.mjs`·`capture-connection.test.mjs`·`capture-executor.test.mjs`와 `tests/web_capture_panel.test.mjs`·`web_capture_executor.test.mjs`에 초안 보존, 실패·취소, 입력 중 회차, 지연된 중복 탭과 창 재사용 회귀를 추가한다. 실제 브라우저 및 공통 API·AI 연결은 [EXP-20261117-01](../data/field/experiments/EXP-20261117-01/inputs.md)에 실행 결과와 한계를 구분해 기록한다.
+
 ## 442. 시험 후보 중 평균 도로 일치도가 높았던 창문 외벽을 적용한다
 
 > 2026-11-16 · 사용자 요청: 검증 개선안 중 평균 IoU 최고 조건을 구현하고 #484와 dev 통합 · [#440](https://github.com/woongtopia/fire-lane/issues/440)

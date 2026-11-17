@@ -28,7 +28,7 @@ export function captureExecutorUrl(pageUrl,{scenarioId,executorTabId}){
 export function createCaptureExecutor({pageUrl=globalThis.location?.href,Channel=globalThis.BroadcastChannel,
   openWindow=(...args)=>globalThis.open(...args),schedule=setTimeout,cancel=clearTimeout,now=()=>Date.now(),onChange=()=>{}}={}){
   let channel=null,scope=null,key=null,destroyed=false,probeTimer=null,monitorTimer=null,ownedWindow=null;
-  let generation=0,lastContact=null,openingAt=null;
+  let generation=0,lastContact=null,openingAt=null,connected=false;
   const instances=new Map();
   let state={status:"idle",message:"",canOpen:false};
   const publish=(status,message,canOpen=false)=>{
@@ -50,6 +50,7 @@ export function createCaptureExecutor({pageUrl=globalThis.location?.href,Channel
       || a.instance_id.localeCompare(b.instance_id))[0];
   }
   function showActive(item){
+    connected=true;
     const messages={starting:"3D 촬영 탭에서 시나리오를 준비하고 있습니다.",
       waiting:"3D 촬영 탭 연결됨 · 촬영 요청을 기다립니다.",running:"3D 촬영 탭 연결됨 · 촬영·분석 진행 중입니다."};
     publish(item.state,messages[item.state]);
@@ -74,6 +75,8 @@ export function createCaptureExecutor({pageUrl=globalThis.location?.href,Channel
   function receive(event){
     const item=readExecutorStatus(event?.data);
     if(!scope || destroyed || !item || item.scenario_id!==scope.scenarioId || item.executor_tab_id!==scope.executorTabId)return;
+    // 최초 탐색의 종료된 탭은 재사용 대상이 아니다. 연결한 뒤의 중지는 수동 재개로 남긴다.
+    if(!connected && !activeStates.has(item.state))return;
     lastContact=now();instances.set(item.instance_id,{...item,receivedAt:lastContact});
     const live=liveInstance();
     if(live){
@@ -98,12 +101,12 @@ export function createCaptureExecutor({pageUrl=globalThis.location?.href,Channel
     catch {opened=null;}
     if(!opened){publish("blocked","3D 촬영 탭이 열리지 않았습니다. 아래 버튼을 눌러 열어 주세요.",true);return false;}
     try {opened.opener=null;}catch { /* 고정된 같은 출처 창만 열며 opener 연결은 사용하지 않는다. */ }
-    ownedWindow={key,ref:opened};openingAt=now();lastContact=null;instances.clear();
+    openingAt=now();ownedWindow={key,ref:opened,openedAt:openingAt};connected=true;lastContact=null;instances.clear();
     publish("opening","3D 촬영 탭을 열었습니다. 시나리오 준비와 연결을 기다립니다.");
     return true;
   }
   function reset(){
-    generation++;clearTimers();scope=null;key=null;instances.clear();lastContact=openingAt=null;
+    generation++;clearTimers();scope=null;key=null;instances.clear();lastContact=openingAt=null;connected=false;
     if(!destroyed)publish("idle","");
   }
   return {
@@ -114,8 +117,17 @@ export function createCaptureExecutor({pageUrl=globalThis.location?.href,Channel
       if(key===nextKey)return true;
       reset();scope={scenarioId:value.scenarioId,executorTabId:value.executorTabId};key=nextKey;
       connectChannel();const revision=generation;
-      publish("checking","같은 시나리오의 3D 촬영 탭을 확인하고 있습니다.");
-      probeTimer=schedule(()=>{probeTimer=null;if(!destroyed && scope && revision===generation && !liveInstance())open();},PROBE_WAIT_MS);
+      let reuseOwned=ownedWindow?.key===key;
+      try {if(reuseOwned && ownedWindow.ref.closed===true)reuseOwned=false;}catch { /* 닫힘을 확인하지 못하면 응답을 기다린다. */ }
+      if(reuseOwned){
+        // 경로 변경은 회차 문맥만 바꾼다. 같은 설정의 준비 중인 창을 다시 열어 복원을 중단하지 않는다.
+        openingAt=ownedWindow.openedAt;connected=true;
+        publish("opening","3D 촬영 탭을 열었습니다. 시나리오 준비와 연결을 기다립니다.");
+        inspect();
+      }else{
+        publish("checking","같은 시나리오의 3D 촬영 탭을 확인하고 있습니다.");
+        probeTimer=schedule(()=>{probeTimer=null;if(!destroyed && scope && revision===generation && !liveInstance())open();},PROBE_WAIT_MS);
+      }
       monitorTimer=schedule(monitor,CAPTURE_EXECUTOR_HEARTBEAT_MS);
       probe();return true;
     },

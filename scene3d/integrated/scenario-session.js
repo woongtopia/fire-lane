@@ -1,5 +1,6 @@
 /* 서버·파일 장면 보관과 브라우저 새로고침 복원. API 인증·사진·분석 결과는 저장하지 않는다. */
 import { bindScenarioLibrary } from './scenario-library.js';
+import { readExecutorLocation } from './capture-executor.js';
 export const SCENARIO_FORMAT = 'firelane.scene3d-scenario';
 export const SCENARIO_STORAGE_KEY = 'firelane.scene3d.scenario.v1';
 export const MAX_SCENARIO_BYTES = 2 * 1024 * 1024;
@@ -49,9 +50,16 @@ export function readScenario(text, fingerprint) {
 }
 
 export function bindScenarioSession({ root, fingerprint, getState, restoreState, canUse = () => true,
-  getStorage = () => root.ownerDocument.defaultView.localStorage, onStatus = () => {},
+  getStorage = null, onStatus = () => {},
   libraryClient = null, getThumbnail, onBusy = () => {}, onSceneIdentity = () => {} }) {
   const doc = root.ownerDocument, win = doc.defaultView;
+  if (!getStorage) {
+    let automatic = true;
+    try { automatic = readExecutorLocation(win.location.href) !== null; }
+    catch { /* 잘못된 자동 연결 주소도 수동 편집기의 초안을 건드리지 않는다. */ }
+    // 이 페이지의 저장 영역은 처음에 고정한다. 촬영 탭의 복원·편집·종료 저장은 탭 안에만 남긴다.
+    getStorage = () => automatic ? win.sessionStorage : win.localStorage;
+  }
   const save = root.querySelector('#scenario-save'), load = root.querySelector('#scenario-load');
   const exportButton = root.querySelector('#scenario-export'), importButton = root.querySelector('#scenario-import');
   const reset = root.querySelector('#scenario-reset');

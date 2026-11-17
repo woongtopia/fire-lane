@@ -78,7 +78,7 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,getCa
   const executorKey=()=>JSON.stringify([scenario.value.trim(),executor.value.trim()]);
   find("executor-open").addEventListener("click",()=>{
     // 사용자 클릭 안에서 즉시 열어 팝업 차단을 피한다. 종료한 신고나 이전 설정의 버튼은 사용하지 않는다.
-    if(canConnectExecutor() && executorScopeKey===executorKey())executorConnection.open();
+    if(canConnectExecutor() && executorScopeKey!==null)executorConnection.open();
   });
   let readShared=null,observerContext=null,observerIncident=null,observedKey=null,observerRead=null;
   let observedExpiresAt=null;
@@ -278,8 +278,10 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,getCa
         onJudgmentRound:isExample ? undefined : onJudgmentRound});
       // 이전 회차의 취소·재전송도 그 회차를 접수한 연결로 보낸다.
       if(!isExample)roundTiming=createCaptureRoundTiming({isRoutePending,onRecord:createDisplayReporter({request:read})});
+      let captureContext=null;
       controller=createDestinationCapture({request:read,getCctvs,distance,getCaptureRoads:isExample ? undefined : getCaptureRoads,
         onContext:context=>{if(revision===epoch){
+          captureContext=context;
           if(!isExample)onJudgmentContext?.(context ?? null);
           access.cancelAnalyses?.();if(context)roadWidths.pauseShared?.({clearPending:true});
           if(!context && isExample)results.beginRound(null);else results.begin(context);
@@ -288,9 +290,12 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,getCa
         timing:roundTiming,refreshRoundRoute:isExample ? undefined : refreshRoundRoute,
         onState:state=>{
           if(revision!==epoch || destroyed)return;
-          if(!isExample && canConnectExecutor() && state.contextId && state.status==="submitting"){
-            executorScopeKey=executorKey();
-            executorConnection.ensure({scenarioId:scenario.value.trim(),executorTabId:executor.value.trim()});
+          if(!isExample && canConnectExecutor() && state.contextId && state.status==="submitting"
+            && captureContext?.contextId===state.contextId){
+            // 입력 중인 값은 다음 change에서 확정한다. 현재 회차의 고정 설정으로 탭을 연결한다.
+            const {scenarioId,executorTabId}=captureContext.config;
+            executorScopeKey=JSON.stringify([scenarioId,executorTabId]);
+            executorConnection.ensure({scenarioId,executorTabId});
           }else if(!state.contextId || state.status==="held")resetExecutor();
           if(state.contextId && (state.status==="submitting" || state.requestId))results.beginRound(state.requestId);
           // 회차 항목이 있으면 message가 CCTV별 집계를 포함하므로 반경 안 CCTV 전체 수를 덧붙이지 않는다(#416 G8).
