@@ -5,6 +5,8 @@ import {createCaptureResults} from "./capture-results.js";
 import {createCaptureExample} from "./capture-example.js";
 import {createCaptureRoundTiming,createDisplayReporter} from "./capture-round-timing.js";
 
+const REAL_IDLE_STATUS="real 모드는 등록 사진을 사용합니다. 출동하면 도착지 150m 안 CCTV의 등록 사진을 자동으로 분석 요청합니다.";
+
 export function createCapturePanel({host,photos,roadWidths,access,getCctvs,getCaptureRoads,distance,getVehicleProfileId,onJudgmentRound,onJudgmentContext,
   setDestination,onConnection,onScenarioChange,onScenarioRefresh,isRoutePending,refreshRoundRoute,
   getIncidentId,isIncidentObserver=()=>false,hasPendingIncidentLink=()=>false,
@@ -191,7 +193,7 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,getCa
     find("example-actions").hidden=mode.value!=="example";
     const isExample=mode.value==="example";
     find("notice").textContent=isExample ? "예시 JSON 모드 · 실제 촬영·AI 분석·통행 판정이 아닙니다. 끝내기를 누르면 반복을 멈춥니다."
-      : "simulation 전용 · real은 등록된 현장 사진을 사용합니다. 촬영 탭 ID 전달 방식은 팀 합의 전입니다.";
+      : "촬영은 simulation 전용 · real은 출동 시 등록된 현장 사진을 분석합니다. 촬영 탭 ID 전달 방식은 팀 합의 전입니다.";
     try {
       let read;
       if(isExample){
@@ -205,7 +207,8 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,getCa
         const settings=await access.connection();if(destroyed || revision!==epoch)return;
         connection=settings;onConnection?.(settings);
         if(connection.mode!=="shared" || connection.dataset!=="simulation"){
-          catalog=null;config.replaceChildren();find("status").textContent="real 모드는 등록 사진을 사용하므로 촬영 요청을 보내지 않습니다.";
+          catalog=null;config.replaceChildren();find("status").textContent=connection.mode==="shared" ? REAL_IDLE_STATUS
+            : "real 모드는 등록 사진을 사용하므로 촬영 요청을 보내지 않습니다.";
           if(leavingExample){void photos.refreshSharedPhotos?.();await roadWidths.refreshShared?.({reset:true,once:true});}
           return;
         }
@@ -288,6 +291,11 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,getCa
       label.hidden=!state?.scenarioId;
       label.textContent=state?.status==="ready" ? `저장된 시나리오 · 가상 CCTV ${state.items.length}대`
         : state?.status==="error" ? `가상 CCTV 조회 실패 · ${state.error}` : "가상 CCTV 위치를 불러오는 중입니다.";
+    },
+    // real 출동의 등록 사진 자동 분석 진행 문구(real-dispatch-analysis.js). 다른 연결에서는 표시하지 않는다.
+    setRealAnalysisStatus(message){
+      if(destroyed || mode.value!=="server" || connection?.mode!=="shared" || connection.dataset!=="real")return;
+      find("status").textContent=message || REAL_IDLE_STATUS;
     },
     scenarioId:()=>scenario.value.trim() || null,
     restoreScenario(id){if(mode.value==="server"){scenario.value=id || "";serverScenario=scenario.value;}},

@@ -24,6 +24,7 @@ import { widthEdgePolicy, widthOriginalText, widthPassabilityText } from "./road
 import { initPanelResize } from "./ui/panel-resize.js";
 import { initPanelCollapse } from "./ui/panel-collapse.js";
 import { createCapturePanel } from "./ui/capture-panel.js";
+import { createRealDispatchAnalysis } from "./ui/real-dispatch-analysis.js";
 import { createVirtualCameras } from "./ui/virtual-cameras.js";
 import { CAPTURE_INTERVAL_MS } from "./ui/destination-capture.js";
 import { setDispatchMode, setDispatchHandler, setDispatchSituation } from "./ui/toggles.js";
@@ -92,6 +93,17 @@ function getIncidentEvidence(){
     || registeredVehicleId(S.vehicle)!==snapshot.vehicle_profile_id)return null;
   return snapshot;
 }
+// real 출동: 촬영 대신 도착지 150m 안 CCTV의 등록 사진을 이 신고의 관측으로 분석 요청한다(#448, DECISIONS §441).
+// 링크로 참관하는 화면과 종료한 상황에서는 보내지 않는다.
+const realAnalysis=createRealDispatchAnalysis({access:sharedPhotoApi,getCctvs:()=>S.DATA.cctv?.features || [],
+  distance:(a,b)=>cctvDistance(a,b),onState:state=>capture?.setRealAnalysisStatus?.(state.message)});
+function syncRealAnalysis(){
+  const snapshot=getIncidentEvidence();
+  const wanted=snapshot?.dataset==="real" && situation.state==="active" && !sharedIncident.state().observer;
+  void realAnalysis.update(wanted ? {incidentId:snapshot.incident_id,
+    destination:{lon:snapshot.destination[0],lat:snapshot.destination[1]},
+    vehicleProfileId:snapshot.vehicle_profile_id,observations:snapshot.direction_observations} : null);
+}
 let localIncidentKey=null;
 function syncIncident(user=false){
   const job=incidentPanel?.sync({user});
@@ -157,6 +169,7 @@ function endSituation(){
   enterSituation("ended");
   scheduleVirtualRefresh();
   incidentPanel?.pause();
+  realAnalysis.stop();
   sharedPhotoApi.cancelAnalyses?.();
   roadWidths.pauseShared?.({clearPending:true});
   photos.holdShared?.();
@@ -282,8 +295,9 @@ if(incidentHost && !jisanComparison)incidentPanel=createSharedIncidentPanel({
     routing.restoreEndpoints(from,to);
     endpoints={from,to};
   },
-  onBound:id=>{boundIncidentId=id;manualReview.setIncident(id);question.close();void capture?.refreshVehicle();},
-  onSnapshot:snapshot=>{void capture?.observeSharedIncident?.(snapshot);},
+  onBound:id=>{boundIncidentId=id;manualReview.setIncident(id);question.close();void capture?.refreshVehicle();
+    if(id===null)syncRealAnalysis();},
+  onSnapshot:snapshot=>{void capture?.observeSharedIncident?.(snapshot);syncRealAnalysis();},
   onReview:row=>void question.open(row)
 });
 const stopIncidentVehicle=onVehicleChange(()=>void syncIncident());
@@ -374,7 +388,7 @@ S.map.on("remove", () => {
   connectionClosed=true;connectionPanel?.remove();connectionPanel=null;
   virtualSuspended=true;scheduleVirtualRefresh();virtualCameras?.destroy();
   unsubscribeSharedPhotos?.();
-  stopIncidentVehicle();incidentPanel?.destroy();question.close();
+  stopIncidentVehicle();incidentPanel?.destroy();realAnalysis.destroy();question.close();
   vehiclePicker?.removeEventListener("change",onIncidentVehicleChange);
   sharedPhotoApi.cancelAnalyses?.();
   capture?.destroy();

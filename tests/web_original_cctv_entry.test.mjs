@@ -20,6 +20,7 @@ import {createSharedReviewQuestion} from "../web/js/ui/shared-review-question.js
 import {createPhotoReview} from "../web/js/demo/photo-review.js";
 import {createManualJudgments} from "../web/js/demo/manual-judgments.js";
 import {createCctvPhotoViewer} from "../web/js/ui/cctv-photos.js";
+import {createRealDispatchAnalysis} from "../web/js/ui/real-dispatch-analysis.js";
 
 const {JSDOM}=createRequire(import.meta.url)("jsdom");
 globalThis.CONFIG=vm.runInNewContext(readFileSync(new URL("../web/config.js",import.meta.url),"utf8")+"\nCONFIG;");
@@ -61,6 +62,8 @@ function mainUiHarness(){
         return {...cameras,attachToMap(map){if(map.off)cameras.attachToMap(map);}};
       },CAPTURE_INTERVAL_MS,
       newBrowserId,setServerVehicleProfiles,onVehicleChange,registeredVehicleId,setVehicle,
+      // real 출동의 등록 사진 자동 분석(#448)은 실제 모듈을 쓴다. 요청 내용은 web_real_dispatch_analysis가 검사한다.
+      createRealDispatchAnalysis,
       createPhotoWindow(){calls.created++;return photoWindow;},
       // #459 탭 사이 통로는 이 VM에서 열지 않는다. 요청·수신은 web_cctv_photo_support의 #459 검사가 본다.
       createLiveView:()=>null,
