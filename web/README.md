@@ -443,7 +443,7 @@ GIS·지도 주책임은 이가연이며 우지혜가 공통 경로·내비 인�
 
 재생성은 저장소 루트에서 `uv run python tools/build_junction_display.py`, 검사만 할 때는 `uv run python tools/build_junction_display.py --check`를 실행한다. 기존 `segments_5186.gpkg`·수치지도 도로면·교차부·실폭도로(`road_rw_5186.gpkg`)·건물과 발행 도로 자료를 사용하므로 `FIRE_LANE_DATA`를 확인한다. `data/junction-display.generated.js`와 `scene3d/data/junction-display/geometry.generated.js`는 같은 생성기의 산출물이며 직접 편집하지 않는다. 안정 ID·중심선·폭 결측 상태가 달라지면 표시를 적용하지 않는다. 상세 계약과 3D 동작은 MASTER §21-2를 따른다.
 
-기본 GIS는 상가 업종 범례와 미니맵을 표시하지 않는다. 지도 위 상가와 장소 검색은 유지한다. 가로등은 위치만 표시하고 주변 밝기를 바꾸는 면·번짐 효과는 사용하지 않는다. 지형 굴곡은 `CONFIG.terrain`의 기본 설정으로 적용하며 별도 토글은 없다. 항공 정합 검증 중에는 일시적으로 평면으로 보고 종료하면 기본 지형 설정으로 돌아간다(DECISIONS §208).
+기본 GIS는 상가 업종 범례와 미니맵을 표시하지 않는다. 지도 위 상가와 장소 검색은 유지한다. 가로등은 2026-11-17 사용자 요청으로 지도와 패널에서 뺐다(DECISIONS §442, 발행 자료는 보존). 같은 날 패널의 「시설」 색 설명과 로고 아래 지역명 줄을 빼고 로고를 키웠으며, 「레이어」 목록은 제목을 눌러 펼치는 접힌 구역으로 바꿨다. 도로에 올리면 뜨는 설명은 도로명과 「최소 통행 폭」(사진에서 잰 값, 없으면 그 이유)·「도면 도로 폭」 두 줄만 적는다. 건물 상세 창은 같은 건물을 한 번 더 누르면 닫히고 닫기(×) 버튼은 32px이다. 패널의 「선택 차량의 도로 폭 비교」 카드는 숨겼다(`index.html`의 `#veh-assessment hidden`, 계산은 그대로). 촬영 연결 설정의 「연결·시작」·「끝내기」는 재생·멈춤 아이콘 버튼이고, 공통 서버 연결 줄의 real·simulation 선택은 라디오 버튼이다. 지형 굴곡은 `CONFIG.terrain`의 기본 설정으로 적용하며 별도 토글은 없다. 항공 정합 검증 중에는 일시적으로 평면으로 보고 종료하면 기본 지형 설정으로 돌아간다(DECISIONS §208).
 
 상가 점은 줌 16 이상, 상호는 줌 17 이상에서 자동 표시하며 별도 상가 토글은 없다. 멀리서 전체 지도를 볼 때는 숨겨 복잡함을 줄인다. 겹치는 상호를 숨기는 기존 충돌 방지와 점·상호의 색상 대응은 유지한다. 항공 정합 검증 중에는 상가를 일시적으로 숨기고 종료하면 현재 줌에 따라 복원한다(DECISIONS §212).
 
@@ -509,7 +509,7 @@ js/
   vehicle-width-catalog.js  제조사 전폭 표본과 출처
   map.js  basemap.js  terrain.js  verdict.js  dom.js
   icons/   size · truck · ops119 · hydrant · cctv · odpin
-  layers/  segments · mask · hydrants · markers · coverage · signs · poi · poles
+  layers/  segments · mask · hydrants · markers · coverage · signs · poi
            building-places · apartments
   ui/      tooltip · od · route · places · legend · theme
            toggles · vehicle · ortho-validation · roi-photo · roi-segmentation

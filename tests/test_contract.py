@@ -258,7 +258,8 @@ def test_marker_spec_self_contained():
     assert "const POPUP={" not in js, "POPUP 손딕셔너리가 되살아났다. spec.popup 을 쓸 것"
     assert 'spec.id === "m-' not in js, "마커 id 특수분기가 생겼다. 선언으로 뺄 것"
     ids = re.findall(r'\bid\s*:\s*"(m-[\w-]+)"', cfg)
-    assert len(ids) >= 5, f"마커 스펙이 부족하다: {ids}"
+    # 2026-11-17: 가로등을 화면에서 빼 CCTV·소화전·소방서·119안전센터 4종이 됐다.
+    assert len(ids) >= 4, f"마커 스펙이 부족하다: {ids}"
     for i in ids:
         assert f'"{i}"' not in _read("index.html"), \
             f"index.html 에 {i} 토글이 손으로 박혀 있다. ui/toggles.js 가 생성한다"
@@ -674,7 +675,8 @@ def test_web_data_has_no_unintended_orphan():
     #   상한을 갉아먹는다.
     # 2026-10-07: 지도 내부 음영을 제거해 현재 웹에서는 읽지 않는다.
     # 기존 발행 데이터·계보는 재생성하지 않고 보존한다(DECISIONS §209).
-    INTENDED: set[str] = {"mask_soft.geojson"}
+    # 2026-11-17: 사용자 요청으로 가로등을 화면에서 뺐다. 발행 자료·계보는 재생성하지 않고 보존한다.
+    INTENDED: set[str] = {"mask_soft.geojson", "lightpoles.geojson", "streetlights.geojson"}
 
     js = _read("js/data.js")
     cfg = _read("config.js")

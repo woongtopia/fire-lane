@@ -16,8 +16,8 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,getCa
   if(!host)return null;
   const section=host.ownerDocument.createElement("section");section.className="capture-panel";
   section.setAttribute("aria-label","도착지 촬영");
-  section.innerHTML=`<details><summary>도착지 촬영 · 연결 설정</summary>
-    <p>도착지 150m 안의 CCTV · 15초 시험 간격 · 진행 중인 회차는 기다립니다.</p>
+  section.innerHTML=`<details class="panel-fold"><summary>도착지 촬영 · 연결 설정</summary>
+    <p>도착지 150m 안의 CCTV를 15초마다 촬영합니다. 진행 중인 회차가 끝나면 다음 회차를 시작합니다.</p>
     <label>연결<select data-capture="mode"><option value="server">공통 서버</option><option value="example">예시 JSON</option></select></label>
     <label>시나리오<input data-capture="scenario" list="capture-saved-scenarios" placeholder="저장된 시나리오 선택 또는 ID 입력" autocomplete="off"></label>
     <datalist id="capture-saved-scenarios"></datalist>
@@ -25,7 +25,7 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,getCa
     <p data-capture="scenario-notice" role="status"></p>
     <label>촬영 탭<input data-capture="executor" value="${DEFAULT_EXECUTOR_TAB_ID}" autocomplete="off"></label>
     <label>분석 설정<select data-capture="config" aria-label="촬영 분석 설정"></select></label>
-    <div class="capture-actions"><button type="button" data-capture="start">연결·시작</button><button type="button" data-capture="stop">끝내기</button></div>
+    <div class="capture-actions"><button type="button" class="capture-icon" data-capture="start" aria-label="연결·시작" title="연결·시작"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg></button><button type="button" class="capture-icon" data-capture="stop" aria-label="끝내기" title="끝내기"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 5.5h3.5v13H7zM13.5 5.5H17v13h-3.5z" fill="currentColor"/></svg></button></div>
     <div class="capture-actions" data-capture="example-actions" hidden><button type="button" data-capture="location">예시 도착지 선택</button><button type="button" data-capture="obstacle">예시 장애물 추가</button></div>
     </details><p data-capture="virtual-status" role="status" hidden></p><p data-capture="notice"></p><p data-capture="status" role="status" aria-live="polite"></p>
     <button type="button" data-capture="retry" hidden>같은 요청 다시 확인</button>
@@ -33,7 +33,9 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,getCa
   /* 시험용 연결 설정과 촬영 근거 목록은 패널 맨 아래에 둔다(2026-11-16, DECISIONS §438).
      출발·도착 바로 아래는 경로·판단이 먼저 읽혀야 하는 자리다. 패널 밖에서 쓰면 종전처럼 host 바로 뒤다. */
   const panel=host.closest?.("#panel");
-  if(panel)panel.append(section);else host.after(section);
+  // 「레이어」 접는 구역이 패널 맨 아래에 오도록 그 앞에 둔다(2026-11-17 사용자 요청).
+  const layerFold=panel?.querySelector("#layer-fold");
+  if(layerFold)layerFold.before(section);else if(panel)panel.append(section);else host.after(section);
   const find=name=>section.querySelector(`[data-capture="${name}"]`),mode=find("mode"),scenario=find("scenario"),executor=find("executor"),config=find("config");
   let controller=null,results=null,example=null,catalog=null,connection=null,destination=null,enabled=true,suspended=false,destroyed=false,epoch=0;
   let roundTiming=null;
