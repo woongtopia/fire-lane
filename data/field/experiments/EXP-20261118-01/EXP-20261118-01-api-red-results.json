@@ -1,0 +1,7 @@
+{
+  "database": "isolated PostgreSQL 18.6",
+  "existing_data_used": false,
+  "cleanup": "succeeded",
+  "mode": "red",
+  "pytest_exit_code": 1
+}

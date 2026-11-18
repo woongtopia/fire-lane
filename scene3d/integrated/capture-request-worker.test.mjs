@@ -346,3 +346,52 @@ test('직렬 조회를 기다리는 동안 중지하면 새 진행 보고 없이
   assert.equal(f.server().items[1].reason_code,'EXECUTOR_STOPPED');
   assert.equal(f.worker.snapshot().active,false);assert.equal(f.timers.size,0);f.worker.dispose();
 });
+
+
+test('성공한 요청 방향과 건너뛴 CCTV가 섞여도 completed를 보고하고 항목을 보존한다',async()=>{
+  const skip={...item(2),camera_id:`CCTV-${'c'.repeat(32)}`,direction_id:null,road_segment_id:null,analysis_status:'failed',status:'unavailable',
+    reason_code:'no_requested_road',reason_message:'요청한 도로를 찍는 방향이 없습니다.'};
+  const f=fixture({server:{...request(),camera_ids:[CAMERA,skip.camera_id]},plannedItems:[item(1),skip]});
+  await f.worker.start(settings());
+  assert.equal(f.server().status,'completed');assert.equal(f.server().items.length,2);
+  assert.equal(f.server().items[1].reason_code,'no_requested_road');assert.equal(f.server().items[1].direction_id,null);
+  assert.equal(f.calls.filter(call=>call.method==='capture').length,1);
+  assert.equal(f.worker.snapshot().last_result.status,'completed');f.worker.dispose();
+});
+
+test('건너뜀이 있어도 실제 실패·남은 pending은 성공으로 보고하지 않는다',async()=>{
+  const skip={...item(3),camera_id:`CCTV-${'c'.repeat(32)}`,direction_id:null,road_segment_id:null,analysis_status:'failed',status:'unavailable',
+    reason_code:'no_requested_road',reason_message:'요청한 도로를 찍는 방향이 없습니다.'};
+  const f=fixture({server:{...request(),camera_ids:[CAMERA,skip.camera_id]},plannedItems:[item(1),item(2),skip],failAnalysis:true});
+  await f.worker.start(settings());
+  assert.equal(f.server().status,'partial');assert.equal(f.server().items[1].reason_code,'SEGMENTATION_UNAVAILABLE');f.worker.dispose();
+  const pending=fixture({server:{...request(),camera_ids:[CAMERA,skip.camera_id]},plannedItems:[item(1),skip],runSteps:async()=>{}});
+  await pending.worker.start(settings());
+  assert.equal(pending.server().status,'failed');assert.equal(pending.server().items[0].reason_code,'EXECUTION_INTERRUPTED');
+  assert.equal(pending.server().items[1].reason_code,'no_requested_road');pending.worker.dispose();
+});
+
+
+test('재사용한 요청 방향과 건너뜀은 completed이며 원본 분석 계보를 유지한다',async()=>{
+  const skip={...item(2),camera_id:`CCTV-${'c'.repeat(32)}`,direction_id:null,road_segment_id:null,analysis_status:'failed',status:'unavailable',
+    reason_code:'no_requested_road',reason_message:'요청한 도로를 찍는 방향이 없습니다.'};
+  const f=fixture({server:{...request(),camera_ids:[CAMERA,skip.camera_id]},plannedItems:[item(1),skip],runSteps:async(state,hooks)=>{
+    await hooks.beforeStep('capture',structuredClone(state));
+    Object.assign(state.items[0],{analysis_status:'reused',photo_id:'current-photo',captured_at:'2026-10-30T00:00:01Z',
+      scene_version:'scene-1',job_id:'prior-job',analysis_photo_id:'prior-photo',analysis_result_id:'prior-result'});
+    await hooks.onProgress(structuredClone(state));
+  }});
+  await f.worker.start(settings());
+  assert.equal(f.server().status,'completed');assert.equal(f.server().items[0].analysis_photo_id,'prior-photo');
+  assert.equal(f.server().items[1].reason_code,'no_requested_road');f.worker.dispose();
+});
+
+for(const endStatus of ['cancelled','expired'])test(`건너뜀이 있어도 ${endStatus} 회차를 완료 보고로 덮지 않는다`,async()=>{
+  const skip={...item(2),camera_id:`CCTV-${'c'.repeat(32)}`,direction_id:null,road_segment_id:null,analysis_status:'failed',status:'unavailable',
+    reason_code:'no_requested_road',reason_message:'요청한 도로를 찍는 방향이 없습니다.'};
+  const f=fixture({server:{...request(),camera_ids:[CAMERA,skip.camera_id]},plannedItems:[item(1),skip],onGet:(server,n)=>{if(n===2){server.status=endStatus;server.version++;}}});
+  await f.worker.start(settings());
+  assert.equal(f.server().status,endStatus);assert.equal(f.worker.snapshot().last_result.status,endStatus);
+  assert.equal(f.calls.some(call=>call.method==='photo'),false);
+  assert.equal(f.calls.filter(call=>call.method==='update').length,1);f.worker.dispose();
+});

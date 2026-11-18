@@ -11495,3 +11495,17 @@ PR #485의 초안(`2a58f2cf`)은 신고와 시나리오 ID가 같고 `captureCon
 한계 — `widthTooltipHTML`·`roadWidthTooltipHTML`은 화면에서 더는 부르지 않지만 기존 테스트가 쓰고 있어 남겼다. 카드를 숨겨 선택 차량의 전폭 미확인(계산 보류)과 사진 AI 서버 연결 실패 문구가 패널에 보이지 않는다. 촬영 연결 설정의 안내 문구는 바꾸지 않았다. 공통 API에 연결한 화면에서는 확인하지 않았다.
 
 강제자 — `tests/web_map_assessment.test.mjs`가 도로 설명의 두 줄과 차감·통과선 문구가 없음을 검사한다. `tests/test_contract.py`가 읽지 않는 가로등 자료를 의도된 미배선으로 기록한다. `tests/web_api_client.test.mjs`가 데이터셋 선택이 라디오 묶음이고 고르면 세션이 바뀌는지 검사한다. 건물 창 닫기·레이어 접기·로고 크기·아이콘 버튼 모양은 자동 검사가 없고 브라우저에서 확인했다.
+
+## 443. 요청 도로가 없어 건너뛴 CCTV는 촬영 회차의 실패로 세지 않는다
+
+> 2026-11-18 · [이슈 #477](https://github.com/woongtopia/fire-lane/issues/477) · §418의 회차 결과 집계 변경
+
+§418에서는 요청 도로를 찍는 방향이 없는 CCTV를 실패 항목으로 보고하고 회차도 partial로 남겼다. 그러나 GIS는 이 항목을 이미 건너뜀으로 구분하며(#416 G8), capture_round 로그의 방향 수에서도 빠진다. 실제 촬영 대상이 전부 성공한 회차와 폭 산출 등이 실패한 회차를 상태로 구별하기 위해 집계만 고친다. 당시 결정과 실행 기록은 §418에 보존한다.
+
+건너뜀은 `analysis_status == failed`, `reason_code == no_requested_road`, `direction_id == null`을 모두 만족할 때만 인정한다. 보고의 items와 사유는 유지하고 새로운 상태나 DB 열은 만들지 않는다. 이 항목을 제외한 뒤 성공·유효 재사용이 한 건 이상이고 대상 전부가 성공·재사용이면 completed, 일부만 성공하면 partial, 성공이 없으면 failed다. 건너뜀만 있는 회차도 failed다. 다른 매핑 불가·장면 밖·촬영·등록·분석 실패는 그대로 세며, 빨강 통행 판정은 분석 성공이라는 기존 의미를 유지한다.
+
+서버의 종료 검사, 3D의 종료 보고·응답 검사·배치 상태와 화면의 대상 수·실패 수를 함께 바꾼다. 3D 내부 부분 실패 이름 partial_failed는 API partial과 구별해 유지한다. GIS의 결과 적용과 판정 숫자·사진 분석·도로 선택·주기는 바꾸지 않는다. 서버 로그의 count는 기존대로 null 방향을 모두 제외하므로, 다른 매핑 실패까지 포함하는 회차 대상 수와 항상 같은 값은 아니다.
+
+서버와 3D를 같은 배포에 반영하고 열려 있던 3D 탭을 새로고침한다. 예전 집계 코드가 남으면 종료 보고가 422로 거절되거나 응답 검사가 실패할 수 있다. 과거 DB 회차와 로그를 소급 변경하지 않는다. dev 반영·EC2 배포 후 실제 회차의 DB 상태와 CloudWatch outcome=completed 확인은 별도 완료 조건이다. 회차 상태 수정은 폭 산출 실패나 시간 KPI 개선의 증거가 아니다.
+
+강제자 — `tests/test_api_capture_requests.py`와 `scene3d/cctv/capture-batch.test.mjs`·`capture-request-client.test.mjs`, `scene3d/integrated/capture-request-worker.test.mjs`가 성공+건너뜀, 성공+실패+건너뜀, 건너뜀만 있는 경우와 제외 조건의 경계를 검사한다. PostgreSQL을 사용하는 API 회귀와 화면 확인은 실제 실행 결과로 별도 보고한다.

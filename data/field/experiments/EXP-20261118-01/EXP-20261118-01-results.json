@@ -1,0 +1,51 @@
+{
+  "experiment_id": "EXP-20261118-01",
+  "synthetic": true,
+  "cases": [
+    {
+      "case": "success-skip",
+      "status": "passed",
+      "before": "자동 촬영 · 일부 촬영·분석 실패 · 등록 1/2 · 분석 1/2 · 실패 1",
+      "after": "자동 촬영 · 촬영·분석 완료 · 등록 1/1 · 분석 1/1 · 실패 0 · 건너뜀 1",
+      "skipRecordsRetained": 1,
+      "captures": 1,
+      "registrations": 1
+    },
+    {
+      "case": "mixed-skip",
+      "status": "passed",
+      "before": "자동 촬영 · 일부 촬영·분석 실패 · 등록 2/3 · 분석 1/3 · 실패 2",
+      "after": "자동 촬영 · 일부 촬영·분석 실패 · 등록 2/2 · 분석 1/2 · 실패 1 · 건너뜀 1",
+      "skipRecordsRetained": 1,
+      "captures": 2,
+      "registrations": 2
+    },
+    {
+      "case": "skip-only",
+      "status": "passed",
+      "before": "자동 촬영 · 촬영·분석 실패 · 등록 0/2 · 분석 0/2 · 실패 2",
+      "after": "자동 촬영 · 촬영 대상 없음 · 등록 0/0 · 분석 0/0 · 실패 0 · 건너뜀 2",
+      "skipRecordsRetained": 2,
+      "captures": 0,
+      "registrations": 0
+    }
+  ],
+  "caseCounts": {
+    "passed": 3,
+    "failed": 0
+  },
+  "visualInspection": "1600x1000 actual 3D app; before/after same layout and color; all three result texts readable",
+  "consoleNetwork": {
+    "before": "No JS/console errors; deployment.json request ERR_ABORTED",
+    "after": "No uncaught JS errors; deployment.json 404 plus associated console resource error; capture-mode.js explicitly selects local-files for 404"
+  },
+  "limitations": [
+    "Synthetic rendering capture, photo-registration and analysis responses only",
+    "No actual AI, common API, GIS round trip, EC2 or field KPI verification",
+    "Initial sandbox network denial and initial isolated-server timeout attempts retained"
+  ],
+  "screenshots": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-477-ui-20261118",
+  "sourceCommit": "3e418db4",
+  "temporaryCallbackInstrumentation": "automatic-capture.js exposes production onChange to actual capture-batch synthetic fixture; no tracked instrumentation changes",
+  "serverPort": 8477
+}

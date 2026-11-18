@@ -693,3 +693,39 @@ test('a retained factory applies the replacement token before its first upload a
   resumedResult.resolve(analyzed(1));assert.equal((await retried).status,'completed');
   assert.equal(usedToken,'replacement-secret');assert.equal(f.registrations.length,3);
 });
+
+
+for (const reused of [false, true]) test(`requested-road skips do not make ${reused ? 'reused' : 'successful'} analysis partial`, async () => {
+  const f = fixture({capture:frame, register:(input,number) => {
+    const finish = async () => {
+      await input.onRegistered({photo_id:`photo-${number}`});
+      return {...analyzed(number), ...(reused ? {analysis_status:'reused',analysis_photo_id:`prior-photo-${number}`} : {})};
+    };
+    return {start:finish,retry:finish,stop(){},dispose(){}};
+  }});
+  const done = await f.batch.start({...request(),road_segment_ids:['road-a']},{...settings(),analyze:true});
+  assert.equal(done.status,'completed');
+  assert.equal(done.items.length,2);
+  assert.equal(done.items[0].analysis_status,reused ? 'reused' : 'succeeded');
+  assert.equal(done.items[1].analysis_status,'failed');
+  assert.equal(done.items[1].reason_code,'no_requested_road');
+  assert.equal(done.items[1].direction_id,null);
+  assert.equal(done.items[1].photo_id,null);
+  assert.equal(f.captures.length,1);assert.equal(f.registrations.length,1);
+});
+
+test('real width failure remains partial alongside a success and a requested-road skip',async()=>{
+  const f=fixture({capture:frame,register:(input,number)=>{
+    const finish=async()=>{
+      await input.onRegistered({photo_id:`photo-${number}`});
+      return number===1 ? analyzed(number) : {status:'failed',photo_id:`photo-${number}`,job_id:`job-${number}`,
+        reason_code:'width_unavailable',reason_message:'통행 폭을 산출하지 못했습니다.'};
+    };
+    return {start:finish,retry:finish,stop(){},dispose(){}};
+  }});
+  f.roadSites.get('gis-cctv-site-1').directions.push(direction(1,'road-a','west'));
+  const done=await f.batch.start({...request(),road_segment_ids:['road-a']},{...settings(),analyze:true});
+  assert.equal(done.status,'partial_failed');
+  assert.deepEqual(done.items.map(item=>item.analysis_status),['succeeded','failed','failed']);
+  assert.deepEqual(done.items.map(item=>item.reason_code),[null,'width_unavailable','no_requested_road']);
+});
