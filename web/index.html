@@ -3,7 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Fire-Lane · 동명동 소방차 진입 판정</title>
+<title>Firelane · 동명동 소방차 진입 판정</title>
+<link rel="icon" type="image/png" sizes="32x32" href="./assets/brand/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="./assets/brand/favicon-192.png">
 <link href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.1.0/dist/maplibre-gl.css" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" rel="stylesheet">
 <link href="./style.css?v=BUILD" rel="stylesheet">
@@ -22,10 +24,31 @@
 <aside id="panel">
   <!-- 로고는 패널을 스크롤해도 위에 고정한다(.brand · style.css). 2026-10-27 사용자 요청. -->
   <div class="brand">
-    <h1>Fire-Lane</h1>
+    <h1 class="brand-logo">
+      <svg viewBox="0 0 469 112" width="469" height="112" role="img" aria-label="Firelane">
+        <defs>
+          <pattern id="brand-art" patternUnits="userSpaceOnUse" width="415" height="112">
+            <image class="on-dark" href="./assets/brand/logo-wordmark-dark.png" width="415" height="112"/>
+            <image class="on-light" href="./assets/brand/logo-wordmark.png" width="415" height="112"/>
+          </pattern>
+        </defs>
+        <!-- 415×112 원본의 투명한 틈을 따라 불꽃과 각 글자를 나눈다.
+             F부터 26만큼 띄우고 이후 글자마다 4씩 더해 사선 장식과 글자 모양을 보존한다. -->
+        <g fill="url(#brand-art)">
+          <rect width="96" height="112"/>
+          <path d="M96 0H163L137 112H96Z" transform="translate(26)"/>
+          <path d="M163 0H181L156 112H137Z" transform="translate(30)"/>
+          <path d="M181 0H228L172 112H156Z" transform="translate(34)"/>
+          <path d="M228 0H256L232 112H172Z" transform="translate(38)"/>
+          <path d="M256 0H273L248 112H232Z" transform="translate(42)"/>
+          <path d="M273 0H317L293 112H248Z" transform="translate(46)"/>
+          <path d="M317 0H358L336 112H293Z" transform="translate(50)"/>
+          <path d="M358 0H415V112H336Z" transform="translate(54)"/>
+        </g>
+      </svg>
+    </h1>
     <div class="sub">전남광주통합특별시 동구 동명동</div>
   </div>
-  <button type="button" id="photo-analysis" class="page-switch" disabled>사진별 분석 보기</button>
   <!-- 출동 모드. 갈 수 있는 길만 남기고 나머지를 죽인다. @marscoolcat
        ★ 2026-09-15 에 제목 바로 아래로 올렸다. 종전에 이 자리에 있던
          주의 상자(도면 기반 1차 분류)는 뺐고, 같은 문장은 「진입 판정」
@@ -97,8 +120,9 @@
        차종 선택(#veh)은 2026-10-30 위로 올렸지만 이 비교 패널은 원래대로 출발·도착 아래에 둔다(DECISIONS §394). -->
   <div id="veh-assessment"></div>
 
-  <h2>선택 차량의 폭 비교</h2>
-  <div id="legend"></div>
+  <!-- 바로 위 카드 제목(선택 차량의 도로 폭 비교)과 거의 같아 2026-11-16 이름을 바꿨다(DECISIONS §438). -->
+  <h2>도로 색 범례</h2>
+  <div id="legend" role="group" aria-label="도로 색 범례"></div>
 
   <h2>레이어</h2>
   <div class="row" data-t="buildings"><span>건물 3D</span><i class="tg on"></i></div>

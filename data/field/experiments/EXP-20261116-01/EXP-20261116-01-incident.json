@@ -1,0 +1,80 @@
+{
+ "origin": [
+  126.914765,
+  35.154579
+ ],
+ "destination": [
+  126.9262255,
+  35.1485643
+ ],
+ "origin_name": "동부소방서",
+ "origin_road": null,
+ "scenario_id": "scenario-bfd72ddc861e42d4807801821297bdd3",
+ "destination_name": "장동로43번길 11",
+ "destination_road": null,
+ "origin_complex_id": null,
+ "vehicle_profile_id": "vehicle-midsize-pumper-team-v1",
+ "origin_apartment_id": null,
+ "destination_complex_id": null,
+ "destination_apartment_id": null,
+ "incident_id": "a6edbcff-(가림)",
+ "dataset": "simulation",
+ "judgments": [],
+ "latest_capture": {
+  "version": 2,
+  "context_id": "a6edbcff-(가림)",
+  "capture_request_id": "capture-request-4a09e8533ac4426fb0c58bbc6fd38bdc"
+ },
+ "direction_observations": [
+  {
+   "camera_id": "CCTV-1198976540e158cf8d32e5a83a5ca80e",
+   "direction_id": "gis-cctv-site-51:DM-193292-283547-YR44:north",
+   "road_segment_id": "DM-193292-283547-YR44",
+   "ai_color": "red",
+   "photo_id": "photo-f4548c606f454306b9d17ed191100121",
+   "photo_version": 1,
+   "analysis_result_id": "analysis-e49d44154cc142b7ac32d70d9860495d",
+   "free_width_m": 1.871919514
+  },
+  {
+   "camera_id": "CCTV-1198976540e158cf8d32e5a83a5ca80e",
+   "direction_id": "gis-cctv-site-51:DM-193292-283547-YR44:south",
+   "road_segment_id": "DM-193292-283547-YR44",
+   "ai_color": "green",
+   "photo_id": "photo-259ea2cc8664465ab673928999043fc6",
+   "photo_version": 1,
+   "analysis_result_id": "analysis-c2512126953e42b48855213931cdb60e",
+   "free_width_m": 3.419062212
+  },
+  {
+   "camera_id": "CCTV-be10604294615894a04e6ad92b5d4e0f",
+   "direction_id": "gis-cctv-site-46:DM-193141-283638-JFYG:west",
+   "road_segment_id": "DM-193141-283638-JFYG",
+   "ai_color": "green",
+   "photo_id": "photo-e0a77a533fe0490f98880574b56dea4a",
+   "photo_version": 1,
+   "analysis_result_id": "analysis-6f9d79afbc27452a875b0702353ec775",
+   "free_width_m": 8.462769104
+  },
+  {
+   "camera_id": "CCTV-be10604294615894a04e6ad92b5d4e0f",
+   "direction_id": "gis-cctv-site-46:DM-193208-283602-JFYG:east",
+   "road_segment_id": "DM-193208-283602-JFYG",
+   "ai_color": null,
+   "photo_id": "photo-81f0db4a43c649db81f268861e02243d",
+   "photo_version": 1,
+   "analysis_result_id": null,
+   "free_width_m": null
+  }
+ ],
+ "confirmed_roads": [
+  {
+   "road_segment_id": "DM-193141-283638-JFYG",
+   "color": "green"
+  },
+  {
+   "road_segment_id": "DM-193292-283547-YR44",
+   "color": "red"
+  }
+ ]
+}

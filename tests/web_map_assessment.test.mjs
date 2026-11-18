@@ -73,7 +73,7 @@ function mapStub(){
   return {map,sources,layers,camera,get writes(){return writes;}};
 }
 
-async function setup(t,{width=4,photoStore=null,wideWidth=2500,detour=false,getConfirmedRoadColors}={}){
+async function setup(t,{width=4,photoStore=null,wideWidth=2500,detour=false,getConfirmedRoadColors,getIncidentScenarioId}={}){
   const dom=new JSDOM('<!doctype html><body><div id="veh"></div><div id="legend"></div><div id="tip"></div></body>',
     {url:"http://127.0.0.1:8000/index.html"});
   const savedGlobals=new Map(["document","window","fetch","innerWidth"].map(key=>[key,Object.getOwnPropertyDescriptor(globalThis,key)]));
@@ -108,7 +108,7 @@ async function setup(t,{width=4,photoStore=null,wideWidth=2500,detour=false,getC
       {c:point(detour ? 100 : 90),roadC:point(detour ? 100 : 90)},assessment.options());
     showRoute(routes.safe);};
   bindTooltip();
-  assessment=createMapAssessment({photoStore:photos,manualReview:review,getConfirmedRoadColors,onRouteChange});
+  assessment=createMapAssessment({photoStore:photos,manualReview:review,getConfirmedRoadColors,getIncidentScenarioId,onRouteChange});
   assessment.refresh();
   review.getState(photo,{status:"ready",roadId:"road"});await flush();
   t.after(()=>{
@@ -359,6 +359,42 @@ test("공유 실패·측정값 불일치는 확정 대기 중에도 도면색으
   confirmed.set("road","green");ui.assessment.refresh();
   assert.equal(ui.current().demo_effective_verdict,"clear");
   assert.equal(ui.routes.safe.ok,true);
+});
+
+test("같은 시나리오의 저장된 빨강은 신고 전 경로에 쓰고 신고 중에는 이번 신고가 확정한 색만 쓴다",async t=>{
+  // §437: 시나리오별 도로 상태에는 사진을 찍은 CCTV나 신고 ID가 없다. 이전 신고의 빨강도 이 형식으로 들어온다.
+  const confirmed=new Map(),profile={id:ANALYSIS_DEFAULTS.vehicleProfileId,name:"합성 차량",input_width_m:2.5};
+  const status={road_segment_id:"road",vehicle_profile_id:profile.id,observation_state:"current",version:1,
+    analysis_result_id:"previous-result",ai_color:"red",raw_free_width_m:1.8,free_width_m:1.5};
+  const base={connection:"online",source:"shared",dataset:"simulation",statusVehicle:profile};
+  const scenarioId="scene-a";
+  let incident=false;
+  const store={get:id=>id==="road" ? {...base,scenarioId,road:{road_status:status}} : {...base,useGisWidth:true,road:null},
+    subscribe:()=>()=>{}};
+  // PR #485의 기존 호출처럼 같은 시나리오 ID를 넘겨도 이번 신고의 확정 근거가 되지 않는다.
+  const ui=await setup(t,{photoStore:store,detour:true,getConfirmedRoadColors:()=>incident ? confirmed : null,
+    getIncidentScenarioId:()=>incident ? scenarioId : null});
+  const ids=()=>ui.routes.safe.features.map(f=>f.properties.seg_uid);
+  assert.equal(ui.current().demo_width_source,"shared");
+  assert.equal(ui.current().demo_effective_verdict,"blocked");
+  assert.deepEqual(ids(),["detour"]);
+  incident=true;ui.assessment.refresh();
+  assert.equal(ui.current().demo_width_source,"gis");
+  assert.equal(ui.current().demo_effective_verdict,"clear");
+  assert.deepEqual(ids(),["road"]);
+  confirmed.set("road","red");ui.assessment.refresh();
+  assert.equal(ui.current().demo_effective_verdict,"blocked");
+  assert.deepEqual(ids(),["detour"]);
+  confirmed.set("road","green");ui.assessment.refresh();
+  assert.equal(ui.current().demo_effective_verdict,"clear");
+  assert.deepEqual(ids(),["road"]);
+  confirmed.clear();ui.assessment.refresh();
+  assert.equal(ui.current().demo_width_source,"gis");
+  assert.deepEqual(ids(),["road"]);
+  incident=false;ui.assessment.refresh();
+  assert.equal(ui.current().demo_width_source,"shared");
+  assert.equal(ui.current().demo_effective_verdict,"blocked");
+  assert.deepEqual(ids(),["detour"]);
 });
 
 test("열린 도로 설명은 AI·차종 최신값으로 갱신하고 지도 제거 후에는 구독과 재계산을 멈춘다",async t=>{

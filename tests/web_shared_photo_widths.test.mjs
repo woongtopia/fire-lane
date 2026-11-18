@@ -452,6 +452,47 @@ test("최초 서버 404만 정적 배포로 취급하고 연결 뒤 실패는 �
   offline=true;await store.refreshShared();assert.equal(store.get("r1").connection,"unavailable");
 });
 
+test("토큰·로그인 없이 연결하지 않은 화면은 도면 폭으로 비교하고 연결한 서버의 실패는 미확인으로 남긴다",async t=>{
+  // DECISIONS §439. 5500 Live Server처럼 /api/photo-mode가 없고 토큰도 넣지 않은 상태다.
+  let error=Object.assign(new Error("인증 필요"),{status:0,code:"authentication_required"});
+  const store=createSharedPhotoWidths({base:{get:()=>({connection:"idle",road:null}),subscribe:()=>()=>{},start:async()=>{},stop(){}},
+    request:async()=>{throw error;},schedule:()=>1,cancel(){}});
+  t.after(()=>store.stop());await store.start();
+  assert.equal(store.get("r1").connection,"unavailable");assert.equal(store.get("r1").apiAbsent,true);
+  const evaluate=()=>widthEdgePolicy(1.9,{photoStore:store})({seg_uid:"r1",width_min_m:4,verdict:"clear"},{meters:100});
+  let result=evaluate();
+  assert.equal(result.cost,100);assert.equal(result.properties.demo_verdict,"clear");
+  assert.equal(result.properties.demo_width_source,"gis");
+  for(const failure of [
+    Object.assign(new Error("인증 만료"),{status:401,code:"authentication_required"}),
+    Object.assign(new Error("서버 오류"),{status:500}),
+    Object.assign(new Error("통신 실패"),{status:0,code:"network_error"}),
+  ]){
+    error=failure;await store.refreshShared();
+    assert.equal(store.get("r1").apiAbsent,false);
+    result=evaluate();
+    assert.equal(result.cost,null);assert.equal(result.properties.demo_verdict,"unknown");
+    assert.equal(result.properties.demo_width_source,"photo_unavailable");
+  }
+});
+
+test("로컬 조회가 404였어도 공통 서버가 재조회에서 401을 보내면 그 도로는 미확인이다",async t=>{
+  for(const reset of [false,true]){
+    let failure={status:404};
+    const base=createRoadWidths({fetchImpl:async()=>({ok:false,status:404})});
+    const store=createSharedPhotoWidths({base,request:async()=>{throw Object.assign(new Error(),failure);},
+      schedule:()=>1,cancel(){}});
+    t.after(()=>store.stop());
+    await store.start();
+    assert.equal(store.get("r1").apiAbsent,true);
+    failure={status:401,code:"authentication_required"};
+    await store.refreshShared({reset});
+    assert.equal(store.get("r1").apiAbsent,false);
+    const result=widthEdgePolicy(1.9,{photoStore:store})({seg_uid:"r1",width_min_m:4,verdict:"clear"},{meters:100});
+    assert.equal(result.properties.demo_verdict,"unknown");assert.equal(result.cost,null);
+  }
+});
+
 test("공유·로컬 조회가 모두 404면 자동 요청을 멈추고 명시 재조회로 복구한다",async t=>{
   const timer=pollingClock(),calls=[];let missing=true;
   const base=createRoadWidths({...timer,idlePollMs:15000,fetchImpl:async url=>{

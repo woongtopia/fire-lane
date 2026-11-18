@@ -136,13 +136,16 @@ test("출발·도착을 정하면 화면 절반 크기의 별도 창에 도착�
   assert.deepEqual(ui.view.gridSites(),[{siteId:"first",order:1,photoCount:1},{siteId:"middle",order:2,photoCount:1},{siteId:"last",order:3,photoCount:1}]);
   const first = ui.tile("first");
   assert.equal(first.querySelector("img[data-photo-url]").getAttribute("src"),"https://example.test/first.jpg");
-  assert.match(first.textContent,/첫 지점/);
+  assert.match(first.getAttribute("title"),/제봉로222번길 2/);
   assert.deepEqual([...ui.renderPanel().querySelectorAll("[data-cctv-site-id]")].map(el => el.dataset.cctvSiteId),
     ["first","middle","last"],"왼쪽 목록은 기존 경로 25m·출발→목적지 순서를 유지한다");
-  assert.match(first.textContent,/제봉로222번길 2 · 사진 1장/);
+  const captionText = tile => [...tile.querySelectorAll(".route-cctv-tile-text > *")].map(el => el.textContent);
+  assert.deepEqual(captionText(first),["광주 동구 제봉로222번길 2","사진 1장"],"설치 주소를 제목으로, 사진 상태를 그 아래에 둔다(2026-11-16 사용자 요청)");
   const middle = ui.tile("middle");
   assert.ok(middle.querySelector("img[data-photo-url]"));
-  assert.match(middle.textContent,/주소 미제공 · 사진 1장/);
+  assert.equal(captionText(middle).length,2);
+  assert.ok(captionText(middle)[0] && captionText(middle)[0] !== "주소 미제공","주소가 없으면 지점 이름을 제목으로 쓴다");
+  assert.equal(captionText(middle)[1],"사진 1장");
   assert.equal(ui.tile("far"),null,"도착지 150m 밖 CCTV는 사진이 있어도 칸을 만들지 않는다");
   assert.equal(ui.win().focused,undefined,"자동으로 열 때는 창에 초점을 옮기지 않는다");
   assert.equal(ui.changes,0,"창 열림은 패널 목록을 다시 만들지 않는다");
@@ -496,7 +499,7 @@ test("CCTV 순번 옆 판단 배지는 세 상태와 사유를 표시하고 같�
   assert.equal(badge("first").textContent,"보류");assert.equal(badge("first").title,"보류","이전 판단의 사유를 남기지 않는다");
 });
 
-test("한 화면 창의 칸은 전달받은 통행 판단을 도로명 아래 배지로 보이고 바뀌면 칸을 다시 만들지 않고 갱신한다",t=>{
+test("한 화면 창의 칸은 전달받은 통행 판단을 주소 줄 배지와 칸 상자 색으로 보이고 바뀌면 칸을 다시 만들지 않고 갱신한다",t=>{
   const dom=new JSDOM('<!doctype html><body></body>',{url:"https://example.test/index.html"});
   const previousDocument=globalThis.document;globalThis.document=dom.window.document;
   const windows=windowFactory(),grid=createRouteCctvGrid({getCctvIconUrl:({verdict}={})=>`icon:${verdict || "default"}`,openWindow:windows.open});
@@ -513,7 +516,10 @@ test("한 화면 창의 칸은 전달받은 통행 판단을 도로명 아래 �
   assert.equal(pill(first.siteId).dataset.verdict,"needs_cv");
   assert.equal(tile(first.siteId).querySelector(".cctv-icon-recheck").alt,"관제 재확인 필요");
   assert.equal(tile(first.siteId).querySelector(".route-cctv-tile-icon").getAttribute("src"),"icon:blocked");
-  assert.ok(pill(first.siteId).classList.contains("route-photo-verdict"),"왼쪽 목록과 같은 배지 모양을 쓴다");
+  assert.ok(pill(first.siteId).classList.contains("route-photo-verdict"),"판정색 변수를 정하는 공통 배지 클래스를 쓴다");
+  assert.equal(pill(first.siteId).previousElementSibling.className,"route-cctv-tile-text","배지는 주소 줄의 오른쪽에 둔다");
+  assert.equal(tile(first.siteId).dataset.verdict,"needs_cv","칸 상자를 판단색으로 칠하도록 칸에 남긴다");
+  assert.equal(tile(second.siteId).dataset.verdict,undefined,"통행 판단이 없는 칸은 상자를 칠하지 않는다");
   assert.equal(pill(second.siteId).hidden,true,"통행 판단이 없는 칸은 배지를 숨긴다");
   assert.equal(pill(second.siteId).textContent,"");
   const kept=tile(first.siteId);
@@ -523,4 +529,5 @@ test("한 화면 창의 칸은 전달받은 통행 판단을 도로명 아래 �
   assert.equal(tile(first.siteId),kept,"판단만 바뀌면 칸과 포커스를 유지한다");
   assert.equal(tile(first.siteId).querySelector(".cctv-icon-recheck"),null);
   assert.equal(pill(first.siteId).textContent,"통행 불가");assert.equal(pill(first.siteId).dataset.verdict,"blocked");
+  assert.equal(tile(first.siteId).dataset.verdict,"blocked");
 });

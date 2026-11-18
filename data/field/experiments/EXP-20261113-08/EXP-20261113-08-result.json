@@ -130,6 +130,13 @@
       "within_15s": "6/6",
       "within_5s": "2/6",
       "within_5s_note": "4.4초·4.8초 회차. 5.0초 회차는 경계값이라 여기서는 세지 않았다",
+      "four_direction_only": {
+        "rounds_counted": 5,
+        "excluded": "2회차(2방향만 등록, 4.4초)",
+        "mean_s": 6.5,
+        "within_15s": "5/5",
+        "within_5s": "1/5"
+      },
       "photo_interval_from_round_2_s": "0.10~0.28",
       "photo_size_mb": "3.7~3.9"
     },
@@ -152,7 +159,7 @@
       },
       "real_inference_per_round": 1,
       "batch_possible": false,
-      "batch_note": "회차마다 실제 추론이 1건뿐이라 묶음이 생길 수 없었다(기대값 5에 해당). 그래서 사전에 등록한 대로 시나리오 4로 2차를 실행했다"
+      "batch_note": "회차마다 실제 추론이 1건뿐이라 묶음이 생길 수 없었다(기대값 5에 해당). 사전 계획의 대체 조건(AI 추론 0건)에는 해당하지 않았다. 1건으로는 묶음 분석을 확인할 수 없어 실행 중 판단으로 시나리오 4로 2차를 실행했다"
     }
   },
   "run_2": {
@@ -243,6 +250,15 @@
     "rounds_counted": 10,
     "rounds_cancelled": 2,
     "created_to_end_s_range": "4.4~11.7",
+    "created_to_end_s_range_note": "완료 10회차 전체. 2방향만 등록된 1차 2회차(4.4초)를 포함한다",
+    "four_direction_only": {
+      "rounds_counted": 9,
+      "excluded": "1차 2회차(2방향만 등록, 4.4초)",
+      "created_to_end_s_range": "4.6~11.7",
+      "within_15s": "9/9",
+      "within_5s_or_equal": 5,
+      "within_5s_or_equal_values": [5.0, 4.8, 4.7, 4.6, 4.6]
+    },
     "within_15s": "10/10",
     "within_5s_or_equal": 6,
     "within_5s_or_equal_values": [4.4, 5.0, 4.8, 4.7, 4.6, 4.6],
@@ -255,8 +271,8 @@
   "checks": [
     {"item": "1_photo_arrival_interval", "matches_expected": true, "note": "도착 간격 0.1~1.7초"},
     {"item": "2_batch", "matches_expected": true, "note": "실제 추론이 2장 이상인 회차 1개 중 1개에서 2장 묶음 1개. 간접 증거"},
-    {"item": "3_four_direction_round_time", "matches_expected": false, "note": "기대보다 빠름. 4.4~11.7초이고 완료 10회차 전부 15초 이내"},
-    {"item": "4_kpi_5s", "matches_expected": false, "note": "완료 10회차 중 5초 이하 6개(5.0초 경계 1개 포함). 서버 기록 구간이며 GIS 화면 표시는 포함하지 않는다"},
+    {"item": "3_four_direction_round_time", "matches_expected": false, "note": "기대보다 빠름. 4방향 9회차는 4.6~11.7초이고 전부 15초 이내. 2방향만 등록된 회차 1개(4.4초)를 포함한 완료 10회차는 4.4~11.7초"},
+    {"item": "4_kpi_5s", "matches_expected": false, "note": "4방향 9회차 중 5초 이하 5개, 2방향 회차를 포함한 완료 10회차 중 6개(둘 다 5.0초 경계 1개 포함). 서버 기록 구간이며 GIS 화면 표시는 포함하지 않는다"},
     {"item": "5_repeated_scene_round", "matches_expected": true, "note": "재사용 회차에서는 묶음 없음"}
   ],
   "verdict": "실패",

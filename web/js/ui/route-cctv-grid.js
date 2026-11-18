@@ -193,7 +193,7 @@ export function createRouteCctvGrid({getCctvIconUrl=()=>"",formatRoadName=String
     return `<li class="route-cctv-tile">
       <button type="button" data-grid-site="${esc(site.siteId)}" aria-pressed="false" title="${esc(`${site.address || site.label || "CCTV 지점"} · ${site.virtualCamera || photo ? "연결 사진 보기" : "본 화면에서 CCTV 위치와 도로 영역 표시"}`)}">
         <span class="route-cctv-tile-media">${media}<span class="route-cctv-tile-markers"><span class="route-cctv-tile-identity"><span class="route-photo-order" aria-label="${site.order}번째 CCTV">${site.order}</span><span class="route-cctv-tile-judgment" role="status"></span></span><span class="route-cctv-tile-selected" hidden>사진창에 열림</span></span></span>
-        <span class="route-cctv-tile-caption"><strong>${esc(siteLabel)}</strong><span class="route-photo-verdict route-cctv-tile-verdict" hidden></span><span>${esc(site.address || "주소 미제공")} · ${esc(photoStatus(site))}</span></span>
+        <span class="route-cctv-tile-caption"><span class="route-cctv-tile-text"><strong>${esc(site.address || siteLabel)}</strong><span>${esc(photoStatus(site))}</span></span><span class="route-photo-verdict route-cctv-tile-verdict" hidden></span></span>
       </button>
     </li>`;
   }
@@ -226,10 +226,12 @@ export function createRouteCctvGrid({getCctvIconUrl=()=>"",formatRoadName=String
     const judgments = new Map(sites.map(site => [site.siteId,site.judgment]));
     const byId = new Map(sites.map(site => [site.siteId,site]));
     for(const button of refs.tiles.querySelectorAll("[data-grid-site]")){
-      /* 통행 판단(도로의 현재 판정)은 관제 판단 배지와 따로 도로명 아래에 보인다(2026-11-10 사용자 요청).
+      /* 통행 판단(도로의 현재 판정)은 관제 판단 배지와 따로 보인다(2026-11-10 사용자 요청).
+         2026-11-16 사용자 요청으로 배지를 주소 줄 오른쪽에 두고 칸 상자도 판단색으로 연하게 칠한다(data-verdict).
          신고 중 사진 없는 칸의 CCTV 아이콘은 지도와 같은 방향별 관측·재확인 표시를 사용한다. */
       const site = byId.get(button.dataset.gridSite);
       const verdict = site?.verdict && site.verdictLabel ? site.verdict : "";
+      if(verdict) button.dataset.verdict = verdict; else delete button.dataset.verdict;
       const pill = button.querySelector(".route-cctv-tile-verdict");
       if(pill){
         pill.hidden = !verdict;

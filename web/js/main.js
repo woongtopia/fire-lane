@@ -354,19 +354,6 @@ if(sharedPhotoApi.connection)void sharedPhotoApi.connection().then(settings=>{
   mountPhotoConnection(settings);
   return photos.ready.then(()=>photos.refreshSharedPhotos());
 }).catch(()=>{}); // 사진창·폭 상태가 연결 실패를 표시하며 지도 부팅은 계속한다.
-const evidenceButton=document.getElementById("photo-analysis");
-const updateEvidenceButton=()=>{
-  if(evidenceButton)evidenceButton.disabled=!photos.getCatalog().groups.some(group=>group.photos?.length);
-};
-const openEvidence=()=>{
-  const first=photos.getCatalog().groups.find(group=>group.photos?.length);
-  if(first) photos.openSite(first.siteId);
-};
-const unsubscribeEvidenceButton=photos.subscribeCatalog(updateEvidenceButton);
-updateEvidenceButton();
-void photos.ready.then(updateEvidenceButton);
-evidenceButton?.addEventListener("click",openEvidence);
-
 const onPageHide=event=>{
   virtualSuspended=true;scheduleVirtualRefresh();
   capture?.pause();
@@ -389,8 +376,6 @@ S.map.on("remove", () => {
   unsubscribeSharedPhotos?.();
   stopIncidentVehicle();incidentPanel?.destroy();question.close();
   vehiclePicker?.removeEventListener("change",onIncidentVehicleChange);
-  unsubscribeEvidenceButton();
-  evidenceButton?.removeEventListener("click",openEvidence);
   sharedPhotoApi.cancelAnalyses?.();
   capture?.destroy();
   photoWindow.destroy();

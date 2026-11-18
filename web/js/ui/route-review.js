@@ -56,7 +56,7 @@ function attachPhotos(roads,catalog,facesRoute=null){
 export function createRouteReview({photos,review,resolvePhotoSource=null,getCctvFeatures=()=>null,onChange=()=>{}}={}){
   let dialog = null, refs = null, destroyed = false, fallback = false;
   let routeKey = "", dismissedKey = "", structureKey = "", catalogStatus = "loading";
-  let page = 0;
+  let page = 0, toastTimer = null;
   const entries = new Map();   // 도로 ID → 항목. 같은 출발·도착 안에서는 판단 뒤에도 항목을 유지한다.
   const number = ++reviewNumber;
   // 공유 사진의 blob 원본은 경로 CCTV 격자 창과 같은 규칙으로 받고, 늦게 준비되면 해당 그림만 채운다.
@@ -152,6 +152,7 @@ export function createRouteReview({photos,review,resolvePhotoSource=null,getCctv
         <p class="route-review-lead" role="status" aria-live="polite"></p>
       </header>
       <div class="route-review-body"><ul class="route-review-roads"></ul></div>
+      <p class="cctv-photo-review-toast route-review-toast" role="status" aria-live="polite" aria-atomic="true" hidden></p>
       <footer class="route-review-footer">
         <nav class="route-review-pager" aria-label="확인 구간 쪽 넘기기" hidden>
           <button type="button" class="route-review-page" data-review-page="-1">← 이전 ${ROADS_PER_PAGE}개</button>
@@ -160,6 +161,7 @@ export function createRouteReview({photos,review,resolvePhotoSource=null,getCctv
         </nav>
         <p>가능/불가를 고르면 해당 차량의 예상 경로를 다시 계산합니다. 불가는 경로에서 제외하고, 가능은 초록·가중치 1로 반영합니다. AI 원본 폭·색은 보존합니다.</p></footer>`;
     refs = {lead:dialog.querySelector(".route-review-lead"),roads:dialog.querySelector(".route-review-roads"),
+      toast:dialog.querySelector(".route-review-toast"),
       pager:dialog.querySelector(".route-review-pager"),
       pageStatus:dialog.querySelector(".route-review-page-status")};
     dialog.querySelector(".route-review-close").addEventListener("click",() => close({byUser:true}));
@@ -193,6 +195,7 @@ export function createRouteReview({photos,review,resolvePhotoSource=null,getCctv
 
   function close({byUser=false}={}){
     if(byUser) dismissedKey = routeKey;
+    clearToast();
     if(!dialog?.open) return;
     if(!fallback && typeof dialog.close === "function") dialog.close();
     else dialog.removeAttribute("open");
@@ -203,16 +206,16 @@ export function createRouteReview({photos,review,resolvePhotoSource=null,getCctv
 
   const photoSource = photo => thumbnails.sourceOf(photo);
 
+  // 사진을 누르면 크게 본다(돋보기 커서). 판단 근거로 삼을 사진은 사진 아래 이름을 눌러 고른다(2026-11-15 사용자 요청, DECISIONS §436).
   function photoHTML(entry,{group,photo}){
     const source = photoSource(photo);
     const label = `${group.label || "CCTV 지점"} · ${photo.label || "방향 미제공"}`;
     return `<figure class="route-review-photo" data-photo-url="${esc(photo.url)}">
-      <button type="button" class="route-review-pick" data-review-pick="${esc(photo.url)}" data-review-road="${esc(entry.id)}" aria-pressed="false" title="이 사진을 판단 근거로 선택">
+      <button type="button" class="route-review-zoom" data-review-open="${esc(photo.url)}" data-review-road="${esc(entry.id)}" aria-label="${esc(label)} 크게 보기" title="크게 보기">
         <img alt="${esc(label)} 현장 촬영 사진" decoding="async"${source ? ` src="${esc(source)}"` : " hidden"}>
         <span class="route-review-evidence" hidden>판단 근거</span>
       </button>
-      <figcaption><span>${esc(label)}</span>
-        <button type="button" class="route-review-open" data-review-open="${esc(photo.url)}" data-review-road="${esc(entry.id)}">크게 보기</button></figcaption>
+      <figcaption><button type="button" class="route-review-pick" data-review-pick="${esc(photo.url)}" data-review-road="${esc(entry.id)}" aria-pressed="false" title="이 사진을 판단 근거로 선택">${esc(label)}</button></figcaption>
     </figure>`;
   }
 
@@ -240,11 +243,7 @@ export function createRouteReview({photos,review,resolvePhotoSource=null,getCctv
             <svg class="cctv-photo-decision-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 5l14 14M19 5L5 19" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/></svg>
             통행 불가</label>
         </fieldset>
-        <button type="button" class="cctv-photo-review-reset route-review-reset" data-review-reset="${esc(entry.id)}" aria-label="결정 초기화" title="결정 초기화 (이 도로·현재 차량)" disabled>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 10a8 8 0 1 1 1.7 7M4 4v6h6"/></svg>
-        </button>
       </div>
-      <p class="cctv-photo-review-original"></p>
       <p class="route-review-summary" role="status" aria-live="polite"></p>
     </li>`;
   }
@@ -312,15 +311,20 @@ export function createRouteReview({photos,review,resolvePhotoSource=null,getCctv
       const {selected,state,record} = stateOf(entry);
       const pending = entry.pending;
       const canSave = Boolean(selected && state.enabled && !pending);
-      item.querySelector(".cctv-photo-review-original").textContent=state.originalText || "AI 원본: 확인할 결과 없음";
       const fieldset = item.querySelector(".cctv-photo-review-decisions");
       const checked = pending?.decision ?? (record?.photoUrl === selected?.photo.url ? record?.decision : "") ?? "";
-      for(const radio of fieldset.querySelectorAll("input")) radio.checked = radio.value === checked;
-      fieldset.disabled = !canSave;
-      item.querySelector(".route-review-reset").disabled = Boolean(pending) || !(state.revocable ?? Boolean(record && state.enabled));
+      // 별도 초기화 버튼은 두지 않는다. 색이 들어온 같은 판단을 한 번 더 누르면 철회한다(사진창과 같은 동작, DECISIONS §436).
+      // 새 판단은 저장할 수 없지만 철회는 할 수 있는 상태에서는 선택된 버튼만 열어 둔다.
+      const canReset = !pending && Boolean(checked) && (state.revocable ?? Boolean(record && state.enabled));
+      for(const radio of fieldset.querySelectorAll("input")){
+        radio.checked = radio.value === checked;
+        radio.disabled = !canSave && !(canReset && radio.value === checked);
+      }
+      fieldset.disabled = !canSave && !canReset;
       for(const figure of item.querySelectorAll(".route-review-photo")){
         const url = figure.dataset.photoUrl;
         figure.querySelector(".route-review-pick").setAttribute("aria-pressed",String(url === selected?.photo.url));
+        figure.classList.toggle("is-selected",url === selected?.photo.url);
         figure.querySelector(".route-review-evidence").hidden = !(record && record.photoUrl === url);
         figure.classList.toggle("is-evidence",Boolean(record && record.photoUrl === url));
       }
@@ -334,7 +338,7 @@ export function createRouteReview({photos,review,resolvePhotoSource=null,getCctv
         : !entry.photos.length ? "경로 방향을 찍은 연결 사진이 없어 판단할 수 없습니다."
         : record ? `저장됨 · ${decisionLabel(record.decision)} · 근거 ${labelOf(entry,record.photoUrl)} · 관제자 확인 · ${state.authoritative ? "공용 신고 경로 적용" : state.shared ? "공용 서버 이력 · 이번 신고·탭 경로 적용" : "이 탭"}`
         : !state.enabled ? state.message || "판단 저장을 준비하는 중입니다."
-        : state.shared ? state.message : "선택하면 바로 저장되고 예상 경로를 다시 계산합니다.";
+        : "";   // 판단할 수 있는 상태의 "선택하면 …" 안내와 AI 원본 줄은 두지 않는다(2026-11-15 사용자 요청, DECISIONS §436).
       item.querySelector(".route-review-summary").textContent=[summary,state.history].filter(Boolean).join(" · ");
     }
   }
@@ -362,8 +366,15 @@ export function createRouteReview({photos,review,resolvePhotoSource=null,getCctv
         scopeLabel:`추천 경로 노랑 구간 · ${displayRoadName(entry.label)} 연결 사진`});
       return;
     }
-    const reset = event.target.closest("[data-review-reset]");
-    if(reset){ void resetDecision(entries.get(reset.dataset.reviewReset)); return; }
+    // 같은 라디오는 change를 내지 않으므로 다시 누른 판단의 철회는 여기서 처리한다.
+    const radio = event.target.closest('.cctv-photo-review-decisions input[type="radio"]');
+    if(radio){
+      const entry = entries.get(radio.closest("[data-review-road]")?.dataset.reviewRoad);
+      if(!entry || radio.disabled || radio.closest("fieldset").disabled) return;
+      const {selected,record} = stateOf(entry);
+      if(record && record.photoUrl === selected?.photo.url && record.decision === radio.value) void resetDecision(entry);
+      return;
+    }
     const pager = event.target.closest("[data-review-page]");
     if(pager && !pager.disabled) turnPage(Number(pager.dataset.reviewPage));
   }
@@ -408,12 +419,28 @@ export function createRouteReview({photos,review,resolvePhotoSource=null,getCctv
     if(!result?.ok){
       const item = roadItem(entry.id);
       if(item) item.querySelector(".route-review-summary").textContent = result?.error || failure;
+      return;
     }
+    showToast(request.kind === "reset" ? "선택이 초기화 되었습니다" : result.message || "선택이 경로에 반영되었습니다");
+  }
+
+  // 사진창과 같은 성공 알림을 1초 보인다. 창의 조작과 초점을 가로채지 않는다.
+  function clearToast(){
+    clearTimeout(toastTimer); toastTimer = null;
+    if(!refs?.toast) return;
+    refs.toast.hidden = true; refs.toast.textContent = "";
+  }
+  function showToast(message){
+    clearToast();
+    if(!refs?.toast || !dialog?.open) return;
+    refs.toast.textContent = message; refs.toast.hidden = false;
+    toastTimer = setTimeout(clearToast,1000);
   }
 
   function destroy(){
     if(destroyed) return;
     destroyed = true;
+    clearToast();
     unsubscribeCatalog?.(); unsubscribeReview?.();
     document.removeEventListener("keydown",onKeyDown);
     thumbnails.destroy();
