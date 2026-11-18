@@ -4,7 +4,8 @@ import {selectDestinationCameras} from "./destination-capture.js";
 import {validIncidentId} from "../shared-incident.js";
 
 export const REAL_ANALYSIS_RETRY_MS=2000;
-// 연결 끊김 같은 일시 오류는 두 번까지 다시 보낸다. 대기 한도 거절은 줄 서기라 횟수를 세지 않는다(PRD §4 응답시간).
+// 사진당 대기 한도 거절은 세 번, 연결 끊김 같은 일시 오류는 두 번까지 다시 보낸다.
+const CAPACITY_RETRIES=3;
 const TRANSIENT_RETRIES=2;
 const REAL_KINDS=new Set(["field_photo","saved_video_frame"]);
 // 09 §3.4의 direction_id 형식. real 사진에는 방향 필드가 없어 사진의 연결 도로 ID를 방향으로 쓴다.
@@ -49,17 +50,21 @@ export function createRealDispatchAnalysis({access,getCctvs,distance,onState=()=
     && row.photo_id===photo.photoId && row.photo_version===photo.version);
   async function submit(session,photo){
     const signal=session.controller.signal;
+    let capacityRetries=0;
     for(let attempt=0;;){
       try{
         await access.analyze(photo,{signal,incidentId:session.incidentId,directionId:photo.roadId,
           vehicleProfileId:session.vehicleProfileId});
-        submitted.add(photoKey(photo));return true;
+        submitted.add(photoKey(photo));return "requested";
       }catch(error){
         if(aborted(error))throw error;
         const queued=error?.code==="capacity_exceeded";
         const transient=error?.code==="network_error" || error?.status>=500;
-        if(!queued && !(transient && attempt++<TRANSIENT_RETRIES))return false;
-        if(queued)publish({message:`분석 대기 한도 · 순서를 기다립니다 (${state.requested}/${state.total}장 접수)`});
+        if(queued){
+          if(capacityRetries>=CAPACITY_RETRIES)return "capacity_exceeded";
+          capacityRetries++;
+          publish({message:`분석 대기 한도 · 순서를 기다립니다 (재시도 ${capacityRetries}/${CAPACITY_RETRIES}회 · ${state.requested}/${state.total}장 접수)`});
+        }else if(!(transient && attempt++<TRANSIENT_RETRIES))return "failed";
         await wait(session);
       }
     }
@@ -84,11 +89,16 @@ export function createRealDispatchAnalysis({access,getCctvs,distance,onState=()=
         return;
       }
       counts.total=targets.length;publish({total:counts.total});
+      let capacityExhausted=false;
       for(const photo of targets){
         if(!current(session))return;
         if(observed(session,photo))counts.skipped++;
-        else if(await submit(session,photo))counts.requested++;
-        else counts.failed++;
+        else if(capacityExhausted)counts.failed++;
+        else{
+          const result=await submit(session,photo);
+          if(result==="requested")counts.requested++;
+          else{counts.failed++;capacityExhausted=result==="capacity_exceeded";}
+        }
         if(!current(session))return;
         publish({...counts,message:`등록 사진 ${counts.total}장 중 ${counts.requested+counts.skipped}장 분석 접수`});
       }
@@ -96,6 +106,7 @@ export function createRealDispatchAnalysis({access,getCctvs,distance,onState=()=
       if(counts.skipped)parts.push(`이미 접수 ${counts.skipped}장`);
       if(counts.failed)parts.push(`요청 실패 ${counts.failed}장`);
       if(listFailed)parts.push(`목록 조회 실패 CCTV ${listFailed}곳`);
+      if(capacityExhausted)parts.push(`분석 대기 한도로 재시도 ${CAPACITY_RETRIES}회 후에도 접수하지 못해 남은 요청을 중단했습니다`);
       publish({status:counts.failed || listFailed ? "partial" : "done",message:`${parts.join(" · ")} · 결과는 도로와 사진창에 표시됩니다.`});
     }catch(error){
       if(!aborted(error))publish({status:"error",message:`등록 사진 자동 분석 실패 · ${error.message}`});

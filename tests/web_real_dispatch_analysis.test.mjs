@@ -64,6 +64,57 @@ test("대기 한도 거절은 같은 요청 신호로 기다렸다 다시 보내
   assert.match(f.api.getState().message,/분석 요청 1장 · 요청 실패 1장/);
 });
 
+test("대기 한도 거절이 세 번의 재시도 뒤에도 계속되면 남은 사진을 실패로 끝내고 이유를 알린다",async()=>{
+  const f=fixture({photos:{"CCTV-a":[photo(),photo({photoId:"photo-b",roadId:"road-b"}),
+    photo({photoId:"photo-c",roadId:"road-c"}),photo({photoId:"observed",roadId:"road-d"})]},
+    analyze:target=>{
+      if(target.photoId==="photo-b")throw Object.assign(new Error("가득"),{code:"capacity_exceeded",status:429});
+      return {status:"queued",job_id:"job"};
+    }});
+  const dispatch=input({observations:[{camera_id:"CCTV-a",direction_id:"road-d",road_segment_id:"road-d",
+    photo_id:"observed",photo_version:1}]});
+  const job=f.api.update(dispatch);await flush();
+  for(let retry=0;retry<3;retry++){
+    assert.equal(f.api.getState().status,"running");
+    assert.equal(f.timers.length,retry+1);
+    assert.equal(f.timers[retry].ms,2000);
+    f.timers[retry].fn();await flush();
+  }
+  assert.equal(f.api.getState().status,"partial","한도를 넘으면 더 기다리지 않고 종료한다");
+  await job;
+  assert.deepEqual(f.calls.map(call=>call.photoId),["photo-a","photo-b","photo-b","photo-b","photo-b"],
+    "처음 요청과 재시도 세 번까지만 보내고 나머지 사진은 요청하지 않는다");
+  assert.equal(f.timers.length,3,"재시도 한도 뒤 새 타이머를 만들지 않는다");
+  const {total,requested,skipped,failed,message}=f.api.getState();
+  assert.deepEqual({total,requested,skipped,failed},{total:4,requested:1,skipped:1,failed:2},
+    "이미 접수한 사진은 한도 소진 뒤에도 실패로 바꾸지 않는다");
+  assert.match(message,/분석 대기 한도/);
+  assert.match(message,/3회/);
+  assert.match(message,/분석 요청 1장 · 이미 접수 1장 · 요청 실패 2장/);
+  await f.api.update(dispatch);
+  assert.equal(f.calls.length,5,"같은 신고의 주기 조회로 한도에 걸린 요청을 다시 시작하지 않는다");
+});
+
+test("대기 한도 재시도는 사진마다 세 번까지 허용하고 마지막 재시도의 성공도 접수한다",async()=>{
+  const attempts=new Map();
+  const f=fixture({photos:{"CCTV-a":[photo(),photo({photoId:"photo-b",roadId:"road-b"})]},
+    analyze:target=>{
+      const count=(attempts.get(target.photoId) ?? 0)+1;attempts.set(target.photoId,count);
+      if(count<=3)throw Object.assign(new Error("가득"),{code:"capacity_exceeded",status:429});
+      return {status:"queued",job_id:"job"};
+    }});
+  const job=f.api.update(input());await flush();
+  for(let retry=0;retry<6;retry++){
+    assert.equal(f.timers.length,retry+1,"다음 사진도 자기 재시도 횟수를 갖는다");
+    f.timers[retry].fn();await flush();
+  }
+  assert.equal(f.api.getState().status,"done");await job;
+  assert.deepEqual([...attempts],[["photo-a",4],["photo-b",4]]);
+  assert.equal(f.api.getState().requested,2);
+  assert.equal(f.api.getState().failed,0);
+  assert.equal(f.timers.length,6);
+});
+
 test("대상이 아니거나 상황을 끝내면 남은 요청을 보내지 않고, 끊긴 뒤 다시 시작하면 보낸 사진을 건너뛴다",async()=>{
   let release;
   const f=fixture({photos:{"CCTV-a":[photo(),photo({photoId:"photo-b",roadId:"road-b"})]},

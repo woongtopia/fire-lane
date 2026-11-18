@@ -40,7 +40,7 @@ const meters = value => value == null || value === "" || !Number.isFinite(Number
   ? null : Number(value).toFixed(2)+" m";
 /* 도로에 올리면 뜨는 창은 폭 두 가지만 적는다(2026-11-17 사용자 요청).
    최소 통행 폭은 사진에서 잰 차감 전 값이다. 숫자가 없으면 0 대신 그 이유를 적는다.
-   차감·통과선·잔여 여유와 판정 사유는 패널의 폭 비교 카드와 사진창에 남아 있다. */
+   차감·통과선·잔여 여유와 판정 사유는 사진창에서 본다. */
 export function assessmentHTML(p,store){
   const measured = ["photo","shared"].includes(p.demo_width_source) ? meters(p.demo_effective_width_m) : null;
   const status = !p.demo_verdict ? "미확인" : !p.demo_ai_enabled ? "사진 AI 미반영"
