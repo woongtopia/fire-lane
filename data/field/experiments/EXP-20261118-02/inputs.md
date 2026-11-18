@@ -178,3 +178,11 @@ API·문서 테스트의 Python 경로·독립 DB 조건과 브라우저 하네�
 - 통합 후 Python 검사: `test_doc_style.py`, `test_reproducibility.py`, `test_guards.py`, `test_declaration_sync.py`, `test_doc_fsck.py`, `test_docnum_check.py`, `test_docref.py`, `test_contract.py`, `test_ownership.py`를 함께 실행해 295건 통과·54건 조건부 건너뜀·실패 0건(48.77초)을 확인했다. 건너뜀은 통과로 세지 않았다. `test_guards.py` 실행 중 기존 문자열의 잘못된 escape에 대한 SyntaxWarning 1건이 있었다.
 - 문서 수치·인코딩 검사 통과. `tools/doc_fsck.py`의 실제 저장소 점검은 기획서 DOCX 표지 수정일과 `web/README.md` 직접 호출 명령의 기존 불일치 2건을 보고했다. 해당 경로는 받은 dev와 같으며 #477 변경 범위에서 수정하지 않았다. 위 pytest 통과는 이 실제 저장소 점검 2건의 해결을 뜻하지 않는다.
 - PR·충돌 이슈·발생 ID: 사용자 요청에 따라 PR을 만들지 않은 단계로 원격 미등록이다. 실제 PR 준비 시 MASTER §12-4·§12-7에 따라 이 기록과 해결 커밋·검사 결과를 연결한다.
+
+### 같은 날 후속 요청: 문서 불일치 수정과 PR 준비
+
+사용자가 위 대기 단계 이후 문서 불일치 두 곳의 수정과 PR 작성을 요청했다. `docs/proposal.docx` 표지를 `기획 기준 2026.10.08. | 표지 최종 수정 2026.11.18.`로 정정해 내용 기준일과 파일 수정일을 구분했다. 표지 텍스트 한 곳 외 XML·서식은 동일하고 본문 64문단·표 2개를 보존했다. 번들 LibreOffice 부재로 렌더가 실패했으므로 페이지 시각 검사는 미실행이며 구조 검사 통과와 구분한다. 현재 기획 정본은 기존대로 outputs의 Markdown 9개와 PRD·PLAN이다.
+
+`web/README.md`의 직접 모듈 호출을 정식 `uv run fire-lane --only publish`로 바꿨다. 실제 CLI에 아파트 한정 전달 옵션이 없으므로 다른 publish 웹 자료도 갱신한다는 범위와 입력·계보 확인 조건을 함께 적었다. 명령의 파서·문서 링크만 확인했으며 발행이나 GIS 산출물 생성은 실행하지 않았다.
+
+문서 관련 `test_doc_fsck.py`·`test_doc_style.py`·`test_docref.py` 29건, 문서 수치·인코딩 검사를 통과했다. 표지 날짜와 Git 마지막 수정일의 최종 대조는 이 문서 수정 커밋을 만든 뒤 수행하며 결과는 PR에 남긴다. 앞 절의 PR 미작성·문서 두 곳 미수정은 당시 대기 단계의 기록이다. PR 작성 이후에도 dev 병합·EC2 배포·실제 회차 검증은 별도로 남는다.
