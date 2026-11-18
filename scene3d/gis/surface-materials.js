@@ -4,7 +4,7 @@
 
 const WALL_WIDTH_M = 2.7;
 const WALL_HEIGHT_M = 3.3;
-export const SURFACE_APPEARANCE_REVISION = "weathered-road-v3-gis-surface";
+export const SURFACE_APPEARANCE_REVISION = "weathered-road-v4-medium-gray-window-facade";
 const WALL_PALETTES = [
   { name: "cream-render", base: [206, 199, 180], frame: [178, 176, 165] },
   { name: "muted-brick", base: [153, 112, 91], frame: [174, 165, 147], brick: true },
@@ -171,8 +171,16 @@ export function createSurfaceMaterials(THREE) {
       const value = 113 + noise(x, y, 13) * 28 + aggregate;
       return [value, value, value];
     }, false);
-    const road = materialOf("generic-weathered-asphalt", {
+    const junctionRoad = materialOf("generic-weathered-asphalt", {
       map: roadMap, bumpMap: roadBump, bumpScale: 0.012, roughness: 0.98,
+    });
+    // EXP-20261114-01/EXP-20261116-01: 실도로만 RGB119/121/119로 옮긴다.
+    // 기존 정수 픽셀에 차이를 더해 실험과 같은 무늬를 보존한다. 교차로·차선은 원래 색이다.
+    const mediumRoadMap = textureOf("generic-medium-gray-asphalt-color", 256, 4, 4,
+      (x, y, size) => asphaltPixel(x, y, size).map((value, channel) =>
+        Math.round(value) + [28, 28, 29][channel]));
+    const road = materialOf("generic-medium-gray-asphalt", {
+      map: mediumRoadMap, bumpMap: roadBump, bumpScale: 0.012, roughness: 0.98,
     });
     const roof = materialOf("generic-flat-roof", {
       map: textureOf("generic-flat-roof-color", 128, 6, 6, roofPixel),
@@ -182,7 +190,7 @@ export function createSurfaceMaterials(THREE) {
       map: textureOf(`generic-${palette.name}-color`, 256, WALL_WIDTH_M, WALL_HEIGHT_M,
         (x, y, size) => facadePixel(x, y, size, palette, index)),
     }));
-    return { road, roof, walls, textures, dispose };
+    return { road, junctionRoad, roof, walls, textures, dispose };
   } catch (error) {
     try { dispose(); } catch (cleanupError) {
       throw new AggregateError([error, cleanupError], "Surface creation and cleanup failed", { cause: error });
@@ -219,6 +227,58 @@ export function createRoadPaintMaterial(THREE, edge) {
   } catch (error) {
     try { dispose(); } catch (cleanupError) {
       throw new AggregateError([error, cleanupError], "Road paint creation and cleanup failed", { cause: error });
+    }
+    throw error;
+  }
+}
+
+// #440의 건물형 벽 시험에서 사용한 기존 건물 무늬다. 창문은 불투명 무늬이며
+// 실제 건물·층수·개구부·충돌 물체를 추가하지 않는다.
+const ROAD_SIDE_FACADE_INDEX = 0;
+const ROAD_SIDE_FACADE_TEXTURE_SIZE = 256;
+const ROAD_SIDE_FACADE_PALETTE = WALL_PALETTES[ROAD_SIDE_FACADE_INDEX];
+export const ROAD_SIDE_FACADE_SURFACE = Object.freeze({
+  revision: "cream-window-facade-v1",
+  color: `#${ROAD_SIDE_FACADE_PALETTE.base.map(value => value.toString(16).padStart(2, "0")).join("")}`,
+  palette: ROAD_SIDE_FACADE_PALETTE.name,
+  pattern_source: "scene3d/gis/surface-materials.js:facadePixel/WALL_PALETTES[0]",
+  tile_m: Object.freeze([WALL_WIDTH_M, WALL_HEIGHT_M]),
+  texture_pixels: Object.freeze([ROAD_SIDE_FACADE_TEXTURE_SIZE, ROAD_SIDE_FACADE_TEXTURE_SIZE]),
+  pattern: "OPAQUE_DARK_WINDOWS_CROSS_FRAMES_FLOOR_BANDS_AND_SILLS",
+  roughness: 0.94,
+  metalness: 0,
+  opacity: 1,
+  geometry_changed: false,
+  basis: "EXISTING_GENERIC_BUILDING_PATTERN_NOT_SURVEYED",
+});
+
+/** One shared wall material and color texture, owned by the roadside-wall layer. */
+export function createRoadsideFacadeMaterial(THREE) {
+  const textures = [];
+  let material = null, disposed = false;
+  function dispose() {
+    if (disposed) return;
+    disposed = true;
+    const errors = [];
+    for (const resource of [material, ...textures].filter(Boolean)) {
+      try { resource.dispose(); } catch (error) { errors.push(error); }
+    }
+    if (errors.length) throw new AggregateError(errors, "Roadside facade cleanup failed");
+  }
+  try {
+    const map = surfaceTexture(THREE, textures, "roadside-cream-window-facade-color",
+      ROAD_SIDE_FACADE_TEXTURE_SIZE, WALL_WIDTH_M, WALL_HEIGHT_M,
+      (x, y, size) => facadePixel(x, y, size, ROAD_SIDE_FACADE_PALETTE, ROAD_SIDE_FACADE_INDEX));
+    material = new THREE.MeshStandardMaterial({
+      map, color: 0xffffff, roughness: ROAD_SIDE_FACADE_SURFACE.roughness,
+      metalness: ROAD_SIDE_FACADE_SURFACE.metalness, side: THREE.DoubleSide,
+      transparent: false, opacity: ROAD_SIDE_FACADE_SURFACE.opacity,
+    });
+    material.name = "roadside-cream-window-facade";
+    return { material, dispose };
+  } catch (error) {
+    try { dispose(); } catch (cleanupError) {
+      throw new AggregateError([error, cleanupError], "Roadside facade creation and cleanup failed");
     }
     throw error;
   }

@@ -1,12 +1,24 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { ANALYSIS_TRIAL_DEFAULTS, EXPECTED_ANALYSIS_OUTCOMES, buildAnalysisInput, listAnalysisRoads } from "./analysis-input.js";
+import { ANALYSIS_TRIAL_DEFAULTS, EXPECTED_ANALYSIS_OUTCOMES, buildAnalysisInput, captureExpectation, listAnalysisRoads } from "./analysis-input.js";
 import { REGISTERED_GCTV_ONLY } from "./camera-registration.js";
 
 const HASH = "a".repeat(64);
 const ROAD = "DM-synthetic-road";
 const CAMERA_ID = "CCTV-" + "1".repeat(32);
+test('자동 관제 촬영은 사전 정답을 만들지 않으며 명시적 미설정만 허용한다',()=>{
+  const unassessed={expectationMode:'unassessed',expectedOutcome:null,expectedBasis:null,expectedFreeWidthM:null};
+  const result=buildAnalysisInput({...fixture(),...unassessed});
+  assert.deepEqual(result.manifest.expected_result,{scenario:null,expected_free_width_m:null,basis:null,
+    declared_before_analysis:false,basis_kind:'UNASSESSED_OPERATIONAL_CAPTURE'});
+  assert.equal(JSON.stringify(result.analysis).includes('expectation'),false);
+  for(const change of [{expectationMode:'unknown'},{expectationMode:undefined},{expectedOutcome:'normal'},
+    {expectedOutcome:undefined},{expectedBasis:'정상 추정'},{expectedFreeWidthM:0}]) {
+    assert.throws(()=>captureExpectation({...unassessed,...change}));
+  }
+  assert.equal(captureExpectation(fixture()).declared_before_analysis,true);
+});
 function fixture() {
   // Synthetic transport payload. Actual PNG encoding belongs to capture-frame tests/server validation.
   return {

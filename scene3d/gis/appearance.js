@@ -102,7 +102,9 @@ export function createGisAppearance(THREE, group, materialFactory = createSurfac
       const { object, building, road, guide } = entry;
       object.material = realistic && building
         ? [entry.roof, entry.observedWall ?? surfaces.walls[entry.wall]]
-        : realistic && road ? surfaces.road : entry.material;
+        : realistic && road
+          ? (object.userData.role === JUNCTION_DISPLAY_ROLE ? surfaces.junctionRoad : surfaces.road)
+          : entry.material;
       object.visible = realistic
         ? !guide && !object.userData.photoReplaced
           && (object.userData.photoReference || object.userData.realisticOnly ? true : entry.visible)

@@ -49,6 +49,14 @@ function fixtureRoute({directions,destination:{lon,lat}}){
   return {ok:true,features:roads.map((seg_uid,i)=>({type:"Feature",properties:{seg_uid},
     geometry:{type:"LineString",coordinates:[[lon+(i-1)*0.0001,lat],[lon+i*0.0001,lat]]}}))};
 }
+function bindExampleToAutomaticExecutor(panel,fixture){
+  const executorId=panel.element.querySelector('[data-capture="executor"]').value;
+  assert.match(executorId,/^tab-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/);
+  assert.notEqual(executorId,fixture.executor_tab_id,"서버 모드는 고정 예시 ID 대신 새 촬영 탭 ID를 발급한다");
+  // 서버 대역의 촬영 탭만 최초 연결한다. 이후 요청은 합성 전송기의 동일 ID 검사를 계속 거친다.
+  fixture.executor_tab_id=executorId;
+  return executorId;
+}
 function mainUiHarness(){
   const calls={created:0,destroyed:0,modes:[],situations:[],scopes:[]};
   let dispatch;
@@ -601,6 +609,7 @@ test("종료한 실제 촬영 패널은 페이지 복원 때 마지막 근거를
     createCapturePanel:options=>(panel=createCapturePanel({...options,request})),
   });
   await settle();
+  bindExampleToAutomaticExecutor(panel,data);
   const scenario=panel.element.querySelector('[data-capture="scenario"]');
   scenario.value=data.scenario_id;scenario.dispatchEvent(new dom.window.Event("change"));
   endpoints({from:{c:[data.destination.lon-0.001,data.destination.lat]},to:{c:[data.destination.lon,data.destination.lat]}});
@@ -772,6 +781,7 @@ test("진행 중 simulation 촬영에서 real로 전환하면 같은 장소의 �
     mountPublicDataset:(host,options)=>mountPublicDataset(host,{...options,storage}),
   });
   await settle();
+  const executorId=bindExampleToAutomaticExecutor(panel,fixture);
   const scenario=panel.element.querySelector('[data-capture="scenario"]');
   scenario.value=fixture.scenario_id;scenario.dispatchEvent(new dom.window.Event("change"));
   endpoints({from:{c:[fixture.destination.lon-0.001,fixture.destination.lat]},to:{c:[fixture.destination.lon,fixture.destination.lat]}});
@@ -781,6 +791,7 @@ test("진행 중 simulation 촬영에서 real로 전환하면 같은 장소의 �
   assert.equal(requests.some(r=>r.path.startsWith("/api/v1/incidents/")),false);
   const dispatched=requests.find(r=>r.path==="/api/v1/capture-requests" && r.method==="POST");
   assert.ok(dispatched,"서버에 등록되지 않은 보유차량으로도 기존 도착지 촬영을 계속한다");
+  assert.equal(JSON.parse(dispatched.body).executor_tab_id,executorId);
   assert.equal(JSON.parse(dispatched.body).incident_id??null,null);
   const before=requests.length,select=dom.window.document.querySelector('.api-public-dataset [role="radiogroup"]');
   select.value="real";select.dispatchEvent(new dom.window.Event("change"));await settle();
@@ -844,6 +855,7 @@ for(const stopAt of ["before","during","after"])test(`공개 데이터셋 전환
     mountPublicDataset:(host,options)=>mountPublicDataset(host,{...options,storage}),
   });
   await settle();
+  bindExampleToAutomaticExecutor(panel,fixture);
   const scenario=panel.element.querySelector('[data-capture="scenario"]');scenario.value=fixture.scenario_id;
   scenario.dispatchEvent(new dom.window.Event("change"));
   endpoints({from:{c:[fixture.destination.lon-0.001,fixture.destination.lat]},to:{c:[fixture.destination.lon,fixture.destination.lat]}});

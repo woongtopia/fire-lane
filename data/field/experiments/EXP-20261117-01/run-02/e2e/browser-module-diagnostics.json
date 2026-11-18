@@ -1,0 +1,138 @@
+{
+  "scope": "Actual Chrome DOM and product modules; synthetic scene/server/window inputs; native BroadcastChannel with controlled delay; no AI inference in this phase",
+  "results": [
+    {
+      "name": "Review6 stopped does not prevent initial opening",
+      "passed": true,
+      "detail": {
+        "opens": 1,
+        "status": {
+          "status": "opening",
+          "message": "3D 촬영 탭을 열었습니다. 시나리오 준비와 연결을 기다립니다.",
+          "canOpen": false
+        }
+      }
+    },
+    {
+      "name": "Review6 stopped user stop remains manual",
+      "passed": true,
+      "detail": {
+        "opens": 1,
+        "status": {
+          "status": "stopped",
+          "message": "3D 촬영 탭의 요청 대기가 중지됐습니다. 다시 열어 주세요.",
+          "canOpen": true
+        }
+      }
+    },
+    {
+      "name": "Review6 error does not prevent initial opening",
+      "passed": true,
+      "detail": {
+        "opens": 1,
+        "status": {
+          "status": "opening",
+          "message": "3D 촬영 탭을 열었습니다. 시나리오 준비와 연결을 기다립니다.",
+          "canOpen": false
+        }
+      }
+    },
+    {
+      "name": "Review6 error user stop remains manual",
+      "passed": true,
+      "detail": {
+        "opens": 1,
+        "status": {
+          "status": "stopped",
+          "message": "3D 촬영 탭의 요청 대기가 중지됐습니다. 다시 열어 주세요.",
+          "canOpen": true
+        }
+      }
+    },
+    {
+      "name": "Review5 resetting route context keeps same preparing window",
+      "passed": true,
+      "detail": {
+        "opens": 1,
+        "status": {
+          "status": "opening",
+          "message": "3D 촬영 탭을 열었습니다. 시나리오 준비와 연결을 기다립니다.",
+          "canOpen": false
+        }
+      }
+    },
+    {
+      "name": "Review4 waiting smaller UUID yields to already-running scene",
+      "passed": true,
+      "detail": {
+        "runningStops": 0,
+        "waitingStarts": 1,
+        "waitingStops": 1
+      }
+    },
+    {
+      "name": "Review4 delayed running-to-waiting messages do not stop both tabs",
+      "passed": true,
+      "detail": {
+        "existingStops": 1,
+        "nextStops": 0
+      }
+    },
+    {
+      "name": "Review1 current local draft survives automatic storage",
+      "passed": true,
+      "detail": {
+        "editorPeriod": "evening",
+        "capturePeriod": "night"
+      }
+    },
+    {
+      "name": "Review1 protected-old local draft survives automatic storage",
+      "passed": true,
+      "detail": {
+        "editorPeriod": "evening",
+        "capturePeriod": "night"
+      }
+    },
+    {
+      "name": "Review2 restore failure retains actual scene identity for manual request",
+      "passed": true,
+      "detail": {
+        "after": "scene-a",
+        "started": [
+          {
+            "scenarioId": "scene-a",
+            "executorTabId": "tab-b"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Review3 second timed round uses submitted ID despite focused input draft",
+      "passed": true,
+      "detail": {
+        "posts": [
+          {
+            "scenario": "scenario-example-1",
+            "tab": "tab-demo-1"
+          },
+          {
+            "scenario": "scenario-example-1",
+            "tab": "tab-demo-1"
+          }
+        ],
+        "ensured": [
+          {
+            "scenarioId": "scenario-example-1",
+            "executorTabId": "tab-demo-1"
+          },
+          {
+            "scenarioId": "scenario-example-1",
+            "executorTabId": "tab-demo-1"
+          }
+        ],
+        "draft": "unfinished-draft"
+      }
+    }
+  ]
+}

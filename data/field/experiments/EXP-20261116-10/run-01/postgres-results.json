@@ -1,0 +1,29 @@
+{
+  "database": "isolated PostgreSQL 18.6",
+  "existing_data_used": false,
+  "http": "Node→Uvicorn",
+  "ai": "actual B2",
+  "cleanup": "succeeded",
+  "source_hashes_before": {
+    "src/contracts/cctv.py": "27e0fa35f3e3a407c1ba0277df348cb24f5e310a09b03e6b87728f5f2165461e",
+    "src/firelane_api/capture_requests.py": "7bd53389589881f2d83778071b72b9eaf6f387b8648630c83c168057f2f33ba3",
+    "src/firelane_api/features/capture_requests.py": "4ac605742e0a142e1c0bed6924753dbd6a6f972fac9bd1505dd43b63c5dbb531",
+    "tests/test_api_capture_requests.py": "b47243b25456dfde71ee9b3c6721cabf324b5f289a1e1dae1a13a0355c1d769b",
+    "tests/test_api_scenarios_postgres.py": "7b2d6bf4d158e2427eb786ace68ca2ba40c2b9fc4e84babb33fa51053e4ccc3b",
+    "tests/test_api_photo_analysis.py": "21955324fe36356280f0785d3f1f4e6d7204eb5943a08524f9a2b445e15e31d3"
+  },
+  "head": "9071112b586793d7a879c82e1f5343e05eedfe12",
+  "container_name": "firelane-484-check-6d4f30f5b3fc",
+  "port": 55726,
+  "image": "postgres:18.6-bookworm",
+  "pytest_exit_code": 1,
+  "source_hashes_after": {
+    "src/contracts/cctv.py": "27e0fa35f3e3a407c1ba0277df348cb24f5e310a09b03e6b87728f5f2165461e",
+    "src/firelane_api/capture_requests.py": "7bd53389589881f2d83778071b72b9eaf6f387b8648630c83c168057f2f33ba3",
+    "src/firelane_api/features/capture_requests.py": "4ac605742e0a142e1c0bed6924753dbd6a6f972fac9bd1505dd43b63c5dbb531",
+    "tests/test_api_capture_requests.py": "b47243b25456dfde71ee9b3c6721cabf324b5f289a1e1dae1a13a0355c1d769b",
+    "tests/test_api_scenarios_postgres.py": "7b2d6bf4d158e2427eb786ace68ca2ba40c2b9fc4e84babb33fa51053e4ccc3b",
+    "tests/test_api_photo_analysis.py": "21955324fe36356280f0785d3f1f4e6d7204eb5943a08524f9a2b445e15e31d3"
+  },
+  "source_unchanged": true
+}

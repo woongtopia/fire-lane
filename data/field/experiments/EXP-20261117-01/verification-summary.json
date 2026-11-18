@@ -1,0 +1,200 @@
+{
+  "status": "functional_checks_passed_with_separate_harness_failures",
+  "product_source_root": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-484-wall-integration-20261116",
+  "phases": {
+    "chrome_module_diagnostics": {
+      "passed": 11,
+      "failed": 0,
+      "scope": "Actual Chrome DOM and product modules; synthetic scene/server/window inputs; native BroadcastChannel with controlled delay; no AI inference in this phase"
+    },
+    "actual_db_ai_original_gis": {
+      "passed": 6,
+      "checks": [
+        {
+          "name": "UI saved a new scenario distinct from previous attempt",
+          "passed": true,
+          "detail": {
+            "scenario_id": "scenario-683a6c8f682d4b8e988f192294a5fb10",
+            "previous_count": 0
+          }
+        },
+        {
+          "name": "GIS opens matching unique executor",
+          "passed": true,
+          "detail": "http://127.0.0.1:8080/scene3d/integrated/?scenario_id=scenario-683a6c8f682d4b8e988f192294a5fb10&executor_tab_id=tab-5be1aea0-81c1-4ebc-b620-84fcf73df7cd"
+        },
+        {
+          "name": "Round 1 belongs to original shared incident",
+          "passed": true,
+          "detail": {
+            "incident": "73fe0409-97c6-43ed-a05e-89539e4092e9",
+            "round": "73fe0409-97c6-43ed-a05e-89539e4092e9"
+          }
+        },
+        {
+          "name": "Round 1 has real photos and successful/reused results",
+          "passed": true,
+          "detail": {
+            "status": "partial",
+            "photos": 2,
+            "succeeded": 2,
+            "reused": 0,
+            "failed": [
+              "no_requested_road",
+              "no_requested_road",
+              "no_requested_road",
+              "no_requested_road",
+              "no_requested_road"
+            ]
+          }
+        },
+        {
+          "name": "Round 1 original GIS DOM matches terminal directions, timestamps and final result labels",
+          "passed": true,
+          "detail": "경로 위 1곳 확인 완료 · 경로 밖 5곳은 찍지 않음"
+        },
+        {
+          "name": "Round 1 original GIS opens the loaded photograph",
+          "passed": true,
+          "detail": {
+            "host": "separate-window",
+            "complete": true,
+            "naturalWidth": 1920,
+            "naturalHeight": 1080,
+            "protocol": "blob:",
+            "text": "←\n현장 촬영 사진\n\n동계천로·백서로 교차로\n\n✕\n\n이번 촬영 요청의 사진\n\n원본 SegFormer 측정선\n\nAI 폭 판정 · 통행 가능\n\n초록 · 통행 가능\n\n촬영 시각 2026-11-17 12:15:12 (KST)\n\n−\n100%\n+\n맞춤\nAI 추정 폭\n9.02 m\n사진을 보고 통행 가능 여부 판단\n통행 가능\n통행 불가\n\n선택하면 이 신고를 연 다른 화면에도 반영됩니다.\n\n사진 선택\n사진 1 · 동계천로·백서로 교차로 · gis-cctv-site-56:DM-193304-283639-JFYG:west\n사진 2 · 동계천로·백서로 교차로 · gis-cctv-site-56:DM-193314-283654-JFYG:north\n사진 1 / 2",
+            "at": "2026-11-17T03:15:49.348Z"
+          }
+        }
+      ],
+      "photos": [
+        "photo-00a6d9d0cb4440d3af40bad62ad19d8d",
+        "photo-447d7cd835d94e7da0218b177baf0344"
+      ],
+      "photo_display": {
+        "host": "separate-window",
+        "complete": true,
+        "naturalWidth": 1920,
+        "naturalHeight": 1080,
+        "protocol": "blob:",
+        "text": "←\n현장 촬영 사진\n\n동계천로·백서로 교차로\n\n✕\n\n이번 촬영 요청의 사진\n\n원본 SegFormer 측정선\n\nAI 폭 판정 · 통행 가능\n\n초록 · 통행 가능\n\n촬영 시각 2026-11-17 12:15:12 (KST)\n\n−\n100%\n+\n맞춤\nAI 추정 폭\n9.02 m\n사진을 보고 통행 가능 여부 판단\n통행 가능\n통행 불가\n\n선택하면 이 신고를 연 다른 화면에도 반영됩니다.\n\n사진 선택\n사진 1 · 동계천로·백서로 교차로 · gis-cctv-site-56:DM-193304-283639-JFYG:west\n사진 2 · 동계천로·백서로 교차로 · gis-cctv-site-56:DM-193314-283654-JFYG:north\n사진 1 / 2",
+        "at": "2026-11-17T03:15:49.348Z"
+      },
+      "scope": "Actual saved scenario, same-origin GIS/3D/API, isolated PostgreSQL, actual B2 analysis, original GIS terminal DOM and photograph screenshot; 7 total recorder checks include 1 module aggregate, so actual UI checks are 6."
+    },
+    "actual_3d_draft_storage": {
+      "passed": 4,
+      "checks": [
+        {
+          "name": "Actual automatic 3D restores saved B in capture storage",
+          "passed": true,
+          "detail": {
+            "scenario": "scenario-683a6c8f682d4b8e988f192294a5fb10",
+            "period": "day",
+            "status": "GIS 촬영 요청을 확인하고 있습니다."
+          }
+        },
+        {
+          "name": "Actual automatic B preserves exact manual A bytes",
+          "passed": true,
+          "detail": {
+            "before": "54690153c12d0f844491be74807f60ae55ab830c67331b2618e875a9982a1156",
+            "after": "54690153c12d0f844491be74807f60ae55ab830c67331b2618e875a9982a1156"
+          }
+        },
+        {
+          "name": "Closing capture tab and reopening actual manual editor restores A",
+          "passed": true,
+          "detail": {
+            "period": "true",
+            "status": "이전 장면 복원됨 · 변경 사항 자동 저장",
+            "stored": "evening"
+          }
+        },
+        {
+          "name": "Followup made no API write requests",
+          "passed": true,
+          "detail": {
+            "getRequests": 2
+          }
+        }
+      ],
+      "scope": "Actual product 3D rendering/storage/UI only. Reused actual B document and A draft from run-02; scenario content and empty capture list served by synthetic GET API. No actual DB/AI in this followup."
+    }
+  },
+  "harness_failures": [
+    {
+      "run": "initial environment",
+      "cause": "typing_extensions absent in worktree venv; failed before DB/server/browser started; parent restored locked packages"
+    },
+    {
+      "run": "run-01",
+      "cause": "Harness clicked capture-panel [data-capture=stop], then waited for capture-item photo button that had been removed; actual first round had succeeded. This was not the dispatch/situation-end button."
+    },
+    {
+      "run": "run-02",
+      "cause": "TimeoutError: locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('.cctv-photo-close:visible')\u001b[22m\n",
+      "post_failure_cleanup": "After the auxiliary close timeout, recorder waited for pending HTTP response observers; verified owned Node/Chrome tree was terminated. API/model/database finally cleanup completed; pytest exit1 retained."
+    },
+    {
+      "run": "draft-followup",
+      "cause": "TypeError: Cannot read properties of null (reading 'environment')",
+      "resolution": "Initial wait matched preparing UI before session storage existed. Final followup waits for actual saved B content and matching identity; no product changes."
+    }
+  ],
+  "console_network": {
+    "actual_page_errors": [],
+    "actual_http_failures": [
+      {
+        "source": "original-gis",
+        "method": "PUT",
+        "url": "http://127.0.0.1:8080/api/v1/capture-requests/capture-request-6be1c09d149a409398db6fb6f17792e8",
+        "status": 409
+      },
+      {
+        "source": "scene3d-executor",
+        "method": "GET",
+        "url": "http://127.0.0.1:8080/api/v1/capture-requests",
+        "status": 503
+      }
+    ],
+    "actual_network_failures": [
+      {
+        "url": "http://127.0.0.1:8080/api/v1/photos",
+        "error": "net::ERR_ABORTED"
+      },
+      {
+        "url": "http://127.0.0.1:8080/api/v1/photos",
+        "error": "net::ERR_ABORTED"
+      },
+      {
+        "url": "http://127.0.0.1:8080/api/v1/catalog",
+        "error": "net::ERR_ABORTED"
+      },
+      {
+        "url": "http://127.0.0.1:8080/api/v1/roads/status",
+        "error": "net::ERR_ABORTED"
+      }
+    ],
+    "classification": "Cancellation PUT409 version race recorded; subsequent capture-list GET503 during failed recorder cleanup is unresolved and not hidden. Followup actual 3D had page errors0/HTTP failures0.",
+    "followup_page_errors": [],
+    "followup_http_failures": []
+  },
+  "cleanup": {
+    "status": "passed",
+    "docker_desktop_preserved": true,
+    "original_user_services_modified": false,
+    "owned_processes_remaining": [],
+    "verification_ports_listening": [],
+    "checked_at": "2026-11-17T03:26:14.3371249Z",
+    "owned_containers_remaining": []
+  },
+  "source_comparison": "final-source-verification.json (parent) checks 330 files, changed0. Original failed recorder source_after was not fabricated.",
+  "limits": [
+    "No public deployment or field verification",
+    "No independent width/KPI measurement",
+    "Final original-GIS photo shows model estimate 9.02m, not ground truth",
+    "Whole end-to-end harness is failed although individually recorded functional checks passed",
+    "Draft followup uses recorded actual documents with synthetic GET responses and does not repeat DB/AI"
+  ]
+}

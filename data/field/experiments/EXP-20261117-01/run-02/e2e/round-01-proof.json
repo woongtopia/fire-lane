@@ -1,0 +1,33 @@
+{
+  "number": 1,
+  "capture_request_id": "capture-request-6be1c09d149a409398db6fb6f17792e8",
+  "photo_ids": [
+    "photo-00a6d9d0cb4440d3af40bad62ad19d8d",
+    "photo-447d7cd835d94e7da0218b177baf0344"
+  ],
+  "analysis_result_ids": [
+    "analysis-5a4dbe905a7b4501a975eb4e4cce0948",
+    "analysis-f32ea1156a884990b56f7705900b2b22"
+  ],
+  "analysis_statuses": [
+    "succeeded",
+    "succeeded"
+  ],
+  "original_gis": {
+    "url": "http://127.0.0.1:8080/?incident=73fe0409-97c6-43ed-a05e-89539e4092e9&incidentDataset=simulation",
+    "status": "경로 위 1곳 확인 완료 · 경로 밖 5곳은 찍지 않음",
+    "items": "gis-cctv-site-56:DM-193304-283639-JFYG:west · gis-cctv-site-56:DM-193304-283639-JFYG:west\n분석 완료 · 촬영 2026-11-17T03:15:12.298000Z · 장면 capture-20261117031511764\ngis-cctv-site-56:DM-193314-283654-JFYG:north · gis-cctv-site-56:DM-193314-283654-JFYG:north\n분석 완료 · 촬영 2026-11-17T03:15:13.943000Z · 장면 capture-20261117031511764\nCCTV-0ce720a141aa5b33b2a4f94b09ae2bc6 · 방향 미확인\n실패 · 사진 미수신 · 요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다.\nCCTV-1198976540e158cf8d32e5a83a5ca80e · 방향 미확인\n실패 · 사진 미수신 · 요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다.\nCCTV-8454759931c6561c9f369e69254f02ce · 방향 미확인\n실패 · 사진 미수신 · 요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다.\nCCTV-9daf7b24fcde5aed9a4b8bb345629f4b · 방향 미확인\n실패 · 사진 미수신 · 요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다.\nCCTV-d8ee17fb2ce35220a3712293059f5952 · 방향 미확인\n실패 · 사진 미수신 · 요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다.",
+    "route": "출발\n119\n×\n도착\n119\n×\n도착 도로 수정\n1.41 km\n추천 경로의 CCTV\n한 화면\n전체 경로\n\n출발 → 목적지 순서 · 7개 CCTV\n\n1\n제봉로 212번길\n설치 주소 · 동구 제봉로212번길 2\n사진 없음\n2\n구성로\n설치 주소 · 동구 구성로 221-1\n사진 없음\n3\n동계천로\n설치 주소 · 동구 동계천로 85\n사진 없음\n4\n동계천로\n설치 주소 · 동구 제봉로140번길 14\n사진 없음\n5\n동계천로\n설치 주소 · 동구 동명로 12\n사진 없음\n6\n동계천로\n설치 주소 · 동구 장동로 23-16\n사진 없음\n7\n동계천로\n설치 주소 · 동구 동계천로 162\n사진 2장\n\n경로에서 25m 이내인 CCTV를 사진 유무와 관계없이 표시합니다. 항목을 누르면 CCTV와 해당 도로 영역을 표시합니다. 보라색은 사진에 연결된 도로 또는 CCTV 주변 25m 이내의 경로 구간입니다. 실제 촬영 범위는 미확인이며 현장 사진은 실시간 영상이 아닙니다.\n\n직선 1.24 km\n비우기",
+    "executor": "3D 촬영 탭 연결됨 · 촬영 요청을 기다립니다.",
+    "at": "2026-11-17T03:15:47.186Z"
+  },
+  "photo_display": {
+    "host": "separate-window",
+    "complete": true,
+    "naturalWidth": 1920,
+    "naturalHeight": 1080,
+    "protocol": "blob:",
+    "text": "←\n현장 촬영 사진\n\n동계천로·백서로 교차로\n\n✕\n\n이번 촬영 요청의 사진\n\n원본 SegFormer 측정선\n\nAI 폭 판정 · 통행 가능\n\n초록 · 통행 가능\n\n촬영 시각 2026-11-17 12:15:12 (KST)\n\n−\n100%\n+\n맞춤\nAI 추정 폭\n9.02 m\n사진을 보고 통행 가능 여부 판단\n통행 가능\n통행 불가\n\n선택하면 이 신고를 연 다른 화면에도 반영됩니다.\n\n사진 선택\n사진 1 · 동계천로·백서로 교차로 · gis-cctv-site-56:DM-193304-283639-JFYG:west\n사진 2 · 동계천로·백서로 교차로 · gis-cctv-site-56:DM-193314-283654-JFYG:north\n사진 1 / 2",
+    "at": "2026-11-17T03:15:49.348Z"
+  }
+}

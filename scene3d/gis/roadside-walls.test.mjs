@@ -51,19 +51,22 @@ const road = (id, [left, bottom, right, top], points, width) => ({ id, points,
 });
 const boundary = (segments, overrides = {}) => ({ widthM: 4, widthStatus: "GIS_DERIVED_MIN_WIDTH", segments, ...overrides });
 
-test("벽돌 벽은 정확한 양쪽 경계에서 0~10m로 서고 차도 폭과 원본을 보존한다", () => {
+test("창문 외벽은 정확한 양쪽 경계에서 0~10m로 서고 차도 폭과 원본을 보존한다", () => {
   const boundaries = [boundary([[[2, -2], [8, -2]], [[2, 2], [8, 2]]], { id: "road",
     paintSegments: [[[2, -1.8], [8, -1.8]], [[2, 1.8], [8, 1.8]]] })];
   const before = structuredClone(boundaries), f = fixture(boundaries);
   const layer = createRoadsideWalls(f.THREE, f.group), wall = layer.mesh;
   assert.equal(f.group.children.length, 2);
-  assert.equal(f.resources.length, 4, "모든 벽이 geometry 1개·material 1개·texture 2개를 공유한다");
+  assert.equal(f.resources.length, 3, "모든 벽이 geometry 1개·material 1개·texture 1개를 공유한다");
   assert.equal(wall.material.color, 0xffffff); assert.equal(wall.material.side, "double");
-  assert.ok(wall.material.map); assert.ok(wall.material.bumpMap);
-  assert.equal(wall.material.map.colorSpace, "srgb"); assert.equal(wall.material.bumpMap.colorSpace, "data");
+  assert.ok(wall.material.map); assert.equal(wall.material.bumpMap, undefined);
+  assert.equal(wall.material.map.colorSpace, "srgb");
   assert.equal(wall.material.transparent, false);
-  assert.equal(wall.userData.revision, "roadside-walls-v4");
-  assert.equal(wall.userData.surface.revision, "red-brick-v1");
+  assert.equal(wall.userData.revision, "roadside-walls-v6-window-facade");
+  assert.equal(wall.userData.surface.revision, "cream-window-facade-v1");
+  assert.deepEqual(wall.userData.surface.tile_m, [2.7, 3.3]);
+  assert.equal(wall.material.map.repeat.x * 2.7, 1);
+  assert.equal(wall.material.map.repeat.y * 3.3, 1);
   assert.equal(wall.castShadow, true); assert.equal(wall.receiveShadow, false);
   assert.equal(wall.userData.role, "gis_roadside_wall"); assert.equal(wall.userData.segment_count, 2);
   assert.equal(wall.userData.fixed, true); assert.equal(wall.userData.editable, false);
@@ -82,7 +85,7 @@ test("벽돌 벽은 정확한 양쪽 경계에서 0~10m로 서고 차도 폭과 
   assert.ok(f.resources.every(resource => resource.disposals === 1));
 });
 
-test("미터 UV는 비스듬한 벽에서도 벽돌 크기를 유지하고 이어진 경계의 무늬를 맞춘다", () => {
+test("미터 UV는 비스듬한 벽에서도 창문 크기를 유지하고 이어진 경계의 무늬를 맞춘다", () => {
   const f = fixture([boundary([[[0,0],[3,4]], [[3,4],[6,8]], [[-2,0],[-2,10]]])]);
   const layer = createRoadsideWalls(f.THREE, f.group);
   const uv = layer.mesh.geometry.getAttribute("uv");

@@ -1,0 +1,10 @@
+{
+  "phase": "environment import preflight",
+  "status": "failed",
+  "error": "ModuleNotFoundError: typing_extensions while importing psycopg",
+  "database_created": false,
+  "server_started": false,
+  "browser_started": false,
+  "product_code_executed": false,
+  "resolution": "Parent restoring worktree venv from lock"
+}
