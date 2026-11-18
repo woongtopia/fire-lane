@@ -24,6 +24,7 @@ import { createAutomaticCapture } from "../../integrated/automatic-capture.js";
 import { createCaptureRequestWorker } from "../../integrated/capture-request-worker.js";
 import { isSkippedCaptureItem } from "../../cctv/capture-outcome.js";
 import { bindCaptureConnection } from "../../integrated/capture-connection.js";
+import { createCaptureExecutor } from "../../integrated/capture-executor.js";
 const $ = (id) => document.getElementById(id);
 const integrated = document.body.dataset.screen === 'integrated';
 // 진입 HTML이 달라도 동일한 원본 자산을 읽는다.
@@ -35,7 +36,7 @@ let scenarioSession = null, scenarioBusy = false;
 let virtualCameraSession = null;
 let buildToolbar = null;
 let automaticCapture = null, sceneCaptureBusy = false;
-let captureWorker = null, captureConnection = null;
+let captureWorker = null, captureConnection = null, captureExecutor = null;
 // GIS 요청 수신 어댑터가 사용할 3D 접점. HTTP 주소·폴링 규약은 여기서 만들지 않는다.
 export function captureRequestedCameras(request, settings) {
   if (!automaticCapture || failed || disposed) throw new Error('3D 촬영 장면이 아직 준비되지 않았습니다.');
@@ -1419,13 +1420,20 @@ async function initialize() {
       getContext:()=>({scenarioId:captureConnection?.getScenarioId() || '',
         ready:!failed && !disposed && !scenarioBusy && !$('analysis-dialog').open && mode==='idle' && !drag
           && rotatePointerId===null && !virtualCameraEditor.isBusy() && !captureUi.busy && !captureUi.folderBusy}),
-      onChange:next=>captureConnection?.update(next)});
+      onChange:next=>{captureConnection?.update(next);captureExecutor?.update(next);}});
     captureConnection=bindCaptureConnection({root:document.body,
       getSettings:()=>({apiBase:$('scenario-api-base').value.trim() || $('analysis-api-base').value.trim() || '/api/v1',
         privacyReviewRef:'simulation-test'}),
+      onContextChange:()=>captureExecutor?.contextChanged(),
       onStart:settings=>captureWorker.start(settings),onStop:()=>captureWorker.stop()});
     captureConnection.update(captureWorker.snapshot());
-    cleanups.push(()=>{captureWorker.dispose();captureConnection.dispose();});
+    try {
+      captureExecutor=createCaptureExecutor({connection:captureConnection,
+        loadScenario:(id,options)=>scenarioSession.loadServerScenario(id,options),onStatus:say});
+    } catch {
+      captureConnection.update({active:false,status:'error',message:'브라우저의 자동 탭 연결을 준비하지 못했습니다. 시나리오를 불러온 뒤 수동으로 연결해 주세요.'});
+    }
+    cleanups.push(()=>{captureExecutor?.dispose();captureWorker.dispose();captureConnection.dispose();});
     listen($('automatic-capture-stop'),'click',()=>{
       if(captureWorker.snapshot().active) void captureWorker.stop();
       else automaticCapture.stop();
@@ -1545,6 +1553,7 @@ async function initialize() {
     if (failed || disposed) return;
     say('통합 화면 준비 완료 · 소방차·일반 차량·장애물을 추가해 시험 배치하세요.','trial');
     startScenarioSession?.();
+    void captureExecutor?.startFromUrl(location.href);
   } else {
     say('준비 완료 · 차량을 추가해 이동·삭제를 시험해 보세요. 실제 통행 판정은 수행하지 않습니다.','trial');
   }

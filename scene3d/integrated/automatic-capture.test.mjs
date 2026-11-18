@@ -14,6 +14,20 @@ const request = () => ({capture_request_id:'capture-one',context_id:'context-one
 const settings = () => ({apiBase:'https://api.example.test',token:'private-test-token',configId:'cfg-segformer-b2-corridor-v1',
   vehicleProfileId:'vehicle-one',privacyReviewRef:'simulation-test',sceneVersion:'scene-one',
   expectedOutcome:'normal',expectedBasis:'합성 장면의 사전 기대 결과',expectedFreeWidthM:null});
+
+test('자동 운영 미설정은 기존 촬영·등록 흐름을 쓰고 예상 정상값을 기록하지 않는다',async()=>{
+  const f=fixture();
+  const config={...settings(),expectationMode:'unassessed',expectedOutcome:null,expectedBasis:null};
+  assert.equal((await f.controller.start(request(),config)).status,'completed');
+  assert.equal(f.frames.length,2);
+  for(const registration of f.registrations) {
+    assert.equal(registration.input.manifest.expected_result.scenario,null);
+    assert.equal(registration.input.manifest.expected_result.declared_before_analysis,false);
+  }
+  const invalid=fixture();
+  assert.throws(()=>invalid.controller.start(request(),{...config,expectedFreeWidthM:4}));
+  assert.equal(invalid.frames.length,0);
+});
 function deferred() {
   let resolve;
   const promise = new Promise(done => { resolve=done; });

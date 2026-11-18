@@ -1,0 +1,2068 @@
+{
+  "before": {
+    "capture_request_id": "capture-request-997fbd12032449698d53b058cbefbe61",
+    "status": "pending",
+    "executor_tab_id": "tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d",
+    "executor_pages": [
+      "http://127.0.0.1:8080/scene3d/integrated/?scenario_id=scenario-a5e0e14fb9ef49dab02ed9dcc0500edc&executor_tab_id=tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d"
+    ],
+    "url": "http://127.0.0.1:8080/?incident=a83749e7-4d2f-4449-bab6-202329717479&incidentDataset=simulation",
+    "at": "2026-11-16T08:45:54.343Z"
+  },
+  "timeline": [
+    {
+      "at": "2026-11-16T08:45:56.116Z",
+      "executor_tab_id": "tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d",
+      "status": "촬영 연결을 확인하고 있습니다.",
+      "executor_status": "",
+      "retry_visible": false,
+      "executor_pages": [
+        "http://127.0.0.1:8080/scene3d/integrated/?scenario_id=scenario-a5e0e14fb9ef49dab02ed9dcc0500edc&executor_tab_id=tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d"
+      ]
+    },
+    {
+      "at": "2026-11-16T08:45:56.649Z",
+      "executor_tab_id": "tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d",
+      "status": "도착지·시나리오·촬영 탭·분석 차량·설정을 확인해 주세요.",
+      "executor_status": "",
+      "retry_visible": false,
+      "executor_pages": [
+        "http://127.0.0.1:8080/scene3d/integrated/?scenario_id=scenario-a5e0e14fb9ef49dab02ed9dcc0500edc&executor_tab_id=tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d"
+      ]
+    },
+    {
+      "at": "2026-11-16T08:45:57.852Z",
+      "executor_tab_id": "tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d",
+      "status": "촬영 대상을 보내는 중입니다. · 대상 CCTV 6곳",
+      "executor_status": "3D 촬영 탭 연결됨 · 촬영 요청을 기다립니다.",
+      "retry_visible": false,
+      "executor_pages": [
+        "http://127.0.0.1:8080/scene3d/integrated/?scenario_id=scenario-a5e0e14fb9ef49dab02ed9dcc0500edc&executor_tab_id=tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d"
+      ]
+    },
+    {
+      "at": "2026-11-16T08:45:59.109Z",
+      "executor_tab_id": "tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d",
+      "status": "촬영 요청 접수됨 · 대상 CCTV 6곳",
+      "executor_status": "3D 촬영 탭 연결됨 · 촬영 요청을 기다립니다.",
+      "retry_visible": false,
+      "executor_pages": [
+        "http://127.0.0.1:8080/scene3d/integrated/?scenario_id=scenario-a5e0e14fb9ef49dab02ed9dcc0500edc&executor_tab_id=tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d"
+      ]
+    },
+    {
+      "at": "2026-11-16T08:45:59.895Z",
+      "executor_tab_id": "tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d",
+      "status": "촬영 요청 접수됨 · 대상 CCTV 6곳",
+      "executor_status": "3D 촬영 탭 연결됨 · 촬영 요청을 기다립니다.",
+      "retry_visible": false,
+      "executor_pages": [
+        "http://127.0.0.1:8080/scene3d/integrated/?scenario_id=scenario-a5e0e14fb9ef49dab02ed9dcc0500edc&executor_tab_id=tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d"
+      ]
+    },
+    {
+      "at": "2026-11-16T08:46:00.351Z",
+      "executor_tab_id": "tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d",
+      "status": "촬영 요청 접수됨 · 대상 CCTV 6곳",
+      "executor_status": "3D 촬영 탭 연결됨 · 촬영·분석 진행 중입니다.",
+      "retry_visible": false,
+      "executor_pages": [
+        "http://127.0.0.1:8080/scene3d/integrated/?scenario_id=scenario-a5e0e14fb9ef49dab02ed9dcc0500edc&executor_tab_id=tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d"
+      ]
+    },
+    {
+      "at": "2026-11-16T08:46:00.777Z",
+      "executor_tab_id": "tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d",
+      "status": "촬영 요청 접수됨 · 대상 CCTV 6곳",
+      "executor_status": "3D 촬영 탭 연결됨 · 촬영·분석 진행 중입니다.",
+      "retry_visible": false,
+      "executor_pages": [
+        "http://127.0.0.1:8080/scene3d/integrated/?scenario_id=scenario-a5e0e14fb9ef49dab02ed9dcc0500edc&executor_tab_id=tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d"
+      ]
+    },
+    {
+      "at": "2026-11-16T08:46:02.183Z",
+      "executor_tab_id": "tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d",
+      "status": "촬영 요청 접수됨 · 대상 CCTV 6곳",
+      "executor_status": "3D 촬영 탭 연결됨 · 촬영·분석 진행 중입니다.",
+      "retry_visible": false,
+      "executor_pages": [
+        "http://127.0.0.1:8080/scene3d/integrated/?scenario_id=scenario-a5e0e14fb9ef49dab02ed9dcc0500edc&executor_tab_id=tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d"
+      ]
+    },
+    {
+      "at": "2026-11-16T08:46:02.590Z",
+      "executor_tab_id": "tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d",
+      "status": "촬영 요청 접수됨 · 대상 CCTV 6곳",
+      "executor_status": "3D 촬영 탭 연결됨 · 촬영·분석 진행 중입니다.",
+      "retry_visible": false,
+      "executor_pages": [
+        "http://127.0.0.1:8080/scene3d/integrated/?scenario_id=scenario-a5e0e14fb9ef49dab02ed9dcc0500edc&executor_tab_id=tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d"
+      ]
+    },
+    {
+      "at": "2026-11-16T08:46:02.924Z",
+      "executor_tab_id": "tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d",
+      "status": "촬영 대기 · 대상 CCTV 6곳",
+      "executor_status": "3D 촬영 탭 연결됨 · 촬영·분석 진행 중입니다.",
+      "retry_visible": false,
+      "executor_pages": [
+        "http://127.0.0.1:8080/scene3d/integrated/?scenario_id=scenario-a5e0e14fb9ef49dab02ed9dcc0500edc&executor_tab_id=tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d"
+      ]
+    },
+    {
+      "at": "2026-11-16T08:46:03.500Z",
+      "executor_tab_id": "tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d",
+      "status": "촬영 대기 · 대상 CCTV 6곳",
+      "executor_status": "3D 촬영 탭 연결됨 · 촬영·분석 진행 중입니다.",
+      "retry_visible": false,
+      "executor_pages": [
+        "http://127.0.0.1:8080/scene3d/integrated/?scenario_id=scenario-a5e0e14fb9ef49dab02ed9dcc0500edc&executor_tab_id=tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d"
+      ]
+    },
+    {
+      "at": "2026-11-16T08:46:03.899Z",
+      "executor_tab_id": "tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d",
+      "status": "촬영 대기 · 대상 CCTV 6곳",
+      "executor_status": "3D 촬영 탭 연결됨 · 촬영·분석 진행 중입니다.",
+      "retry_visible": false,
+      "executor_pages": [
+        "http://127.0.0.1:8080/scene3d/integrated/?scenario_id=scenario-a5e0e14fb9ef49dab02ed9dcc0500edc&executor_tab_id=tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d"
+      ]
+    },
+    {
+      "at": "2026-11-16T08:46:04.558Z",
+      "executor_tab_id": "tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d",
+      "status": "촬영 대기 · 대상 CCTV 6곳",
+      "executor_status": "3D 촬영 탭 연결됨 · 촬영·분석 진행 중입니다.",
+      "retry_visible": false,
+      "executor_pages": [
+        "http://127.0.0.1:8080/scene3d/integrated/?scenario_id=scenario-a5e0e14fb9ef49dab02ed9dcc0500edc&executor_tab_id=tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d"
+      ]
+    },
+    {
+      "at": "2026-11-16T08:46:05.135Z",
+      "executor_tab_id": "tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d",
+      "status": "촬영 대기 · 대상 CCTV 6곳",
+      "executor_status": "3D 촬영 탭 연결됨 · 촬영·분석 진행 중입니다.",
+      "retry_visible": false,
+      "executor_pages": [
+        "http://127.0.0.1:8080/scene3d/integrated/?scenario_id=scenario-a5e0e14fb9ef49dab02ed9dcc0500edc&executor_tab_id=tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d"
+      ]
+    },
+    {
+      "at": "2026-11-16T08:46:05.575Z",
+      "executor_tab_id": "tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d",
+      "status": "촬영 대기 · 대상 CCTV 6곳",
+      "executor_status": "3D 촬영 탭 연결됨 · 촬영·분석 진행 중입니다.",
+      "retry_visible": false,
+      "executor_pages": [
+        "http://127.0.0.1:8080/scene3d/integrated/?scenario_id=scenario-a5e0e14fb9ef49dab02ed9dcc0500edc&executor_tab_id=tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d"
+      ]
+    },
+    {
+      "at": "2026-11-16T08:46:06.063Z",
+      "executor_tab_id": "tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d",
+      "status": "촬영 대기 · 대상 CCTV 6곳",
+      "executor_status": "3D 촬영 탭 연결됨 · 촬영·분석 진행 중입니다.",
+      "retry_visible": false,
+      "executor_pages": [
+        "http://127.0.0.1:8080/scene3d/integrated/?scenario_id=scenario-a5e0e14fb9ef49dab02ed9dcc0500edc&executor_tab_id=tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d"
+      ]
+    },
+    {
+      "at": "2026-11-16T08:46:06.499Z",
+      "executor_tab_id": "tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d",
+      "status": "촬영 대기 · 대상 CCTV 6곳",
+      "executor_status": "3D 촬영 탭 연결됨 · 촬영·분석 진행 중입니다.",
+      "retry_visible": false,
+      "executor_pages": [
+        "http://127.0.0.1:8080/scene3d/integrated/?scenario_id=scenario-a5e0e14fb9ef49dab02ed9dcc0500edc&executor_tab_id=tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d"
+      ]
+    },
+    {
+      "at": "2026-11-16T08:46:06.805Z",
+      "executor_tab_id": "tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d",
+      "status": "촬영 대기 · 대상 CCTV 6곳",
+      "executor_status": "3D 촬영 탭 연결됨 · 촬영·분석 진행 중입니다.",
+      "retry_visible": false,
+      "executor_pages": [
+        "http://127.0.0.1:8080/scene3d/integrated/?scenario_id=scenario-a5e0e14fb9ef49dab02ed9dcc0500edc&executor_tab_id=tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d"
+      ]
+    },
+    {
+      "at": "2026-11-16T08:46:07.079Z",
+      "executor_tab_id": "tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d",
+      "status": "촬영·분석 진행 중 · 경로 위 CCTV 1곳 · 경로 밖 5곳은 찍지 않음",
+      "executor_status": "3D 촬영 탭 연결됨 · 촬영·분석 진행 중입니다.",
+      "retry_visible": false,
+      "executor_pages": [
+        "http://127.0.0.1:8080/scene3d/integrated/?scenario_id=scenario-a5e0e14fb9ef49dab02ed9dcc0500edc&executor_tab_id=tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d"
+      ]
+    },
+    {
+      "at": "2026-11-16T08:46:07.784Z",
+      "executor_tab_id": "tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d",
+      "status": "촬영·분석 진행 중 · 경로 위 CCTV 1곳 · 경로 밖 5곳은 찍지 않음",
+      "executor_status": "3D 촬영 탭 연결됨 · 촬영·분석 진행 중입니다.",
+      "retry_visible": false,
+      "executor_pages": [
+        "http://127.0.0.1:8080/scene3d/integrated/?scenario_id=scenario-a5e0e14fb9ef49dab02ed9dcc0500edc&executor_tab_id=tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d"
+      ]
+    },
+    {
+      "at": "2026-11-16T08:46:08.248Z",
+      "executor_tab_id": "tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d",
+      "status": "촬영·분석 진행 중 · 경로 위 CCTV 1곳 · 경로 밖 5곳은 찍지 않음",
+      "executor_status": "3D 촬영 탭 연결됨 · 촬영·분석 진행 중입니다.",
+      "retry_visible": false,
+      "executor_pages": [
+        "http://127.0.0.1:8080/scene3d/integrated/?scenario_id=scenario-a5e0e14fb9ef49dab02ed9dcc0500edc&executor_tab_id=tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d"
+      ]
+    },
+    {
+      "at": "2026-11-16T08:46:08.699Z",
+      "executor_tab_id": "tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d",
+      "status": "촬영·분석 진행 중 · 경로 위 CCTV 1곳 · 경로 밖 5곳은 찍지 않음",
+      "executor_status": "3D 촬영 탭 연결됨 · 촬영·분석 진행 중입니다.",
+      "retry_visible": false,
+      "executor_pages": [
+        "http://127.0.0.1:8080/scene3d/integrated/?scenario_id=scenario-a5e0e14fb9ef49dab02ed9dcc0500edc&executor_tab_id=tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d"
+      ]
+    },
+    {
+      "at": "2026-11-16T08:46:08.995Z",
+      "executor_tab_id": "tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d",
+      "status": "촬영·분석 진행 중 · 경로 위 CCTV 1곳 · 경로 밖 5곳은 찍지 않음",
+      "executor_status": "3D 촬영 탭 연결됨 · 촬영·분석 진행 중입니다.",
+      "retry_visible": false,
+      "executor_pages": [
+        "http://127.0.0.1:8080/scene3d/integrated/?scenario_id=scenario-a5e0e14fb9ef49dab02ed9dcc0500edc&executor_tab_id=tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d"
+      ]
+    },
+    {
+      "at": "2026-11-16T08:46:09.312Z",
+      "executor_tab_id": "tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d",
+      "status": "촬영·분석 진행 중 · 경로 위 CCTV 1곳 · 경로 밖 5곳은 찍지 않음",
+      "executor_status": "3D 촬영 탭 연결됨 · 촬영·분석 진행 중입니다.",
+      "retry_visible": false,
+      "executor_pages": [
+        "http://127.0.0.1:8080/scene3d/integrated/?scenario_id=scenario-a5e0e14fb9ef49dab02ed9dcc0500edc&executor_tab_id=tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d"
+      ]
+    },
+    {
+      "at": "2026-11-16T08:46:09.693Z",
+      "executor_tab_id": "tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d",
+      "status": "촬영·분석 진행 중 · 경로 위 CCTV 1곳 · 경로 밖 5곳은 찍지 않음",
+      "executor_status": "3D 촬영 탭 연결됨 · 촬영·분석 진행 중입니다.",
+      "retry_visible": false,
+      "executor_pages": [
+        "http://127.0.0.1:8080/scene3d/integrated/?scenario_id=scenario-a5e0e14fb9ef49dab02ed9dcc0500edc&executor_tab_id=tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d"
+      ]
+    },
+    {
+      "at": "2026-11-16T08:46:10.698Z",
+      "executor_tab_id": "tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d",
+      "status": "촬영·분석 진행 중 · 경로 위 CCTV 1곳 · 경로 밖 5곳은 찍지 않음",
+      "executor_status": "3D 촬영 탭 연결됨 · 촬영 요청을 기다립니다.",
+      "retry_visible": false,
+      "executor_pages": [
+        "http://127.0.0.1:8080/scene3d/integrated/?scenario_id=scenario-a5e0e14fb9ef49dab02ed9dcc0500edc&executor_tab_id=tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d"
+      ]
+    },
+    {
+      "at": "2026-11-16T08:46:11.113Z",
+      "executor_tab_id": "tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d",
+      "status": "촬영·분석 진행 중 · 경로 위 CCTV 1곳 · 경로 밖 5곳은 찍지 않음",
+      "executor_status": "3D 촬영 탭 연결됨 · 촬영 요청을 기다립니다.",
+      "retry_visible": false,
+      "executor_pages": [
+        "http://127.0.0.1:8080/scene3d/integrated/?scenario_id=scenario-a5e0e14fb9ef49dab02ed9dcc0500edc&executor_tab_id=tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d"
+      ]
+    },
+    {
+      "at": "2026-11-16T08:46:11.551Z",
+      "executor_tab_id": "tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d",
+      "status": "촬영·분석 진행 중 · 경로 위 CCTV 1곳 · 경로 밖 5곳은 찍지 않음",
+      "executor_status": "3D 촬영 탭 연결됨 · 촬영 요청을 기다립니다.",
+      "retry_visible": false,
+      "executor_pages": [
+        "http://127.0.0.1:8080/scene3d/integrated/?scenario_id=scenario-a5e0e14fb9ef49dab02ed9dcc0500edc&executor_tab_id=tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d"
+      ]
+    },
+    {
+      "at": "2026-11-16T08:46:11.932Z",
+      "executor_tab_id": "tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d",
+      "status": "촬영·분석 진행 중 · 경로 위 CCTV 1곳 · 경로 밖 5곳은 찍지 않음",
+      "executor_status": "3D 촬영 탭 연결됨 · 촬영 요청을 기다립니다.",
+      "retry_visible": false,
+      "executor_pages": [
+        "http://127.0.0.1:8080/scene3d/integrated/?scenario_id=scenario-a5e0e14fb9ef49dab02ed9dcc0500edc&executor_tab_id=tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d"
+      ]
+    },
+    {
+      "at": "2026-11-16T08:46:12.607Z",
+      "executor_tab_id": "tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d",
+      "status": "촬영·분석 진행 중 · 경로 위 CCTV 1곳 · 경로 밖 5곳은 찍지 않음",
+      "executor_status": "3D 촬영 탭 연결됨 · 촬영 요청을 기다립니다.",
+      "retry_visible": false,
+      "executor_pages": [
+        "http://127.0.0.1:8080/scene3d/integrated/?scenario_id=scenario-a5e0e14fb9ef49dab02ed9dcc0500edc&executor_tab_id=tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d"
+      ]
+    },
+    {
+      "at": "2026-11-16T08:46:13.108Z",
+      "executor_tab_id": "tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d",
+      "status": "촬영·분석 진행 중 · 경로 위 CCTV 1곳 · 경로 밖 5곳은 찍지 않음",
+      "executor_status": "3D 촬영 탭 연결됨 · 촬영 요청을 기다립니다.",
+      "retry_visible": false,
+      "executor_pages": [
+        "http://127.0.0.1:8080/scene3d/integrated/?scenario_id=scenario-a5e0e14fb9ef49dab02ed9dcc0500edc&executor_tab_id=tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d"
+      ]
+    },
+    {
+      "at": "2026-11-16T08:46:13.384Z",
+      "executor_tab_id": "tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d",
+      "status": "촬영·분석 진행 중 · 경로 위 CCTV 1곳 · 경로 밖 5곳은 찍지 않음",
+      "executor_status": "3D 촬영 탭 연결됨 · 촬영 요청을 기다립니다.",
+      "retry_visible": false,
+      "executor_pages": [
+        "http://127.0.0.1:8080/scene3d/integrated/?scenario_id=scenario-a5e0e14fb9ef49dab02ed9dcc0500edc&executor_tab_id=tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d"
+      ]
+    },
+    {
+      "at": "2026-11-16T08:46:13.658Z",
+      "executor_tab_id": "tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d",
+      "status": "촬영·분석 진행 중 · 경로 위 CCTV 1곳 · 경로 밖 5곳은 찍지 않음",
+      "executor_status": "3D 촬영 탭 연결됨 · 촬영 요청을 기다립니다.",
+      "retry_visible": false,
+      "executor_pages": [
+        "http://127.0.0.1:8080/scene3d/integrated/?scenario_id=scenario-a5e0e14fb9ef49dab02ed9dcc0500edc&executor_tab_id=tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d"
+      ]
+    },
+    {
+      "at": "2026-11-16T08:46:13.925Z",
+      "executor_tab_id": "tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d",
+      "status": "촬영·분석 진행 중 · 경로 위 CCTV 1곳 · 경로 밖 5곳은 찍지 않음",
+      "executor_status": "3D 촬영 탭 연결됨 · 촬영 요청을 기다립니다.",
+      "retry_visible": false,
+      "executor_pages": [
+        "http://127.0.0.1:8080/scene3d/integrated/?scenario_id=scenario-a5e0e14fb9ef49dab02ed9dcc0500edc&executor_tab_id=tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d"
+      ]
+    },
+    {
+      "at": "2026-11-16T08:46:14.259Z",
+      "executor_tab_id": "tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d",
+      "status": "촬영·분석 진행 중 · 경로 위 CCTV 1곳 · 경로 밖 5곳은 찍지 않음",
+      "executor_status": "3D 촬영 탭 연결됨 · 촬영 요청을 기다립니다.",
+      "retry_visible": false,
+      "executor_pages": [
+        "http://127.0.0.1:8080/scene3d/integrated/?scenario_id=scenario-a5e0e14fb9ef49dab02ed9dcc0500edc&executor_tab_id=tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d"
+      ]
+    },
+    {
+      "at": "2026-11-16T08:46:14.674Z",
+      "executor_tab_id": "tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d",
+      "status": "촬영·분석 진행 중 · 경로 위 CCTV 1곳 · 경로 밖 5곳은 찍지 않음",
+      "executor_status": "3D 촬영 탭 연결됨 · 촬영 요청을 기다립니다.",
+      "retry_visible": false,
+      "executor_pages": [
+        "http://127.0.0.1:8080/scene3d/integrated/?scenario_id=scenario-a5e0e14fb9ef49dab02ed9dcc0500edc&executor_tab_id=tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d"
+      ]
+    },
+    {
+      "at": "2026-11-16T08:46:15.767Z",
+      "executor_tab_id": "tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d",
+      "status": "촬영·분석 진행 중 · 경로 위 CCTV 1곳 · 경로 밖 5곳은 찍지 않음",
+      "executor_status": "3D 촬영 탭 연결됨 · 촬영 요청을 기다립니다.",
+      "retry_visible": false,
+      "executor_pages": [
+        "http://127.0.0.1:8080/scene3d/integrated/?scenario_id=scenario-a5e0e14fb9ef49dab02ed9dcc0500edc&executor_tab_id=tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d"
+      ]
+    },
+    {
+      "at": "2026-11-16T08:46:16.182Z",
+      "executor_tab_id": "tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d",
+      "status": "촬영·분석 진행 중 · 경로 위 CCTV 1곳 · 경로 밖 5곳은 찍지 않음",
+      "executor_status": "3D 촬영 탭 연결됨 · 촬영 요청을 기다립니다.",
+      "retry_visible": false,
+      "executor_pages": [
+        "http://127.0.0.1:8080/scene3d/integrated/?scenario_id=scenario-a5e0e14fb9ef49dab02ed9dcc0500edc&executor_tab_id=tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d"
+      ]
+    },
+    {
+      "at": "2026-11-16T08:46:16.504Z",
+      "executor_tab_id": "tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d",
+      "status": "촬영·분석 진행 중 · 경로 위 CCTV 1곳 · 경로 밖 5곳은 찍지 않음",
+      "executor_status": "3D 촬영 탭 연결됨 · 촬영 요청을 기다립니다.",
+      "retry_visible": false,
+      "executor_pages": [
+        "http://127.0.0.1:8080/scene3d/integrated/?scenario_id=scenario-a5e0e14fb9ef49dab02ed9dcc0500edc&executor_tab_id=tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d"
+      ]
+    },
+    {
+      "at": "2026-11-16T08:46:16.770Z",
+      "executor_tab_id": "tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d",
+      "status": "경로 위 1곳 확인 완료 · 경로 밖 5곳은 찍지 않음",
+      "executor_status": "3D 촬영 탭 연결됨 · 촬영 요청을 기다립니다.",
+      "retry_visible": false,
+      "executor_pages": [
+        "http://127.0.0.1:8080/scene3d/integrated/?scenario_id=scenario-a5e0e14fb9ef49dab02ed9dcc0500edc&executor_tab_id=tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d"
+      ]
+    }
+  ],
+  "outcome": "terminal_result_rendered_after_reload",
+  "terminal_reads": [
+    {
+      "source": "original-gis",
+      "method": "GET",
+      "path": "/api/v1/capture-requests/capture-request-3f62200a28fa485ca9765e0a19cecb8b",
+      "status": 200,
+      "body": {
+        "capture_request_id": "capture-request-3f62200a28fa485ca9765e0a19cecb8b",
+        "context_id": "a83749e7-4d2f-4449-bab6-202329717479",
+        "incident_id": "a83749e7-4d2f-4449-bab6-202329717479",
+        "status": "partial",
+        "version": 7,
+        "status_path": "/api/v1/capture-requests/capture-request-3f62200a28fa485ca9765e0a19cecb8b",
+        "executor_tab_id": "tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d",
+        "scenario_id": "scenario-a5e0e14fb9ef49dab02ed9dcc0500edc",
+        "destination": {
+          "lon": 126.926713720756,
+          "lat": 35.1492551725268
+        },
+        "radius_m": 150,
+        "camera_ids": [
+          "CCTV-0ce720a141aa5b33b2a4f94b09ae2bc6",
+          "CCTV-1198976540e158cf8d32e5a83a5ca80e",
+          "CCTV-3e3901698cac531b95efc23c717fac6a",
+          "CCTV-8454759931c6561c9f369e69254f02ce",
+          "CCTV-9daf7b24fcde5aed9a4b8bb345629f4b",
+          "CCTV-d8ee17fb2ce35220a3712293059f5952"
+        ],
+        "road_segment_ids": [
+          "DM-193208-283602-JFYG",
+          "DM-193267-283624-JFYG",
+          "DM-193304-283639-JFYG",
+          "DM-193314-283654-JFYG"
+        ],
+        "vehicle_profile_id": "vehicle-midsize-pumper-team-v1",
+        "config_id": "cfg-segformer-b2-corridor-v1",
+        "created_at": "2026-11-16T08:45:57.683861Z",
+        "updated_at": "2026-11-16T08:46:08.487858Z",
+        "expires_at": "2026-11-16T08:56:00.369821Z",
+        "items": [
+          {
+            "job_id": "job-251f878cfbbf4e628f5db7cd16c9d628",
+            "photo_id": "photo-5bbc84ef950447139a479d2250ecb051",
+            "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+            "captured_at": "2026-11-16T08:46:00.613000Z",
+            "reason_code": null,
+            "direction_id": "gis-cctv-site-56:DM-193304-283639-JFYG:west",
+            "client_run_id": "8419a5e5-ce9a-44c2-95cd-efb19687359d",
+            "scene_version": "capture-20261116084600281",
+            "reason_message": null,
+            "analysis_status": "succeeded",
+            "road_segment_id": "DM-193304-283639-JFYG",
+            "analysis_photo_id": "photo-5bbc84ef950447139a479d2250ecb051",
+            "analysis_result_id": "analysis-36d88c4a318d4f998b058836745a507c"
+          },
+          {
+            "job_id": "job-4e183cef6a3a40d0bd43362a0f74132c",
+            "photo_id": "photo-09a450f3aafa4972be061d11a11b80f3",
+            "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+            "captured_at": "2026-11-16T08:46:03.284000Z",
+            "reason_code": null,
+            "direction_id": "gis-cctv-site-56:DM-193314-283654-JFYG:north",
+            "client_run_id": "96509257-2bc4-45b3-a8e1-43efcad53d31",
+            "scene_version": "capture-20261116084600281",
+            "reason_message": null,
+            "analysis_status": "succeeded",
+            "road_segment_id": "DM-193314-283654-JFYG",
+            "analysis_photo_id": "photo-09a450f3aafa4972be061d11a11b80f3",
+            "analysis_result_id": "analysis-30ff06b76c6a4737be869ca52694e2c5"
+          },
+          {
+            "job_id": null,
+            "photo_id": null,
+            "camera_id": "CCTV-0ce720a141aa5b33b2a4f94b09ae2bc6",
+            "captured_at": null,
+            "reason_code": "no_requested_road",
+            "direction_id": null,
+            "client_run_id": "51d640ec-f4f7-49c3-9456-d6776c495c5e",
+            "scene_version": null,
+            "reason_message": "요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다.",
+            "analysis_status": "failed",
+            "road_segment_id": null,
+            "analysis_photo_id": null,
+            "analysis_result_id": null
+          },
+          {
+            "job_id": null,
+            "photo_id": null,
+            "camera_id": "CCTV-1198976540e158cf8d32e5a83a5ca80e",
+            "captured_at": null,
+            "reason_code": "no_requested_road",
+            "direction_id": null,
+            "client_run_id": "6e11db32-d6bc-43f3-a50c-b84d31ff1ad9",
+            "scene_version": null,
+            "reason_message": "요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다.",
+            "analysis_status": "failed",
+            "road_segment_id": null,
+            "analysis_photo_id": null,
+            "analysis_result_id": null
+          },
+          {
+            "job_id": null,
+            "photo_id": null,
+            "camera_id": "CCTV-8454759931c6561c9f369e69254f02ce",
+            "captured_at": null,
+            "reason_code": "no_requested_road",
+            "direction_id": null,
+            "client_run_id": "48d01cd3-aca8-4310-b776-f428046a6a9d",
+            "scene_version": null,
+            "reason_message": "요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다.",
+            "analysis_status": "failed",
+            "road_segment_id": null,
+            "analysis_photo_id": null,
+            "analysis_result_id": null
+          },
+          {
+            "job_id": null,
+            "photo_id": null,
+            "camera_id": "CCTV-9daf7b24fcde5aed9a4b8bb345629f4b",
+            "captured_at": null,
+            "reason_code": "no_requested_road",
+            "direction_id": null,
+            "client_run_id": "fa210d0c-b71b-40ed-9d4c-c95d592360c7",
+            "scene_version": null,
+            "reason_message": "요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다.",
+            "analysis_status": "failed",
+            "road_segment_id": null,
+            "analysis_photo_id": null,
+            "analysis_result_id": null
+          },
+          {
+            "job_id": null,
+            "photo_id": null,
+            "camera_id": "CCTV-d8ee17fb2ce35220a3712293059f5952",
+            "captured_at": null,
+            "reason_code": "no_requested_road",
+            "direction_id": null,
+            "client_run_id": "d2e7ea4e-e728-4a73-8f14-8ff9818ce71d",
+            "scene_version": null,
+            "reason_message": "요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다.",
+            "analysis_status": "failed",
+            "road_segment_id": null,
+            "analysis_photo_id": null,
+            "analysis_result_id": null
+          }
+        ]
+      },
+      "at": "2026-11-16T08:46:14.417Z"
+    }
+  ],
+  "after": {
+    "executor_tab_id": "tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d",
+    "status": "경로 위 1곳 확인 완료 · 경로 밖 5곳은 찍지 않음",
+    "items": "gis-cctv-site-56:DM-193304-283639-JFYG:west · gis-cctv-site-56:DM-193304-283639-JFYG:west\n분석 완료 · 촬영 2026-11-16T08:46:00.613000Z · 장면 capture-20261116084600281\ngis-cctv-site-56:DM-193314-283654-JFYG:north · gis-cctv-site-56:DM-193314-283654-JFYG:north\n분석 완료 · 촬영 2026-11-16T08:46:03.284000Z · 장면 capture-20261116084600281\nCCTV-0ce720a141aa5b33b2a4f94b09ae2bc6 · 방향 미확인\n실패 · 사진 미수신 · 요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다.\nCCTV-1198976540e158cf8d32e5a83a5ca80e · 방향 미확인\n실패 · 사진 미수신 · 요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다.\nCCTV-8454759931c6561c9f369e69254f02ce · 방향 미확인\n실패 · 사진 미수신 · 요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다.\nCCTV-9daf7b24fcde5aed9a4b8bb345629f4b · 방향 미확인\n실패 · 사진 미수신 · 요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다.\nCCTV-d8ee17fb2ce35220a3712293059f5952 · 방향 미확인\n실패 · 사진 미수신 · 요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다.",
+    "executor_status": "3D 촬영 탭 연결됨 · 촬영 요청을 기다립니다.",
+    "executor_pages": [
+      "http://127.0.0.1:8080/scene3d/integrated/?scenario_id=scenario-a5e0e14fb9ef49dab02ed9dcc0500edc&executor_tab_id=tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d"
+    ],
+    "api_writes": [
+      {
+        "source": "original-gis",
+        "method": "POST",
+        "path": "/api/v1/capture-requests",
+        "status": 201,
+        "body": {
+          "capture_request_id": "capture-request-3f62200a28fa485ca9765e0a19cecb8b",
+          "context_id": "a83749e7-4d2f-4449-bab6-202329717479",
+          "status": "pending",
+          "version": 1,
+          "status_path": "/api/v1/capture-requests/capture-request-3f62200a28fa485ca9765e0a19cecb8b"
+        },
+        "at": "2026-11-16T08:45:58.400Z"
+      },
+      {
+        "source": "scene3d-executor",
+        "method": "PUT",
+        "path": "/api/v1/capture-requests/capture-request-3f62200a28fa485ca9765e0a19cecb8b",
+        "status": 200,
+        "body": {
+          "capture_request_id": "capture-request-3f62200a28fa485ca9765e0a19cecb8b",
+          "context_id": "a83749e7-4d2f-4449-bab6-202329717479",
+          "incident_id": "a83749e7-4d2f-4449-bab6-202329717479",
+          "status": "running",
+          "version": 2,
+          "status_path": "/api/v1/capture-requests/capture-request-3f62200a28fa485ca9765e0a19cecb8b",
+          "executor_tab_id": "tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d",
+          "scenario_id": "scenario-a5e0e14fb9ef49dab02ed9dcc0500edc",
+          "destination": {
+            "lon": 126.926713720756,
+            "lat": 35.1492551725268
+          },
+          "radius_m": 150,
+          "camera_ids": [
+            "CCTV-0ce720a141aa5b33b2a4f94b09ae2bc6",
+            "CCTV-1198976540e158cf8d32e5a83a5ca80e",
+            "CCTV-3e3901698cac531b95efc23c717fac6a",
+            "CCTV-8454759931c6561c9f369e69254f02ce",
+            "CCTV-9daf7b24fcde5aed9a4b8bb345629f4b",
+            "CCTV-d8ee17fb2ce35220a3712293059f5952"
+          ],
+          "road_segment_ids": [
+            "DM-193208-283602-JFYG",
+            "DM-193267-283624-JFYG",
+            "DM-193304-283639-JFYG",
+            "DM-193314-283654-JFYG"
+          ],
+          "vehicle_profile_id": "vehicle-midsize-pumper-team-v1",
+          "config_id": "cfg-segformer-b2-corridor-v1",
+          "created_at": "2026-11-16T08:45:57.683861Z",
+          "updated_at": "2026-11-16T08:46:00.369821Z",
+          "expires_at": "2026-11-16T08:56:00.369821Z",
+          "items": [
+            {
+              "job_id": null,
+              "photo_id": null,
+              "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+              "captured_at": null,
+              "reason_code": null,
+              "direction_id": "gis-cctv-site-56:DM-193304-283639-JFYG:west",
+              "client_run_id": "8419a5e5-ce9a-44c2-95cd-efb19687359d",
+              "scene_version": null,
+              "reason_message": null,
+              "analysis_status": "pending",
+              "road_segment_id": "DM-193304-283639-JFYG",
+              "analysis_photo_id": null,
+              "analysis_result_id": null
+            },
+            {
+              "job_id": null,
+              "photo_id": null,
+              "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+              "captured_at": null,
+              "reason_code": null,
+              "direction_id": "gis-cctv-site-56:DM-193314-283654-JFYG:north",
+              "client_run_id": "96509257-2bc4-45b3-a8e1-43efcad53d31",
+              "scene_version": null,
+              "reason_message": null,
+              "analysis_status": "pending",
+              "road_segment_id": "DM-193314-283654-JFYG",
+              "analysis_photo_id": null,
+              "analysis_result_id": null
+            },
+            {
+              "job_id": null,
+              "photo_id": null,
+              "camera_id": "CCTV-0ce720a141aa5b33b2a4f94b09ae2bc6",
+              "captured_at": null,
+              "reason_code": "no_requested_road",
+              "direction_id": null,
+              "client_run_id": "51d640ec-f4f7-49c3-9456-d6776c495c5e",
+              "scene_version": null,
+              "reason_message": "요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다.",
+              "analysis_status": "failed",
+              "road_segment_id": null,
+              "analysis_photo_id": null,
+              "analysis_result_id": null
+            },
+            {
+              "job_id": null,
+              "photo_id": null,
+              "camera_id": "CCTV-1198976540e158cf8d32e5a83a5ca80e",
+              "captured_at": null,
+              "reason_code": "no_requested_road",
+              "direction_id": null,
+              "client_run_id": "6e11db32-d6bc-43f3-a50c-b84d31ff1ad9",
+              "scene_version": null,
+              "reason_message": "요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다.",
+              "analysis_status": "failed",
+              "road_segment_id": null,
+              "analysis_photo_id": null,
+              "analysis_result_id": null
+            },
+            {
+              "job_id": null,
+              "photo_id": null,
+              "camera_id": "CCTV-8454759931c6561c9f369e69254f02ce",
+              "captured_at": null,
+              "reason_code": "no_requested_road",
+              "direction_id": null,
+              "client_run_id": "48d01cd3-aca8-4310-b776-f428046a6a9d",
+              "scene_version": null,
+              "reason_message": "요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다.",
+              "analysis_status": "failed",
+              "road_segment_id": null,
+              "analysis_photo_id": null,
+              "analysis_result_id": null
+            },
+            {
+              "job_id": null,
+              "photo_id": null,
+              "camera_id": "CCTV-9daf7b24fcde5aed9a4b8bb345629f4b",
+              "captured_at": null,
+              "reason_code": "no_requested_road",
+              "direction_id": null,
+              "client_run_id": "fa210d0c-b71b-40ed-9d4c-c95d592360c7",
+              "scene_version": null,
+              "reason_message": "요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다.",
+              "analysis_status": "failed",
+              "road_segment_id": null,
+              "analysis_photo_id": null,
+              "analysis_result_id": null
+            },
+            {
+              "job_id": null,
+              "photo_id": null,
+              "camera_id": "CCTV-d8ee17fb2ce35220a3712293059f5952",
+              "captured_at": null,
+              "reason_code": "no_requested_road",
+              "direction_id": null,
+              "client_run_id": "d2e7ea4e-e728-4a73-8f14-8ff9818ce71d",
+              "scene_version": null,
+              "reason_message": "요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다.",
+              "analysis_status": "failed",
+              "road_segment_id": null,
+              "analysis_photo_id": null,
+              "analysis_result_id": null
+            }
+          ]
+        },
+        "at": "2026-11-16T08:46:00.512Z"
+      },
+      {
+        "source": "scene3d-executor",
+        "method": "POST",
+        "path": "/api/v1/photos",
+        "status": 201,
+        "body": {
+          "version": 1,
+          "road_segment_id": "DM-193304-283639-JFYG",
+          "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+          "source_kind": "simulation",
+          "label": "",
+          "captured_at": "2026-11-16T08:46:00.613000Z",
+          "captured_date": null,
+          "received_at": "2026-11-16T08:46:03.735502Z",
+          "updated_at": "2026-11-16T08:46:03.735502Z",
+          "media_type": "image/png",
+          "size_bytes": 3356363,
+          "sha256": "26b9b063ded0195df8f7a0cfd8a77afd1c15ff6703a1691b24674689ea4871f9",
+          "image_width": 1920,
+          "image_height": 1080,
+          "image_orientation": 1,
+          "reference_width_m": 12.94,
+          "masking_status": "not_required",
+          "privacy_review_ref": "simulation-test",
+          "storage_status": "available",
+          "retention_until": "2026-11-21T08:46:03.735502Z",
+          "source_photo_ref": null,
+          "scenario_id": "scenario-a5e0e14fb9ef49dab02ed9dcc0500edc",
+          "scene_version": "capture-20261116084600281",
+          "photo_id": "photo-5bbc84ef950447139a479d2250ecb051",
+          "has_experiment_manifest": true,
+          "content_path": "/api/v1/photos/photo-5bbc84ef950447139a479d2250ecb051/content?version=1"
+        },
+        "at": "2026-11-16T08:46:04.293Z"
+      },
+      {
+        "source": "scene3d-executor",
+        "method": "PUT",
+        "path": "/api/v1/capture-requests/capture-request-3f62200a28fa485ca9765e0a19cecb8b",
+        "status": 200,
+        "body": {
+          "capture_request_id": "capture-request-3f62200a28fa485ca9765e0a19cecb8b",
+          "context_id": "a83749e7-4d2f-4449-bab6-202329717479",
+          "incident_id": "a83749e7-4d2f-4449-bab6-202329717479",
+          "status": "running",
+          "version": 3,
+          "status_path": "/api/v1/capture-requests/capture-request-3f62200a28fa485ca9765e0a19cecb8b",
+          "executor_tab_id": "tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d",
+          "scenario_id": "scenario-a5e0e14fb9ef49dab02ed9dcc0500edc",
+          "destination": {
+            "lon": 126.926713720756,
+            "lat": 35.1492551725268
+          },
+          "radius_m": 150,
+          "camera_ids": [
+            "CCTV-0ce720a141aa5b33b2a4f94b09ae2bc6",
+            "CCTV-1198976540e158cf8d32e5a83a5ca80e",
+            "CCTV-3e3901698cac531b95efc23c717fac6a",
+            "CCTV-8454759931c6561c9f369e69254f02ce",
+            "CCTV-9daf7b24fcde5aed9a4b8bb345629f4b",
+            "CCTV-d8ee17fb2ce35220a3712293059f5952"
+          ],
+          "road_segment_ids": [
+            "DM-193208-283602-JFYG",
+            "DM-193267-283624-JFYG",
+            "DM-193304-283639-JFYG",
+            "DM-193314-283654-JFYG"
+          ],
+          "vehicle_profile_id": "vehicle-midsize-pumper-team-v1",
+          "config_id": "cfg-segformer-b2-corridor-v1",
+          "created_at": "2026-11-16T08:45:57.683861Z",
+          "updated_at": "2026-11-16T08:46:04.762487Z",
+          "expires_at": "2026-11-16T08:56:00.369821Z",
+          "items": [
+            {
+              "job_id": null,
+              "photo_id": "photo-5bbc84ef950447139a479d2250ecb051",
+              "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+              "captured_at": "2026-11-16T08:46:00.613000Z",
+              "reason_code": null,
+              "direction_id": "gis-cctv-site-56:DM-193304-283639-JFYG:west",
+              "client_run_id": "8419a5e5-ce9a-44c2-95cd-efb19687359d",
+              "scene_version": "capture-20261116084600281",
+              "reason_message": null,
+              "analysis_status": "pending",
+              "road_segment_id": "DM-193304-283639-JFYG",
+              "analysis_photo_id": null,
+              "analysis_result_id": null
+            },
+            {
+              "job_id": null,
+              "photo_id": null,
+              "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+              "captured_at": null,
+              "reason_code": null,
+              "direction_id": "gis-cctv-site-56:DM-193314-283654-JFYG:north",
+              "client_run_id": "96509257-2bc4-45b3-a8e1-43efcad53d31",
+              "scene_version": null,
+              "reason_message": null,
+              "analysis_status": "pending",
+              "road_segment_id": "DM-193314-283654-JFYG",
+              "analysis_photo_id": null,
+              "analysis_result_id": null
+            },
+            {
+              "job_id": null,
+              "photo_id": null,
+              "camera_id": "CCTV-0ce720a141aa5b33b2a4f94b09ae2bc6",
+              "captured_at": null,
+              "reason_code": "no_requested_road",
+              "direction_id": null,
+              "client_run_id": "51d640ec-f4f7-49c3-9456-d6776c495c5e",
+              "scene_version": null,
+              "reason_message": "요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다.",
+              "analysis_status": "failed",
+              "road_segment_id": null,
+              "analysis_photo_id": null,
+              "analysis_result_id": null
+            },
+            {
+              "job_id": null,
+              "photo_id": null,
+              "camera_id": "CCTV-1198976540e158cf8d32e5a83a5ca80e",
+              "captured_at": null,
+              "reason_code": "no_requested_road",
+              "direction_id": null,
+              "client_run_id": "6e11db32-d6bc-43f3-a50c-b84d31ff1ad9",
+              "scene_version": null,
+              "reason_message": "요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다.",
+              "analysis_status": "failed",
+              "road_segment_id": null,
+              "analysis_photo_id": null,
+              "analysis_result_id": null
+            },
+            {
+              "job_id": null,
+              "photo_id": null,
+              "camera_id": "CCTV-8454759931c6561c9f369e69254f02ce",
+              "captured_at": null,
+              "reason_code": "no_requested_road",
+              "direction_id": null,
+              "client_run_id": "48d01cd3-aca8-4310-b776-f428046a6a9d",
+              "scene_version": null,
+              "reason_message": "요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다.",
+              "analysis_status": "failed",
+              "road_segment_id": null,
+              "analysis_photo_id": null,
+              "analysis_result_id": null
+            },
+            {
+              "job_id": null,
+              "photo_id": null,
+              "camera_id": "CCTV-9daf7b24fcde5aed9a4b8bb345629f4b",
+              "captured_at": null,
+              "reason_code": "no_requested_road",
+              "direction_id": null,
+              "client_run_id": "fa210d0c-b71b-40ed-9d4c-c95d592360c7",
+              "scene_version": null,
+              "reason_message": "요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다.",
+              "analysis_status": "failed",
+              "road_segment_id": null,
+              "analysis_photo_id": null,
+              "analysis_result_id": null
+            },
+            {
+              "job_id": null,
+              "photo_id": null,
+              "camera_id": "CCTV-d8ee17fb2ce35220a3712293059f5952",
+              "captured_at": null,
+              "reason_code": "no_requested_road",
+              "direction_id": null,
+              "client_run_id": "d2e7ea4e-e728-4a73-8f14-8ff9818ce71d",
+              "scene_version": null,
+              "reason_message": "요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다.",
+              "analysis_status": "failed",
+              "road_segment_id": null,
+              "analysis_photo_id": null,
+              "analysis_result_id": null
+            }
+          ]
+        },
+        "at": "2026-11-16T08:46:04.919Z"
+      },
+      {
+        "source": "scene3d-executor",
+        "method": "POST",
+        "path": "/api/v1/analysis-jobs",
+        "status": 202,
+        "body": {
+          "job_id": "job-251f878cfbbf4e628f5db7cd16c9d628",
+          "client_run_id": "8419a5e5-ce9a-44c2-95cd-efb19687359d",
+          "photo_id": "photo-5bbc84ef950447139a479d2250ecb051",
+          "status": "queued",
+          "requested_at": "2026-11-16T08:46:05.346256Z",
+          "result": null,
+          "status_path": "/api/v1/analysis-jobs/job-251f878cfbbf4e628f5db7cd16c9d628"
+        },
+        "at": "2026-11-16T08:46:05.747Z"
+      },
+      {
+        "source": "scene3d-executor",
+        "method": "POST",
+        "path": "/api/v1/photos",
+        "status": 201,
+        "body": {
+          "version": 1,
+          "road_segment_id": "DM-193314-283654-JFYG",
+          "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+          "source_kind": "simulation",
+          "label": "",
+          "captured_at": "2026-11-16T08:46:03.284000Z",
+          "captured_date": null,
+          "received_at": "2026-11-16T08:46:05.320203Z",
+          "updated_at": "2026-11-16T08:46:05.320203Z",
+          "media_type": "image/png",
+          "size_bytes": 3969300,
+          "sha256": "4378443ebd0f3a1d5e0e9e24f4da1836ceac0c9eafd6d49094bcd7a30684dde5",
+          "image_width": 1920,
+          "image_height": 1080,
+          "image_orientation": 1,
+          "reference_width_m": 7.08,
+          "masking_status": "not_required",
+          "privacy_review_ref": "simulation-test",
+          "storage_status": "available",
+          "retention_until": "2026-11-21T08:46:05.320203Z",
+          "source_photo_ref": null,
+          "scenario_id": "scenario-a5e0e14fb9ef49dab02ed9dcc0500edc",
+          "scene_version": "capture-20261116084600281",
+          "photo_id": "photo-09a450f3aafa4972be061d11a11b80f3",
+          "has_experiment_manifest": true,
+          "content_path": "/api/v1/photos/photo-09a450f3aafa4972be061d11a11b80f3/content?version=1"
+        },
+        "at": "2026-11-16T08:46:05.748Z"
+      },
+      {
+        "source": "scene3d-executor",
+        "method": "PUT",
+        "path": "/api/v1/capture-requests/capture-request-3f62200a28fa485ca9765e0a19cecb8b",
+        "status": 200,
+        "body": {
+          "capture_request_id": "capture-request-3f62200a28fa485ca9765e0a19cecb8b",
+          "context_id": "a83749e7-4d2f-4449-bab6-202329717479",
+          "incident_id": "a83749e7-4d2f-4449-bab6-202329717479",
+          "status": "running",
+          "version": 4,
+          "status_path": "/api/v1/capture-requests/capture-request-3f62200a28fa485ca9765e0a19cecb8b",
+          "executor_tab_id": "tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d",
+          "scenario_id": "scenario-a5e0e14fb9ef49dab02ed9dcc0500edc",
+          "destination": {
+            "lon": 126.926713720756,
+            "lat": 35.1492551725268
+          },
+          "radius_m": 150,
+          "camera_ids": [
+            "CCTV-0ce720a141aa5b33b2a4f94b09ae2bc6",
+            "CCTV-1198976540e158cf8d32e5a83a5ca80e",
+            "CCTV-3e3901698cac531b95efc23c717fac6a",
+            "CCTV-8454759931c6561c9f369e69254f02ce",
+            "CCTV-9daf7b24fcde5aed9a4b8bb345629f4b",
+            "CCTV-d8ee17fb2ce35220a3712293059f5952"
+          ],
+          "road_segment_ids": [
+            "DM-193208-283602-JFYG",
+            "DM-193267-283624-JFYG",
+            "DM-193304-283639-JFYG",
+            "DM-193314-283654-JFYG"
+          ],
+          "vehicle_profile_id": "vehicle-midsize-pumper-team-v1",
+          "config_id": "cfg-segformer-b2-corridor-v1",
+          "created_at": "2026-11-16T08:45:57.683861Z",
+          "updated_at": "2026-11-16T08:46:06.146471Z",
+          "expires_at": "2026-11-16T08:56:00.369821Z",
+          "items": [
+            {
+              "job_id": "job-251f878cfbbf4e628f5db7cd16c9d628",
+              "photo_id": "photo-5bbc84ef950447139a479d2250ecb051",
+              "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+              "captured_at": "2026-11-16T08:46:00.613000Z",
+              "reason_code": null,
+              "direction_id": "gis-cctv-site-56:DM-193304-283639-JFYG:west",
+              "client_run_id": "8419a5e5-ce9a-44c2-95cd-efb19687359d",
+              "scene_version": "capture-20261116084600281",
+              "reason_message": null,
+              "analysis_status": "pending",
+              "road_segment_id": "DM-193304-283639-JFYG",
+              "analysis_photo_id": null,
+              "analysis_result_id": null
+            },
+            {
+              "job_id": null,
+              "photo_id": "photo-09a450f3aafa4972be061d11a11b80f3",
+              "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+              "captured_at": "2026-11-16T08:46:03.284000Z",
+              "reason_code": null,
+              "direction_id": "gis-cctv-site-56:DM-193314-283654-JFYG:north",
+              "client_run_id": "96509257-2bc4-45b3-a8e1-43efcad53d31",
+              "scene_version": "capture-20261116084600281",
+              "reason_message": null,
+              "analysis_status": "pending",
+              "road_segment_id": "DM-193314-283654-JFYG",
+              "analysis_photo_id": null,
+              "analysis_result_id": null
+            },
+            {
+              "job_id": null,
+              "photo_id": null,
+              "camera_id": "CCTV-0ce720a141aa5b33b2a4f94b09ae2bc6",
+              "captured_at": null,
+              "reason_code": "no_requested_road",
+              "direction_id": null,
+              "client_run_id": "51d640ec-f4f7-49c3-9456-d6776c495c5e",
+              "scene_version": null,
+              "reason_message": "요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다.",
+              "analysis_status": "failed",
+              "road_segment_id": null,
+              "analysis_photo_id": null,
+              "analysis_result_id": null
+            },
+            {
+              "job_id": null,
+              "photo_id": null,
+              "camera_id": "CCTV-1198976540e158cf8d32e5a83a5ca80e",
+              "captured_at": null,
+              "reason_code": "no_requested_road",
+              "direction_id": null,
+              "client_run_id": "6e11db32-d6bc-43f3-a50c-b84d31ff1ad9",
+              "scene_version": null,
+              "reason_message": "요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다.",
+              "analysis_status": "failed",
+              "road_segment_id": null,
+              "analysis_photo_id": null,
+              "analysis_result_id": null
+            },
+            {
+              "job_id": null,
+              "photo_id": null,
+              "camera_id": "CCTV-8454759931c6561c9f369e69254f02ce",
+              "captured_at": null,
+              "reason_code": "no_requested_road",
+              "direction_id": null,
+              "client_run_id": "48d01cd3-aca8-4310-b776-f428046a6a9d",
+              "scene_version": null,
+              "reason_message": "요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다.",
+              "analysis_status": "failed",
+              "road_segment_id": null,
+              "analysis_photo_id": null,
+              "analysis_result_id": null
+            },
+            {
+              "job_id": null,
+              "photo_id": null,
+              "camera_id": "CCTV-9daf7b24fcde5aed9a4b8bb345629f4b",
+              "captured_at": null,
+              "reason_code": "no_requested_road",
+              "direction_id": null,
+              "client_run_id": "fa210d0c-b71b-40ed-9d4c-c95d592360c7",
+              "scene_version": null,
+              "reason_message": "요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다.",
+              "analysis_status": "failed",
+              "road_segment_id": null,
+              "analysis_photo_id": null,
+              "analysis_result_id": null
+            },
+            {
+              "job_id": null,
+              "photo_id": null,
+              "camera_id": "CCTV-d8ee17fb2ce35220a3712293059f5952",
+              "captured_at": null,
+              "reason_code": "no_requested_road",
+              "direction_id": null,
+              "client_run_id": "d2e7ea4e-e728-4a73-8f14-8ff9818ce71d",
+              "scene_version": null,
+              "reason_message": "요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다.",
+              "analysis_status": "failed",
+              "road_segment_id": null,
+              "analysis_photo_id": null,
+              "analysis_result_id": null
+            }
+          ]
+        },
+        "at": "2026-11-16T08:46:06.280Z"
+      },
+      {
+        "source": "scene3d-executor",
+        "method": "PUT",
+        "path": "/api/v1/capture-requests/capture-request-3f62200a28fa485ca9765e0a19cecb8b",
+        "status": 200,
+        "body": {
+          "capture_request_id": "capture-request-3f62200a28fa485ca9765e0a19cecb8b",
+          "context_id": "a83749e7-4d2f-4449-bab6-202329717479",
+          "incident_id": "a83749e7-4d2f-4449-bab6-202329717479",
+          "status": "running",
+          "version": 5,
+          "status_path": "/api/v1/capture-requests/capture-request-3f62200a28fa485ca9765e0a19cecb8b",
+          "executor_tab_id": "tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d",
+          "scenario_id": "scenario-a5e0e14fb9ef49dab02ed9dcc0500edc",
+          "destination": {
+            "lon": 126.926713720756,
+            "lat": 35.1492551725268
+          },
+          "radius_m": 150,
+          "camera_ids": [
+            "CCTV-0ce720a141aa5b33b2a4f94b09ae2bc6",
+            "CCTV-1198976540e158cf8d32e5a83a5ca80e",
+            "CCTV-3e3901698cac531b95efc23c717fac6a",
+            "CCTV-8454759931c6561c9f369e69254f02ce",
+            "CCTV-9daf7b24fcde5aed9a4b8bb345629f4b",
+            "CCTV-d8ee17fb2ce35220a3712293059f5952"
+          ],
+          "road_segment_ids": [
+            "DM-193208-283602-JFYG",
+            "DM-193267-283624-JFYG",
+            "DM-193304-283639-JFYG",
+            "DM-193314-283654-JFYG"
+          ],
+          "vehicle_profile_id": "vehicle-midsize-pumper-team-v1",
+          "config_id": "cfg-segformer-b2-corridor-v1",
+          "created_at": "2026-11-16T08:45:57.683861Z",
+          "updated_at": "2026-11-16T08:46:06.356885Z",
+          "expires_at": "2026-11-16T08:56:00.369821Z",
+          "items": [
+            {
+              "job_id": "job-251f878cfbbf4e628f5db7cd16c9d628",
+              "photo_id": "photo-5bbc84ef950447139a479d2250ecb051",
+              "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+              "captured_at": "2026-11-16T08:46:00.613000Z",
+              "reason_code": null,
+              "direction_id": "gis-cctv-site-56:DM-193304-283639-JFYG:west",
+              "client_run_id": "8419a5e5-ce9a-44c2-95cd-efb19687359d",
+              "scene_version": "capture-20261116084600281",
+              "reason_message": null,
+              "analysis_status": "succeeded",
+              "road_segment_id": "DM-193304-283639-JFYG",
+              "analysis_photo_id": "photo-5bbc84ef950447139a479d2250ecb051",
+              "analysis_result_id": "analysis-36d88c4a318d4f998b058836745a507c"
+            },
+            {
+              "job_id": null,
+              "photo_id": "photo-09a450f3aafa4972be061d11a11b80f3",
+              "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+              "captured_at": "2026-11-16T08:46:03.284000Z",
+              "reason_code": null,
+              "direction_id": "gis-cctv-site-56:DM-193314-283654-JFYG:north",
+              "client_run_id": "96509257-2bc4-45b3-a8e1-43efcad53d31",
+              "scene_version": "capture-20261116084600281",
+              "reason_message": null,
+              "analysis_status": "pending",
+              "road_segment_id": "DM-193314-283654-JFYG",
+              "analysis_photo_id": null,
+              "analysis_result_id": null
+            },
+            {
+              "job_id": null,
+              "photo_id": null,
+              "camera_id": "CCTV-0ce720a141aa5b33b2a4f94b09ae2bc6",
+              "captured_at": null,
+              "reason_code": "no_requested_road",
+              "direction_id": null,
+              "client_run_id": "51d640ec-f4f7-49c3-9456-d6776c495c5e",
+              "scene_version": null,
+              "reason_message": "요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다.",
+              "analysis_status": "failed",
+              "road_segment_id": null,
+              "analysis_photo_id": null,
+              "analysis_result_id": null
+            },
+            {
+              "job_id": null,
+              "photo_id": null,
+              "camera_id": "CCTV-1198976540e158cf8d32e5a83a5ca80e",
+              "captured_at": null,
+              "reason_code": "no_requested_road",
+              "direction_id": null,
+              "client_run_id": "6e11db32-d6bc-43f3-a50c-b84d31ff1ad9",
+              "scene_version": null,
+              "reason_message": "요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다.",
+              "analysis_status": "failed",
+              "road_segment_id": null,
+              "analysis_photo_id": null,
+              "analysis_result_id": null
+            },
+            {
+              "job_id": null,
+              "photo_id": null,
+              "camera_id": "CCTV-8454759931c6561c9f369e69254f02ce",
+              "captured_at": null,
+              "reason_code": "no_requested_road",
+              "direction_id": null,
+              "client_run_id": "48d01cd3-aca8-4310-b776-f428046a6a9d",
+              "scene_version": null,
+              "reason_message": "요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다.",
+              "analysis_status": "failed",
+              "road_segment_id": null,
+              "analysis_photo_id": null,
+              "analysis_result_id": null
+            },
+            {
+              "job_id": null,
+              "photo_id": null,
+              "camera_id": "CCTV-9daf7b24fcde5aed9a4b8bb345629f4b",
+              "captured_at": null,
+              "reason_code": "no_requested_road",
+              "direction_id": null,
+              "client_run_id": "fa210d0c-b71b-40ed-9d4c-c95d592360c7",
+              "scene_version": null,
+              "reason_message": "요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다.",
+              "analysis_status": "failed",
+              "road_segment_id": null,
+              "analysis_photo_id": null,
+              "analysis_result_id": null
+            },
+            {
+              "job_id": null,
+              "photo_id": null,
+              "camera_id": "CCTV-d8ee17fb2ce35220a3712293059f5952",
+              "captured_at": null,
+              "reason_code": "no_requested_road",
+              "direction_id": null,
+              "client_run_id": "d2e7ea4e-e728-4a73-8f14-8ff9818ce71d",
+              "scene_version": null,
+              "reason_message": "요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다.",
+              "analysis_status": "failed",
+              "road_segment_id": null,
+              "analysis_photo_id": null,
+              "analysis_result_id": null
+            }
+          ]
+        },
+        "at": "2026-11-16T08:46:06.431Z"
+      },
+      {
+        "source": "scene3d-executor",
+        "method": "POST",
+        "path": "/api/v1/analysis-jobs",
+        "status": 202,
+        "body": {
+          "job_id": "job-4e183cef6a3a40d0bd43362a0f74132c",
+          "client_run_id": "96509257-2bc4-45b3-a8e1-43efcad53d31",
+          "photo_id": "photo-09a450f3aafa4972be061d11a11b80f3",
+          "status": "queued",
+          "requested_at": "2026-11-16T08:46:06.520752Z",
+          "result": null,
+          "status_path": "/api/v1/analysis-jobs/job-4e183cef6a3a40d0bd43362a0f74132c"
+        },
+        "at": "2026-11-16T08:46:06.639Z"
+      },
+      {
+        "source": "scene3d-executor",
+        "method": "PUT",
+        "path": "/api/v1/capture-requests/capture-request-3f62200a28fa485ca9765e0a19cecb8b",
+        "status": 200,
+        "body": {
+          "capture_request_id": "capture-request-3f62200a28fa485ca9765e0a19cecb8b",
+          "context_id": "a83749e7-4d2f-4449-bab6-202329717479",
+          "incident_id": "a83749e7-4d2f-4449-bab6-202329717479",
+          "status": "running",
+          "version": 6,
+          "status_path": "/api/v1/capture-requests/capture-request-3f62200a28fa485ca9765e0a19cecb8b",
+          "executor_tab_id": "tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d",
+          "scenario_id": "scenario-a5e0e14fb9ef49dab02ed9dcc0500edc",
+          "destination": {
+            "lon": 126.926713720756,
+            "lat": 35.1492551725268
+          },
+          "radius_m": 150,
+          "camera_ids": [
+            "CCTV-0ce720a141aa5b33b2a4f94b09ae2bc6",
+            "CCTV-1198976540e158cf8d32e5a83a5ca80e",
+            "CCTV-3e3901698cac531b95efc23c717fac6a",
+            "CCTV-8454759931c6561c9f369e69254f02ce",
+            "CCTV-9daf7b24fcde5aed9a4b8bb345629f4b",
+            "CCTV-d8ee17fb2ce35220a3712293059f5952"
+          ],
+          "road_segment_ids": [
+            "DM-193208-283602-JFYG",
+            "DM-193267-283624-JFYG",
+            "DM-193304-283639-JFYG",
+            "DM-193314-283654-JFYG"
+          ],
+          "vehicle_profile_id": "vehicle-midsize-pumper-team-v1",
+          "config_id": "cfg-segformer-b2-corridor-v1",
+          "created_at": "2026-11-16T08:45:57.683861Z",
+          "updated_at": "2026-11-16T08:46:08.146402Z",
+          "expires_at": "2026-11-16T08:56:00.369821Z",
+          "items": [
+            {
+              "job_id": "job-251f878cfbbf4e628f5db7cd16c9d628",
+              "photo_id": "photo-5bbc84ef950447139a479d2250ecb051",
+              "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+              "captured_at": "2026-11-16T08:46:00.613000Z",
+              "reason_code": null,
+              "direction_id": "gis-cctv-site-56:DM-193304-283639-JFYG:west",
+              "client_run_id": "8419a5e5-ce9a-44c2-95cd-efb19687359d",
+              "scene_version": "capture-20261116084600281",
+              "reason_message": null,
+              "analysis_status": "succeeded",
+              "road_segment_id": "DM-193304-283639-JFYG",
+              "analysis_photo_id": "photo-5bbc84ef950447139a479d2250ecb051",
+              "analysis_result_id": "analysis-36d88c4a318d4f998b058836745a507c"
+            },
+            {
+              "job_id": "job-4e183cef6a3a40d0bd43362a0f74132c",
+              "photo_id": "photo-09a450f3aafa4972be061d11a11b80f3",
+              "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+              "captured_at": "2026-11-16T08:46:03.284000Z",
+              "reason_code": null,
+              "direction_id": "gis-cctv-site-56:DM-193314-283654-JFYG:north",
+              "client_run_id": "96509257-2bc4-45b3-a8e1-43efcad53d31",
+              "scene_version": "capture-20261116084600281",
+              "reason_message": null,
+              "analysis_status": "succeeded",
+              "road_segment_id": "DM-193314-283654-JFYG",
+              "analysis_photo_id": "photo-09a450f3aafa4972be061d11a11b80f3",
+              "analysis_result_id": "analysis-30ff06b76c6a4737be869ca52694e2c5"
+            },
+            {
+              "job_id": null,
+              "photo_id": null,
+              "camera_id": "CCTV-0ce720a141aa5b33b2a4f94b09ae2bc6",
+              "captured_at": null,
+              "reason_code": "no_requested_road",
+              "direction_id": null,
+              "client_run_id": "51d640ec-f4f7-49c3-9456-d6776c495c5e",
+              "scene_version": null,
+              "reason_message": "요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다.",
+              "analysis_status": "failed",
+              "road_segment_id": null,
+              "analysis_photo_id": null,
+              "analysis_result_id": null
+            },
+            {
+              "job_id": null,
+              "photo_id": null,
+              "camera_id": "CCTV-1198976540e158cf8d32e5a83a5ca80e",
+              "captured_at": null,
+              "reason_code": "no_requested_road",
+              "direction_id": null,
+              "client_run_id": "6e11db32-d6bc-43f3-a50c-b84d31ff1ad9",
+              "scene_version": null,
+              "reason_message": "요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다.",
+              "analysis_status": "failed",
+              "road_segment_id": null,
+              "analysis_photo_id": null,
+              "analysis_result_id": null
+            },
+            {
+              "job_id": null,
+              "photo_id": null,
+              "camera_id": "CCTV-8454759931c6561c9f369e69254f02ce",
+              "captured_at": null,
+              "reason_code": "no_requested_road",
+              "direction_id": null,
+              "client_run_id": "48d01cd3-aca8-4310-b776-f428046a6a9d",
+              "scene_version": null,
+              "reason_message": "요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다.",
+              "analysis_status": "failed",
+              "road_segment_id": null,
+              "analysis_photo_id": null,
+              "analysis_result_id": null
+            },
+            {
+              "job_id": null,
+              "photo_id": null,
+              "camera_id": "CCTV-9daf7b24fcde5aed9a4b8bb345629f4b",
+              "captured_at": null,
+              "reason_code": "no_requested_road",
+              "direction_id": null,
+              "client_run_id": "fa210d0c-b71b-40ed-9d4c-c95d592360c7",
+              "scene_version": null,
+              "reason_message": "요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다.",
+              "analysis_status": "failed",
+              "road_segment_id": null,
+              "analysis_photo_id": null,
+              "analysis_result_id": null
+            },
+            {
+              "job_id": null,
+              "photo_id": null,
+              "camera_id": "CCTV-d8ee17fb2ce35220a3712293059f5952",
+              "captured_at": null,
+              "reason_code": "no_requested_road",
+              "direction_id": null,
+              "client_run_id": "d2e7ea4e-e728-4a73-8f14-8ff9818ce71d",
+              "scene_version": null,
+              "reason_message": "요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다.",
+              "analysis_status": "failed",
+              "road_segment_id": null,
+              "analysis_photo_id": null,
+              "analysis_result_id": null
+            }
+          ]
+        },
+        "at": "2026-11-16T08:46:08.316Z"
+      },
+      {
+        "source": "scene3d-executor",
+        "method": "PUT",
+        "path": "/api/v1/capture-requests/capture-request-3f62200a28fa485ca9765e0a19cecb8b",
+        "status": 200,
+        "body": {
+          "capture_request_id": "capture-request-3f62200a28fa485ca9765e0a19cecb8b",
+          "context_id": "a83749e7-4d2f-4449-bab6-202329717479",
+          "incident_id": "a83749e7-4d2f-4449-bab6-202329717479",
+          "status": "partial",
+          "version": 7,
+          "status_path": "/api/v1/capture-requests/capture-request-3f62200a28fa485ca9765e0a19cecb8b",
+          "executor_tab_id": "tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d",
+          "scenario_id": "scenario-a5e0e14fb9ef49dab02ed9dcc0500edc",
+          "destination": {
+            "lon": 126.926713720756,
+            "lat": 35.1492551725268
+          },
+          "radius_m": 150,
+          "camera_ids": [
+            "CCTV-0ce720a141aa5b33b2a4f94b09ae2bc6",
+            "CCTV-1198976540e158cf8d32e5a83a5ca80e",
+            "CCTV-3e3901698cac531b95efc23c717fac6a",
+            "CCTV-8454759931c6561c9f369e69254f02ce",
+            "CCTV-9daf7b24fcde5aed9a4b8bb345629f4b",
+            "CCTV-d8ee17fb2ce35220a3712293059f5952"
+          ],
+          "road_segment_ids": [
+            "DM-193208-283602-JFYG",
+            "DM-193267-283624-JFYG",
+            "DM-193304-283639-JFYG",
+            "DM-193314-283654-JFYG"
+          ],
+          "vehicle_profile_id": "vehicle-midsize-pumper-team-v1",
+          "config_id": "cfg-segformer-b2-corridor-v1",
+          "created_at": "2026-11-16T08:45:57.683861Z",
+          "updated_at": "2026-11-16T08:46:08.487858Z",
+          "expires_at": "2026-11-16T08:56:00.369821Z",
+          "items": [
+            {
+              "job_id": "job-251f878cfbbf4e628f5db7cd16c9d628",
+              "photo_id": "photo-5bbc84ef950447139a479d2250ecb051",
+              "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+              "captured_at": "2026-11-16T08:46:00.613000Z",
+              "reason_code": null,
+              "direction_id": "gis-cctv-site-56:DM-193304-283639-JFYG:west",
+              "client_run_id": "8419a5e5-ce9a-44c2-95cd-efb19687359d",
+              "scene_version": "capture-20261116084600281",
+              "reason_message": null,
+              "analysis_status": "succeeded",
+              "road_segment_id": "DM-193304-283639-JFYG",
+              "analysis_photo_id": "photo-5bbc84ef950447139a479d2250ecb051",
+              "analysis_result_id": "analysis-36d88c4a318d4f998b058836745a507c"
+            },
+            {
+              "job_id": "job-4e183cef6a3a40d0bd43362a0f74132c",
+              "photo_id": "photo-09a450f3aafa4972be061d11a11b80f3",
+              "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+              "captured_at": "2026-11-16T08:46:03.284000Z",
+              "reason_code": null,
+              "direction_id": "gis-cctv-site-56:DM-193314-283654-JFYG:north",
+              "client_run_id": "96509257-2bc4-45b3-a8e1-43efcad53d31",
+              "scene_version": "capture-20261116084600281",
+              "reason_message": null,
+              "analysis_status": "succeeded",
+              "road_segment_id": "DM-193314-283654-JFYG",
+              "analysis_photo_id": "photo-09a450f3aafa4972be061d11a11b80f3",
+              "analysis_result_id": "analysis-30ff06b76c6a4737be869ca52694e2c5"
+            },
+            {
+              "job_id": null,
+              "photo_id": null,
+              "camera_id": "CCTV-0ce720a141aa5b33b2a4f94b09ae2bc6",
+              "captured_at": null,
+              "reason_code": "no_requested_road",
+              "direction_id": null,
+              "client_run_id": "51d640ec-f4f7-49c3-9456-d6776c495c5e",
+              "scene_version": null,
+              "reason_message": "요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다.",
+              "analysis_status": "failed",
+              "road_segment_id": null,
+              "analysis_photo_id": null,
+              "analysis_result_id": null
+            },
+            {
+              "job_id": null,
+              "photo_id": null,
+              "camera_id": "CCTV-1198976540e158cf8d32e5a83a5ca80e",
+              "captured_at": null,
+              "reason_code": "no_requested_road",
+              "direction_id": null,
+              "client_run_id": "6e11db32-d6bc-43f3-a50c-b84d31ff1ad9",
+              "scene_version": null,
+              "reason_message": "요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다.",
+              "analysis_status": "failed",
+              "road_segment_id": null,
+              "analysis_photo_id": null,
+              "analysis_result_id": null
+            },
+            {
+              "job_id": null,
+              "photo_id": null,
+              "camera_id": "CCTV-8454759931c6561c9f369e69254f02ce",
+              "captured_at": null,
+              "reason_code": "no_requested_road",
+              "direction_id": null,
+              "client_run_id": "48d01cd3-aca8-4310-b776-f428046a6a9d",
+              "scene_version": null,
+              "reason_message": "요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다.",
+              "analysis_status": "failed",
+              "road_segment_id": null,
+              "analysis_photo_id": null,
+              "analysis_result_id": null
+            },
+            {
+              "job_id": null,
+              "photo_id": null,
+              "camera_id": "CCTV-9daf7b24fcde5aed9a4b8bb345629f4b",
+              "captured_at": null,
+              "reason_code": "no_requested_road",
+              "direction_id": null,
+              "client_run_id": "fa210d0c-b71b-40ed-9d4c-c95d592360c7",
+              "scene_version": null,
+              "reason_message": "요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다.",
+              "analysis_status": "failed",
+              "road_segment_id": null,
+              "analysis_photo_id": null,
+              "analysis_result_id": null
+            },
+            {
+              "job_id": null,
+              "photo_id": null,
+              "camera_id": "CCTV-d8ee17fb2ce35220a3712293059f5952",
+              "captured_at": null,
+              "reason_code": "no_requested_road",
+              "direction_id": null,
+              "client_run_id": "d2e7ea4e-e728-4a73-8f14-8ff9818ce71d",
+              "scene_version": null,
+              "reason_message": "요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다.",
+              "analysis_status": "failed",
+              "road_segment_id": null,
+              "analysis_photo_id": null,
+              "analysis_result_id": null
+            }
+          ]
+        },
+        "at": "2026-11-16T08:46:10.554Z"
+      }
+    ],
+    "gis_reads": [
+      {
+        "source": "original-gis",
+        "method": "GET",
+        "path": "/api/v1/capture-requests/capture-request-3f62200a28fa485ca9765e0a19cecb8b",
+        "status": 200,
+        "body": {
+          "capture_request_id": "capture-request-3f62200a28fa485ca9765e0a19cecb8b",
+          "context_id": "a83749e7-4d2f-4449-bab6-202329717479",
+          "incident_id": "a83749e7-4d2f-4449-bab6-202329717479",
+          "status": "pending",
+          "version": 1,
+          "status_path": "/api/v1/capture-requests/capture-request-3f62200a28fa485ca9765e0a19cecb8b",
+          "executor_tab_id": "tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d",
+          "scenario_id": "scenario-a5e0e14fb9ef49dab02ed9dcc0500edc",
+          "destination": {
+            "lon": 126.926713720756,
+            "lat": 35.1492551725268
+          },
+          "radius_m": 150,
+          "camera_ids": [
+            "CCTV-0ce720a141aa5b33b2a4f94b09ae2bc6",
+            "CCTV-1198976540e158cf8d32e5a83a5ca80e",
+            "CCTV-3e3901698cac531b95efc23c717fac6a",
+            "CCTV-8454759931c6561c9f369e69254f02ce",
+            "CCTV-9daf7b24fcde5aed9a4b8bb345629f4b",
+            "CCTV-d8ee17fb2ce35220a3712293059f5952"
+          ],
+          "road_segment_ids": [
+            "DM-193208-283602-JFYG",
+            "DM-193267-283624-JFYG",
+            "DM-193304-283639-JFYG",
+            "DM-193314-283654-JFYG"
+          ],
+          "vehicle_profile_id": "vehicle-midsize-pumper-team-v1",
+          "config_id": "cfg-segformer-b2-corridor-v1",
+          "created_at": "2026-11-16T08:45:57.683861Z",
+          "updated_at": "2026-11-16T08:45:57.683861Z",
+          "expires_at": "2026-11-16T08:47:57.683861Z",
+          "items": []
+        },
+        "at": "2026-11-16T08:45:59.442Z"
+      },
+      {
+        "source": "original-gis",
+        "method": "GET",
+        "path": "/api/v1/capture-requests/capture-request-3f62200a28fa485ca9765e0a19cecb8b",
+        "status": 200,
+        "body": {
+          "capture_request_id": "capture-request-3f62200a28fa485ca9765e0a19cecb8b",
+          "context_id": "a83749e7-4d2f-4449-bab6-202329717479",
+          "incident_id": "a83749e7-4d2f-4449-bab6-202329717479",
+          "status": "running",
+          "version": 3,
+          "status_path": "/api/v1/capture-requests/capture-request-3f62200a28fa485ca9765e0a19cecb8b",
+          "executor_tab_id": "tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d",
+          "scenario_id": "scenario-a5e0e14fb9ef49dab02ed9dcc0500edc",
+          "destination": {
+            "lon": 126.926713720756,
+            "lat": 35.1492551725268
+          },
+          "radius_m": 150,
+          "camera_ids": [
+            "CCTV-0ce720a141aa5b33b2a4f94b09ae2bc6",
+            "CCTV-1198976540e158cf8d32e5a83a5ca80e",
+            "CCTV-3e3901698cac531b95efc23c717fac6a",
+            "CCTV-8454759931c6561c9f369e69254f02ce",
+            "CCTV-9daf7b24fcde5aed9a4b8bb345629f4b",
+            "CCTV-d8ee17fb2ce35220a3712293059f5952"
+          ],
+          "road_segment_ids": [
+            "DM-193208-283602-JFYG",
+            "DM-193267-283624-JFYG",
+            "DM-193304-283639-JFYG",
+            "DM-193314-283654-JFYG"
+          ],
+          "vehicle_profile_id": "vehicle-midsize-pumper-team-v1",
+          "config_id": "cfg-segformer-b2-corridor-v1",
+          "created_at": "2026-11-16T08:45:57.683861Z",
+          "updated_at": "2026-11-16T08:46:04.762487Z",
+          "expires_at": "2026-11-16T08:56:00.369821Z",
+          "items": [
+            {
+              "job_id": null,
+              "photo_id": "photo-5bbc84ef950447139a479d2250ecb051",
+              "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+              "captured_at": "2026-11-16T08:46:00.613000Z",
+              "reason_code": null,
+              "direction_id": "gis-cctv-site-56:DM-193304-283639-JFYG:west",
+              "client_run_id": "8419a5e5-ce9a-44c2-95cd-efb19687359d",
+              "scene_version": "capture-20261116084600281",
+              "reason_message": null,
+              "analysis_status": "pending",
+              "road_segment_id": "DM-193304-283639-JFYG",
+              "analysis_photo_id": null,
+              "analysis_result_id": null
+            },
+            {
+              "job_id": null,
+              "photo_id": null,
+              "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+              "captured_at": null,
+              "reason_code": null,
+              "direction_id": "gis-cctv-site-56:DM-193314-283654-JFYG:north",
+              "client_run_id": "96509257-2bc4-45b3-a8e1-43efcad53d31",
+              "scene_version": null,
+              "reason_message": null,
+              "analysis_status": "pending",
+              "road_segment_id": "DM-193314-283654-JFYG",
+              "analysis_photo_id": null,
+              "analysis_result_id": null
+            },
+            {
+              "job_id": null,
+              "photo_id": null,
+              "camera_id": "CCTV-0ce720a141aa5b33b2a4f94b09ae2bc6",
+              "captured_at": null,
+              "reason_code": "no_requested_road",
+              "direction_id": null,
+              "client_run_id": "51d640ec-f4f7-49c3-9456-d6776c495c5e",
+              "scene_version": null,
+              "reason_message": "요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다.",
+              "analysis_status": "failed",
+              "road_segment_id": null,
+              "analysis_photo_id": null,
+              "analysis_result_id": null
+            },
+            {
+              "job_id": null,
+              "photo_id": null,
+              "camera_id": "CCTV-1198976540e158cf8d32e5a83a5ca80e",
+              "captured_at": null,
+              "reason_code": "no_requested_road",
+              "direction_id": null,
+              "client_run_id": "6e11db32-d6bc-43f3-a50c-b84d31ff1ad9",
+              "scene_version": null,
+              "reason_message": "요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다.",
+              "analysis_status": "failed",
+              "road_segment_id": null,
+              "analysis_photo_id": null,
+              "analysis_result_id": null
+            },
+            {
+              "job_id": null,
+              "photo_id": null,
+              "camera_id": "CCTV-8454759931c6561c9f369e69254f02ce",
+              "captured_at": null,
+              "reason_code": "no_requested_road",
+              "direction_id": null,
+              "client_run_id": "48d01cd3-aca8-4310-b776-f428046a6a9d",
+              "scene_version": null,
+              "reason_message": "요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다.",
+              "analysis_status": "failed",
+              "road_segment_id": null,
+              "analysis_photo_id": null,
+              "analysis_result_id": null
+            },
+            {
+              "job_id": null,
+              "photo_id": null,
+              "camera_id": "CCTV-9daf7b24fcde5aed9a4b8bb345629f4b",
+              "captured_at": null,
+              "reason_code": "no_requested_road",
+              "direction_id": null,
+              "client_run_id": "fa210d0c-b71b-40ed-9d4c-c95d592360c7",
+              "scene_version": null,
+              "reason_message": "요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다.",
+              "analysis_status": "failed",
+              "road_segment_id": null,
+              "analysis_photo_id": null,
+              "analysis_result_id": null
+            },
+            {
+              "job_id": null,
+              "photo_id": null,
+              "camera_id": "CCTV-d8ee17fb2ce35220a3712293059f5952",
+              "captured_at": null,
+              "reason_code": "no_requested_road",
+              "direction_id": null,
+              "client_run_id": "d2e7ea4e-e728-4a73-8f14-8ff9818ce71d",
+              "scene_version": null,
+              "reason_message": "요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다.",
+              "analysis_status": "failed",
+              "road_segment_id": null,
+              "analysis_photo_id": null,
+              "analysis_result_id": null
+            }
+          ]
+        },
+        "at": "2026-11-16T08:46:05.161Z"
+      },
+      {
+        "source": "original-gis",
+        "method": "GET",
+        "path": "/api/v1/capture-requests/capture-request-3f62200a28fa485ca9765e0a19cecb8b",
+        "status": 200,
+        "body": {
+          "capture_request_id": "capture-request-3f62200a28fa485ca9765e0a19cecb8b",
+          "context_id": "a83749e7-4d2f-4449-bab6-202329717479",
+          "incident_id": "a83749e7-4d2f-4449-bab6-202329717479",
+          "status": "running",
+          "version": 6,
+          "status_path": "/api/v1/capture-requests/capture-request-3f62200a28fa485ca9765e0a19cecb8b",
+          "executor_tab_id": "tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d",
+          "scenario_id": "scenario-a5e0e14fb9ef49dab02ed9dcc0500edc",
+          "destination": {
+            "lon": 126.926713720756,
+            "lat": 35.1492551725268
+          },
+          "radius_m": 150,
+          "camera_ids": [
+            "CCTV-0ce720a141aa5b33b2a4f94b09ae2bc6",
+            "CCTV-1198976540e158cf8d32e5a83a5ca80e",
+            "CCTV-3e3901698cac531b95efc23c717fac6a",
+            "CCTV-8454759931c6561c9f369e69254f02ce",
+            "CCTV-9daf7b24fcde5aed9a4b8bb345629f4b",
+            "CCTV-d8ee17fb2ce35220a3712293059f5952"
+          ],
+          "road_segment_ids": [
+            "DM-193208-283602-JFYG",
+            "DM-193267-283624-JFYG",
+            "DM-193304-283639-JFYG",
+            "DM-193314-283654-JFYG"
+          ],
+          "vehicle_profile_id": "vehicle-midsize-pumper-team-v1",
+          "config_id": "cfg-segformer-b2-corridor-v1",
+          "created_at": "2026-11-16T08:45:57.683861Z",
+          "updated_at": "2026-11-16T08:46:08.146402Z",
+          "expires_at": "2026-11-16T08:56:00.369821Z",
+          "items": [
+            {
+              "job_id": "job-251f878cfbbf4e628f5db7cd16c9d628",
+              "photo_id": "photo-5bbc84ef950447139a479d2250ecb051",
+              "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+              "captured_at": "2026-11-16T08:46:00.613000Z",
+              "reason_code": null,
+              "direction_id": "gis-cctv-site-56:DM-193304-283639-JFYG:west",
+              "client_run_id": "8419a5e5-ce9a-44c2-95cd-efb19687359d",
+              "scene_version": "capture-20261116084600281",
+              "reason_message": null,
+              "analysis_status": "succeeded",
+              "road_segment_id": "DM-193304-283639-JFYG",
+              "analysis_photo_id": "photo-5bbc84ef950447139a479d2250ecb051",
+              "analysis_result_id": "analysis-36d88c4a318d4f998b058836745a507c"
+            },
+            {
+              "job_id": "job-4e183cef6a3a40d0bd43362a0f74132c",
+              "photo_id": "photo-09a450f3aafa4972be061d11a11b80f3",
+              "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+              "captured_at": "2026-11-16T08:46:03.284000Z",
+              "reason_code": null,
+              "direction_id": "gis-cctv-site-56:DM-193314-283654-JFYG:north",
+              "client_run_id": "96509257-2bc4-45b3-a8e1-43efcad53d31",
+              "scene_version": "capture-20261116084600281",
+              "reason_message": null,
+              "analysis_status": "succeeded",
+              "road_segment_id": "DM-193314-283654-JFYG",
+              "analysis_photo_id": "photo-09a450f3aafa4972be061d11a11b80f3",
+              "analysis_result_id": "analysis-30ff06b76c6a4737be869ca52694e2c5"
+            },
+            {
+              "job_id": null,
+              "photo_id": null,
+              "camera_id": "CCTV-0ce720a141aa5b33b2a4f94b09ae2bc6",
+              "captured_at": null,
+              "reason_code": "no_requested_road",
+              "direction_id": null,
+              "client_run_id": "51d640ec-f4f7-49c3-9456-d6776c495c5e",
+              "scene_version": null,
+              "reason_message": "요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다.",
+              "analysis_status": "failed",
+              "road_segment_id": null,
+              "analysis_photo_id": null,
+              "analysis_result_id": null
+            },
+            {
+              "job_id": null,
+              "photo_id": null,
+              "camera_id": "CCTV-1198976540e158cf8d32e5a83a5ca80e",
+              "captured_at": null,
+              "reason_code": "no_requested_road",
+              "direction_id": null,
+              "client_run_id": "6e11db32-d6bc-43f3-a50c-b84d31ff1ad9",
+              "scene_version": null,
+              "reason_message": "요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다.",
+              "analysis_status": "failed",
+              "road_segment_id": null,
+              "analysis_photo_id": null,
+              "analysis_result_id": null
+            },
+            {
+              "job_id": null,
+              "photo_id": null,
+              "camera_id": "CCTV-8454759931c6561c9f369e69254f02ce",
+              "captured_at": null,
+              "reason_code": "no_requested_road",
+              "direction_id": null,
+              "client_run_id": "48d01cd3-aca8-4310-b776-f428046a6a9d",
+              "scene_version": null,
+              "reason_message": "요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다.",
+              "analysis_status": "failed",
+              "road_segment_id": null,
+              "analysis_photo_id": null,
+              "analysis_result_id": null
+            },
+            {
+              "job_id": null,
+              "photo_id": null,
+              "camera_id": "CCTV-9daf7b24fcde5aed9a4b8bb345629f4b",
+              "captured_at": null,
+              "reason_code": "no_requested_road",
+              "direction_id": null,
+              "client_run_id": "fa210d0c-b71b-40ed-9d4c-c95d592360c7",
+              "scene_version": null,
+              "reason_message": "요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다.",
+              "analysis_status": "failed",
+              "road_segment_id": null,
+              "analysis_photo_id": null,
+              "analysis_result_id": null
+            },
+            {
+              "job_id": null,
+              "photo_id": null,
+              "camera_id": "CCTV-d8ee17fb2ce35220a3712293059f5952",
+              "captured_at": null,
+              "reason_code": "no_requested_road",
+              "direction_id": null,
+              "client_run_id": "d2e7ea4e-e728-4a73-8f14-8ff9818ce71d",
+              "scene_version": null,
+              "reason_message": "요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다.",
+              "analysis_status": "failed",
+              "road_segment_id": null,
+              "analysis_photo_id": null,
+              "analysis_result_id": null
+            }
+          ]
+        },
+        "at": "2026-11-16T08:46:09.450Z"
+      },
+      {
+        "source": "original-gis",
+        "method": "GET",
+        "path": "/api/v1/capture-requests/capture-request-3f62200a28fa485ca9765e0a19cecb8b",
+        "status": 200,
+        "body": {
+          "capture_request_id": "capture-request-3f62200a28fa485ca9765e0a19cecb8b",
+          "context_id": "a83749e7-4d2f-4449-bab6-202329717479",
+          "incident_id": "a83749e7-4d2f-4449-bab6-202329717479",
+          "status": "partial",
+          "version": 7,
+          "status_path": "/api/v1/capture-requests/capture-request-3f62200a28fa485ca9765e0a19cecb8b",
+          "executor_tab_id": "tab-3c98527d-7c4c-4fb7-8282-b8df5fbcbb2d",
+          "scenario_id": "scenario-a5e0e14fb9ef49dab02ed9dcc0500edc",
+          "destination": {
+            "lon": 126.926713720756,
+            "lat": 35.1492551725268
+          },
+          "radius_m": 150,
+          "camera_ids": [
+            "CCTV-0ce720a141aa5b33b2a4f94b09ae2bc6",
+            "CCTV-1198976540e158cf8d32e5a83a5ca80e",
+            "CCTV-3e3901698cac531b95efc23c717fac6a",
+            "CCTV-8454759931c6561c9f369e69254f02ce",
+            "CCTV-9daf7b24fcde5aed9a4b8bb345629f4b",
+            "CCTV-d8ee17fb2ce35220a3712293059f5952"
+          ],
+          "road_segment_ids": [
+            "DM-193208-283602-JFYG",
+            "DM-193267-283624-JFYG",
+            "DM-193304-283639-JFYG",
+            "DM-193314-283654-JFYG"
+          ],
+          "vehicle_profile_id": "vehicle-midsize-pumper-team-v1",
+          "config_id": "cfg-segformer-b2-corridor-v1",
+          "created_at": "2026-11-16T08:45:57.683861Z",
+          "updated_at": "2026-11-16T08:46:08.487858Z",
+          "expires_at": "2026-11-16T08:56:00.369821Z",
+          "items": [
+            {
+              "job_id": "job-251f878cfbbf4e628f5db7cd16c9d628",
+              "photo_id": "photo-5bbc84ef950447139a479d2250ecb051",
+              "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+              "captured_at": "2026-11-16T08:46:00.613000Z",
+              "reason_code": null,
+              "direction_id": "gis-cctv-site-56:DM-193304-283639-JFYG:west",
+              "client_run_id": "8419a5e5-ce9a-44c2-95cd-efb19687359d",
+              "scene_version": "capture-20261116084600281",
+              "reason_message": null,
+              "analysis_status": "succeeded",
+              "road_segment_id": "DM-193304-283639-JFYG",
+              "analysis_photo_id": "photo-5bbc84ef950447139a479d2250ecb051",
+              "analysis_result_id": "analysis-36d88c4a318d4f998b058836745a507c"
+            },
+            {
+              "job_id": "job-4e183cef6a3a40d0bd43362a0f74132c",
+              "photo_id": "photo-09a450f3aafa4972be061d11a11b80f3",
+              "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+              "captured_at": "2026-11-16T08:46:03.284000Z",
+              "reason_code": null,
+              "direction_id": "gis-cctv-site-56:DM-193314-283654-JFYG:north",
+              "client_run_id": "96509257-2bc4-45b3-a8e1-43efcad53d31",
+              "scene_version": "capture-20261116084600281",
+              "reason_message": null,
+              "analysis_status": "succeeded",
+              "road_segment_id": "DM-193314-283654-JFYG",
+              "analysis_photo_id": "photo-09a450f3aafa4972be061d11a11b80f3",
+              "analysis_result_id": "analysis-30ff06b76c6a4737be869ca52694e2c5"
+            },
+            {
+              "job_id": null,
+              "photo_id": null,
+              "camera_id": "CCTV-0ce720a141aa5b33b2a4f94b09ae2bc6",
+              "captured_at": null,
+              "reason_code": "no_requested_road",
+              "direction_id": null,
+              "client_run_id": "51d640ec-f4f7-49c3-9456-d6776c495c5e",
+              "scene_version": null,
+              "reason_message": "요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다.",
+              "analysis_status": "failed",
+              "road_segment_id": null,
+              "analysis_photo_id": null,
+              "analysis_result_id": null
+            },
+            {
+              "job_id": null,
+              "photo_id": null,
+              "camera_id": "CCTV-1198976540e158cf8d32e5a83a5ca80e",
+              "captured_at": null,
+              "reason_code": "no_requested_road",
+              "direction_id": null,
+              "client_run_id": "6e11db32-d6bc-43f3-a50c-b84d31ff1ad9",
+              "scene_version": null,
+              "reason_message": "요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다.",
+              "analysis_status": "failed",
+              "road_segment_id": null,
+              "analysis_photo_id": null,
+              "analysis_result_id": null
+            },
+            {
+              "job_id": null,
+              "photo_id": null,
+              "camera_id": "CCTV-8454759931c6561c9f369e69254f02ce",
+              "captured_at": null,
+              "reason_code": "no_requested_road",
+              "direction_id": null,
+              "client_run_id": "48d01cd3-aca8-4310-b776-f428046a6a9d",
+              "scene_version": null,
+              "reason_message": "요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다.",
+              "analysis_status": "failed",
+              "road_segment_id": null,
+              "analysis_photo_id": null,
+              "analysis_result_id": null
+            },
+            {
+              "job_id": null,
+              "photo_id": null,
+              "camera_id": "CCTV-9daf7b24fcde5aed9a4b8bb345629f4b",
+              "captured_at": null,
+              "reason_code": "no_requested_road",
+              "direction_id": null,
+              "client_run_id": "fa210d0c-b71b-40ed-9d4c-c95d592360c7",
+              "scene_version": null,
+              "reason_message": "요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다.",
+              "analysis_status": "failed",
+              "road_segment_id": null,
+              "analysis_photo_id": null,
+              "analysis_result_id": null
+            },
+            {
+              "job_id": null,
+              "photo_id": null,
+              "camera_id": "CCTV-d8ee17fb2ce35220a3712293059f5952",
+              "captured_at": null,
+              "reason_code": "no_requested_road",
+              "direction_id": null,
+              "client_run_id": "d2e7ea4e-e728-4a73-8f14-8ff9818ce71d",
+              "scene_version": null,
+              "reason_message": "요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다.",
+              "analysis_status": "failed",
+              "road_segment_id": null,
+              "analysis_photo_id": null,
+              "analysis_result_id": null
+            }
+          ]
+        },
+        "at": "2026-11-16T08:46:14.417Z"
+      }
+    ]
+  }
+}

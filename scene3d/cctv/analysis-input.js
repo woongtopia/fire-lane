@@ -27,6 +27,27 @@ function text(value, label, limit = 256, multiline = false) {
   return value.trim();
 }
 
+/** 자동 관제의 미설정 기대값과 사람이 사전에 정한 실험 기대값을 구분한다. */
+export function captureExpectation({ expectationMode, expectedOutcome, expectedBasis, expectedFreeWidthM = null } = {}) {
+  if (expectationMode === 'unassessed') {
+    if (expectedOutcome !== null || expectedBasis !== null || expectedFreeWidthM !== null) {
+      fail('자동 운영 촬영에는 기대 결과·폭·근거를 지정하지 않습니다.');
+    }
+    return { scenario:null, expected_free_width_m:null, basis:null, declared_before_analysis:false,
+      basis_kind:'UNASSESSED_OPERATIONAL_CAPTURE' };
+  }
+  if (expectationMode !== undefined || !EXPECTED_ANALYSIS_OUTCOMES.includes(expectedOutcome)) {
+    fail('분석 전에 기대 결과를 선택해 주세요.');
+  }
+  if (expectedFreeWidthM !== null && (typeof expectedFreeWidthM !== 'number'
+      || !Number.isFinite(expectedFreeWidthM) || expectedFreeWidthM < 0)) {
+    fail('기대 가용 폭은 미입력 또는 0 이상인 유한한 숫자로 지정해 주세요.');
+  }
+  return { scenario:expectedOutcome, expected_free_width_m:expectedFreeWidthM,
+    basis:text(expectedBasis, '기대 결과 근거', 2000, true), declared_before_analysis:true,
+    basis_kind:'USER_DEFINED_SCENARIO_NOT_MODEL_OUTPUT' };
+}
+
 function frozen(value) {
   if (value && typeof value === "object" && !(value instanceof Blob)) {
     Object.values(value).forEach(frozen);
@@ -109,7 +130,7 @@ function captureSnapshot(capture) {
 
 /** 분석 전에 고정한 입력이다. 실제 분석 결과나 개인정보 토큰을 추가하는 함수가 아니다. */
 export function buildAnalysisInput({ capture, road, scenarioId, sceneVersion, expectedOutcome, expectedFreeWidthM = null,
-  expectedBasis, configId, vehicleProfileId, privacyReviewRef } = {}) {
+  expectedBasis, expectationMode, configId, vehicleProfileId, privacyReviewRef } = {}) {
   const snapshot = captureSnapshot(capture), roadId = roadIdentity(road);
   if (road.analysis_available === false) fail(road.analysis_reason || "분석에 사용할 수 없는 도로입니다.");
   const sources = snapshot.metadata.scene.sources;
@@ -117,11 +138,7 @@ export function buildAnalysisInput({ capture, road, scenarioId, sceneVersion, ex
   if (matches.length !== 1 || !/^[a-f0-9]{64}$/.test(matches[0].sha256)) {
     fail("촬영 장면과 선택한 도로의 원천 자료 버전을 확인할 수 없습니다.");
   }
-  if (!EXPECTED_ANALYSIS_OUTCOMES.includes(expectedOutcome)) fail("분석 전에 기대 결과를 선택해 주세요.");
-  if (expectedFreeWidthM !== null && (typeof expectedFreeWidthM !== "number"
-      || !Number.isFinite(expectedFreeWidthM) || expectedFreeWidthM < 0)) {
-    fail("기대 가용 폭은 미입력 또는 0 이상인 유한한 숫자로 지정해 주세요.");
-  }
+  const expectation = captureExpectation({expectationMode, expectedOutcome, expectedBasis, expectedFreeWidthM});
   const metadata = {
     road_segment_id: roadId, camera_id: snapshot.metadata.camera.cctv_site_id, source_kind: "simulation",
     captured_at: snapshot.metadata.captured_at, masking_status: "not_required",
@@ -142,9 +159,7 @@ export function buildAnalysisInput({ capture, road, scenarioId, sceneVersion, ex
     road: { road_segment_id: roadId, source_path: road.source_path, source_sha256: matches[0].sha256,
       source_properties: jsonCopy(road.source_properties) },
     analysis_request: { ...analysis },
-    expected_result: { scenario: expectedOutcome, expected_free_width_m: expectedFreeWidthM,
-      basis: text(expectedBasis, "기대 결과 근거", 2000, true),
-      declared_before_analysis: true, basis_kind: "USER_DEFINED_SCENARIO_NOT_MODEL_OUTPUT" },
+    expected_result: expectation,
   };
   if (analysis.vehicle_profile_id === ANALYSIS_TRIAL_DEFAULTS.vehicleProfileId) {
     manifest.vehicle_width_context = {

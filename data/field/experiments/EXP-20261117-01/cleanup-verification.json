@@ -1,0 +1,9 @@
+{
+  "status": "passed",
+  "docker_desktop_preserved": true,
+  "original_user_services_modified": false,
+  "owned_processes_remaining": [],
+  "verification_ports_listening": [],
+  "checked_at": "2026-11-17T03:26:14.3371249Z",
+  "owned_containers_remaining": []
+}

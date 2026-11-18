@@ -1,14 +1,14 @@
 /* 도로의 노출된 양측 경계에 놓는 가상 벽. 원본 면·폭·배치 허용 구역은 수정하지 않는다. */
 import { groundToWorldXYZ } from "../view/ground-frame.js";
-import { createRoadviewMaterials, ROADSIDE_BRICK_SURFACE } from "./roadview-materials.js";
+import { createRoadsideFacadeMaterial, ROAD_SIDE_FACADE_SURFACE } from "./surface-materials.js";
 
 export const ROAD_SIDE_WALL_SPEC = Object.freeze({
-  revision: "roadside-walls-v4",
+  revision: "roadside-walls-v6-window-facade",
   road_width_lt_m: 6,
   road_width_basis: "GIS_DERIVED_MIN_WIDTH",
   height_m: 10,
-  color: ROADSIDE_BRICK_SURFACE.color,
-  surface: ROADSIDE_BRICK_SURFACE,
+  color: ROAD_SIDE_FACADE_SURFACE.color,
+  surface: ROAD_SIDE_FACADE_SURFACE,
   thickness_m: 0,
   geometry: "DOUBLE_SIDED_VERTICAL_SURFACE",
   basis: "USER_REQUESTED_VIRTUAL_WALL_NOT_SURVEYED",
@@ -36,7 +36,7 @@ export function createRoadsideWalls(THREE, group) {
       const a1 = groundToWorldXYZ(a, ROAD_SIDE_WALL_SPEC.height_m);
       const b1 = groundToWorldXYZ(b, ROAD_SIDE_WALL_SPEC.height_m);
       positions.push(...a0, ...b0, ...b1, ...a0, ...b1, ...a1);
-      // UV도 미터 단위다. 구간 길이·회전에 관계없이 같은 크기의 벽돌을 사용한다.
+      // UV도 미터 단위다. 구간 길이·회전에 관계없이 같은 크기의 창문 외벽 무늬를 사용한다.
       // 접선에 투영한 시작값은 같은 직선의 잘린 경계에서도 무늬를 이어 준다.
       const dx = b[0] - a[0], dy = b[1] - a[1], length = Math.hypot(dx, dy);
       const u0 = a[0] * (dx / length) + a[1] * (dy / length), u1 = u0 + length;
@@ -67,10 +67,10 @@ export function createRoadsideWalls(THREE, group) {
       geometry.setAttribute("uv", new THREE.BufferAttribute(textureCoordinates, 2));
       geometry.computeVertexNormals();
       geometry.computeBoundingSphere();
-      materials = createRoadviewMaterials(THREE);
-      const material = materials.get("roadsideBrick");
+      materials = createRoadsideFacadeMaterial(THREE);
+      const material = materials.material;
       mesh = new THREE.Mesh(geometry, material);
-      mesh.name = "도로 양옆 가상 적벽돌 벽 · 높이 10m";
+      mesh.name = "도로 양옆 가상 창문 외벽 · 높이 10m";
       mesh.userData = { role: "gis_roadside_wall", fixed: true, editable: false,
         ...ROAD_SIDE_WALL_SPEC, segment_count: vertices.length / 18 };
       mesh.castShadow = true;

@@ -19,6 +19,18 @@ const settings=()=>({apiBase:'https://firelane.example',token:'private-test-toke
 const deferred=()=>{let resolve;const promise=new Promise(done=>{resolve=done;});return {promise,resolve};};
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 
+test('자동 운영의 미설정 조건도 기존 수령·분석·완료 보고를 거친다',async()=>{
+  const f=fixture();
+  await f.worker.start({...settings(),expectationMode:'unassessed',expectedOutcome:null,expectedBasis:null});
+  const config=f.calls.find(call=>call.method==='execute').config;
+  assert.equal(config.expectationMode,'unassessed');assert.equal(config.expectedOutcome,null);
+  assert.equal(config.expectedBasis,null);assert.equal(config.analyze,true);
+  assert.equal(f.server().status,'completed');f.worker.dispose();
+  const invalid=fixture();
+  assert.throws(()=>invalid.worker.start({...settings(),expectationMode:'unassessed'}));
+  assert.equal(invalid.calls.length,0);invalid.worker.dispose();
+});
+
 function fixture({server=request(),onList,onGet,onUpdate,onCapture,runSteps,plannedItems,failAnalysis=false,unavailable=false}={}) {
   const calls=[],changes=[],timers=new Map();let timerId=0,keyId=100,gets=0,stopCount=0,disposed=0,started=0;
   let context={scenarioId:'scenario-1',ready:true},state=null,halted=false;

@@ -2,11 +2,11 @@
 import { createCaptureRequestClient, CaptureRequestError, captureReportItems } from '../cctv/capture-request-client.js';
 import { readRequestedRoadIds } from '../cctv/capture-road-filter.js';
 import { captureAnalysisOutcome } from '../cctv/capture-outcome.js';
+import { captureExpectation } from '../cctv/analysis-input.js';
 
 const clone=value=>structuredClone(value);
 const text=value=>typeof value==='string' && value.trim()===value && value.length>0 && value.length<=200 && !/[\x00-\x1f\x7f]/.test(value);
 const terminal=new Set(['completed','partial','failed','cancelled','expired']);
-const expected=new Set(['normal','detour','blocked','analysis_unavailable']);
 const identityKeys=['capture_request_id','context_id','executor_tab_id','scenario_id','config_id','vehicle_profile_id','radius_m'];
 const itemKey=item=>JSON.stringify([item.camera_id,item.direction_id]);
 const problem=(code,message)=>new CaptureRequestError(code,message);
@@ -283,11 +283,10 @@ export function createCaptureRequestWorker({executor,getContext,onChange=()=>{},
   function start(settings) {
     if(disposed)throw new Error('GIS 촬영 요청 연결이 종료됐습니다.');
     if(session && !session.closed)throw new Error('현재 요청 연결을 중지한 뒤 다시 연결해 주세요.');
-    if(!settings || ![settings.executorTabId,settings.scenarioId,settings.privacyReviewRef].every(text)
-      || !expected.has(settings.expectedOutcome) || typeof settings.expectedBasis!=='string' || !settings.expectedBasis.trim()
-      || settings.expectedFreeWidthM!=null && (typeof settings.expectedFreeWidthM!=='number' || !Number.isFinite(settings.expectedFreeWidthM) || settings.expectedFreeWidthM<0)) {
+    if(!settings || ![settings.executorTabId,settings.scenarioId,settings.privacyReviewRef].every(text)) {
       throw new Error('촬영 탭·시나리오 ID와 사전에 정한 기대 결과·근거를 입력해 주세요.');
     }
+    captureExpectation(settings);
     const copied=clone(settings),client=createClient({apiBase:copied.apiBase,token:copied.token});
     session={settings:copied,client,timer:null,inFlight:null,round:null,closed:false,stopping:false};
     publish({active:true,status:'waiting',message:'GIS 촬영 요청을 확인하고 있습니다.',scenario_id:copied.scenarioId,capture_request_id:null,items:[],last_result:null});

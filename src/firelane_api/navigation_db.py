@@ -483,7 +483,7 @@ class RouteRecovery:
 
     서버가 켜질 때의 회수는 요청을 받기 전에 끝내므로(start) 그때의 running은 모두 이전
     프로세스의 끊긴 계산이다. API를 여러 개 띄워도 claim_token 확인으로 같은 결과를 두 번
-    저장하지 않는다. 다시 계산해도 5초 기한은 최초 요청 기준이다(03 §3.10). 복구는 KPI 성공이 아니다.
+    저장하지 않는다. 다시 계산해도 10초 기한은 최초 요청 기준이다(03 §3.10). 복구는 KPI 성공이 아니다.
     """
 
     def __init__(self, service: Any, repository: PostgresNavigationRepository, *,

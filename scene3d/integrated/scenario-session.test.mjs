@@ -46,14 +46,23 @@ test('서버 JSONB의 중첩 객체 키 순서만 달라지면 같은 촬영 조
 });
 
 function fixture(t, { initial = null, storageGetError = false, storageSetError = false,
-  restoreError = false, baseState = makeState(), confirmReset = true, libraryClient = null } = {}) {
-  const dom = new JSDOM(HTML, { url: 'https://firelane.example/scene3d/integrated/' });
+  restoreError = false, baseState = makeState(), confirmReset = true, libraryClient = null,
+  url = 'https://firelane.example/scene3d/integrated/', browserStorage = false, sharedStorage = new Map() } = {}) {
+  const dom = new JSDOM(HTML, { url });
   const win = dom.window, doc = win.document;
   let state = structuredClone(baseState), allowed = true, readError = storageGetError, writeError = storageSetError;
   let rejectRestore = restoreError, hidden = false, timerId = 0, time = 0, inputClicks = 0;
   let confirmation = confirmReset;
-  const timers = new Map(), storage = new Map(), writes = [], restores = [], messages = [], downloads = [], blobs = new Map(), revoked = [], confirmations = [], busy = [], identities = [], identityDocuments = [], identityRegistrations = [];
+  const timers = new Map(), storage = sharedStorage, writes = [], restores = [], messages = [], downloads = [], blobs = new Map(), revoked = [], confirmations = [], busy = [], identities = [], identityDocuments = [], identityRegistrations = [];
   if (initial !== null) storage.set(SCENARIO_STORAGE_KEY, initial);
+  const getStorage = () => {
+    if (readError) throw new Error('저장소 접근 차단');
+    return { getItem: key => storage.get(key) ?? null, setItem(key, value) {
+      if (writeError) throw new Error('저장 공간 부족');
+      writes.push({ key, value }); storage.set(key, value);
+    } };
+  };
+  if (browserStorage) Object.defineProperty(win, 'localStorage', { get: getStorage });
   Object.defineProperty(doc, 'hidden', { configurable: true, get: () => hidden });
   win.setTimeout = (fn, delay) => { const id = ++timerId; timers.set(id, { fn, at: time + delay }); return id; };
   win.clearTimeout = id => timers.delete(id);
@@ -80,13 +89,7 @@ function fixture(t, { initial = null, storageGetError = false, storageSetError =
     getThumbnail: () => Promise.resolve(new Blob(['synthetic PNG'], { type: 'image/png' })),
     onBusy: value => busy.push(value),
     onSceneIdentity(value, document, registration) { identities.push(value); identityDocuments.push(document); identityRegistrations.push(registration); },
-    getStorage() {
-      if (readError) throw new Error('저장소 접근 차단');
-      return { getItem: key => storage.get(key) ?? null, setItem(key, value) {
-        if (writeError) throw new Error('저장 공간 부족');
-        writes.push({ key, value }); storage.set(key, value);
-      } };
-    },
+    getStorage: browserStorage ? undefined : getStorage,
     onStatus(message, kind) { messages.push({ message, kind }); },
   });
   t.after(() => { ui.dispose(); dom.window.close(); });
@@ -189,6 +192,75 @@ test('서버 저장 버튼은 파일 다운로드 없이 장면 문서와 썸네
   f.doc.querySelector('#scenario-library-dialog [data-action="close"]').click();
   assert.equal(f.ui.isBusy(), false); assert.deepEqual(f.busy, [true, false]);
   f.click('scenario-export'); assert.equal(f.downloads.length, 1);
+});
+
+test('주소 시나리오는 이전 자동 복원 뒤 기존 검사·복원을 거쳐 등록 근거를 연결한다',async t=>{
+  const next=makeState();next.placements=[];next.environment.period='night';
+  const loaded=JSON.parse(encoded(next)),calls=[],proof={scenario_id:'scenario-auto',camera_ids:[]};
+  const f=fixture(t,{initial:encoded(),libraryClient:{
+    async document(id,options){calls.push({id,options});return loaded;},
+    cameraRegistration(value){assert.equal(value,loaded);return proof;},
+  }});
+  assert.equal(f.restores.length,1,'브라우저의 이전 장면을 먼저 복원한다');
+  await f.ui.loadServerScenario('scenario-auto');
+  assert.equal(f.restores.length,2);assert.equal(f.state.environment.period,'night');
+  assert.equal(calls[0].id,'scenario-auto');assert.equal(calls[0].options.sceneFingerprint,FINGERPRINT);
+  assert.deepEqual(f.identities,['scenario-auto']);assert.deepEqual(f.identityRegistrations,[proof]);
+  assert.deepEqual(f.busy,[true,false]);assert.equal(f.ui.isBusy(),false);
+  assert.equal(JSON.parse(f.storage.get(SCENARIO_STORAGE_KEY)).environment.period,'night');
+  assert.equal(f.doc.querySelector('#scenario-library-dialog').open,false,'자동 로드는 보관함을 열지 않는다');
+});
+
+test('자동 촬영 탭을 닫아도 편집기의 현재·구형 초안을 그대로 복원한다', async t => {
+  for (const fingerprint of [FINGERPRINT, 'b'.repeat(64)]) {
+    const draft = encoded(makeState(), fingerprint), storage = new Map([[SCENARIO_STORAGE_KEY, draft]]);
+    const next = makeState(); next.placements = []; next.environment.period = 'night';
+    const capture = fixture(t, { browserStorage: true, sharedStorage: storage,
+      url: 'https://firelane.example/scene3d/integrated/?scenario_id=scenario-auto&executor_tab_id=tab-auto',
+      libraryClient: { async document() { return JSON.parse(encoded(next)); } } });
+    assert.equal(capture.restores.length, 0, '자동 촬영 탭은 편집기의 초안을 읽지 않는다');
+    await capture.ui.loadServerScenario('scenario-auto');
+    capture.ui.flush(); capture.hide();
+    assert.equal(storage.get(SCENARIO_STORAGE_KEY), draft, '서버 복원·숨김 저장 모두 편집 초안을 보존한다');
+    assert.equal(JSON.parse(capture.win.sessionStorage.getItem(SCENARIO_STORAGE_KEY)).environment.period, 'night');
+    capture.ui.dispose(); capture.win.close();
+    const editor = fixture(t, { browserStorage: true, sharedStorage: storage });
+    if (fingerprint === FINGERPRINT) assert.deepEqual(editor.state.placements, makeState().placements);
+    else { assert.match(editor.status.textContent, /기존 저장본을 보존/); editor.ui.flush(); }
+    assert.equal(storage.get(SCENARIO_STORAGE_KEY), draft);
+  }
+});
+
+test('불완전한 자동 연결 주소도 편집기 초안을 읽거나 덮어쓰지 않는다', t => {
+  for (const query of ['?scenario_id=scenario-auto', '?executor_tab_id=tab-auto', '?scenario_id=&executor_tab_id=tab-auto']) {
+    const draft = encoded(), f = fixture(t, { initial: draft, browserStorage: true,
+      url: `https://firelane.example/scene3d/integrated/${query}` });
+    const next = f.state; next.placements = []; f.setState(next); f.ui.flush();
+    assert.equal(f.restores.length, 0);
+    assert.equal(f.storage.get(SCENARIO_STORAGE_KEY), draft);
+  }
+});
+
+test('주소 복원은 조회 실패·지문 불일치·작업 중 편집·중지·종료 때 현재 장면을 보존한다',async t=>{
+  for(const mode of ['failure','fingerprint','edited','abort','dispose']) {
+    let resolve,requestSignal;
+    const pending=new Promise(done=>{resolve=done;});
+    const loaded=JSON.parse(encoded());loaded.placements=[];
+    if(mode==='fingerprint')loaded.scene_fingerprint='b'.repeat(64);
+    const f=fixture(t,{libraryClient:{async document(_id,{signal}){requestSignal=signal;
+      await pending;if(mode==='failure')throw new Error('시나리오 없음');return loaded;}}});
+    const controller=new AbortController();
+    const loading=f.ui.loadServerScenario('scenario-auto',{signal:controller.signal});
+    const rejected=assert.rejects(loading);
+    if(mode==='edited'){const next=f.state;next.environment.period='night';f.setState(next);}
+    const before=f.state;
+    if(mode==='abort')controller.abort(new Error('중지'));
+    if(mode==='dispose')f.ui.dispose();
+    resolve();await rejected;
+    assert.deepEqual(f.state,before,mode);assert.equal(f.restores.length,0,mode);assert.equal(f.identities.length,0,mode);
+    if(['abort','dispose'].includes(mode))assert.equal(requestSignal.aborted,true);
+    if(mode!=='dispose')assert.equal(f.busy.at(-1),false);
+  }
 });
 
 test('서버 보관함의 선택 항목도 기존 JSON 검사·장면 복원·브라우저 저장을 거친다', async t => {
