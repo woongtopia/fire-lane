@@ -53,6 +53,8 @@ WEB = ROOT / "web/data/segments.geojson"
 NFA = ROOT / "data/processed/nfa_compare.json"
 
 ALLOW = "<!--stale-ok-->"
+# 절 번호는 판정 건수가 아니다. 같은 줄의 다른 숫자는 계속 검사한다.
+SECTION_REF = re.compile(r"§\s*\d+(?:-\d+[a-z]?)*(?:\s*·\s*§?\s*\d+(?:-\d+[a-z]?)*)*")
 
 # ── 이력 절 ────────────────────────────────────────────────────
 # 이 범위의 옛 숫자는 옳다. RETIRED 검사에서 뺀다.
@@ -313,10 +315,11 @@ def main() -> int:
     for rel in ("README.md", "docs/MASTER.md", "docs/PLAN.md",
                 "infra/api/README.md", "scene3d/README.md", "src/firelane/README.md"):
         for no, ln in live_lines(rel, read(rel)):
+            counts_text = SECTION_REF.sub("", ln)
             for label, pat in pats.items():
                 if label in CONTEXT and not any(w in ln for w in CONTEXT[label]):
                     continue
-                for hit in pat.findall(ln):
+                for hit in pat.findall(counts_text):
                     print(f"! {rel:16s}:{no:<5d} 폐기값 {hit} ({label}) — 현재 {cur.get(label, '?')}")
                     print(f"    {ln.strip()[:88]}")
                     bad += 1

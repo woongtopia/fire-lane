@@ -20,6 +20,7 @@ import {createSharedReviewQuestion} from "../web/js/ui/shared-review-question.js
 import {createPhotoReview} from "../web/js/demo/photo-review.js";
 import {createManualJudgments} from "../web/js/demo/manual-judgments.js";
 import {createCctvPhotoViewer} from "../web/js/ui/cctv-photos.js";
+import {createRealDispatchAnalysis} from "../web/js/ui/real-dispatch-analysis.js";
 
 const {JSDOM}=createRequire(import.meta.url)("jsdom");
 globalThis.CONFIG=vm.runInNewContext(readFileSync(new URL("../web/config.js",import.meta.url),"utf8")+"\nCONFIG;");
@@ -69,6 +70,8 @@ function mainUiHarness(){
         return {...cameras,attachToMap(map){if(map.off)cameras.attachToMap(map);}};
       },CAPTURE_INTERVAL_MS,
       newBrowserId,setServerVehicleProfiles,onVehicleChange,registeredVehicleId,setVehicle,
+      // real 출동의 등록 사진 자동 분석(#448)은 실제 모듈을 쓴다. 요청 내용은 web_real_dispatch_analysis가 검사한다.
+      createRealDispatchAnalysis,
       createPhotoWindow(){calls.created++;return photoWindow;},
       // #459 탭 사이 통로는 이 VM에서 열지 않는다. 요청·수신은 web_cctv_photo_support의 #459 검사가 본다.
       createLiveView:()=>null,
@@ -721,7 +724,7 @@ test("도착지를 비운 뒤 데이터셋을 바꾸면 이전 real 도로색과
   assert.equal(verdict().demo_verdict,"clear");assert.equal(store.getPublishedResultId("r1"),"real-result");
   endpoints({from,to:null});await settle();
   assert.equal(ui.calls.situations.at(-1),"idle");
-  const before=requests.length,select=dom.window.document.querySelector('.api-public-dataset select');
+  const before=requests.length,select=dom.window.document.querySelector('.api-public-dataset [role="radiogroup"]');
   select.value="simulation";select.dispatchEvent(new dom.window.Event("change"));
   assert.equal(verdict().demo_verdict,"unknown","새 데이터셋을 선택하는 즉시 이전 초록색을 적용하지 않는다");
   assert.equal(verdict().demo_analysis_result_id,null);assert.equal(store.getPublishedResultId("r1"),null);
@@ -790,7 +793,7 @@ test("진행 중 simulation 촬영에서 real로 전환하면 같은 장소의 �
   assert.ok(dispatched,"서버에 등록되지 않은 보유차량으로도 기존 도착지 촬영을 계속한다");
   assert.equal(JSON.parse(dispatched.body).executor_tab_id,executorId);
   assert.equal(JSON.parse(dispatched.body).incident_id??null,null);
-  const before=requests.length,select=dom.window.document.querySelector('.api-public-dataset select');
+  const before=requests.length,select=dom.window.document.querySelector('.api-public-dataset [role="radiogroup"]');
   select.value="real";select.dispatchEvent(new dom.window.Event("change"));await settle();
   const realReads=()=>requests.slice(before).filter(call=>call.path.startsWith("/api/v1/roads/status") && call.headers["X-Dataset-Id"]==="real");
   assert.equal(panel.ownsRoadPolling(),false);
@@ -863,7 +866,7 @@ for(const stopAt of ["before","during","after"])test(`공개 데이터셋 전환
     assert.equal(roadReads(),before+1,"끝내기의 마지막 한 번 조회는 유지한다");
   };
   if(stopAt==="before")await stop();
-  const select=dom.window.document.querySelector('.api-public-dataset select');
+  const select=dom.window.document.querySelector('.api-public-dataset [role="radiogroup"]');
   select.value="simulation";select.dispatchEvent(new dom.window.Event("change"));await settle();
   assert.equal(waitingForCatalog,true,"촬영 연결의 catalog가 아직 반환되지 않은 상태를 만든다");
   if(stopAt==="during")await stop();
@@ -914,7 +917,7 @@ for(const failures of [0,2])test(`공개 연결 ${failures ? "실패 후 재시�
     mountPublicDataset:(host,options)=>mountPublicDataset(host,{...options,storage}),
   });
   await settle();
-  const select=()=>dom.window.document.querySelector('.api-public-dataset select');
+  const select=()=>dom.window.document.querySelector('.api-public-dataset [role="radiogroup"]');
   for(let attempt=0;attempt<failures;attempt++){
     assert.equal(select(),null,"연결 실패를 성공한 공개 연결로 표시하지 않는다");
     const retry=panel.element.querySelector('[data-capture="retry"]');assert.equal(retry.hidden,false);

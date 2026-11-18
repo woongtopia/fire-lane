@@ -283,9 +283,9 @@ test("로그인 표시는 토큰 칸 없이 사용자·허용 데이터셋·로�
     {account: {...ACCOUNT, datasets: ["simulation"]}, storage, fetchImpl, onChange: value => changes.push(value),
       reload: () => reloads.push("reload")});
   const [status, dataset, action] = form.children;
-  assert.equal(form.querySelector("input"), null);
+  assert.equal(form.querySelector('input:not([type="radio"])'), null);
   assert.equal(status.textContent, "actor-a(operator) 로그인됨");
-  assert.deepEqual([...dataset.options].map(option => option.value), ["simulation"]);
+  assert.deepEqual([...dataset.querySelectorAll('input[type="radio"]')].map(option => option.value), ["simulation"]);
   dataset.dispatchEvent(new window.Event("change"));
   assert.deepEqual(changes, [{login: true, dataset: "simulation"}]);
   // 다른 요청이 401을 받으면 다시 로그인 안내로 바뀐다.
@@ -354,14 +354,18 @@ test("공개 화면은 로그인·로그아웃·계정·토큰 없이 데이터�
   const storage = memoryStorage(), changes = [];
   const form = mountPublicDataset(window.document.getElementById("root"),
     {access: PUBLIC_ACCESS, storage, onChange: value => changes.push(value)});
-  const dataset = form.querySelector("select");
+  // real·simulation 은 드롭다운이 아니라 라디오 버튼이다(2026-11-17 사용자 요청).
+  const dataset = form.querySelector('[role="radiogroup"]');
+  assert.equal(form.querySelector("select"), null);
   assert.equal(dataset.value, "simulation");
-  assert.deepEqual([...dataset.options].map(option => option.value), ["real", "simulation"]);
-  assert.equal(form.querySelector("input,button,output"), null);
+  assert.deepEqual([...dataset.querySelectorAll('input[type="radio"]')].map(option => option.value), ["real", "simulation"]);
+  assert.equal(form.querySelector('input:not([type="radio"]),button,output'), null);
   assert.doesNotMatch(form.textContent, /로그인|로그아웃|public-demo|reviewer|토큰/);
   for (const value of ["real", "simulation"]) {
-    dataset.value = value;
-    dataset.dispatchEvent(new window.Event("change"));
+    const radio = dataset.querySelector(`input[value="${value}"]`);
+    radio.checked = true;
+    radio.dispatchEvent(new window.Event("change", {bubbles: true}));
+    assert.equal(dataset.value, value);
     assert.deepEqual(readSession(storage), {public: true, dataset: value});
   }
   assert.deepEqual(changes, [{public: true, dataset: "real"}, {public: true, dataset: "simulation"}]);

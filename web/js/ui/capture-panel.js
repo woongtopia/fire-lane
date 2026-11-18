@@ -27,6 +27,8 @@ function initialExecutorId(win){
   return id;
 }
 
+const REAL_IDLE_STATUS="real 모드는 등록 사진을 사용합니다. 출동하면 도착지 150m 안 CCTV의 등록 사진을 자동으로 분석 요청합니다.";
+
 export function createCapturePanel({host,photos,roadWidths,access,getCctvs,getCaptureRoads,distance,getVehicleProfileId,onJudgmentRound,onJudgmentContext,
   setDestination,onConnection,onScenarioChange,onScenarioRefresh,isRoutePending,refreshRoundRoute,
   getIncidentId,isIncidentObserver=()=>false,hasPendingIncidentLink=()=>false,
@@ -38,8 +40,8 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,getCa
   const automaticExecutorId=initialExecutorId(win);
   const section=host.ownerDocument.createElement("section");section.className="capture-panel";
   section.setAttribute("aria-label","도착지 촬영");
-  section.innerHTML=`<details><summary>도착지 촬영 · 연결 설정</summary>
-    <p>도착지 150m 안의 CCTV · 15초 시험 간격 · 진행 중인 회차는 기다립니다.</p>
+  section.innerHTML=`<details class="panel-fold"><summary>도착지 촬영 · 연결 설정</summary>
+    <p>도착지 150m 안의 CCTV를 15초마다 촬영합니다. 진행 중인 회차가 끝나면 다음 회차를 시작합니다.</p>
     <label>연결<select data-capture="mode"><option value="server">공통 서버</option><option value="example">예시 JSON</option></select></label>
     <label>시나리오<input data-capture="scenario" list="capture-saved-scenarios" placeholder="저장된 시나리오 선택 또는 ID 입력" autocomplete="off"></label>
     <datalist id="capture-saved-scenarios"></datalist>
@@ -47,7 +49,7 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,getCa
     <p data-capture="scenario-notice" role="status"></p>
     <label>촬영 탭<input data-capture="executor" value="${automaticExecutorId}" autocomplete="off"></label>
     <label>분석 설정<select data-capture="config" aria-label="촬영 분석 설정"></select></label>
-    <div class="capture-actions"><button type="button" data-capture="start">연결·시작</button><button type="button" data-capture="stop">끝내기</button></div>
+    <div class="capture-actions"><button type="button" class="capture-icon" data-capture="start" aria-label="연결·시작" title="연결·시작"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg></button><button type="button" class="capture-icon" data-capture="stop" aria-label="끝내기" title="끝내기"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 5.5h3.5v13H7zM13.5 5.5H17v13h-3.5z" fill="currentColor"/></svg></button></div>
     <div class="capture-actions" data-capture="example-actions" hidden><button type="button" data-capture="location">예시 도착지 선택</button><button type="button" data-capture="obstacle">예시 장애물 추가</button></div>
     </details><p data-capture="virtual-status" role="status" hidden></p><p data-capture="notice"></p><p data-capture="status" role="status" aria-live="polite"></p>
     <p data-capture="executor-status" role="status" hidden></p>
@@ -57,7 +59,9 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,getCa
   /* 시험용 연결 설정과 촬영 근거 목록은 패널 맨 아래에 둔다(2026-11-16, DECISIONS §438).
      출발·도착 바로 아래는 경로·판단이 먼저 읽혀야 하는 자리다. 패널 밖에서 쓰면 종전처럼 host 바로 뒤다. */
   const panel=host.closest?.("#panel");
-  if(panel)panel.append(section);else host.after(section);
+  // 「레이어」 접는 구역이 패널 맨 아래에 오도록 그 앞에 둔다(2026-11-17 사용자 요청).
+  const layerFold=panel?.querySelector("#layer-fold");
+  if(layerFold)layerFold.before(section);else if(panel)panel.append(section);else host.after(section);
   const find=name=>section.querySelector(`[data-capture="${name}"]`),mode=find("mode"),scenario=find("scenario"),executor=find("executor"),config=find("config");
   let controller=null,results=null,example=null,catalog=null,connection=null,destination=null,enabled=true,suspended=false,destroyed=false,epoch=0;
   let roundTiming=null;
@@ -236,7 +240,7 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,getCa
     find("example-actions").hidden=mode.value!=="example";
     const isExample=mode.value==="example";
     find("notice").textContent=isExample ? "예시 JSON 모드 · 실제 촬영·AI 분석·통행 판정이 아닙니다. 끝내기를 누르면 반복을 멈춥니다."
-      : "simulation 전용 · 같은 시나리오의 3D 촬영 탭을 자동으로 연결합니다. real은 등록된 현장 사진을 사용합니다.";
+      : "촬영은 simulation 전용 · 같은 시나리오의 3D 촬영 탭을 자동으로 연결합니다. real은 출동 시 등록된 현장 사진을 분석합니다.";
     try {
       let read;
       if(isExample){
@@ -250,7 +254,8 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,getCa
         const settings=await access.connection();if(destroyed || revision!==epoch)return;
         connection=settings;onConnection?.(settings);
         if(connection.mode!=="shared" || connection.dataset!=="simulation"){
-          catalog=null;config.replaceChildren();find("status").textContent="real 모드는 등록 사진을 사용하므로 촬영 요청을 보내지 않습니다.";
+          catalog=null;config.replaceChildren();find("status").textContent=connection.mode==="shared" ? REAL_IDLE_STATUS
+            : "real 모드는 등록 사진을 사용하므로 촬영 요청을 보내지 않습니다.";
           if(leavingExample){void photos.refreshSharedPhotos?.();await roadWidths.refreshShared?.({reset:true,once:true});}
           return;
         }
@@ -346,6 +351,11 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,getCa
       label.hidden=!state?.scenarioId;
       label.textContent=state?.status==="ready" ? `저장된 시나리오 · 가상 CCTV ${state.items.length}대`
         : state?.status==="error" ? `가상 CCTV 조회 실패 · ${state.error}` : "가상 CCTV 위치를 불러오는 중입니다.";
+    },
+    // real 출동의 등록 사진 자동 분석 진행 문구(real-dispatch-analysis.js). 다른 연결에서는 표시하지 않는다.
+    setRealAnalysisStatus(message){
+      if(destroyed || mode.value!=="server" || connection?.mode!=="shared" || connection.dataset!=="real")return;
+      find("status").textContent=message || REAL_IDLE_STATUS;
     },
     scenarioId:()=>scenario.value.trim() || null,
     restoreScenario(id){if(mode.value==="server"){resetExecutor();scenario.value=id || "";serverScenario=scenario.value;}},

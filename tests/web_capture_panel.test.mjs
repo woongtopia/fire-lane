@@ -390,8 +390,32 @@ test("real 모드에서는 도착지를 바꾸거나 시작을 눌러도 촬영 
   await f.click("start");await f.advance(30000);
   assert.equal(f.panel.getState(),null);
   assert.match(f.find("status").textContent,/real 모드는 등록 사진/);
+  f.panel.setRealAnalysisStatus("등록 사진 2장 · 분석 요청 2장");
+  assert.match(f.find("status").textContent,/분석 요청 2장/,"real 출동의 등록 사진 자동 분석 진행을 표시한다");
+  f.panel.setRealAnalysisStatus("");
+  assert.match(f.find("status").textContent,/자동으로 분석 요청/);
   assert.equal(f.actualCalls.some(call=>call.path.startsWith("/capture-requests")),false);
+  assert.deepEqual(f.executorCalls.ensure,[],"real 분석 안내가 3D 자동 연결을 시작하지 않는다");
   assert.ok(f.pauses.length===0 || f.resumes.length>0,"real의 기존 도로 조회를 영구 중단하지 않는다");
+});
+
+test("real 분석 안내는 simulation 회차와 자동 촬영 탭 연결 상태를 덮지 않는다",async t=>{
+  const api=createCaptureExample(structuredClone(data));
+  const f=await setup(t,{dataset:"simulation",read:api.request});
+  await f.change("scenario",data.scenario_id);
+  await f.panel.updateDestination({c:[data.destination.lon,data.destination.lat]});await settle();
+  const captureStatus=f.find("status").textContent;
+  const captureState=f.panel.getState();
+  f.executorStatus({status:"blocked",message:"팝업 차단",canOpen:true});
+  f.panel.setRealAnalysisStatus("등록 사진 2장 · 분석 요청 2장");
+  f.panel.setRealAnalysisStatus("");
+  assert.equal(f.find("status").textContent,captureStatus,"이전 real 요청의 늦은 안내를 무시한다");
+  assert.deepEqual(f.panel.getState(),captureState);
+  assert.equal(f.find("executor-status").textContent,"팝업 차단");
+  assert.equal(f.find("executor-open").hidden,false);
+  assert.deepEqual(f.executorCalls.ensure.at(-1),{scenarioId:data.scenario_id,executorTabId:data.executor_tab_id});
+  await f.advance(2000);
+  assert.equal(f.panel.getState().status,"completed","simulation 사진·분석 수신은 그대로 완료된다");
 });
 
 test("예시에서 real 서버로 돌아오면 한 번 다시 읽어 예시 사진·판정·차량 목록을 비운다",async t=>{

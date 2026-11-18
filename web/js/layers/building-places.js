@@ -14,7 +14,8 @@ export function buildingDetailContent(detail, tenants, {ambiguous=false, availab
   root.className = "pop building-detail";
   Object.assign(root.style, {maxHeight:"min(55vh, 380px)", overflowY:"auto", paddingRight:"6px"});
   const title = textNode("h3", detail.name || "건물 정보");
-  Object.assign(title.style, {fontSize:"15px", margin:"0 0 8px"});
+  // 오른쪽 위 닫기 버튼(32px)에 제목이 가리지 않게 비운다.
+  Object.assign(title.style, {fontSize:"15px", margin:"0 0 8px", paddingRight:"30px"});
   root.append(title);
   const facts = document.createElement("dl");
   Object.assign(facts.style, {display:"grid", gridTemplateColumns:"auto 1fr", gap:"4px 10px", margin:"0"});
@@ -136,7 +137,8 @@ export function addBuildingPlaces(buildings){
       paint:{"text-color":"#e9ddff", "text-halo-color":"#151a25", "text-halo-width":1.5}});
   }
 
-  let popup = null;
+  // 열린 창의 건물을 한 번 더 누르면 닫는다(2026-11-17 사용자 요청).
+  let popup = null, openId = null;
   const showDetail = (event, polygon=false) => {
     if(S.od?.picking || S.orthoValidation) return;
     // 건물 위의 CCTV·업체·다른 장소 표지를 클릭했다면 그 표지의 동작을 우선한다.
@@ -150,14 +152,18 @@ export function addBuildingPlaces(buildings){
     // 대표점 없는 폴리곤은 타일에 잘린 첫 꼭짓점을 위치 근거로 쓰지 않는다.
     const location = polygon && !detail.hasRepresentativePoint ? event.lngLat : detail.c;
     if(!location) return;
+    const sameBuilding = popup && openId === detail.id;
     popup?.remove();
+    if(sameBuilding) return;
     const key = buildingAddressKey(detail.addr);
-    popup = new maplibregl.Popup({closeButton:true, maxWidth:"360px"})
+    openId = detail.id;
+    const opened = popup = new maplibregl.Popup({closeButton:true, maxWidth:"360px"})
       .setLngLat(location)
       .setDOMContent(buildingDetailContent(detail, tenantsByAddress.get(key) || [], {
         ambiguous:(addressIndex.get(key)?.length || 0) > 1,
         available:Array.isArray(S.DATA.tenantRaw),
       })).addTo(map);
+    opened.on?.("close", () => { if(popup === opened){ popup = null; openId = null; } });
   };
   for(const id of ["bld-3d", ...(features.length ? ["building-place-dot", "building-place-label"] : [])]){
     map.on("click", id, event => showDetail(event, id === "bld-3d"));

@@ -12,7 +12,6 @@ const {S} = await import("../web/js/state.js");
 const {buildToggleRows,bindToggles} = await import("../web/js/ui/toggles.js");
 const {addCoverage} = await import("../web/js/layers/coverage.js");
 const {addMask,addBuildings} = await import("../web/js/layers/mask.js");
-const {addPoles} = await import("../web/js/layers/poles.js");
 const {addPoi} = await import("../web/js/layers/poi.js");
 const {createMap} = await import("../web/js/map.js");
 const {addApartmentCandidates, apartmentView, APARTMENT_LAYERS} = await import("../web/js/layers/apartments.js");
@@ -47,8 +46,7 @@ function setup(t,page="index.html"){
   document.getElementById("veh").remove();
   S.dispatchMode = false; S.orthoValidation = false; S.lightTheme = false; S.markerOff = new Set();
   const layers = new Map(), events = new Map(), sources = new Map(), terrainChanges = [], cameraChanges = [];
-  S.DATA = {streetlights:{type:"FeatureCollection",features:[{type:"Feature",
-    properties:{pos_accuracy_m:12},geometry:{type:"Point",coordinates:[126.92,35.15]}}]}};
+  S.DATA = {};
   const ids = ["seg-l","mk-3d","hyd-pulse","hyd-pulse2","bg","base","base-tint","bnd-l","ortho",
     ...CONFIG.markers.flatMap(m => [m.id+"-sign",m.id+"-cov-f",m.id+"-cov-l",...(m.linkedLayers||[])])];
   for(const id of ids) layers.set(id,{id,layout:{visibility:"visible"},paint:{}});
@@ -201,26 +199,6 @@ test("개별 CCTV·소화전 숨김은 모드 왕복으로 풀리지 않고 다�
   assert.equal(ui.visible("m-hyd-sign"),"none","일반 모드에서 소화전을 켜도 표지판은 숨김");
 });
 
-for(const page of ["index.html"]){
-  test(`${page}: 가로등 오차 원 자료는 보존하고 토글·출동·마커 재표시로 켜지지 않는다`,t => {
-    const ui=setup(t,page);
-    const data=JSON.stringify(S.DATA.streetlights), coverage=JSON.stringify(ui.sources.get("m-light-cov"));
-    assert.ok(ui.sources.get("m-light-cov").data.features.length);
-    assert.equal(document.querySelector('[data-t="m-light-cov"]'),null);
-    assert.ok(document.querySelector('[data-t="m-light"]'));
-    assert.ok(document.querySelector('[data-t="m-cctv-cov"]'));
-    const checkHidden=() => {
-      for(const id of ["m-light-cov-f","m-light-cov-l"]) assert.equal(ui.visible(id),"none");
-    };
-    checkHidden(); ui.click("dispatch"); checkHidden();
-    ui.click("m-light"); ui.click("m-light"); checkHidden();
-    ui.click("ortho"); ui.click("ortho"); checkHidden();
-    ui.click("dispatch"); checkHidden();
-    assert.equal(JSON.stringify(S.DATA.streetlights),data);
-    assert.equal(JSON.stringify(ui.sources.get("m-light-cov")),coverage);
-  });
-}
-
 test("항공 정합 검증 중 아이콘은 숨기고 종료 시 현재 출동 모드를 반영한다",t => {
   const ui=setup(t);
   ui.click("ortho"); ui.click("dispatch");
@@ -246,22 +224,6 @@ test("원룸 위치·이름은 건물 토글과 항공 정합 검증에서 함�
   for(const id of all) assert.equal(ui.visible(id),"none");
   ui.click("ortho");
   for(const id of all) assert.equal(ui.visible(id),"visible");
-});
-
-test("가로등은 실제 위치만 표시하고 주변 밝기를 나누는 면·발광을 만들지 않는다",t => {
-  const ui=setup(t);
-  const poles=JSON.parse(readFileSync(new URL("../web/data/lightpoles.geojson",import.meta.url),"utf8"));
-  const original=structuredClone(poles);
-  addPoles(poles);
-  assert.equal(ui.sources.get("poles").data,poles);
-  assert.deepEqual(poles,original,"표시를 바꿔도 원천 좌표·속성은 유지한다");
-  assert.equal(ui.layers.get("pole-dot").type,"circle");
-  assert.equal(ui.layers.has("pole-heat"),false);
-  assert.equal(ui.layers.has("pole-glow"),false);
-  ui.click("m-light");
-  assert.equal(ui.visible("pole-dot"),"none");
-  ui.click("m-light");
-  assert.equal(ui.visible("pole-dot"),"visible");
 });
 
 test("상가 점은 줌 16·상호는 줌 17부터 표시하고 토글 없이 기본 활성화한다",t => {
@@ -485,9 +447,9 @@ test("index.html: 출동 중 표시 범위는 도착지 150m 안의 CCTV·소화
     ["any",["!=",["get","kind"],"m-hyd"],["in",["get","시설번호"],["literal",["H1"]]]]],"다른 시설 마커는 그대로 보인다");
   assert.equal(setDispatchScope(center),false,"같은 중심은 다시 계산하지 않는다");
   // 마커 숨김과 합친다.
-  f.click("m-light");
-  assert.deepEqual(f.layers.get("mk-3d").filter[1],["!",["in",["get","kind"],["literal",["m-light"]]]]);
-  f.click("m-light");
+  f.click("m-fs");
+  assert.deepEqual(f.layers.get("mk-3d").filter[1],["!",["in",["get","kind"],["literal",["m-fs"]]]]);
+  f.click("m-fs");
   assert.equal(setDispatchScope(null),true);
   assert.equal(f.layers.get("m-cctv-sign").filter,null);
   assert.deepEqual(f.layers.get("m-hyd-sign").filter,["==",["get","kind"],"hyd"],"범위를 풀면 원래 필터로 돌아간다");

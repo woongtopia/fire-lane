@@ -259,6 +259,27 @@ export function showApiError(element, error) {
   element.setAttribute("role", "alert");
 }
 
+/* real·simulation 선택은 라디오 버튼으로 보인다(2026-11-17 사용자 요청). 값이 둘뿐이라 목록을 펼칠 필요가 없다.
+   묶음(fieldset)의 value 로 읽고 쓰고, 고르면 라디오의 change 가 묶음까지 올라온다. */
+function datasetChoice(doc, values = []) {
+  const group = doc.createElement("fieldset");
+  group.className = "api-dataset-choice";
+  group.setAttribute("role", "radiogroup");
+  group.setAttribute("aria-label", "데이터셋");
+  Object.defineProperty(group, "value", {
+    get: () => group.querySelector("input:checked")?.value ?? "",
+    set(value) { for (const input of group.querySelectorAll("input")) input.checked = input.value === value; },
+  });
+  group.setOptions = list => group.replaceChildren(...list.map(value => {
+    const label = doc.createElement("label"), input = doc.createElement("input");
+    Object.assign(input, {type: "radio", name: "dataset", value});
+    label.append(input, value);
+    return label;
+  }));
+  group.setOptions(values);
+  return group;
+}
+
 export function mountTokenForm(container, {storage, onChange} = {}) {
   /* 토큰 입력 칸을 만든다. 저장하면 입력 칸을 비우고 sessionStorage에만 남긴다. */
   const doc = container.ownerDocument;
@@ -267,10 +288,8 @@ export function mountTokenForm(container, {storage, onChange} = {}) {
   const token = doc.createElement("input");
   Object.assign(token, {type: "password", name: "token", autocomplete: "off", placeholder: "API 토큰"});
   token.setAttribute("aria-label", "API 토큰");
-  const dataset = doc.createElement("select");
-  dataset.name = "dataset";
-  dataset.setAttribute("aria-label", "데이터셋");
-  for (const value of DATASETS) dataset.append(new doc.defaultView.Option(value, value));
+  const dataset = datasetChoice(doc, DATASETS);
+  dataset.value = DATASETS[0];
   const save = doc.createElement("button");
   Object.assign(save, {type: "submit", textContent: "토큰 저장"});
   const clear = doc.createElement("button");
@@ -315,20 +334,16 @@ export function mountLoginStatus(container, {account, storage, fetchImpl, onChan
   const form = doc.createElement("form");
   form.className = "api-token-form api-login-status";
   const status = doc.createElement("output");
-  const dataset = doc.createElement("select");
-  dataset.name = "dataset";
-  dataset.setAttribute("aria-label", "데이터셋");
+  const dataset = datasetChoice(doc);
   const action = doc.createElement("button");
   action.type = "button";
   const message = doc.createElement("p");
   message.hidden = true;
   let signedIn = Boolean(account);
   const render = () => {
-    dataset.replaceChildren();
+    dataset.setOptions(signedIn ? DATASETS.filter(item => account.datasets.includes(item)) : []);
     dataset.hidden = !signedIn;
     if (signedIn) {
-      for (const value of DATASETS.filter(item => account.datasets.includes(item)))
-        dataset.append(new doc.defaultView.Option(value, value));
       dataset.value = readSession(storage)?.dataset ?? "";
       status.textContent = `${account.actor_id}(${account.role}) 로그인됨`;
       action.textContent = "로그아웃";
@@ -372,20 +387,16 @@ export function mountPublicDataset(container, {access, storage, onChange} = {}) 
   const allowed = publicDatasets(access), doc = container.ownerDocument;
   const form = doc.createElement("form");
   form.className = "api-token-form api-public-dataset";
-  const label = doc.createElement("label");
-  label.textContent = "데이터셋 ";
-  const dataset = doc.createElement("select");
-  dataset.name = "dataset";
-  dataset.setAttribute("aria-label", "데이터셋");
-  for (const value of allowed) dataset.append(new doc.defaultView.Option(value, value));
+  const label = doc.createElement("span");
+  label.textContent = "데이터셋";
+  const dataset = datasetChoice(doc, allowed);
   dataset.value = usePublicAccess(access, storage);
   dataset.addEventListener("change", () => {
     usePublicAccess(access, storage, dataset.value);
     onChange?.(readSession(storage));
   });
   form.addEventListener("submit", event => event.preventDefault());
-  label.append(dataset);
-  form.append(label);
+  form.append(label, dataset);
   container.append(form);
   return form;
 }
