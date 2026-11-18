@@ -45,10 +45,10 @@ test("공통 지도는 판정색 위·시설과 출발도착 핀 아래에 파�
     addSegments:add("seg-l"), addPhotoRoadHighlight,
     addCoverage:() => map.addLayer({id:"coverage"}, "seg-l"),
     addMarkers:add("mk-3d"), addSigns:add("m-cctv-sign"),
-    addPoles:add("poles"), addPoi:add("poi"), initDefaultOD:add("od-pin"),
+    addPoi:add("poi"), initDefaultOD:add("od-pin"),
     initRoute,
     bindMarkerPopups:noop, placeSigns:noop, syncCctv:noop, bindTooltip:noop,
-    bindPolePopups:noop, buildVerdictLegend:noop,
+    buildVerdictLegend:noop,
     buildToggleRows:noop,
     bindToggles:noop, initClock:() => null,
   };

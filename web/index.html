@@ -47,7 +47,6 @@
         </g>
       </svg>
     </h1>
-    <div class="sub">전남광주통합특별시 동구 동명동</div>
   </div>
   <!-- 출동 모드. 갈 수 있는 길만 남기고 나머지를 죽인다. @marscoolcat
        ★ 2026-09-15 에 제목 바로 아래로 올렸다. 종전에 이 자리에 있던
@@ -118,25 +117,26 @@
 
   <!-- 선택 차량의 도로 폭 비교 패널 자리. js/ui/vehicle-assessment.js 가 채운다.
        차종 선택(#veh)은 2026-10-30 위로 올렸지만 이 비교 패널은 원래대로 출발·도착 아래에 둔다(DECISIONS §394). -->
-  <div id="veh-assessment"></div>
+  <!-- 2026-11-17 사용자 요청으로 이 카드를 화면에서 숨겼다(hidden, DECISIONS §442). 폭 비교 계산과 도로 색·경로 반영은
+       그대로 돌고, 카드 안의 「사진 AI 추정 폭 반영」 체크는 기본값(켜짐)으로 남는다. 다시 보이려면 hidden 을 뺀다. -->
+  <div id="veh-assessment" hidden></div>
 
   <!-- 바로 위 카드 제목(선택 차량의 도로 폭 비교)과 거의 같아 2026-11-16 이름을 바꿨다(DECISIONS §438). -->
   <h2>도로 색 범례</h2>
   <div id="legend" role="group" aria-label="도로 색 범례"></div>
 
-  <h2>레이어</h2>
-  <div class="row" data-t="buildings"><span>건물 3D</span><i class="tg on"></i></div>
-  <!-- 마커 토글은 CONFIG.markers 로 app.js 가 생성한다.
-       실제 가로등 폴 레이어도 m-light 의 linkedLayers 로 묶어
-       가로등 토글 하나에서 함께 제어한다. -->
-  <div id="mk-toggles"></div>
-  <div class="row" data-t="ortho"><span>항공영상 정합 검증 (25cm)</span><i class="tg"></i></div>
-  <div class="row" data-t="mask"><span>스코프 밖 가리기</span><i class="tg on"></i></div>
-
-  <h2>시설</h2>
-  <div class="mk fac"><i style="background:#e2221c"></i>119안전센터(소방차) · 소방서(119) · 소화전</div>
-  <div class="mk"><i id="lgi-cctv" style="background:#ffd24a"></i>CCTV <span>지주 + 하우징</span></div>
-  <div class="mk"><i style="background:#3fb8d8"></i>가로등 <span>지주 + 등기구</span></div>
+  <!-- 레이어 목록은 접어 패널 맨 아래에 둔다(2026-11-17 사용자 요청). 제목을 누르면 펼친다.
+       촬영 연결 설정(ui/capture-panel.js)은 이 구역 바로 앞에 끼워진다.
+       가로등 토글과 「시설」 색 설명도 같은 날 뺐다 — 시설은 지도 아이콘과 토글 이름으로 구분한다.
+       ★ 안쪽 .row[data-t] 와 <i class="tg"> 구조는 그대로다(ui/toggles.js 가 읽는다). -->
+  <details class="panel-fold" id="layer-fold">
+    <summary><h2>레이어</h2></summary>
+    <div class="row" data-t="buildings"><span>건물 3D</span><i class="tg on"></i></div>
+    <!-- 마커 토글은 CONFIG.markers 로 app.js 가 생성한다. -->
+    <div id="mk-toggles"></div>
+    <div class="row" data-t="ortho"><span>항공영상 정합 검증 (25cm)</span><i class="tg"></i></div>
+    <div class="row" data-t="mask"><span>스코프 밖 가리기</span><i class="tg on"></i></div>
+  </details>
 </aside>
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.1.0/dist/maplibre-gl.js"></script>

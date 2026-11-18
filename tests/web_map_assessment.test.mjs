@@ -400,11 +400,13 @@ test("같은 시나리오의 저장된 빨강은 신고 전 경로에 쓰고 신
 test("열린 도로 설명은 AI·차종 최신값으로 갱신하고 지도 제거 후에는 구독과 재계산을 멈춘다",async t=>{
   const ui=await setup(t,{width:4});ui.hover();
   const tip=document.querySelector("#tip");
-  assert.match(tip.textContent,/4\.00 m/);assert.match(tip.textContent,/2\.500 m/);
+  // 도로 설명은 최소 통행 폭과 도면 도로 폭 두 줄만 적는다(2026-11-17 사용자 요청).
+  assert.match(tip.textContent,/최소 통행 폭\s*4\.00 m/);assert.match(tip.textContent,/도면 도로 폭\s*5\.00 m/);
+  assert.doesNotMatch(tip.textContent,/차감|통과선|잔여 여유|전폭/);
   ui.photos.publish(2.6);await flush();
-  assert.match(tip.textContent,/2\.60 m/);assert.match(tip.textContent,/폭 부족/);
+  assert.match(tip.textContent,/최소 통행 폭\s*2\.60 m/);assert.match(tip.textContent,/도면 도로 폭\s*5\.00 m/);
   ui.select("narrow");await flush();
-  assert.match(tip.textContent,/2\.000 m/);assert.match(tip.textContent,/폭 여유 주의/);
+  assert.match(tip.textContent,/최소 통행 폭\s*2\.60 m/,"차종을 바꿔도 잰 폭은 그대로다");
   ui.map.emit("remove");
   const before=ui.routeUpdates,source=structuredClone(ui.sources.get("seg").data);
   ui.photos.publish(4);ui.select("wide");ui.assessment.refresh();await flush();

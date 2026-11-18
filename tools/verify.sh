@@ -163,7 +163,7 @@ step "출발·도착 경로 및 패널 회귀" node --test tests/web_route.test.
 
 step "공통 API 호출 도우미 회귀" node --test tests/web_api_client.test.mjs
 
-step "도착지 촬영·예시 JSON·회차 근거 회귀" node --test tests/web_destination_capture.test.mjs tests/web_capture_results.test.mjs tests/web_capture_example.test.mjs tests/web_capture_panel.test.mjs
+step "도착지 촬영·예시 JSON·회차 근거 회귀" node --test tests/web_destination_capture.test.mjs tests/web_capture_results.test.mjs tests/web_capture_example.test.mjs tests/web_capture_panel.test.mjs tests/web_real_dispatch_analysis.test.mjs
 
 step "CCTV 사진 저장·로컬 분석 연결 회귀" node --test tests/web_cctv_photo_api.test.mjs tests/web_cctv_photo_local.test.mjs tests/web_cctv_photo_access.test.mjs tests/web_cctv_photo_editor.test.mjs tests/web_shared_photo_widths.test.mjs tests/web_original_cctv_entry.test.mjs tests/web_vehicle_assessment.test.mjs
 

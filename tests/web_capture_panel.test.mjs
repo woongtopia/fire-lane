@@ -268,6 +268,10 @@ test("real 모드에서는 도착지를 바꾸거나 시작을 눌러도 촬영 
   await f.click("start");await f.advance(30000);
   assert.equal(f.panel.getState(),null);
   assert.match(f.find("status").textContent,/real 모드는 등록 사진/);
+  f.panel.setRealAnalysisStatus("등록 사진 2장 · 분석 요청 2장");
+  assert.match(f.find("status").textContent,/분석 요청 2장/,"real 출동의 등록 사진 자동 분석 진행을 표시한다");
+  f.panel.setRealAnalysisStatus("");
+  assert.match(f.find("status").textContent,/자동으로 분석 요청/);
   assert.equal(f.actualCalls.some(call=>call.path.startsWith("/capture-requests")),false);
   assert.ok(f.pauses.length===0 || f.resumes.length>0,"real의 기존 도로 조회를 영구 중단하지 않는다");
 });

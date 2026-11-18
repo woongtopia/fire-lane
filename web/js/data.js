@@ -47,7 +47,6 @@ const SOURCE = name =>
 const FILENAME = {
   hyd  : "hydrants",
   sta  : "stations",
-  light: "streetlights",
 };
 
 const _cache = new Map();
@@ -177,10 +176,9 @@ export const markerKeys = () =>
   [...new Set(CONFIG.markers.map(m => m.data).filter(Boolean))];
 
 /* 화면이 처음 뜨는 데 필요한 전부. main.js 가 이것 하나만 부른다. */
-/* ★ 2026-08-23 lightpoles 추가. 발행만 되고 아무도 안 읽던 레이어다.
-   `test_web_data_has_no_unintended_orphan` 의 화이트리스트에서도 뺀다. */
-export const BASE_KEYS = ["segments", "buildings", "boundary", "poi",
-                          "lightpoles"];
+/* 가로등(lightpoles·streetlights)은 2026-11-17 사용자 요청으로 화면에서 빼 읽지 않는다.
+   발행 자료는 남기고 `test_web_data_has_no_unintended_orphan` 의 화이트리스트에 적었다. */
+export const BASE_KEYS = ["segments", "buildings", "boundary", "poi"];
 
 export async function loadInitial() {
   // ★ view.json 을 **먼저** 받는다. 그래야 _build 가 채워지고 이후
