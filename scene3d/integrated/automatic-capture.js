@@ -1,7 +1,7 @@
 /* GIS가 선정한 목록을 받는 3D 실행부. 요청 조회·진행 보고 HTTP 계약과 분리한다. */
 import { createCaptureBatch } from '../cctv/capture-batch.js';
 import { createPhotoRegistration, createAnalysisRun, normalizeAnalysisApiBase } from '../cctv/analysis-api.js';
-import { buildAnalysisInput, EXPECTED_ANALYSIS_OUTCOMES } from '../cctv/analysis-input.js';
+import { buildAnalysisInput, captureExpectation } from '../cctv/analysis-input.js';
 import { buildCaptureMetadata } from '../cctv/capture-client.js';
 import { captureCctvFrame, createCctvFrameSession } from '../cctv/capture-frame.js';
 
@@ -84,14 +84,7 @@ export function createAutomaticCapture({ THREE, view, display, site, cameraData,
       } else if (typeof config.token !== 'string' || !/^[\x21-\x7e]{1,8192}$/.test(config.token)) {
         throw new Error('simulation 권한의 API 토큰이 필요합니다.');
       }
-      if (!EXPECTED_ANALYSIS_OUTCOMES.includes(config.expectedOutcome)
-          || typeof config.expectedBasis !== 'string' || !config.expectedBasis.trim()) {
-        throw new Error('자동 촬영 전에 시나리오의 기대 결과와 근거를 지정하세요.');
-      }
-      if (config.expectedFreeWidthM !== undefined && config.expectedFreeWidthM !== null
-          && (typeof config.expectedFreeWidthM !== 'number' || !Number.isFinite(config.expectedFreeWidthM) || config.expectedFreeWidthM < 0)) {
-        throw new Error('기대 가용 폭은 별도로 확인한 0 이상 숫자 또는 미입력이어야 합니다.');
-      }
+      captureExpectation(config);
       for (const key of ['configId','vehicleProfileId','privacyReviewRef']) {
         if (typeof config[key] !== 'string' || !config[key].trim()) throw new Error('촬영 등록에 필요한 설정을 확인하세요.');
       }

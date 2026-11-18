@@ -1,0 +1,314 @@
+{
+  "experiment": "EXP-20261116-10",
+  "scope": "latest dev 9071112b + #484 + 10m window facade and gray road; actual local UI/HTTP/PostgreSQL/B2; no accuracy or performance KPI",
+  "source_root": "C:/Users/aica_/AppData/Local/Temp/firelane-484-wall-integration-20261116",
+  "baseline_head": "9071112b586793d7a879c82e1f5343e05eedfe12",
+  "e2e": {
+    "machine_checks_passed": 10,
+    "checks_total": 10,
+    "source_changes": [],
+    "page_errors": [],
+    "same_executor_id": true,
+    "executor_pages_after_reload": 1,
+    "reload_outcome": "terminal_result_rendered_after_reload",
+    "reload_path": "prior pending round cancelled on pagehide; new round completed. POST409 reconnect was not reproduced.",
+    "ui_stop_terminal_reads": [
+      {
+        "capture_request_id": "capture-request-186a3907ddf248e281ead76e4074925c",
+        "status": "partial",
+        "version": 7
+      },
+      {
+        "capture_request_id": "capture-request-997fbd12032449698d53b058cbefbe61",
+        "status": "cancelled",
+        "version": 2
+      },
+      {
+        "capture_request_id": "capture-request-3f62200a28fa485ca9765e0a19cecb8b",
+        "status": "partial",
+        "version": 7
+      }
+    ]
+  },
+  "original_gis_photo_evidence": {
+    "loaded_image_dom": {
+      "host": "separate-window",
+      "complete": true,
+      "naturalWidth": 1920,
+      "naturalHeight": 1080,
+      "protocol": "blob:",
+      "text": "←\n현장 촬영 사진\n\n동계천로·백서로 교차로\n\n✕\n\n이번 촬영 요청의 사진\n\n원본 SegFormer 측정선\n\nAI 폭 판정 · 통행 가능\n\n초록 · 통행 가능\n\n촬영 시각 2026-11-16 17:45:03 (KST)\n\n−\n100%\n+\n맞춤\nAI 추정 폭\n9.02 m\n사진을 보고 통행 가능 여부 판단\n통행 가능\n통행 불가\n\n선택하면 이 신고를 연 다른 화면에도 반영됩니다.\n\n사진 선택\n사진 1 · 동계천로·백서로 교차로 · gis-cctv-site-56:DM-193304-283639-JFYG:west\n사진 2 · 동계천로·백서로 교차로 · gis-cctv-site-56:DM-193314-283654-JFYG:north\n사진 1 / 2",
+      "at": "2026-11-16T08:45:53.258Z"
+    },
+    "screenshot_contains_photo": false,
+    "screenshot_path": "e2e/round-01-original-gis-photo-window.png",
+    "limitation": "The original GIS DOM observed a loaded photograph and AI label, but the screenshot was taken after the next-round waiting state replaced it. Preserve as a blank screenshot, not visual success evidence.",
+    "observed_ai_width_m": 9.02,
+    "direction_id": "gis-cctv-site-56:DM-193304-283639-JFYG:west",
+    "width_is_ground_truth": false,
+    "width_is_issue440_metric": false
+  },
+  "observer_visual_supplement": {
+    "status": "passed",
+    "writes": 0,
+    "executor_tabs": 0,
+    "image": {
+      "complete": true,
+      "naturalWidth": 1920,
+      "naturalHeight": 1080,
+      "protocol": "blob:"
+    },
+    "image_after_screenshot": {
+      "complete": true,
+      "naturalWidth": 1920,
+      "naturalHeight": 1080,
+      "visible": true
+    },
+    "source_changes": [],
+    "screenshot_path": "photo-observer-followup/actual-photo-window.png",
+    "visual_review": "Actual window facade and road photograph visible.",
+    "analysis_display": "unknown / dataset connection confirmation; cause not established because the explicit simulation followup could not connect."
+  },
+  "explicit_simulation_followup": {
+    "status": "failed",
+    "writes": 0,
+    "error": "Error: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:8080/?incident=a83749e7-4d2f-4449-bab6-202329717479&incidentDataset=simulation\nCall log:\n\u001b[2m  - navigating to \"http://127.0.0.1:8080/?incident=a83749e7-4d2f-4449-bab6-202329717479&incidentDataset=simulation\", waiting until \"domcontentloaded\"\u001b[22m\n",
+    "product_flow_executed": false,
+    "source_changes": []
+  },
+  "network": {
+    "favicon_404": "expected missing favicon",
+    "put_409_responses": [
+      {
+        "source": "original-gis",
+        "method": "PUT",
+        "path": "/api/v1/capture-requests/capture-request-3f62200a28fa485ca9765e0a19cecb8b",
+        "status": 409,
+        "body": {
+          "error": {
+            "code": "version_conflict",
+            "message": "이미 끝났거나 취소·만료된 촬영 회차입니다. 다시 조회해 주세요.",
+            "fields": {
+              "status": "partial",
+              "current_version": 7
+            },
+            "request_id": "req-635d18bd9f16415a90a114e7aa1b51f1"
+          }
+        },
+        "at": "2026-11-16T08:46:18.551Z"
+      }
+    ],
+    "aborted_requests": [
+      {
+        "url": "http://127.0.0.1:8080/api/v1/roads/status",
+        "error": "net::ERR_ABORTED"
+      },
+      {
+        "url": "http://127.0.0.1:8080/api/v1/scenarios",
+        "error": "net::ERR_ABORTED"
+      },
+      {
+        "url": "http://127.0.0.1:8080/api/v1/roads/status",
+        "error": "net::ERR_ABORTED"
+      },
+      {
+        "url": "http://127.0.0.1:8080/api/v1/capture-requests/capture-request-997fbd12032449698d53b058cbefbe61/display",
+        "error": "net::ERR_ABORTED"
+      },
+      {
+        "url": "http://127.0.0.1:8080/api/v1/photos",
+        "error": "net::ERR_ABORTED"
+      },
+      {
+        "url": "http://127.0.0.1:8080/api/v1/capture-requests/capture-request-997fbd12032449698d53b058cbefbe61",
+        "error": "net::ERR_ABORTED"
+      },
+      {
+        "url": "http://127.0.0.1:8080/api/v1/catalog",
+        "error": "net::ERR_ABORTED"
+      },
+      {
+        "url": "http://127.0.0.1:8080/api/v1/roads/status",
+        "error": "net::ERR_ABORTED"
+      },
+      {
+        "url": "http://127.0.0.1:8080/api/v1/catalog",
+        "error": "net::ERR_ABORTED"
+      }
+    ],
+    "aborted_request_count": 9
+  },
+  "last_successful_database_snapshot": {
+    "path": "live-http/database-results.json",
+    "counts": {
+      "scenario": 1,
+      "virtual_camera": 0,
+      "photo": 4,
+      "analysis_job": 4,
+      "analysis_result": 8,
+      "capture_request": 3,
+      "incident_judgment": 0,
+      "incident_frame": 4,
+      "road_status": 1000,
+      "route_query": 0,
+      "route_candidate": 0,
+      "route_segment": 0
+    },
+    "active_capture_requests": 0,
+    "analysis_job_status_counts": {
+      "succeeded": 4
+    },
+    "photos": [
+      {
+        "photo_id": "photo-cdd81987425f4139bfa440c067b6e9e5",
+        "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+        "captured_at": "2026-11-16 08:45:03.390000+00:00",
+        "raw_path": "live-http/objects/simulation/photo/251054ad8f128dd638ca7d277359c625",
+        "manifest_path": "live-http/objects/simulation/manifest/55f45f4cc1dbbc5183cf79784edcd399",
+        "sha256": "26b9b063ded0195df8f7a0cfd8a77afd1c15ff6703a1691b24674689ea4871f9",
+        "image_exists": true,
+        "manifest_exists": true,
+        "image_sha_matches": true
+      },
+      {
+        "photo_id": "photo-1b97a8c43b184e33917be0387d63ef01",
+        "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+        "captured_at": "2026-11-16 08:45:05.918000+00:00",
+        "raw_path": "live-http/objects/simulation/photo/0494d0dded7fd0d4f42a0db2061ec285",
+        "manifest_path": "live-http/objects/simulation/manifest/7dbafa1e5764b433b675f9172e6a9cd9",
+        "sha256": "4378443ebd0f3a1d5e0e9e24f4da1836ceac0c9eafd6d49094bcd7a30684dde5",
+        "image_exists": true,
+        "manifest_exists": true,
+        "image_sha_matches": true
+      },
+      {
+        "photo_id": "photo-5bbc84ef950447139a479d2250ecb051",
+        "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+        "captured_at": "2026-11-16 08:46:00.613000+00:00",
+        "raw_path": "live-http/objects/simulation/photo/104dd9809a056c3b7f83156b15d857b6",
+        "manifest_path": "live-http/objects/simulation/manifest/696f7f7efd3c5ae0488435ce44e5e418",
+        "sha256": "26b9b063ded0195df8f7a0cfd8a77afd1c15ff6703a1691b24674689ea4871f9",
+        "image_exists": true,
+        "manifest_exists": true,
+        "image_sha_matches": true
+      },
+      {
+        "photo_id": "photo-09a450f3aafa4972be061d11a11b80f3",
+        "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+        "captured_at": "2026-11-16 08:46:03.284000+00:00",
+        "raw_path": "live-http/objects/simulation/photo/536204ceb9da30d67b3e50a8d1ca4573",
+        "manifest_path": "live-http/objects/simulation/manifest/98e33cadb893424cd164e9c0d648761a",
+        "sha256": "4378443ebd0f3a1d5e0e9e24f4da1836ceac0c9eafd6d49094bcd7a30684dde5",
+        "image_exists": true,
+        "manifest_exists": true,
+        "image_sha_matches": true
+      }
+    ]
+  },
+  "harness_shutdown": {
+    "pytest_exit_code": 1,
+    "container_cleanup": "succeeded",
+    "failure_scope": "After completed browser verification: 50-minute harness safety timeout; final DB snapshot also timed out. Preserve as environment/lifecycle failure, not a passed server test.",
+    "log": "postgres-tests.txt"
+  },
+  "cleanup": {
+    "observed_at": "2026-11-16T11:31:40.8490691Z",
+    "owned_api_process_id": 28220,
+    "owned_container": "firelane-484-check-6d4f30f5b3fc",
+    "remaining_owned_descendants": [],
+    "remaining_worktree_model_processes": [],
+    "owned_container_present": false,
+    "port_8080_result": "ConnectionRefused",
+    "docker_desktop_preserved": true,
+    "raw_artifacts_preserved": true,
+    "harness_result": "failed after completed E2E: 50-minute safety timeout then final DB snapshot connection timeout; outer runner container cleanup succeeded",
+    "last_successful_database_snapshot_local": "2026-11-16T17:46:38+09:00"
+  },
+  "selected_pr_evidence": [
+    {
+      "path": "e2e/results.json",
+      "bytes": 465781
+    },
+    {
+      "path": "e2e/round-01-proof.json",
+      "bytes": 3873
+    },
+    {
+      "path": "e2e/reload-diagnostic.json",
+      "bytes": 95622
+    },
+    {
+      "path": "e2e/source-before.json",
+      "bytes": 36012
+    },
+    {
+      "path": "e2e/source-after.json",
+      "bytes": 35958
+    },
+    {
+      "path": "e2e/00-scene3d-current-walls.png",
+      "bytes": 1050212
+    },
+    {
+      "path": "e2e/round-01-original-gis-analysis-complete.png",
+      "bytes": 898907
+    },
+    {
+      "path": "e2e/round-01-original-gis-photo-window.png",
+      "bytes": 32212
+    },
+    {
+      "path": "e2e/reload-original-gis.png",
+      "bytes": 899353
+    },
+    {
+      "path": "photo-observer-followup/results.json",
+      "bytes": 79029
+    },
+    {
+      "path": "photo-observer-followup/actual-photo-window.png",
+      "bytes": 296630
+    },
+    {
+      "path": "photo-observer-followup-simulation/results.json",
+      "bytes": 73013
+    },
+    {
+      "path": "cleanup-verification.json",
+      "bytes": 619
+    },
+    {
+      "path": "postgres-results.json",
+      "bytes": 1779
+    },
+    {
+      "path": "postgres-tests.txt",
+      "bytes": 1736
+    },
+    {
+      "path": "live-http/ready.json",
+      "bytes": 4418
+    },
+    {
+      "path": "live-http/snapshot.json",
+      "bytes": 4744
+    },
+    {
+      "path": "verification-support/preparation.json",
+      "bytes": 1443
+    },
+    {
+      "path": "verification-support/input-preflight.json",
+      "bytes": 1750
+    },
+    {
+      "path": "verification-support/gis-wall-e2e.cjs",
+      "bytes": 20750
+    }
+  ],
+  "selection_checks": {
+    "every_file_below_5_MiB": true,
+    "common_credential_and_signed_url_pattern_findings": [],
+    "manual_note": "Records contain local test IDs and worktree paths. No actual credentials, signed query URLs or private keys were observed. Full object storage and database snapshots remain local raw evidence."
+  }
+}

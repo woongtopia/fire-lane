@@ -60,11 +60,12 @@ const group = (...objects) => ({
 
 function surfaceFixture() {
   const texture = resource();
-  const road = { ...resource(), map: texture }, roof = { ...resource(), map: texture };
+  const road = { ...resource(), map: texture }, junctionRoad = { ...resource(), map: texture };
+  const roof = { ...resource(), map: texture };
   const walls = [0, 1, 2, 3].map(() => ({ ...resource(), map: texture }));
-  const resources = [road, roof, ...walls, texture];
+  const resources = [road, junctionRoad, roof, ...walls, texture];
   const bundle = {
-    road, roof, walls, disposals: 0,
+    road, junctionRoad, roof, walls, disposals: 0,
     // Deliberately not idempotent: the appearance owner must release once.
     dispose() { this.disposals++; resources.forEach((value) => value.dispose()); },
   };
@@ -79,7 +80,7 @@ test("폭 미확정 교차로는 현실감의 아스팔트와 자료 모드 회�
   const content = group(patch), surfaces = surfaceFixture();
   const appearance = createGisAppearance(THREE, content, surfaces.factory);
   appearance.setMode("realistic");
-  assert.equal(patch.material, surfaces.bundle.road);
+  assert.equal(patch.material, surfaces.bundle.junctionRoad);
   assert.equal(patch.visible, true);
   assert.deepEqual(content.children, [patch], "표시 보완은 중앙선·경계 도색을 추가하지 않는다");
   appearance.setMode("data");

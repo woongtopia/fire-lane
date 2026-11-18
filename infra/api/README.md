@@ -606,7 +606,7 @@ aws logs get-log-events --profile firelane --log-group-name /firelane/ai-test/ap
 - 토큰·비밀번호·원본 URL·요청 본문은 서버가 로그에 남기지 않으므로(위 "공통 API 로컬 실행과 확인"의 사건 표) CloudWatch에도 들어가지 않는다.
 - 대시보드·경보·지표 필터·수집 프로그램은 만들지 않는다.
 
-**응답시간 집계.** AWS 콘솔의 CloudWatch → Logs Insights에서 로그 그룹 `/firelane/ai-test/api`와 기간을 고르고 아래 검색문을 실행한다. 촬영 회차의 서버 기준 시간(`capture_round`, DECISIONS §428)이며 응답시간 KPI의 값이다(DECISIONS §443).
+**응답시간 집계.** AWS 콘솔의 CloudWatch → Logs Insights에서 로그 그룹 `/firelane/ai-test/api`와 기간을 고르고 아래 검색문을 실행한다. 촬영 회차의 서버 기준 시간(`capture_round`, DECISIONS §428)이며 응답시간 KPI의 값이다(DECISIONS §445).
 
 ```
 filter @message like /event=capture_round/ and @message like /outcome=(completed|partial)/
@@ -617,7 +617,7 @@ filter @message like /event=capture_round/ and @message like /outcome=(completed
         sum(elapsed_ms > 10000) as over_10s, avg(claim_ms) as avg_claim_ms by directions
 ```
 
-이 값은 촬영 요청 접수부터 3D의 종료 보고를 서버가 받아 처리하기 시작한 시각까지이며(그 뒤의 관제 판단 재검토와 저장 시간은 들어가지 않는다) 10초 KPI는 이 `elapsed_ms`로 판정한다(2026-11-18 변경, DECISIONS §443). 위 검색문은 completed·partial로 끝난 회차만 세므로 실패·만료·취소 회차는 따로 센다. 아래 검색문은 참고 지표인 GIS 화면 표시까지의 시간을 집계한다. 촬영 요청 성공 로그(`api_request`의 `POST /api/v1/capture-requests`, HTTP 201)와 GIS의 표시 보고(`capture_display`, DECISIONS §430)를 `capture_request_id`로 연결한다(08 일정 및 역할 계획서의 KPI 측정 문단).
+이 값은 촬영 요청 접수부터 3D의 종료 보고를 서버가 받아 처리하기 시작한 시각까지이며(그 뒤의 관제 판단 재검토와 저장 시간은 들어가지 않는다) 10초 KPI는 이 `elapsed_ms`로 판정한다(2026-11-18 변경, DECISIONS §445). 위 검색문은 completed·partial로 끝난 회차만 세므로 실패·만료·취소 회차는 따로 센다. 아래 검색문은 참고 지표인 GIS 화면 표시까지의 시간을 집계한다. 촬영 요청 성공 로그(`api_request`의 `POST /api/v1/capture-requests`, HTTP 201)와 GIS의 표시 보고(`capture_display`, DECISIONS §430)를 `capture_request_id`로 연결한다(08 일정 및 역할 계획서의 KPI 측정 문단).
 
 ```
 filter @message like /event=(api_request|capture_display)\s/

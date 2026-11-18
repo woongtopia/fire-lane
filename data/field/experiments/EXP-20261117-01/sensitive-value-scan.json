@@ -1,0 +1,6 @@
+{
+  "scope": "Structured credential field names and AWS/GitHub/JWT/signed-URL patterns; values never printed",
+  "files_scanned": 50,
+  "findings": [],
+  "finding_count": 0
+}
