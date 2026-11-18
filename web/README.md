@@ -132,6 +132,8 @@ GIS는 로그인·사용자·로그아웃·토큰 입력 없이 데이터셋만 
 기본 simulation 또는 선택한 real로 같은 출처의 API를 인증 헤더·쿠키 없이 호출한다. 사진·분석·시나리오는 공통 자료이며 방문자별 세션·저장 영역을 만들지 않는다.
 첫 연결이 실패해도 선택한 데이터셋은 유지한다. 촬영 패널의 `같은 요청 다시 확인`으로 연결에 성공하면 데이터셋 선택란도 복구되어 새로고침 없이 real·simulation을 바꿀 수 있다.
 진행 중인 simulation 촬영에서 real로 바꾸면 이전 촬영을 취소하고, 출발지·도착지를 유지한 채 real 도로 상태를 즉시 조회하고 기존 15초 주기 조회를 재개한다.
+
+real 출동에서는 촬영하지 않고 **등록된 현장 사진을 자동으로 분석 요청한다**(2026-11-16, DECISIONS §441, 이슈 #448의 real 입력 연결). 공용 신고가 연결되면 `js/ui/real-dispatch-analysis.js`가 도착지 150m 안 CCTV의 등록 사진 목록을 읽고, 같은 CCTV·같은 연결 도로에서 가장 최근 사진 한 장씩을 `POST /analysis-jobs`에 신고 ID(`incident_id`)와 방향(`direction_id` = 사진의 연결 도로 ID)을 붙여 보낸다. 신고당 한 번이며 15초마다 반복하지 않는다. 서버가 이 신고에서 이미 관측한 사진 버전은 건너뛰고, 분석 대기 한도 거절은 사진당 2초 간격으로 추가 3회까지만 같은 요청으로 다시 보낸다(최초 포함 최대 4회). 계속 거절되면 그 사진과 아직 접수하지 않은 나머지 사진을 요청 실패로 끝내고 상태 줄에 재시도 소진 이유를 표시한다. 이미 접수한 사진은 유지하고, 사진이 바뀌면 재시도 횟수는 새로 센다(2026-11-18, PR #488 리뷰 보완). 링크로 참관하는 화면과 종료한 상황에서는 보내지 않는다. 진행 상황은 촬영 패널의 상태 줄에 표시한다. 결과는 기존 흐름대로 도로 툴팁의 최소 통행 폭(도로 상태 게시)과 이번 신고의 확정 색(`confirmed_roads`)에 반영된다. 출동 뒤에 새로 등록한 사진은 이 자동 요청의 대상이 아니다. 자동 검사는 `tests/web_real_dispatch_analysis.test.mjs`이며 공통 서버·실제 현장 사진으로 화면에서 확인한 것은 아니다.
 도착지를 지워 조회가 멈춘 상태에서 데이터셋을 바꾸면 이전 도로 판정과 분석 결과 ID를 즉시 비워 미확인으로 표시한다. 이 초기화만으로 도로 조회·타이머를 다시 켜지 않으며, 출발지·도착지를 지정하면 선택한 데이터셋으로 조회를 재개한다.
 일반 보호 모드의 `auth:"login"`은 기존 로그인 세션 쿠키를 사용한다(DECISIONS §399). 이 공개 변경의 dev 반영·EC2 배포·전체 브라우저 시연은 아직이다. `GET /photos`로 CCTV 사진을 읽는다.
 현장 사진의 `camera_id: null`은 명세가 허용한 미연결 사진이므로 CCTV 목록에서 제외하고 나머지 사진과 다음 페이지를
@@ -441,7 +443,7 @@ GIS·지도 주책임은 이가연이며 우지혜가 공통 경로·내비 인�
 
 재생성은 저장소 루트에서 `uv run python tools/build_junction_display.py`, 검사만 할 때는 `uv run python tools/build_junction_display.py --check`를 실행한다. 기존 `segments_5186.gpkg`·수치지도 도로면·교차부·실폭도로(`road_rw_5186.gpkg`)·건물과 발행 도로 자료를 사용하므로 `FIRE_LANE_DATA`를 확인한다. `data/junction-display.generated.js`와 `scene3d/data/junction-display/geometry.generated.js`는 같은 생성기의 산출물이며 직접 편집하지 않는다. 안정 ID·중심선·폭 결측 상태가 달라지면 표시를 적용하지 않는다. 상세 계약과 3D 동작은 MASTER §21-2를 따른다.
 
-기본 GIS는 상가 업종 범례와 미니맵을 표시하지 않는다. 지도 위 상가와 장소 검색은 유지한다. 가로등은 위치만 표시하고 주변 밝기를 바꾸는 면·번짐 효과는 사용하지 않는다. 지형 굴곡은 `CONFIG.terrain`의 기본 설정으로 적용하며 별도 토글은 없다. 항공 정합 검증 중에는 일시적으로 평면으로 보고 종료하면 기본 지형 설정으로 돌아간다(DECISIONS §208).
+기본 GIS는 상가 업종 범례와 미니맵을 표시하지 않는다. 지도 위 상가와 장소 검색은 유지한다. 가로등은 2026-11-17 사용자 요청으로 지도와 패널에서 뺐다(DECISIONS §442, 발행 자료는 보존). 같은 날 패널의 「시설」 색 설명과 로고 아래 지역명 줄을 빼고 로고를 키웠으며, 「레이어」 목록은 제목을 눌러 펼치는 접힌 구역으로 바꿨다. 도로에 올리면 뜨는 설명은 도로명과 「최소 통행 폭」(사진에서 잰 값, 없으면 그 이유)·「도면 도로 폭」 두 줄만 적는다. 건물 상세 창은 같은 건물을 한 번 더 누르면 닫히고 닫기(×) 버튼은 32px이다. 패널의 「선택 차량의 도로 폭 비교」 카드는 숨겼다(`index.html`의 `#veh-assessment hidden`, 계산은 그대로). 촬영 연결 설정의 「연결·시작」·「끝내기」는 재생·멈춤 아이콘 버튼이고, 공통 서버 연결 줄의 real·simulation 선택은 라디오 버튼이다. 지형 굴곡은 `CONFIG.terrain`의 기본 설정으로 적용하며 별도 토글은 없다. 항공 정합 검증 중에는 일시적으로 평면으로 보고 종료하면 기본 지형 설정으로 돌아간다(DECISIONS §208).
 
 상가 점은 줌 16 이상, 상호는 줌 17 이상에서 자동 표시하며 별도 상가 토글은 없다. 멀리서 전체 지도를 볼 때는 숨겨 복잡함을 줄인다. 겹치는 상호를 숨기는 기존 충돌 방지와 점·상호의 색상 대응은 유지한다. 항공 정합 검증 중에는 상가를 일시적으로 숨기고 종료하면 현재 줌에 따라 복원한다(DECISIONS §212).
 
@@ -507,7 +509,7 @@ js/
   vehicle-width-catalog.js  제조사 전폭 표본과 출처
   map.js  basemap.js  terrain.js  verdict.js  dom.js
   icons/   size · truck · ops119 · hydrant · cctv · odpin
-  layers/  segments · mask · hydrants · markers · coverage · signs · poi · poles
+  layers/  segments · mask · hydrants · markers · coverage · signs · poi
            building-places · apartments
   ui/      tooltip · od · route · places · legend · theme
            toggles · vehicle · ortho-validation · roi-photo · roi-segmentation

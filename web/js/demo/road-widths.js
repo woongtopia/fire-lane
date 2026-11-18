@@ -274,6 +274,18 @@ function observationHTML(observation, pollExpired){
   return `<dl><dt>${label}</dt><dd>${value}</dd></dl><small>${basis}${mapping}${position}${alternative}${reason}</small>`;
 }
 
+// 통행 폭 숫자가 없을 때 그 이유를 한마디로 알린다. 없는 값을 0이나 빈칸으로 보이지 않게 한다.
+export function roadWidthStatusText(roadId, store = roadWidths){
+  const {connection, road, source, captureReason} = store.get(roadId);
+  if(connection === "idle" || connection === "connecting") return "확인 중";
+  if(connection !== "online") return "서버 미연결";
+  if(source === "shared") return captureReason || (road?.analysis_state ? "분석 중" : "사진 관측 없음");
+  if(!road) return "연결 사진 없음";
+  const states = (Array.isArray(road.observations) ? road.observations : []).map(value => value?.status);
+  if([road.status, ...states].some(value => value === "pending" || value === "analyzing")) return "분석 중";
+  return states.includes("failed") ? "분석 실패" : "산출 불가";
+}
+
 export function roadWidthTooltipHTML(roadId, store = roadWidths){
   const {connection, road, pollExpired,source,dataset,scenarioId,statusVehicle,captureReason} = store.get(roadId);
   let content;

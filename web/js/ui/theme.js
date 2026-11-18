@@ -44,8 +44,6 @@ export function syncCctv(light){
   });
 
   const cc = CONFIG.cctvCov;
-  const lgc = document.getElementById("lgi-cctv");
-  if(lgc) lgc.style.background = light ? cc.colorLight : cc.colorDark;
 }
 
 /* 항공영상 표시 중에는 지도 정보를 덮는 레이어를 같이 약화한다.

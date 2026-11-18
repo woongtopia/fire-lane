@@ -194,7 +194,7 @@ jobs:
         run: node --test tests/web_api_client.test.mjs
 
       - name: 도착지 촬영·예시 JSON·회차 근거 회귀
-        run: node --test tests/web_destination_capture.test.mjs tests/web_capture_results.test.mjs tests/web_capture_example.test.mjs tests/web_capture_panel.test.mjs
+        run: node --test tests/web_destination_capture.test.mjs tests/web_capture_results.test.mjs tests/web_capture_example.test.mjs tests/web_capture_panel.test.mjs tests/web_real_dispatch_analysis.test.mjs
 
       - name: CCTV 사진 저장·로컬 분석 연결 회귀
         run: node --test tests/web_cctv_photo_api.test.mjs tests/web_cctv_photo_local.test.mjs tests/web_cctv_photo_access.test.mjs tests/web_cctv_photo_editor.test.mjs tests/web_shared_photo_widths.test.mjs tests/web_original_cctv_entry.test.mjs tests/web_vehicle_assessment.test.mjs
