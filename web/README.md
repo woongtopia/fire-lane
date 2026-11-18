@@ -176,7 +176,7 @@ GIS는 simulation에서 공통 API `/api/v1/capture-requests`로 도착지 150m 
 - 패널이나 경로 반영 실패는 `failed`, 만료는 `expired`, 표시 전 취소는 `cancelled`, 새 회차로 교체되면 `superseded`로 보고한다. 취소 후 접수 응답이 늦게 도착해도 중단 시각을 쓴다. 새로고침 뒤 복원한 회차도 만료·취소는 보고하고 원래 요청부터 잰 시간은 `null`로 둔다. 예시 JSON과 관찰 전용 탭은 표시 보고를 보내지 않는다.
 - `POST /capture-requests/{capture_request_id}/display`는 촬영 때의 인증과 simulation 데이터셋을 사용한다. 본문은 `outcome`, `gis_displayed_at`, `elapsed_ms`, `results_ms`, `route_ms` 다섯 키이며 값이 없으면 `null`이다. 연결 실패·408·429·5xx는 같은 키와 본문으로 2초·5초 뒤 재시도한다. 화면에는 보고 실패와 관계없이 촬영 상태가 계속 반영된다. 브라우저 콘솔의 `event=capture_round_display`는 GIS 기록이고, 전송 오류는 `event=capture_display_report`에 남는다. 탭이 먼저 닫히거나 접수 여부를 끝내 확인할 수 없으면 보고가 누락될 수 있다.
 
-로컬 공통 API 프록시는 이 주소의 POST를 전달한다. 실제 서버 수신 구현은 `part/infra`의 `3e50eb04`에 있다. 실제 3D 촬영부터 EC2 수신까지의 검수와 5초 KPI 측정은 별도다. `data/capture-request-example.json`과 `capture-example.js`는 명시적으로 고른 예시 모드에서만 사용한다.
+로컬 공통 API 프록시는 이 주소의 POST를 전달한다. 실제 서버 수신 구현은 `part/infra`의 `3e50eb04`에 있다. 실제 3D 촬영부터 EC2 수신까지의 검수와 응답시간 KPI 측정은 별도다. `data/capture-request-example.json`과 `capture-example.js`는 명시적으로 고른 예시 모드에서만 사용한다.
 
 주소·차량·설정은 [CONNECT §1~6](../docs/CONNECT.md)을 따르며
 [API 실행 안내](../infra/api/README.md#cctv-사진-추가수정과-자동-ai-분석)에 실행 순서를 둔다.
@@ -359,9 +359,9 @@ $flPackages = Join-Path $env:LOCALAPPDATA 'FireLane\photo-ai-venv\Lib\site-packa
 & $flPython -B -m compileall -q -o 0 --invalidation-mode timestamp -e $flPackages $flPackages
 ```
 
-2026-10-19 위 PC에서 캐시를 준비한 뒤 같은 사진의 기존 HTTP 응답은 11.367693초에서 5.183349초로 줄어든 것을 관찰했다. 라이브러리·모델 버전과 분석 결과는 같았으며 사진은 매 요청마다 실제 분석한다. 같은 PC·사진의 단발 비교로 OS 파일 캐시·부하 효과를 분리하지 않았고 전체 GIS 5초 KPI는 미검증이다. 구간별 근거는 [MASTER §19](../docs/MASTER.md#19-영상판정-인터페이스)에 기록했다.
+2026-10-19 위 PC에서 캐시를 준비한 뒤 같은 사진의 기존 HTTP 응답은 11.367693초에서 5.183349초로 줄어든 것을 관찰했다. 라이브러리·모델 버전과 분석 결과는 같았으며 사진은 매 요청마다 실제 분석한다. 같은 PC·사진의 단발 비교로 OS 파일 캐시·부하 효과를 분리하지 않았고 전체 응답시간 KPI는 미검증이다. 구간별 근거는 [MASTER §19](../docs/MASTER.md#19-영상판정-인터페이스)에 기록했다.
 
-같은 날 작업자 재사용을 적용한 실제 HTTP 시험에서는 첫 요청 4.747860초, 후속 요청 1.548452초, 잘못된 사진을 거절한 뒤 정상 요청 1.526327초를 관찰했다. 세 정상 응답의 분할 결과는 이전과 같았다. 준비된 같은 PC·사진 한 장의 관찰이며 전체 GIS 표시·경로까지의 5초 목표 달성이나 다른 장비의 속도를 보장하지 않는다.
+같은 날 작업자 재사용을 적용한 실제 HTTP 시험에서는 첫 요청 4.747860초, 후속 요청 1.548452초, 잘못된 사진을 거절한 뒤 정상 요청 1.526327초를 관찰했다. 세 정상 응답의 분할 결과는 이전과 같았다. 준비된 같은 PC·사진 한 장의 관찰이며 전체 GIS 표시·경로까지의 응답시간 목표 달성이나 다른 장비의 속도를 보장하지 않는다.
 
 기본 모델 폴더는 `%LOCALAPPDATA%\FireLane\models\segformer-b2-cityscapes`다. 아래 고정 B2 버전의 세 파일을 준비한다. 기존 B0 폴더는 덮어쓰지 않는다. `FIRE_LANE_SEGFORMER_MODEL` 또는 `tools/serve.py --model-dir`로 준비한 폴더를 지정하고 `FIRE_LANE_SEGMENT_PYTHON`에 AI Python 경로를 지정한 뒤 서버를 다시 시작한다.
 
@@ -382,7 +382,7 @@ $resultPath
 
 모델은 [NVIDIA SegFormer B2](https://huggingface.co/nvidia/segformer-b2-finetuned-cityscapes-1024-1024)의 [SFconvertbot 변환 PR #3](https://huggingface.co/nvidia/segformer-b2-finetuned-cityscapes-1024-1024/discussions/3), revision `0c7deb3b8c00f93d13c5e2d69763810e2114df0d`다. main에 병합된 가중치가 아니다. safetensors SHA-256은 `9da37afadcec53d31c5f5c5c8a4eedd6b9d04f89bd1a31c7794c56599a97a550`이며 CLI가 확인한다. 추론은 오프라인·safetensors만 사용한다. [NVIDIA 라이선스](https://github.com/NVlabs/SegFormer/blob/master/LICENSE)의 연구·평가 및 비상업 조건은 유지하며 공개 재배포 허가를 뜻하지 않는다. 모델 세 파일은 위 고정 revision의 `resolve/<revision>/<파일명>` 주소에서 준비한다.
 
-실제 모델 입력은 512×512이고 출력 마스크는 원본 종횡비를 유지하며 최장 1024px이다. 모델 이름의 1024를 이번 입력 크기로 오해하지 않는다. logits를 bilinear 보간한 뒤 argmax하며 도로 라벨 0을 보존한다. 표시 시간은 전처리·모델 로딩을 제외한 추론과 마스크 변환 시간이므로 전체 5초 목표의 검증값이 아니다. 파일 형식은 `src/contracts/segmentation_preview.schema.json`의 로컬 미리보기 계약이며 정식 관측·서버 API 계약이 아니다.
+실제 모델 입력은 512×512이고 출력 마스크는 원본 종횡비를 유지하며 최장 1024px이다. 모델 이름의 1024를 이번 입력 크기로 오해하지 않는다. logits를 bilinear 보간한 뒤 argmax하며 도로 라벨 0을 보존한다. 표시 시간은 전처리·모델 로딩을 제외한 추론과 마스크 변환 시간이므로 전체 응답시간 목표의 검증값이 아니다. 파일 형식은 `src/contracts/segmentation_preview.schema.json`의 로컬 미리보기 계약이며 정식 관측·서버 API 계약이 아니다.
 
 전용 패널 제거 전 실제 골목 사진 한 장으로 CLI 실행과 브라우저 원본 일치·오버레이 표시를 확인한 이력이 있다. 쓰레기 전용 클래스가 없고 주차 승용차를 트럭, 쓰레기를 사람·표지로 구분하는 오류가 있어 폭 계산의 정확도 검증으로 사용할 수 없다. `width_m`과 `passability`는 항상 null이다.
 
