@@ -1,0 +1,48 @@
+{
+  "experiment_id": "EXP-20261118-01",
+  "date": "2026-11-18",
+  "deployment": "3e418db4",
+  "dataset": "simulation",
+  "kpi": "없음",
+  "baseline": {
+    "route_display_km": 1.52,
+    "cctv_candidates": 7,
+    "capture_round_status": "pending",
+    "gis_photo_count": 0,
+    "receiver_active": false
+  },
+  "first_received_round": {
+    "id_prefix": "6846cf81",
+    "running_at": "2026-11-18T10:33:34+09:00",
+    "ended_at": "2026-11-18T10:33:51+09:00",
+    "status": "partial",
+    "registered_photos": 4,
+    "analyzed_success": 3,
+    "width_unavailable": 1,
+    "cameras_with_no_requested_road": 5
+  },
+  "follow_up_rounds": {
+    "count": 3,
+    "registered_photos_per_round": 1,
+    "analyzed_success_per_round": 1
+  },
+  "later_route_display_km": 1.38,
+  "receiver_closed": {
+    "next_round_final_status": "expired",
+    "popup_new_photo": false
+  },
+  "gis_popup_after_reconnection": {
+    "list_status": "경로 위 1곳 확인 완료 · 경로 밖 6곳은 찍지 않음",
+    "scope": "이번 촬영 요청의 사진",
+    "camera_label": "동구 동계천로 159-11",
+    "direction": "북쪽",
+    "captured_at": "2026-11-18T10:42:39+09:00",
+    "image_visible": true,
+    "photo_index": "1/1",
+    "displayed_ai_estimate_m": 4.33,
+    "displayed_status": "초록·통행 가능",
+    "width_independently_verified": false,
+    "evidence": "Chrome 화면 캡처의 직접 관찰"
+  },
+  "diagnostic_result": "통과"
+}
