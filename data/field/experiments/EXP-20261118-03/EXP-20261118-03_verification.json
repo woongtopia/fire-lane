@@ -1,0 +1,27 @@
+{
+  "node_tests": {
+    "passed": 414,
+    "failed": 0,
+    "skipped": 0
+  },
+  "browser_checks": 6,
+  "scene3d_graph": {
+    "modules": 110,
+    "imports": 230,
+    "cycles": 0,
+    "unresolved": 0
+  },
+  "doc_fsck": {
+    "status": "failed",
+    "unrelated_findings": [
+      "proposal.docx 표지 최종 수정일 불일치",
+      "web/README.md 기존 publish_web --apartments-only 직접 호출 안내"
+    ]
+  },
+  "notes": [
+    "연속 편집 t0/t400ms 후 t900ms에 1회 송신하는 회귀 통과",
+    "pointerup capture 단계 뒤 회전 확정도 500ms 송신",
+    "브라우저 검사 당시 핵심 소스 SHA-256 현재 파일과 모두 일치"
+  ],
+  "test_tool_sha256": "2c7cfecdd6e9a0c8f406dee4eba6522016cecffa69708cbe7b70a9bf24b180da"
+}

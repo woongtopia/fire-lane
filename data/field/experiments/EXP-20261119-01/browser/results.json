@@ -1,0 +1,39 @@
+{
+  "started_at": "2026-11-19T05:30:52.301Z",
+  "url": "http://127.0.0.1:8019/scene3d/integrated/",
+  "status": "failed",
+  "checks": [],
+  "scope": "실제 로컬 3D 렌더·PNG·BroadcastChannel + 합성 시나리오 API. HAR도 합성 API 응답 기록이다.",
+  "synthetic_configuration": {
+    "capture_mode": "common-api",
+    "local_capture_available": false
+  },
+  "limitations": [
+    "실제 GIS 수신 UI·EC2·DB·사진 업로드·AI 통합 미검증",
+    "자동 회차 running/paused 보류는 Node 회귀 범위"
+  ],
+  "api_requests": [],
+  "blocked_requests": [],
+  "page_errors": [],
+  "console_errors": [],
+  "http_failures": [],
+  "network_failures": [
+    {
+      "url": "http://127.0.0.1:8019/scene3d/integrated/",
+      "error": "net::ERR_NETWORK_ACCESS_DENIED"
+    }
+  ],
+  "screenshots": [
+    "failure.png"
+  ],
+  "commit": "4e513b767d18122edaf5519a04fc4ca2547182cf",
+  "source_sha256": {
+    "integrated/live-view.js": "a5c9281b1f6d53667e4a61039c65444e144ba49f26e97fce0ced59a71250e96f",
+    "integrated/live-capture.js": "13ae232ff0245180a46e670eec3c6a4b0082420a46e38e44572e1aa1fe8a643e",
+    "integrated/scenario-session.js": "8452dd2192b5ddebd72b58328413157fba2cf058d8b3ea3ff3a7197dcf327b1c",
+    "vehicles/playground/main.js": "f8f82ef6a1c1e60ae618c7157484b86c03f11a91a4ab0a0fb262c7957a6d9200"
+  },
+  "browser": "157.0.8103.79",
+  "failure": "page.goto: net::ERR_NETWORK_ACCESS_DENIED at http://127.0.0.1:8019/scene3d/integrated/\nCall log:\n\u001b[2m  - navigating to \"http://127.0.0.1:8019/scene3d/integrated/\", waiting until \"domcontentloaded\"\u001b[22m\n\n    at run (C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-494-459-20261119\\tools\\check_scene3d_live_view.cjs:110:16)",
+  "finished_at": "2026-11-19T05:30:56.374Z"
+}
