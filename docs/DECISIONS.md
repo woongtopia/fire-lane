@@ -11656,6 +11656,8 @@ GCTV3-1 정밀도 95.87%·차감 전 폭 4.842m는 해당 목표를 충족했지
 
 강제자 — `tests/test_field_width.py`의 `test_repository_ledger_is_loadable_and_published`가 대장의 두 행과 발행 산출물의 폭·출처·확인 표시가 같은지 검사하고, `tools/golden.py check`가 L2에서 이 구간의 폭·출처 두 값만 달라진 것을 보인 뒤 다시 잠갔다. 현장 재측정·3D 화면·배포는 확인하지 않았다.
 
+2026-11-19 PR #499 후속: 이 폭 변경의 적용을 PR #499에서 분리했다. 위 「남은 일」의 3D 기준 장면 지문 불일치로 `tests/test_package_ec2_team.py`의 실제 장면 재패키징 검사가 CI에서 실패했고, 그대로 dev에 반영하면 `tools/prepare_scene3d.py`와 EC2 패키지 생성이 멈춘다. `data/field/width_measurements.csv`의 해당 행, `data/processed/`·`web/data/`의 재발행 파일, golden 지문을 dev 상태로 되돌렸으며 이 구간의 발행 폭은 도면 3.70m(ngii1k)다. 실측 4.5m의 반영은 3D 기준 장면 재생성(§334의 절차)을 3D 담당과 합의한 뒤 별도 PR로 진행한다. 사용자의 실측 보고 자체를 취소한 것이 아니다.
+
 ## 452. 왼쪽 CCTV 목록은 지도와 같이 도착지 150m 안의 설치 지점 전체를 보인다
 
 > 2026-11-19 · 사용자 요청

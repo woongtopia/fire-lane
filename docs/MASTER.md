@@ -945,7 +945,7 @@ lightpoles   1,143점             실제 폴 위치. 구분만 있고 등 수는
 
 ### 7-2. 아직 검증되지 않은 것
 
-- **야장(`obs_points.csv`) 기준 실측 입력은 0건이다.** 2026-09-08 확인에서 `data/field/obs_points.csv`는 후보 25구간에 연결된 75행이며 `measured_m` 입력 행은 0개다. 사용자 보고 실측을 `data/field/width_measurements.csv`로 반영한 구간은 두 곳이며 `width_src=field` · `width_verified=true`다: 2026-10-22 장동로43번길 `DM-193292-283547-YR44` 4.47m(DECISIONS §329), 2026-11-19 동명로14번길 `DM-193243-283727-367J` 4.5m(DECISIONS §451). 둘 다 측정 위치·방법이 없어 독립 검증으로 세지 않으며, 나머지 구간의 `width_verified`는 `false`다. 다른 기계의 수집 완료 여부까지 단정하지 않는다.
+- **야장(`obs_points.csv`) 기준 실측 입력은 0건이다.** 2026-09-08 확인에서 `data/field/obs_points.csv`는 후보 25구간에 연결된 75행이며 `measured_m` 입력 행은 0개다. 2026-10-22 장동로43번길 `DM-193292-283547-YR44` 한 구간만 사용자 보고 실측 4.47m를 `data/field/width_measurements.csv`로 반영해 `width_src=field` · `width_verified=true`다(DECISIONS §329). 측정 위치·방법이 없어 독립 검증으로 세지 않으며, 나머지 구간의 `width_verified`는 `false`다. 다른 기계의 수집 완료 여부까지 단정하지 않는다.
 - 2026-08-06 답사는 GPS 미기록으로 재현 가능한 실측에 포함하지 않는다.
 - 후보 CSV와 현재 웹 GIS는 같은 구간 키라도 폭·소스가 다를 수 있다. `DM-194338-283699-6CJO`의 후보값 6.01m/ngii와 웹값 2.72m/ngii1k는 서로 다른 스냅샷이다. 이를 실측 오차나 전후 개선량으로 계산하지 않는다(PLAN #4).
 - **`CCTV_RANGE` 25m 는 미확인 값이다.** 위치 후보 밖 판정은 이 값에 의존하며, 별도 검토로 제외한 옆길 1구간과 구분한다.
@@ -1375,7 +1375,7 @@ CCTV  cover 실선    "이 범위를 본다"           radius 25m
 
 현재 GIS 기반·분석 연결 인수는 이가연, 경로·사람 검토 기능과 관련 GIS 화면은 우지혜가 맡는다. 아래 필드·색 규칙은 기존 정적 GIS의 실행 계약이다. 새로운 ROI 상태와 차량별 판정을 같은 verdict로 임의 치환하지 않고 별도 매핑을 합의한다.
 
-폭 값은 실측 반영 구간(`width_src: field` · `width_verified: true`, 2026-11-19 현재 2건)을 빼면
+폭 값은 실측 반영 구간(`width_src: field` · `width_verified: true`, 2026-10-22 현재 1건)을 빼면
 **미검증** 상태이고(`width_verified: false`) 실측 후 일부 구간의 `verdict` 가 바뀐다. 그때 UI 를 다시 만들지 않으려면 셋만 지키면 된다.
 
 **1. 숫자가 아니라 `verdict` 문자열로 분기한다**
@@ -1424,7 +1424,7 @@ if (p.width_max_m < 3.0)  …        // 이러면 안 된다
 | `width_cov` | 채택 소스의 커버율. 낮을수록 실측 우선순위가 높다 |
 | `n_sample` | **정규표본 수**(값이 나온 표본). 1이면 `verdict()` 가 통과 확정을 보류한다 |
 | `n_try` | 시도한 표본 수. `n_sample / n_try` 가 곧 커버율이다 |
-| `width_verified` | 현장 실측 폭으로 대체된 구간. `width_src=field` 와 동치. 입력은 `data/field/width_measurements.csv`(DECISIONS §329·§451), 2026-11-19 현재 2건 |
+| `width_verified` | 현장 실측 폭으로 대체된 구간. `width_src=field` 와 동치. 입력은 `data/field/width_measurements.csv`(DECISIONS §329), 2026-10-22 현재 1건 |
 | `midpoint_fallback` | 정규표본이 없어 중점 하나로 잰 구간 |
 | `inherited` | 인접 구간 상속 여부. 폐기됐고 항상 `false` |
 | `road_name` | 겹침 길이 최대 매칭 |
