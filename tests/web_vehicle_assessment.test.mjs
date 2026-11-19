@@ -5,6 +5,8 @@ import {readFileSync} from "node:fs";
 import {createRequire} from "node:module";
 import test from "node:test";
 import vm from "node:vm";
+import {ANALYSIS_DEFAULTS} from "../web/js/api-client.js";
+import {dispatchDefinition} from "../web/js/shared-incident.js";
 
 globalThis.CONFIG = vm.runInNewContext(
   readFileSync(new URL("../web/config.js",import.meta.url),"utf8")+"\nCONFIG;");
@@ -17,6 +19,116 @@ const profiles = JSON.parse(readFileSync(new URL("../web/assets/vehicles/profile
 const fleet = JSON.parse(readFileSync(new URL("../web/data/fleet_vehicles.json",import.meta.url),"utf8"));
 const road = (width=2.6) => ({type:"Feature",geometry:{type:"LineString",coordinates:[[126.9,35.1],[126.901,35.1]]},
   properties:{seg_uid:"synthetic-road",road_name:"합성 도로",verdict:"clear",width_min_m:width,length_m:100}});
+
+let freshVehicleModule=0;
+async function initialSharedVehicle(t,{beforeInit=()=>{},deferProfiles=false}={}){
+  const dom=new JSDOM('<!doctype html><div id="veh"></div>',{url:"http://localhost/"});
+  const globals=new Map(["window","document","fetch"].map(key=>[key,Object.getOwnPropertyDescriptor(globalThis,key)]));
+  const previousVehicle=S.vehicle;
+  delete S.vehicle;
+  const module=await import(`../web/js/ui/vehicle.js?initial-shared-${++freshVehicleModule}`);
+  let release;
+  const profilesReady=new Promise(resolve=>{release=resolve;});
+  globalThis.window=dom.window;globalThis.document=dom.window.document;
+  globalThis.fetch=async url=>{
+    if(deferProfiles)await profilesReady;
+    return {ok:true,json:async()=>String(url).includes("profiles") ? profiles
+      : String(url).includes("fleet_vehicles") ? fleet : {turn_radius_verified:false}};
+  };
+  beforeInit(module);
+  const ready=module.initVehicleSelect();
+  t.after(async()=>{
+    release();await ready;dom.window.close();S.vehicle=previousVehicle;
+    for(const [key,descriptor] of globals){
+      if(descriptor)Object.defineProperty(globalThis,key,descriptor);else delete globalThis[key];
+    }
+  });
+  return {module,ready,release,select(id){
+    const select=dom.window.document.querySelector("#veh select");
+    select.value=id;select.dispatchEvent(new dom.window.Event("change",{bubbles:true}));
+  },selected:()=>dom.window.document.querySelector("#veh select").value};
+}
+
+const sharedDefault={id:ANALYSIS_DEFAULTS.vehicleProfileId,name:"합성 기본차량",input_width_m:2.67};
+const sharedOther={id:"synthetic-registered-narrow",name:"합성 다른 차량",input_width_m:1.83};
+
+test("첫 shared catalog의 등록 기본차량을 선택해 별도 차량 조작 없이 신고 입력을 연결한다",async t=>{
+  const ui=await initialSharedVehicle(t);await ui.ready;
+  assert.equal(S.vehicle.id,CONFIG.fleetDefault);
+  ui.module.setServerVehicleProfiles([sharedOther,sharedDefault]);
+  assert.equal(ui.selected(),sharedDefault.id);
+  assert.equal(S.vehicle.width,sharedDefault.input_width_m,"정본 ID로 찾되 전폭은 실제 catalog 응답을 쓴다");
+  assert.equal(S.vehicle.widthSource,"catalog");
+  const definition=dispatchDefinition({from:{c:[126.9,35.1]},to:{c:[126.91,35.11]},
+    vehicle:S.vehicle,dataset:"simulation",scenarioId:"scenario-current",
+    registered:Boolean(ui.module.registeredVehicleId(S.vehicle))});
+  assert.equal(definition.error,undefined);
+  assert.equal(definition.vehicle_profile_id,sharedDefault.id);
+});
+
+test("catalog가 차량 선택 UI보다 먼저 도착해도 초기화·늦은 로컬 제원이 등록 기본차량을 되돌리지 않는다",async t=>{
+  const ui=await initialSharedVehicle(t,{deferProfiles:true,
+    beforeInit:module=>module.setServerVehicleProfiles([sharedDefault])});
+  assert.equal(ui.selected(),sharedDefault.id);
+  ui.release();await ui.ready;
+  assert.equal(S.vehicle.id,sharedDefault.id);
+  assert.equal(S.vehicle.width,sharedDefault.input_width_m);
+});
+
+test("로컬 제원을 기다리는 동안 받은 catalog의 기본차량은 제원 응답 뒤에도 유지한다",async t=>{
+  const ui=await initialSharedVehicle(t,{deferProfiles:true});
+  assert.equal(S.vehicle.id,CONFIG.fleetDefault);
+  ui.module.setServerVehicleProfiles([sharedDefault]);
+  assert.equal(ui.selected(),sharedDefault.id);
+  ui.release();await ui.ready;
+  assert.equal(S.vehicle.id,sharedDefault.id);
+  assert.equal(ui.module.registeredVehicleId(S.vehicle),sharedDefault.id);
+});
+
+test("사용자가 기본 보유차량을 명시적으로 다시 골랐다면 catalog와 늦은 제원은 그 선택을 덮지 않는다",async t=>{
+  const ui=await initialSharedVehicle(t,{deferProfiles:true});
+  ui.select(CONFIG.fleetDefault);
+  ui.module.setServerVehicleProfiles([sharedDefault]);
+  ui.release();await ui.ready;
+  ui.module.setServerVehicleProfiles([sharedOther,sharedDefault]);
+  assert.equal(ui.selected(),CONFIG.fleetDefault);
+  assert.equal(S.vehicle.width,2.41,"보유차량의 관리카드 전폭을 그대로 유지한다");
+  assert.equal(ui.module.registeredVehicleId(S.vehicle),null);
+});
+
+test("공용 신고에서 복원한 등록 차량은 UI 초기화·catalog 재조회·제원 응답보다 우선한다",async t=>{
+  const ui=await initialSharedVehicle(t,{deferProfiles:true,beforeInit:module=>{
+    module.setServerVehicleProfiles([sharedDefault,sharedOther]);
+    module.setVehicle(sharedOther.id);
+  }});
+  assert.equal(ui.selected(),sharedOther.id);
+  ui.release();await ui.ready;
+  ui.module.setServerVehicleProfiles([sharedOther,{...sharedDefault,name:"합성 기본차량 갱신"}]);
+  assert.equal(S.vehicle.id,sharedOther.id);
+  assert.equal(S.vehicle.width,sharedOther.input_width_m);
+  await ui.module.initVehicleSelect();
+  assert.equal(ui.selected(),sharedOther.id);
+});
+
+test("catalog에 유효한 기본 ID가 없으면 다른 등록차량을 임의로 고르지 않는다",async t=>{
+  const ui=await initialSharedVehicle(t);await ui.ready;
+  ui.module.setServerVehicleProfiles([sharedOther,{...sharedDefault,input_width_m:0}]);
+  assert.equal(ui.selected(),CONFIG.fleetDefault);
+  assert.equal(ui.module.registeredVehicleId(S.vehicle),null);
+  ui.module.setServerVehicleProfiles([sharedOther,sharedDefault]);
+  assert.equal(ui.selected(),sharedDefault.id,"명시선택이 없으면 유효한 기본값이 확인된 뒤 연결한다");
+});
+
+test("자동 연결 뒤 고른 보유차량은 같은 catalog 반복과 재초기화에도 유지한다",async t=>{
+  const ui=await initialSharedVehicle(t);await ui.ready;
+  ui.module.setServerVehicleProfiles([sharedDefault]);
+  ui.select("amb-js");
+  ui.module.setServerVehicleProfiles([sharedDefault]);
+  ui.module.setServerVehicleProfiles([sharedOther,sharedDefault]);
+  await ui.module.initVehicleSelect();
+  assert.equal(ui.selected(),"amb-js");
+  assert.equal(S.vehicle.widthSource,"profile");
+});
 
 async function setup(t,{aiEnabled=false,connection="online",judgment=null,photoState=null,photoStore=null}={}){
   const dom = new JSDOM('<!doctype html><body><div id="veh"></div></body>',{url:"http://localhost/"});

@@ -36,10 +36,12 @@ PREPARATION_ONLY = frozenset({
 GENERATED = (
     "scene3d/gis/generated/expansion.json",
     "scene3d/cctv/generated/camera-expansion.json",
+    "scene3d/integrated/scene-version.json",
 )
 PREPARATION_REFERENCES = frozenset({
     "scene3d/gis/generated/site.json", "scene3d/gis/expansion-scope.json",
     "scene3d/cctv/generated/cameras.json", "web/data/cctv.geojson",
+    "tools/build_scene_version.mjs",
 })
 ADMIN_TOOLS = frozenset({
     "tools/api_tokens.py", "tools/db_backup.py", "tools/db_bootstrap.py",
@@ -281,6 +283,15 @@ def _verify_generated(snapshot: Path) -> None:
             or cameras.get("source", {}).get("sha256") != _sha(snapshot / "web/data/cctv.geojson")
             or cameras.get("selection", {}).get("scope_sha256") != scope_hash):
         raise PackagingError("Generated scene fingerprints differ from the committed inputs")
+    # Recompute with the same committed loader, profiles and wall specification
+    # that the browser will use; a well-formed but stale digest must not ship.
+    try:
+        result = subprocess.run(["node", "tools/build_scene_version.mjs", "--check"], cwd=snapshot,
+                                capture_output=True, check=False, timeout=70)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        raise PackagingError("Node.js 22 is required to verify the generated scene version") from error
+    if result.returncode:
+        raise PackagingError("Generated scene version differs from the committed 3D inputs")
 
 
 def _output_path(repo: Path, output: Path | None) -> Path:

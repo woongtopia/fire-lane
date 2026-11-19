@@ -5,6 +5,7 @@ import {createCaptureResults} from "./capture-results.js";
 import {createCaptureExample} from "./capture-example.js";
 import {createCaptureRoundTiming,createDisplayReporter} from "./capture-round-timing.js";
 import {createCaptureExecutor} from "./capture-executor.js";
+import {readSceneVersion} from "./scene-version.js";
 import {validIncidentId} from "../shared-incident.js";
 
 const EXECUTOR_KEY="firelane.capture.executor";
@@ -82,18 +83,34 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,getCa
   const executorKey=()=>JSON.stringify([scenario.value.trim(),executor.value.trim()]);
   find("executor-open").addEventListener("click",()=>{
     // 사용자 클릭 안에서 즉시 열어 팝업 차단을 피한다. 종료한 신고나 이전 설정의 버튼은 사용하지 않는다.
-    if(canConnectExecutor() && executorScopeKey!==null)executorConnection.open();
+    if(canConnectExecutor() && executorScopeKey!==null && !scenarioProblem(JSON.parse(executorScopeKey)[0]))executorConnection.open();
   });
   let readShared=null,observerContext=null,observerIncident=null,observedKey=null,observerRead=null;
   let observedExpiresAt=null;
   const choices=section.querySelector("datalist"),details=section.querySelector("details");
   let choiceRead=null,choicesLoaded=false,choiceLoading=null;
+  let sceneFingerprint=null,scenarioRows=new Map(),choiceError="";
+  const checksScenario=()=>mode.value==="server" && connection?.mode==="shared"
+    && connection.dataset==="simulation" && !isIncidentObserver();
+  function scenarioProblem(id=scenario.value.trim()){
+    if(!checksScenario())return "";
+    if(choiceError)return choiceError;
+    if(!choicesLoaded)return "현재 3D 자료 버전과 저장 시나리오를 확인하고 있습니다.";
+    if(!id)return choices.options.length ? "현재 3D 자료와 맞는 저장 시나리오를 선택해 주세요."
+      : "현재 3D 자료와 맞는 저장 시나리오가 없습니다. 3D에서 새 버전의 시나리오를 저장한 뒤 목록을 새로고침해 주세요.";
+    const row=scenarioRows.get(id);
+    if(!row)return "선택한 시나리오를 서버 목록에서 확인하지 못했습니다. 시나리오·카메라 새로고침 후 다시 선택해 주세요.";
+    if(!/^[a-f0-9]{64}$/.test(row.scene_fingerprint ?? ""))return "선택한 시나리오의 자료 버전을 확인할 수 없어 촬영을 시작하지 않았습니다. 다른 저장본을 선택해 주세요.";
+    return row.scene_fingerprint===sceneFingerprint ? ""
+      : "선택한 시나리오의 자료 버전이 현재 3D와 달라 촬영을 시작하지 않았습니다. 현재 버전에 맞게 새로 저장한 시나리오를 선택해 주세요.";
+  }
   // 마지막으로 고른 시나리오는 이 브라우저에 남겨 다음 신고의 자동 선택에 쓴다.
   const SCENARIO_KEY="firelane.capture.scenario";
   const rememberedScenario=()=>{try{return section.ownerDocument.defaultView?.localStorage?.getItem(SCENARIO_KEY) ?? "";}catch{return "";}};
   const rememberScenario=id=>{try{section.ownerDocument.defaultView?.localStorage?.setItem(SCENARIO_KEY,id);}catch{}};
   function clearChoices(){
-    choiceRead?.abort();choiceRead=null;choicesLoaded=false;
+    choiceRead?.abort();choiceRead=null;choicesLoaded=false;choiceLoading=null;
+    sceneFingerprint=null;scenarioRows=new Map();choiceError="";
     choices.replaceChildren();find("scenario-notice").textContent="";
     find("scenario-reload").hidden=true;
   }
@@ -104,10 +121,15 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,getCa
     choiceLoading=readChoices();return choiceLoading;
   }
   async function readChoices(){
-    const reader=readShared,controller=new AbortController();choiceRead=controller;
-    const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(15000)]);
+    const reader=readShared,waiter=new AbortController(),revision=epoch;choiceRead=waiter;
+    const signal=AbortSignal.any([waiter.signal,AbortSignal.timeout(15000)]);
+    const current=()=>!destroyed && revision===epoch && choiceRead===waiter && !waiter.signal.aborted;
+    choicesLoaded=false;choiceError="";sceneFingerprint=null;
+    // 재조회 중에는 이미 예약된 다음 회차도 보류한다. 검증한 같은 설정은 update에서 재개한다.
+    if(checksScenario()){resetExecutor();void controller?.hold();}
     const rows=new Map(),cursors=new Set();
     try{
+      const [fingerprint]=await Promise.all([readSceneVersion({pageUrl:win.location.href,fetchImpl,signal}),(async()=>{
       let cursor=null;
       do{
         const page=await reader("/scenarios",{query:{cursor,limit:100},signal});
@@ -116,42 +138,54 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,getCa
         for(const row of page.items){
           if(!row?.scenario_id || typeof row.name!=="string" || rows.has(row.scenario_id))
             throw new Error("시나리오 ID와 이름을 확인할 수 없습니다.");
-          rows.set(row.scenario_id,row.name);
+          rows.set(row.scenario_id,{name:row.name,scene_fingerprint:row.scene_fingerprint});
         }
         cursor=page.next_cursor;
         if(cursor!==null && (typeof cursor!=="string" || !cursor || cursors.has(cursor)))
           throw new Error("시나리오 목록의 다음 페이지를 확인할 수 없습니다.");
         cursors.add(cursor);
       }while(cursor!==null);
-      choices.replaceChildren(...Array.from(rows,([id,name])=>{
-        const option=section.ownerDocument.createElement("option");option.value=id;option.label=name;return option;
+      })()]);
+      signal.throwIfAborted();if(!current())return;
+      sceneFingerprint=fingerprint;scenarioRows=rows;
+      choices.replaceChildren(...Array.from(rows).filter(([,row])=>row.scene_fingerprint===fingerprint).map(([id,row])=>{
+        const option=section.ownerDocument.createElement("option");option.value=id;option.label=row.name;return option;
       }));
       choicesLoaded=true;
-      find("scenario-notice").textContent=rows.size ? "" : "서버에 저장된 시나리오가 없습니다.";
+      find("scenario-notice").textContent=scenarioProblem();
     }catch(error){
-      if(!controller.signal.aborted)find("scenario-notice").textContent=error.message;
-    }finally{if(choiceRead===controller)choiceRead=null;}
+      if(current()){
+        choiceError=signal.aborted ? "3D 자료 버전·시나리오 확인 시간이 지났습니다. 시나리오·카메라 새로고침으로 다시 확인해 주세요." : error.message;
+        choices.replaceChildren();scenarioRows=new Map();
+        find("scenario-notice").textContent=choiceError;
+      }
+    }finally{if(current()){choiceRead=null;void update();}}
   }
   /* 시나리오를 고르지 않았으면 서버 목록에서 자동으로 고른다(2026-11-10 사용자 요청).
      출발지·도착지만 정해도 촬영이 바로 시작되게 한다. 마지막 선택 → 서버 목록의 첫 항목(최신) 순이며,
      목록을 못 읽거나 비어 있으면 기존처럼 설정 확인 상태로 남긴다. */
   async function autoSelectScenario(revision){
-    if(mode.value!=="server" || scenario.value.trim())return;
+    if(mode.value!=="server" || isIncidentObserver())return;
     await loadChoices();
-    if(destroyed || revision!==epoch || mode.value!=="server" || scenario.value.trim())return;
+    if(destroyed || revision!==epoch || mode.value!=="server" || scenario.value.trim() || !choicesLoaded || choiceRead)return;
     // 공유 링크를 여는 중이면 해당 신고에서 저장된 시나리오를 복원한다.
     if(hasPendingIncidentLink())return;
     const options=[...choices.options],remembered=rememberedScenario();
     const pick=options.find(option=>option.value===remembered) ?? options[0];
     if(!pick)return;
-    scenario.value=pick.value;serverScenario=pick.value;
+    scenario.value=pick.value;serverScenario=pick.value;rememberScenario(pick.value);
     find("scenario-notice").textContent=`시나리오 자동 선택 · ${pick.label || pick.value}`;
     onScenarioChange?.({user:false});
   }
   details.addEventListener("toggle",()=>{if(details.open)void loadChoices();});
   scenario.addEventListener("focus",()=>void loadChoices());
-  find("scenario-reload").onclick=()=>{
-    choicesLoaded=false;void loadChoices();onScenarioRefresh?.();
+  find("scenario-reload").onclick=async()=>{
+    const revision=epoch;
+    choiceRead?.abort();choiceRead=null;choicesLoaded=false;
+    await loadChoices();
+    if(destroyed || revision!==epoch || mode.value!=="server")return;
+    await autoSelectScenario(revision);
+    onScenarioRefresh?.();onScenarioChange?.({user:false});await update();
   };
   function stopObserverRead(){
     observerRead?.abort();observerRead=null;observedKey=null;observedExpiresAt=null;
@@ -192,17 +226,18 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,getCa
     }
   }
   function showEntries(next){
-    entries=next;find("items").replaceChildren(...entries.map(({item,photo,error,needsReuseProof})=>{
+    entries=next;find("items").replaceChildren(...entries.map(({item,photo,error,needsReuseProof,previousRound})=>{
       const li=section.ownerDocument.createElement("li"),button=section.ownerDocument.createElement("button");
       button.type="button";button.disabled=!photo;
       button.textContent=`${photo?.label || item.camera_id} · ${item.direction_id ?? "방향 미확인"}`;
       button.addEventListener("click",()=>{
         const sameSite=entries.filter(entry=>entry.photo?.siteId===photo?.siteId).map(entry=>entry.photo.url);
-        if(photo)photos.openSite(photo.siteId,{photoUrls:sameSite,preferredPhotoUrl:photo.url,scopeLabel:"이번 촬영 요청의 사진"});
+        if(photo)photos.openSite(photo.siteId,{photoUrls:sameSite,preferredPhotoUrl:photo.url,
+          scopeLabel:previousRound ? "이전 회차의 마지막 사진" : "이번 촬영 요청의 사진"});
       });
       const detail=section.ownerDocument.createElement("small");
       const label={pending:photo ? "사진 수신 · 분석 대기" : "촬영 대기",succeeded:"분석 완료",reused:"이전 분석 재사용",failed:"실패"}[item.analysis_status];
-      detail.textContent=[label,item.captured_at ? `촬영 ${item.captured_at}` : "사진 미수신",
+      detail.textContent=[previousRound ? "이전 회차 사진 · 새 사진 미수신" : null,label,item.captured_at ? `촬영 ${item.captured_at}` : "사진 미수신",
         item.scene_version ? `장면 ${item.scene_version}` : null,
         item.analysis_status==="reused" ? `분석 원본 ${item.analysis_photo_id}` : null,
         error || (needsReuseProof ? "원본 방향·재사용 서버 확인 필요" : item.reason_message || item.reason_code)].filter(Boolean).join(" · ");
@@ -221,6 +256,12 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,getCa
     const observeOnly=mode.value==="server" && isIncidentObserver();
     if(observerIncident && (!observeOnly || incidentId!==observerIncident)){
       stopObserverRead();observerContext=null;observerIncident=null;results?.clear();
+    }
+    const problem=scenarioProblem();
+    if(problem){
+      resetExecutor();void controller.hold();
+      find("scenario-notice").textContent=problem;find("status").textContent=problem;
+      find("retry").hidden=false;return Promise.resolve();
     }
     return controller.update({enabled:enabled && !suspended && incidentId!==null && !observeOnly,
       incidentId,mode:connection?.mode,dataset:connection?.dataset,
@@ -296,7 +337,7 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,getCa
         onState:state=>{
           if(revision!==epoch || destroyed)return;
           if(!isExample && canConnectExecutor() && state.contextId && state.status==="submitting"
-            && captureContext?.contextId===state.contextId){
+            && captureContext?.contextId===state.contextId && !scenarioProblem(captureContext.config.scenarioId)){
             // 입력 중인 값은 다음 change에서 확정한다. 현재 회차의 고정 설정으로 탭을 연결한다.
             const {scenarioId,executorTabId}=captureContext.config;
             executorScopeKey=JSON.stringify([scenarioId,executorTabId]);
@@ -321,7 +362,11 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,getCa
     enabled=true;void connect();
   });
   for(const field of [scenario,executor,config])field.addEventListener("change",()=>{
-    if(field===scenario){rememberScenario(scenario.value.trim());onScenarioChange?.({user:true});}
+    if(field===scenario){
+      const problem=scenarioProblem();find("scenario-notice").textContent=problem;
+      if(!problem)rememberScenario(scenario.value.trim());
+      onScenarioChange?.({user:true});
+    }
     if(field===executor && mode.value==="server"){
       serverExecutor=executor.value;rememberExecutor(win,executor.value.trim());
     }
@@ -332,7 +377,11 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,getCa
     enabled=false;resetExecutor();stopObserverRead();controller?.stop();roadWidths.pauseShared?.({clearPending:true});access.cancelAnalyses?.();
     if(mode.value!=="example"){void photos.refreshSharedPhotos?.();void roadWidths.refreshShared?.({once:true});}
   });
-  find("retry").addEventListener("click",()=>void (controller ? controller.retry() : connect()));
+  find("retry").addEventListener("click",()=>{
+    if(!controller){void connect();return;}
+    if(scenarioProblem()){find("scenario-reload").click();return;}
+    void controller.retry();
+  });
   find("location").addEventListener("click",async()=>{
     await configuring;if(!example || destroyed)return;
     const point={name:"촬영 연결 예시 지점",c:[example.data.destination.lon,example.data.destination.lat],src:"capture-example"};
@@ -357,8 +406,12 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,getCa
       if(destroyed || mode.value!=="server" || connection?.mode!=="shared" || connection.dataset!=="real")return;
       find("status").textContent=message || REAL_IDLE_STATUS;
     },
+    // 조회 중에도 기존 신고·판단의 정체성은 유지한다. 호환성은 신규 촬영에만 적용한다.
     scenarioId:()=>scenario.value.trim() || null,
-    restoreScenario(id){if(mode.value==="server"){resetExecutor();scenario.value=id || "";serverScenario=scenario.value;}},
+    restoreScenario(id){if(mode.value==="server"){
+      resetExecutor();scenario.value=id || "";serverScenario=scenario.value;
+      find("scenario-notice").textContent=scenarioProblem();
+    }},
     updateDestination(point,key=null){
       destination=point?.c ? {lon:point.c[0],lat:point.c[1]} : null;
       situationKey=key;

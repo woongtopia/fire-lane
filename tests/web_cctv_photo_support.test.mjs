@@ -2663,7 +2663,8 @@ test("#347 이전 회차에서 보던 방향은 같은 도로에 더 최근 사�
   await apply("request-b",1,"expired");await sharedTick();
   assert.equal(ui.find(".cctv-photo-image")?.src,`blob:${fresh.photoId}`);
   assert.match(ui.find(".cctv-photo-management-status").textContent,/만료.*새 사진을 받지 못/);
-  assert.deepEqual(catalogPhotos(ui),[]);
+  assert.deepEqual(catalogPhotos(ui).map(photo=>photo.photoId),[fresh.photoId],"확인한 이전 회차 사진은 표시 목록에 남긴다");
+  assert.equal(ui.photos.getCatalog().captureScope.requestId,"request-a","표시 사진의 원래 회차를 유지한다");
   ui.photos.closePhotosForOverview();
   assert.equal(ui.find(".cctv-photo-image"),null,"창을 닫을 때 해제한 임시 주소를 가진 이미지를 남기지 않는다");
 });
@@ -2714,7 +2715,7 @@ test("도착지 목록과 열린 사진창은 경로 구간을 비추는 방향�
   assert.equal(ui.find("dialog").open,true);
 
   ui.photos.setCaptureScope({contextId:"context-a",requestId:"request-next"});
-  assert.equal(view.gridSites()[0].photoCount,0,"같은 촬영 문맥의 등록 방향만 남고 과거 사진은 비운다");
+  assert.equal(view.gridSites()[0].photoCount,1,"새 회차 사진이 오기 전에는 마지막 경로 사진을 남긴다");
   const nextOther=makePhoto("request-next","next-other","other-road","south");
   ui.photos.replaceCapturePhotos({contextId:"context-a",requestId:"request-next",version:1,photos:[nextOther]});
   await sharedTick();
@@ -2798,7 +2799,7 @@ test("촬영 scope는 다른 context·회차·낮은 버전·사진 대응 오�
   assert.deepEqual(catalogPhotos(ui).map(item=>item.photoId),[photo.photoId]);
 });
 
-test("같은 context 다음 촬영은 빈 사진창·도로·방향을 유지하고 그 사진이 도착하면 이어 표시한다",async t=>{
+test("같은 context 다음 촬영은 마지막 사진·도로·방향을 유지하고 새 사진이 도착하면 교체한다",async t=>{
   const ui=await analysisSyncFixture(t),first=capturePhoto(),next=capturePhoto("context-a","request-b",{photoId:"capture-b"});
   ui.photos.setCaptureScope({contextId:"context-a",requestId:"request-a"});
   ui.photos.replaceCapturePhotos({contextId:"context-a",requestId:"request-a",version:1,photos:[first]});
@@ -2806,7 +2807,8 @@ test("같은 context 다음 촬영은 빈 사진창·도로·방향을 유지하
   const popup=ui.find("dialog");
   ui.photos.setCaptureScope({contextId:"context-a",requestId:"request-b"});
   assert.equal(ui.find("dialog"),popup);assert.equal(popup.open,true);
-  assert.equal(ui.photos.getSelectedSiteId(),first.siteId);assert.equal(ui.find(".cctv-photo-image"),null);
+  assert.equal(ui.photos.getSelectedSiteId(),first.siteId);assert.equal(ui.find(".cctv-photo-image").src,"blob:capture-a");
+  assert.match(ui.find(".cctv-photo-fact-status").textContent,/새 사진 미수신.*마지막 저장 사진/);
   const other=capturePhoto("context-a","request-b",{photoId:"other-road",roadId:segments[1].properties.seg_uid,
     item:{direction_id:"east"}});
   ui.photos.replaceCapturePhotos({contextId:"context-a",requestId:"request-b",version:1,photos:[other]});await sharedTick();
@@ -2817,6 +2819,70 @@ test("같은 context 다음 촬영은 빈 사진창·도로·방향을 유지하
   ui.photos.setCaptureScope({contextId:"context-b",requestId:"request-c"});
   assert.equal(popup.open,false);assert.equal(ui.photos.getSelectedSiteId(),null);assert.deepEqual(catalogPhotos(ui),[]);
 });
+
+test("사진 없는 새 회차와 상황 종료에도 마지막 사진은 남기되 현재 판단·분석에는 쓰지 않는다",async t=>{
+  const registered=[],links=[],saves=[];let stateReads=0;
+  const review={setPhotos:groups=>registered.push(groups.flatMap(group=>group.photos)),setRoadLinks:rows=>links.push(rows),
+    getState(){stateReads++;return {enabled:true};},saveDecision:async(...args)=>{saves.push(args);return {ok:true};}};
+  const ui=await analysisSyncFixture(t,{supportOptions:{review}}),first=capturePhoto();
+  const initial=structuredClone(first),scope={contextId:"context-a",scenarioId:"scene-a"};
+  ui.photos.setCaptureScope({...scope,requestId:"request-a"});
+  ui.photos.replaceCapturePhotos({contextId:scope.contextId,requestId:"request-a",version:1,photos:[first]});
+  ui.photos.openSite(first.siteId);await sharedTick();
+  const popup=ui.find("dialog"),image=ui.find(".cctv-photo-image");
+  image.dispatchEvent(new ui.w.Event("load"));
+  const timestamp=ui.find(".cctv-photo-timestamp").textContent;
+  assert.equal(registered.at(-1)[0].photoId,first.photoId);
+
+  // 실제 자동 회차의 submitting(null) → accepted → pending → cancelled 순서를 재현한다.
+  for(const requestId of [null,"request-b"]){
+    ui.photos.setCaptureScope({...scope,requestId});await sharedTick();
+    assert.equal(ui.find(".cctv-photo-image"),image,"받은 사진과 열린 창을 그대로 유지한다");
+    assert.equal(ui.photos.getCatalog().captureScope.requestId,"request-a");
+    assert.deepEqual(registered.at(-1),[],"이전 표시 사진은 현재 검수 사진으로 등록하지 않는다");
+    assert.deepEqual(links.at(-1),[],"이전 도로 연결도 현재 판단에 등록하지 않는다");
+  }
+  for(const [version,status] of [[1,"pending"],[2,"cancelled"]]){
+    assert.equal(ui.photos.replaceCapturePhotos({contextId:scope.contextId,requestId:"request-b",version,status,photos:[]}),true);
+    await sharedTick();assert.equal(ui.find(".cctv-photo-image"),image);
+  }
+  assert.equal(ui.find(".cctv-photo-timestamp").textContent,timestamp);
+  assert.match(ui.find(".cctv-photo-fact-status").textContent,/새 사진 미수신.*마지막 저장 사진/);
+  assert.match(ui.find(".cctv-photo-management-status").textContent,/이전 회차의 마지막 사진/);
+  assert.equal(ui.find(".cctv-photo-review-panel").hidden,true);
+  assert.equal(ui.find('[data-evidence="segformer"]').hidden,true);
+  const reads=stateReads;
+  ui.find('.cctv-photo-review-decisions input[value="passable"]').dispatchEvent(new ui.w.Event("change",{bubbles:true}));
+  await sharedTick();assert.deepEqual(saves,[]);assert.equal(stateReads,reads,"표시용 사진으로 판단 원본 검증도 시작하지 않는다");
+  assert.equal(ui.photos.holdShared(),true);await sharedTick();
+  assert.equal(popup.open,true);assert.equal(ui.find(".cctv-photo-image"),image);
+  assert.deepEqual(catalogPhotos(ui).map(photo=>photo.photoId),[first.photoId]);
+  assert.deepEqual(first,initial,"원래 요청 ID와 촬영 시각을 새 회차 값으로 바꾸지 않는다");
+  assert.equal(ui.photos.replaceCapturePhotos({contextId:scope.contextId,requestId:"request-a",version:9,photos:[first]}),false);
+
+  ui.photos.releaseShared();
+  const next=capturePhoto("context-a","request-b",{photoId:"capture-b"});
+  ui.photos.replaceCapturePhotos({contextId:scope.contextId,requestId:"request-b",version:3,photos:[next]});await sharedTick();
+  assert.equal(ui.photos.getCatalog().captureScope.requestId,"request-b");
+  assert.deepEqual(catalogPhotos(ui).map(photo=>photo.photoId),[next.photoId]);
+  assert.equal(ui.find(".cctv-photo-image").src,"blob:capture-b");
+  assert.equal(ui.find(".cctv-photo-review-panel").hidden,false,"새로 받은 사진은 종전 검수 흐름으로 돌아간다");
+});
+
+for(const change of ["context","scenario","vehicle/config"]){
+  test(`마지막 사진 보존은 다른 ${change} 설정으로 넘어갈 때 정리한다`,async t=>{
+    const ui=await analysisSyncFixture(t),photo=capturePhoto();
+    const scope={contextId:"context-a",scenarioId:"scene-a"};
+    ui.photos.setCaptureScope({...scope,requestId:"request-a"});
+    ui.photos.replaceCapturePhotos({contextId:scope.contextId,requestId:"request-a",version:1,photos:[photo]});
+    ui.photos.openSite(photo.siteId);await sharedTick();
+    ui.photos.setCaptureScope({...scope,requestId:"request-b"});
+    assert.equal(catalogPhotos(ui).length,1);
+    ui.photos.setCaptureScope({...scope,requestId:null,...(change==="context" ? {contextId:"context-b"}
+      : change==="scenario" ? {scenarioId:"scene-b"} : {})},{reset:change==="vehicle/config"});
+    assert.deepEqual(catalogPhotos(ui),[]);assert.equal(ui.find("dialog").open,false);
+  });
+}
 
 test("촬영 scope는 같은 도로의 여러 방향과 reused의 원본 분석 사진 ID를 모두 보존한다",async t=>{
   const ui=await analysisSyncFixture(t),north=capturePhoto(),south=capturePhoto("context-a","request-a",{
@@ -3041,6 +3107,9 @@ test("#345 촬영 방향이 정해진 뒤 경로 밖 CCTV를 누르면 그 CCTV�
 
   // 다음 회차로 넘어가도 열어 둔 경로 밖 사진은 남고 다시 조회하지 않는다.
   ui.photos.setCaptureScope({contextId:"context-a",requestId:"request-b",scenarioId:"scene-a"});
+  await sharedTick();
+  assert.equal(ui.find(".cctv-photo-image").src,"blob:latest","이전 경로 사진을 보존하는 대기 중에도 경로 밖 미리보기를 유지한다");
+  assert.equal(ui.find(".cctv-photo-fact-status").textContent,"경로 밖 CCTV · 분석하지 않음");
   assert.equal(round("request-b"),true);await sharedTick();
   assert.equal(ui.find(".cctv-photo-image").src,"blob:latest");assert.equal(lists.length,1);
 

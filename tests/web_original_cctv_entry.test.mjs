@@ -26,6 +26,13 @@ const {JSDOM}=createRequire(import.meta.url)("jsdom");
 globalThis.CONFIG=vm.runInNewContext(readFileSync(new URL("../web/config.js",import.meta.url),"utf8")+"\nCONFIG;");
 const {widthEdgePolicy,widthOriginalText,widthPassabilityText}=await import("../web/js/road-assessment/width-policy.js");
 const {onVehicleChange,setServerVehicleProfiles,registeredVehicleId,setVehicle}=await import("../web/js/ui/vehicle.js");
+const SCENE_FINGERPRINT="a".repeat(64);
+const fixtureScenarioList=fixture=>({items:[{scenario_id:fixture.scenario_id,name:"합성 저장 시나리오",
+  scene_fingerprint:SCENE_FINGERPRINT}],next_cursor:null});
+function fixtureSceneVersion(url){
+  assert.equal(String(url),"http://localhost:8080/scene3d/integrated/scene-version.json");
+  return Response.json({format:"firelane.scene3d-version",version:1,scene_fingerprint:SCENE_FINGERPRINT});
+}
 
 function captureHarness(){
   const calls={options:[],destinations:[],vehicles:0,connections:0,pauses:0,resumes:0,destroys:0,sources:[],ended:0,opened:[]};
@@ -132,7 +139,8 @@ for(const dataset of ["real","simulation"])test(dataset==="real"
     paths.push([method,path]);
     if(path==="/catalog")return {dataset_id:dataset,vehicle_profiles:[vehicle],analysis_configs:[{id:"config-1"}]};
     if(path===`/incidents/${id}`)return dataset==="simulation" ? delayedIncident : snapshot;
-    if(path==="/scenarios")return {items:[{scenario_id:"newest-scene",name:"최신"},{scenario_id:"saved-scene",name:"원래 신고"}],next_cursor:null};
+    if(path==="/scenarios")return {items:[{scenario_id:"newest-scene",name:"최신",scene_fingerprint:SCENE_FINGERPRINT},
+      {scenario_id:"saved-scene",name:"원래 신고",scene_fingerprint:SCENE_FINGERPRINT}],next_cursor:null};
     if(path==="/scenarios/saved-scene/virtual-cameras")return {items:[],next_cursor:null};
     throw Error(`예상하지 않은 요청 ${path}`);
   };
@@ -153,7 +161,10 @@ for(const dataset of ["real","simulation"])test(dataset==="real"
     startMap:async options=>options.initOD(),initOD:options=>{od=options;
       return {restoreEndpoints(from,to){points.push([from,to]);options.onEndpointsChange({from,to});}};},
     initPanelResize(){},initPanelCollapse(){},createCapturePanel:options=>{
-      captureOptions=options;return panel=createCapturePanel({...options,request:readWidths});
+      captureOptions=options;panel=createCapturePanel({...options,request:readWidths,fetchImpl:fixtureSceneVersion});
+      // 접힌 기본 UI에서도 사용자가 목록을 먼저 열 때의 공유 신고 복원을 검사한다.
+      if(dataset==="simulation")panel.element.querySelector("details").open=true;
+      return panel;
     },
   });
   await new Promise(resolve=>setImmediate(resolve));
@@ -579,13 +590,16 @@ test("촬영 연결·페이지 복구는 조회 소유권을 따르고 종료한
 test("종료한 실제 촬영 패널은 페이지 복원 때 마지막 근거를 유지하고 명시적 관제 재개 때 같은 문맥으로 다시 촬영한다",async t=>{
   // main의 페이지 이벤트와 실제 촬영 패널·도로 저장소를 연결하고 서버 응답만 합성 회차로 대신한다.
   t.mock.timers.enable({apis:["setTimeout","Date"],now:Date.UTC(2026,9,30)});
-  const dom=new JSDOM('<!doctype html><div id="od"></div>');
+  const dom=new JSDOM('<!doctype html><div id="od"></div>',{url:"http://localhost:8080/index.html"});
   const data=JSON.parse(readFileSync(new URL("../web/data/capture-request-example.json",import.meta.url),"utf8"));
   const api=createCaptureExample(data),ui=mainUiHarness(),windowEvents=new Map(),mapEvents=new Map();
   const requests=[],packets=[],scopes=[];
   let panel,endpoints,photoReads=0;
   const settle=async()=>{for(let n=0;n<4;n++)await new Promise(resolve=>setImmediate(resolve));};
-  const request=(path,options={})=>{requests.push({path,method:options.method || "GET"});return api.request(path,options);};
+  const request=(path,options={})=>{
+    requests.push({path,method:options.method || "GET"});
+    return path==="/scenarios" ? fixtureScenarioList(data) : api.request(path,options);
+  };
   const store=createSharedPhotoWidths({base:{get:()=>({connection:"online",source:"snapshot",road:null}),
     subscribe:()=>()=>{},start:async()=>{},stop(){}},request});
   t.after(()=>{mapEvents.get("remove")?.();store.stop();dom.window.close();});
@@ -606,7 +620,7 @@ test("종료한 실제 촬영 패널은 페이지 복원 때 마지막 근거를
     createPhotoReview:reviewStub,createCctvPhotoSupport:()=>photos,
     startMap:async options=>options.initOD(),initOD:options=>{endpoints=options.onEndpointsChange;return {getRoute:()=>fixtureRoute(data)};},
     initPanelResize(){},initPanelCollapse(){},
-    createCapturePanel:options=>(panel=createCapturePanel({...options,request})),
+    createCapturePanel:options=>(panel=createCapturePanel({...options,request,fetchImpl:fixtureSceneVersion})),
   });
   await settle();
   bindExampleToAutomaticExecutor(panel,data);
@@ -752,6 +766,8 @@ test("진행 중 simulation 촬영에서 real로 전환하면 같은 장소의 �
   const settle=async()=>{for(let n=0;n<5;n++)await new Promise(resolve=>setImmediate(resolve));};
   const fetchImpl=async(path,options={})=>{
     requests.push({path,...options});
+    if(path==="http://localhost:8080/scene3d/integrated/scene-version.json")return fixtureSceneVersion(path);
+    if(path==="/api/v1/scenarios" || path.startsWith("/api/v1/scenarios?"))return Response.json(fixtureScenarioList(fixture));
     if(path==="/api/photo-mode")return Response.json({mode:"shared",auth:"public"});
     if(path==="/api/v1/session")return Response.json({access_mode:"public",datasets:["real","simulation"]});
     if(path==="/api/v1/catalog")return Response.json({...fixture.catalog,dataset_id:options.headers["X-Dataset-Id"]});
@@ -777,7 +793,7 @@ test("진행 중 simulation 촬영에서 real로 전환하면 같은 장소의 �
     createPhotoReview:reviewStub,createCctvPhotoSupport:()=>photos,
     startMap:async options=>options.initOD(),initOD:options=>{endpoints=options.onEndpointsChange;return {getRoute:()=>fixtureRoute(fixture)};},
     initPanelResize(){},initPanelCollapse(){},
-    createCapturePanel:options=>(panel=createCapturePanel({...options,request,session:()=>readSession(storage)})),
+    createCapturePanel:options=>(panel=createCapturePanel({...options,request,fetchImpl,session:()=>readSession(storage)})),
     mountPublicDataset:(host,options)=>mountPublicDataset(host,{...options,storage}),
   });
   await settle();
@@ -821,6 +837,8 @@ for(const stopAt of ["before","during","after"])test(`공개 데이터셋 전환
   const settle=async()=>{for(let n=0;n<5;n++)await new Promise(resolve=>setImmediate(resolve));};
   const fetchImpl=async(path,options={})=>{
     requests.push({path,...options});
+    if(path==="http://localhost:8080/scene3d/integrated/scene-version.json")return fixtureSceneVersion(path);
+    if(path==="/api/v1/scenarios" || path.startsWith("/api/v1/scenarios?"))return Response.json(fixtureScenarioList(fixture));
     const display=path.match(/^\/api\/v1\/capture-requests\/([^/]+)\/display$/);
     if(display && options.method==="POST")return Response.json({capture_request_id:display[1],
       outcome:JSON.parse(options.body).outcome,recorded:true});
@@ -851,7 +869,7 @@ for(const stopAt of ["before","during","after"])test(`공개 데이터셋 전환
     createPhotoReview:reviewStub,createCctvPhotoSupport:()=>photos,
     startMap:async options=>options.initOD(),initOD:options=>{endpoints=options.onEndpointsChange;return {getRoute:()=>fixtureRoute(fixture)};},
     initPanelResize(){},initPanelCollapse(){},
-    createCapturePanel:options=>(panel=createCapturePanel({...options,request,session:()=>readSession(storage)})),
+    createCapturePanel:options=>(panel=createCapturePanel({...options,request,fetchImpl,session:()=>readSession(storage)})),
     mountPublicDataset:(host,options)=>mountPublicDataset(host,{...options,storage}),
   });
   await settle();

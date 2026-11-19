@@ -15,6 +15,7 @@ import { bindWeatherControls, validateWeatherSessionState } from "../../integrat
 import { bindTimeOfDayControls, validateTimePeriod } from "../../integrated/time-controls.js";
 import { bindAnalysisPanel } from "../../integrated/analysis-panel.js";
 import { bindScenarioSession } from "../../integrated/scenario-session.js";
+import { sceneFingerprint } from "../../integrated/scene-fingerprint.js";
 import { createScenarioClient } from "../../integrated/scenario-api.js";
 import { createVirtualCameraSession } from "../../integrated/virtual-camera-session.js";
 import { virtualCameraRegistration } from "../../cctv/virtual-camera-registration.js";
@@ -1242,10 +1243,7 @@ async function initialize() {
       }});
     cleanups.push(()=>faultControls.dispose());
     // 자료가 다른 장면에 오래된 좌표·제원을 조용히 적용하지 않는다.
-    const fingerprintBytes=new TextEncoder().encode(JSON.stringify({site,cameraData,profiles,
-      roadsideWalls:view.getRoadsideWalls()}));
-    const fingerprint=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',fingerprintBytes)),
-      byte=>byte.toString(16).padStart(2,'0')).join('');
+    const fingerprint=await sceneFingerprint({site,cameraData,profiles,roadsideWalls:view.getRoadsideWalls()});
     const getSceneState=()=>({
       placements:state.snapshot().placements,virtual_cameras:virtualCameraState.list(),
       environment:{weather:weatherControls.getSessionState(),period:timeControls.getPeriod(),appearance:view.getGisAppearance()},
