@@ -24,6 +24,8 @@ const instant=value=>typeof value==="string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:
 const optional=(value,valid)=>value===null || valid(value);
 const invalid=()=>new Error("촬영 요청 응답의 식별자·입력·진행 상태를 확인할 수 없습니다.");
 const clone=value=>structuredClone(value);
+const isSkippedItem=item=>item.analysis_status==="failed"
+  && item.reason_code==="no_requested_road" && item.direction_id===null;
 
 export function selectDestinationCameras(features,destination,distance){
   if(!coordinate(destination) || !Array.isArray(features))return [];
@@ -102,7 +104,7 @@ function rememberDirectionCounts(session,resource){
 }
 
 /* 회차 항목을 CCTV 단위로 묶는다. 경로 도로를 찍는 방향이 없어 3D가 건너뛴 CCTV(`no_requested_road`)는
-   실패가 아니므로 따로 센다(#416 G8). 촬영·분석 대상이나 서버의 회차 상태 규칙은 바꾸지 않는다. */
+   실패와 따로 센다(#416 G8). #477 회차 응답 검사와 같은 세 조건으로 구분한다(09 §2.2). */
 export function summarizeCameras(resource,cameraIds=resource?.camera_ids ?? []){
   const items=Array.isArray(resource?.items) ? resource.items : [];
   if(!items.length)return null;
@@ -111,7 +113,7 @@ export function summarizeCameras(resource,cameraIds=resource?.camera_ids ?? []){
   for(const item of items){
     const kind=["succeeded","reused"].includes(item.analysis_status) ? "checked"
       : item.analysis_status!=="failed" ? "pending"
-      : item.reason_code==="no_requested_road" && item.direction_id===null ? "skipped" : "failed";
+      : isSkippedItem(item) ? "skipped" : "failed";
     if(rank[kind]>rank[states.get(item.camera_id) ?? "pending"])states.set(item.camera_id,kind);
   }
   const summary={total:states.size,checked:0,failed:0,skipped:0,pending:0};
@@ -196,7 +198,11 @@ function validateResource(value,session,round,{ack=false}={}){
     if(item.analysis_status==="succeeded" && item.analysis_photo_id!==null && item.analysis_photo_id!==item.photo_id)throw invalid();
   }
   const allCameras=session.cameraIds.every(id=>value.items.some(item=>item.camera_id===id));
-  if(value.status==="completed" && (!allCameras || value.items.some(item=>!["succeeded","reused"].includes(item.analysis_status))))throw invalid();
+  // 서버는 건너뜀을 뺀 대상으로 회차 상태를 정한다(09 §2.2, DECISIONS §446).
+  const targets=value.items.filter(item=>!isSkippedItem(item));
+  if(value.status==="completed" && (!allCameras || !targets.length
+    || targets.some(item=>!["succeeded","reused"].includes(item.analysis_status))))throw invalid();
+  // 배포 전에 성공+건너뜀을 partial로 저장한 회차도 계속 읽는다.
   if(value.status==="partial" && (!value.items.some(item=>item.analysis_status==="failed")
     || !allCameras || value.items.some(item=>item.analysis_status==="pending")
     || !value.items.some(item=>["succeeded","reused"].includes(item.analysis_status))))throw invalid();

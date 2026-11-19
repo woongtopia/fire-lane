@@ -1,6 +1,7 @@
 /* 지정 3D 탭의 공통 촬영 회차 수신·수령·진행 보고. 촬영 자체는 기존 실행기에 위임한다. */
 import { createCaptureRequestClient, CaptureRequestError, captureReportItems } from '../cctv/capture-request-client.js';
 import { readRequestedRoadIds } from '../cctv/capture-road-filter.js';
+import { captureAnalysisOutcome } from '../cctv/capture-outcome.js';
 import { captureExpectation } from '../cctv/analysis-input.js';
 
 const clone=value=>structuredClone(value);
@@ -146,10 +147,6 @@ export function createCaptureRequestWorker({executor,getContext,onChange=()=>{},
     return items.map(item=>item.analysis_status==='pending'?{...item,analysis_status:'failed',
       analysis_photo_id:null,analysis_result_id:null,reason_code:code,reason_message:message}:item);
   }
-  const outcome=items=>{
-    const good=items.filter(item=>['succeeded','reused'].includes(item.analysis_status)).length;
-    return good===items.length?'completed':good?'partial':'failed';
-  };
   async function interruptRound(s,active,code,message) {
     if(!active.claimed || active.ended || !current(s))return;
     // 다른 주체의 요청을 cancelled로 바꾸지 않는다. 끝나지 않은 방향만 실패로 보고한다.
@@ -157,7 +154,7 @@ export function createCaptureRequestWorker({executor,getContext,onChange=()=>{},
       await refresh(s,active,{allowStopping:true});
       const source=mergeItems(active.resource.items,active.local ?? active.resource.items);
       const items=failedPending(source,code,message);
-      await report(s,active,outcome(items),items,{allowStopping:true});
+      await report(s,active,captureAnalysisOutcome(items),items,{allowStopping:true});
     },{allowStopping:true});
   }
   function resultOf(active) {
@@ -211,7 +208,7 @@ export function createCaptureRequestWorker({executor,getContext,onChange=()=>{},
       await sequence(s,active,async()=>{
         if(active.local.some(item=>item.analysis_status==='pending'))throw problem('execution_incomplete','분석이 끝나지 않은 방향이 있어 촬영을 중단했습니다.');
         await refresh(s,active);
-        await report(s,active,outcome(active.local),active.local);
+        await report(s,active,captureAnalysisOutcome(active.local),active.local);
       });
     } catch(error) {
       failure=error;
