@@ -1,6 +1,7 @@
 /* 공통 촬영 회차 API. 로컬 /api/scene3d 큐와 혼용하지 않는다(09 §1·2.2). */
 import { normalizeAnalysisApiBase } from './analysis-api.js';
 import { readRequestedRoadIds } from './capture-road-filter.js';
+import { captureAnalysisOutcome } from './capture-outcome.js';
 
 const object=value=>value!==null && typeof value==='object' && !Array.isArray(value);
 const text=value=>typeof value==='string' && value.length>0 && value.length<=200 && !/[\x00-\x1f\x7f]/.test(value);
@@ -69,10 +70,9 @@ export function validateCaptureRequest(value) {
     || roadIds!==null && item.road_segment_id!==null && !roadIds.includes(item.road_segment_id)))throw invalid();
   const covered=value.camera_ids.every(id=>items.some(item=>item.camera_id===id));
   if(value.status==='pending' && items.length || value.status==='running' && !covered)throw invalid();
-  const good=items.filter(item=>['succeeded','reused'].includes(item.analysis_status)).length;
   if(['completed','partial','failed'].includes(value.status)) {
     if(!covered || items.some(item=>item.analysis_status==='pending'))throw invalid();
-    if(value.status!==(good===items.length?'completed':good?'partial':'failed'))throw invalid();
+    if(value.status!==captureAnalysisOutcome(items))throw invalid();
   }
   return structuredClone({...value,items});
 }

@@ -2,6 +2,7 @@
 import { captureCameraRegistration, isGisCctvId } from "./camera-registration.js";
 import { listAnalysisRoads } from "./analysis-input.js";
 import { readRequestedRoadIds } from "./capture-road-filter.js";
+import { captureAnalysisOutcome } from "./capture-outcome.js";
 
 const object = value => value !== null && typeof value === "object" && !Array.isArray(value);
 const id = value => typeof value === "string" && value.length > 0 && value.length <= 256
@@ -143,9 +144,13 @@ export function createCaptureBatch({ cameraData, roadSites, site, capture, creat
     ? ["succeeded", "reused", "failed"].includes(item.analysis_status)
     : ["registered", "unavailable", "capture_failed"].includes(item.status);
   const finish = context => {
-    const successes = context.state.items.filter(item => context.analyze
-      ? ["succeeded", "reused"].includes(item.analysis_status) : item.status === "registered").length;
-    context.state.status = successes === context.state.items.length ? "completed" : successes ? "partial_failed" : "failed";
+    if (context.analyze) {
+      const status = captureAnalysisOutcome(context.state.items);
+      context.state.status = status === "partial" ? "partial_failed" : status;
+    } else {
+      const successes = context.state.items.filter(item => item.status === "registered").length;
+      context.state.status = successes === context.state.items.length ? "completed" : successes ? "partial_failed" : "failed";
+    }
     context.state.busy = false; context.endedAt = monotonicNow();
     context.slots.forEach(clearRun); context.settings = null; context.targets = []; remember(context); notify();
   };

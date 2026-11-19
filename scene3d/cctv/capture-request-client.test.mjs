@@ -215,3 +215,52 @@ test('fetch가 AbortSignal을 무시하거나 응답 본문이 멈춰도 시간 
     await assert.rejects(client.get(ID),{code:'timeout'});client.dispose();
   }
 });
+
+
+function outcomeItems(status='succeeded') {
+  const success={...item(),analysis_status:status,photo_id:'photo-1',captured_at:'2026-10-30T00:00:00Z',
+    scene_version:'scene-1',job_id:'job-1',analysis_photo_id:status==='reused'?'prior-photo':'photo-1',analysis_result_id:'result-1'};
+  const skip={...item(),camera_id:`CCTV-${'d'.repeat(32)}`,direction_id:null,road_segment_id:null,
+    client_run_id:'22222222-2222-4222-8222-222222222222',
+    analysis_status:'failed',reason_code:'no_requested_road',reason_message:'요청 도로를 찍는 방향 없음'};
+  return {success,skip,source:{...round(),camera_ids:[success.camera_id,skip.camera_id]}};
+}
+
+for(const status of ['succeeded','reused'])test(`${status}와 요청 도로 건너뜀이 섞인 completed 응답을 보존한다`,()=>{
+  const {success,skip,source}=outcomeItems(status);
+  const result=validateCaptureRequest({...source,status:'completed',items:[success,skip]});
+  assert.deepEqual(result.items,[success,skip]);
+  for(const wrong of ['partial','failed'])assert.throws(()=>validateCaptureRequest({...source,status:wrong,items:[success,skip]}),{code:'invalid_response'});
+});
+
+test('건너뜀만 있거나 실제 실패가 섞이면 성공한 실제 대상 수로 종료 상태를 검사한다',()=>{
+  const {success,skip}=outcomeItems();
+  for(const reason_code of ['capture_mapping_unavailable','capture_failed','width_unavailable','no_requested_road']) {
+    const failure={...item(),direction_id:reason_code==='capture_mapping_unavailable'?null:'site:road-2:north',
+      road_segment_id:reason_code==='capture_mapping_unavailable'?null:'road-2',
+      camera_id:`CCTV-${'c'.repeat(32)}`,client_run_id:'33333333-3333-4333-8333-333333333333',analysis_status:'failed',reason_code};
+    const source={...round(),camera_ids:[success.camera_id,failure.camera_id,skip.camera_id]};
+    assert.equal(validateCaptureRequest({...source,status:'partial',items:[success,failure,skip]}).status,'partial');
+    assert.throws(()=>validateCaptureRequest({...source,status:'completed',items:[success,failure,skip]}),{code:'invalid_response'});
+    assert.equal(validateCaptureRequest({...source,camera_ids:[failure.camera_id,skip.camera_id],
+      status:'failed',items:[failure,skip]}).status,'failed');
+  }
+  const skippedRound={...round(),camera_ids:[skip.camera_id],items:[skip]};
+  assert.equal(validateCaptureRequest({...skippedRound,status:'failed'}).status,'failed');
+  assert.throws(()=>validateCaptureRequest({...skippedRound,status:'completed'}),{code:'invalid_response'});
+});
+
+test('건너뜀은 pending 종료 금지와 취소·만료 상태를 바꾸지 않는다',()=>{
+  const {success,skip,source}=outcomeItems();
+  const pending={...item(),reason_code:'no_requested_road'};
+  for(const status of ['completed','partial','failed']) {
+    assert.throws(()=>validateCaptureRequest({...source,status,items:[pending,skip]}),{code:'invalid_response'});
+    assert.throws(()=>validateCaptureRequest({...round(),camera_ids:[skip.camera_id],status,
+      items:[{...skip,analysis_status:'pending'}]}),{code:'invalid_response'});
+  }
+  for(const status of ['running','cancelled','expired']) {
+    assert.equal(validateCaptureRequest({...source,status,items:[pending,skip]}).status,status);
+  }
+  assert.throws(()=>validateCaptureRequest({...source,camera_ids:[...source.camera_ids,`CCTV-${'c'.repeat(32)}`],
+    status:'completed',items:[success,skip]}),{code:'invalid_response'});
+});

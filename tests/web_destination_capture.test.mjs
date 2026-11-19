@@ -529,6 +529,50 @@ test("종료 중 바뀐 도착지는 재개 때 이전 문맥을 정리하고 �
   assert.equal(rig.respond("/capture-requests/request-1").status,"cancelled");
 });
 
+for(const analysis_status of ["succeeded","reused"])test(`${analysis_status}와 건너뜀의 completed를 전달하고 다음 촬영 회차를 시작한다`,async t=>{
+  const rig=fixture(t,{getCctvs:()=>[camera("CCTV-a"),camera("CCTV-b")],getCaptureRoads:()=>({route:guide(["road-a"])})});
+  await rig.api.update(config());
+  const items=[success({analysis_status,analysis_photo_id:analysis_status==="reused" ? "prior-photo" : "photo-a"}),
+    item({camera_id:"CCTV-b",client_run_id:uid(901),direction_id:null,road_segment_id:null,
+      analysis_status:"failed",reason_code:"no_requested_road",reason_message:"요청 도로를 찍는 방향이 없습니다."})];
+  Object.assign(rig.latest(),{status:"completed",version:2,items});
+  await rig.advance(2000);
+  assert.equal(rig.api.getState().status,"completed");
+  assert.equal(rig.rounds.at(-1).value.status,"completed");
+  assert.deepEqual(rig.rounds.at(-1).value.items,items,"새 사진·재사용 출처와 건너뛴 항목을 결과 소비자에게 그대로 전달한다");
+  assert.deepEqual(rig.api.getState().cameras,{total:2,checked:1,failed:0,skipped:1,pending:0});
+  await rig.advance(CAPTURE_INTERVAL_MS-2000);
+  const posts=rig.calls.filter(call=>call.method==="POST");
+  assert.equal(posts.length,2,"정상 완료를 오류로 막지 않고 다음 회차를 접수한다");
+  assert.equal(posts[1].body.context_id,posts[0].body.context_id);
+  assert.notEqual(posts[1].idempotencyKey,posts[0].idempotencyKey);
+  assert.equal(rig.api.getState().requestId,"request-2");
+  assert.equal(rig.api.getState().status,"pending");
+});
+
+test("completed의 건너뜀 예외는 실제 성공·모든 CCTV 기록을 요구하며 실패와 대기를 숨기지 않는다",async t=>{
+  const skipped=item({camera_id:"CCTV-b",client_run_id:uid(901),direction_id:null,road_segment_id:null,
+    analysis_status:"failed",reason_code:"no_requested_road"});
+  const cases=[
+    ["전부 건너뜀",[item({direction_id:null,road_segment_id:null,analysis_status:"failed",reason_code:"no_requested_road"}),skipped]],
+    ["다른 사유의 매핑 실패",[success(),{...skipped,reason_code:"mapping_unavailable"}]],
+    ["같은 사유지만 실제 방향의 실패",[success(),{...skipped,direction_id:"south",road_segment_id:"road-a"}]],
+    ["분석 대기",[success(),item({camera_id:"CCTV-b",client_run_id:uid(901),reason_code:"no_requested_road"})]],
+    ["건너뛴 CCTV 기록 누락",[success()]],
+  ];
+  for(const [label,items] of cases){
+    const rig=fixture(t,{getCctvs:()=>[camera("CCTV-a"),camera("CCTV-b")]});
+    await rig.api.update(config());const delivered=rig.rounds.length;
+    Object.assign(rig.latest(),{status:"completed",version:2,items});
+    await rig.advance(2000);
+    assert.equal(rig.api.getState().status,"error",label);
+    assert.equal(rig.rounds.length,delivered,`${label}: 잘못된 완료를 결과 소비자에게 전달하지 않는다`);
+    assert.equal(rig.timers.size,0,label);
+    await rig.advance(CAPTURE_INTERVAL_MS);
+    assert.equal(rig.calls.filter(call=>call.method==="POST").length,1,label);
+  }
+});
+
 test("경로 도로를 찍지 않아 건너뛴 CCTV는 실패로 세지 않고 실제 분석 실패만 패널 문구에 남긴다",async t=>{
   const rig=fixture(t,{getCctvs:()=>[camera("CCTV-a"),camera("CCTV-b"),camera("CCTV-c")],getCaptureRoads:()=>({route:guide(["road-a"])})});
   await rig.api.update(config());

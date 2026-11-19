@@ -1,0 +1,18 @@
+{
+  "phase": "before",
+  "baseline": "3e418db4",
+  "url": "http://127.0.0.1:8477/scene3d/integrated/",
+  "synthetic": true,
+  "cases": [],
+  "errors": [],
+  "network": [],
+  "failed": [
+    {
+      "url": "http://127.0.0.1:8477/scene3d/integrated/",
+      "failure": {
+        "errorText": "net::ERR_CONNECTION_TIMED_OUT"
+      }
+    }
+  ],
+  "error": "page.goto: net::ERR_CONNECTION_TIMED_OUT at http://127.0.0.1:8477/scene3d/integrated/\nCall log:\n\u001b[2m  - navigating to \"http://127.0.0.1:8477/scene3d/integrated/\", waiting until \"domcontentloaded\"\u001b[22m\n\n    at C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-477-ui-20261118\\check-ui.cjs:33:31"
+}

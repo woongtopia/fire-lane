@@ -266,15 +266,15 @@ GET·PUT의 전체 회차 자원은 위 최소 응답 필드에 POST 입력 전�
 
 서버는 현재 버전과 `expected_version`, 허용 상태 전이·주체를 한 번에 검사하고 성공할 때만 version을 올린다. 이미 수령됐거나 버전/주체가 다르면 `409 version_conflict` 또는 `403 forbidden`이며 재조회한다. 같은 완료·진행의 응답 유실은 기존 Idempotency-Key로 다시 보내 새 사진·새 작업을 만들지 않는다.
 
-각 요청 카메라의 기존 방향 목록(`road_segment_ids`가 있으면 그 도로를 찍는 방향 전부)을 수령 시 고정하고 누락 없이 보고한다. 한 방향을 두 번 찍어 다른 방향을 대신하지 않는다. 매핑 자체가 없는 카메라는 방향·도로를 null로 둔 실패 항목 하나와 구체적인 사유를 남긴다. 실제 지원 방향을 일부만 보고하거나 실패 항목을 빼고 전체 `completed`로 끝내지 않는다. 모든 방향이 성공/유효 재사용이면 completed, 일부만 성공하면 partial, 성공이 없으면 failed다.
+각 요청 카메라의 기존 방향 목록(`road_segment_ids`가 있으면 그 도로를 찍는 방향 전부)을 수령 시 고정하고 누락 없이 보고한다. 한 방향을 두 번 찍어 다른 방향을 대신하지 않는다. 매핑 자체가 없는 카메라는 방향·도로를 null로 둔 실패 항목 하나와 구체적인 사유를 남긴다. 실제 지원 방향을 일부만 보고하거나 실패 항목을 빼고 전체 `completed`로 끝내지 않는다. 회차 결과를 셀 때만 `analysis_status: "failed"`·`reason_code: "no_requested_road"`·`direction_id: null` 세 조건을 모두 만족하는 항목을 건너뜀으로 제외한다(2026-11-18, #477, DECISIONS §446). 제외한 뒤 성공/유효 재사용이 한 건 이상이고 나머지 대상도 모두 성공/유효 재사용이면 completed, 일부만 성공하면 partial, 성공이 없으면 failed다. 건너뜀만 있는 회차도 failed이며, 방향 매핑 불가·촬영·등록·분석 실패는 제외하지 않는다. 건너뛴 항목도 items에 그대로 보존하고 화면에는 실패와 별도로 센다.
 
 **대상별 items·사진 우선 표시**
 
 | 필드 | 의미·null 조건 |
 | --- | --- |
-| `camera_id`, `direction_id`, `road_segment_id` | 한 촬영 대상의 대응. direction/road는 매핑 불가 항목에서만 null이며 임의 값으로 채우지 않음 |
+| `camera_id`, `direction_id`, `road_segment_id` | 한 촬영 대상의 대응. direction/road는 매핑 불가 또는 요청 도로를 찍는 방향이 없어 건너뛴 항목에서 null이며 임의 값으로 채우지 않음 |
 | `client_run_id` | 대상별 새 UUID. 같은 회차라도 다른 방향은 서로 다른 값이며 해당 대상의 재시도·분석 요청에서는 유지 |
-| `analysis_status` | `pending`, `succeeded`, `reused`, `failed`. 촬영 전·등록 후 분석 대기 모두 pending이며, 촬영/등록 실패도 failed와 사유로 구분 |
+| `analysis_status` | `pending`, `succeeded`, `reused`, `failed`. 촬영 전·등록 후 분석 대기 모두 pending이며, 촬영/등록 실패도 failed와 사유로 구분. 요청 도로가 없어 건너뛴 항목도 failed + no_requested_road 형식은 보존하되 위 회차 결과 집계에서 제외 |
 | `photo_id`, `captured_at`, `scene_version` | 이번 새 사진·실제 촬영 시각·촬영 당시 배치 버전. photo_id가 null이면 이번 사진 미등록이며, 값이 있으면 분석 대기 중에도 사진 표시 가능. 촬영/등록 전 또는 실패해 없는 값은 null |
 | `analysis_photo_id` | 성공 분석이 실제로 읽은 사진 ID. 새 분석 성공은 이번 photo_id, 재사용은 원래 분석 사진 ID. 성공/재사용 전에는 null |
 | `job_id`, `analysis_result_id` | 새 분석 또는 재사용 원본 작업·결과 번호. 접수 전/미산출 값은 null이며 실패한 작업의 job_id는 보존 |
@@ -331,7 +331,7 @@ GIS는 이번 photo_id의 원본을 먼저 표시하고, 분석 대기·실패�
 | 다른 탭의 수령·보고, 수령하지 않은 주체의 진행 보고, 요청하지 않은 주체의 취소 | 403 `forbidden` |
 | 요청 CCTV를 빠뜨리거나 밖의 CCTV를 넣음, client_run_id가 UUID가 아님, 같은 방향·client_run_id 중복, 수령 때 고정한 방향·도로·client_run_id를 바꿈, 보고한 사진 번호를 바꿈 | 422 `invalid_input` |
 | 사진이 이번 회차 뒤 같은 CCTV·도로로 등록한 simulation 사진이 아님, 작업이 그 사진의 것이 아님, 작업의 요청 차량이 회차 차량과 다름, 새 분석 성공의 작업 client_run_id가 회차 항목과 다름, 결과가 이 CCTV·도로·차량·분석 설정의 성공 결과가 아님 | 422 `invalid_input` |
-| 분석이 남은(pending) 방향이 있는데 종료, 또는 종료 상태가 방향 결과와 다름(completed·partial·failed) | 422 `invalid_input` |
+| 분석이 남은(pending) 방향이 있는데 종료, 또는 위 세 조건의 건너뜀을 제외한 대상 결과와 종료 상태가 다름(completed·partial·failed). 성공+건너뜀을 partial로 보고하거나 건너뜀만 있는 회차를 completed로 보고하는 경우도 포함 | 422 `invalid_input` |
 
 - 만료: 3D는 회차를 만든 뒤 120초 안에 수령해야 하고, 수령한 회차는 600초 안에 끝내야 한다(연결 기본값, CONNECT §6). 응답의 `expires_at`이 지금 단계의 기한이다. 만료는 조회 때 판정하고, 다음 회차를 만들 때 `expired`로 적는다.
 - 재사용 판정(같은 PNG 해시 등)은 3D·가연 쪽 몫이다. 서버는 보고한 결과의 계보(같은 CCTV·도로·차량·분석 설정의 성공 결과인지)만 확인한다. 기존 DB 외래키가 분석 작업과 사진의 도로 대응을 유지하며, 서버도 결과의 도로를 현재 사진 연결과 작업에 보존한 `analysis_job.road_segment_id` 양쪽에 직접 대조한다. 과거 결과를 다른 도로의 결과로 보고하면 거절한다. `succeeded`는 작업의 `client_run_id`가 수령 때 고정한 항목과 같아야 하며, `reused`는 과거 작업을 가리키므로 실행 ID 일치를 요구하지 않는다. 잘못된 보고는 회차 상태·버전을 바꾸지 않는다.
