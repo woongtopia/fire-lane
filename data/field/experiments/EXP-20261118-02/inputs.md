@@ -186,3 +186,17 @@ API·문서 테스트의 Python 경로·독립 DB 조건과 브라우저 하네�
 `web/README.md`의 직접 모듈 호출을 정식 `uv run fire-lane --only publish`로 바꿨다. 실제 CLI에 아파트 한정 전달 옵션이 없으므로 다른 publish 웹 자료도 갱신한다는 범위와 입력·계보 확인 조건을 함께 적었다. 명령의 파서·문서 링크만 확인했으며 발행이나 GIS 산출물 생성은 실행하지 않았다.
 
 문서 관련 `test_doc_fsck.py`·`test_doc_style.py`·`test_docref.py` 29건, 문서 수치·인코딩 검사를 통과했다. 표지 날짜와 Git 마지막 수정일의 최종 대조는 이 문서 수정 커밋을 만든 뒤 수행하며 결과는 PR에 남긴다. 앞 절의 PR 미작성·문서 두 곳 미수정은 당시 대기 단계의 기록이다. PR 작성 이후에도 dev 병합·EC2 배포·실제 회차 검증은 별도로 남는다.
+
+## 2026-11-19 GIS 응답 검사 리뷰 수정
+
+[PR #492 리뷰](https://github.com/woongtopia/fire-lane/pull/492#pullrequestreview-5969108203)가 `completed`의 모든 항목에 성공을 요구하는 GIS 검사를 지적했다. 수정 전 head `78545deadd558109d6876eddd59b38e3759a319c`에 회귀 검사를 먼저 추가하자 53건 중 51건 통과·2건 실패했다. 실패한 두 건은 성공/재사용과 건너뜀이 섞인 completed를 GIS가 error로 거절하는 사례다. [수정 전 로그](20261119-gis-review-red.txt)를 보존한다.
+
+GIS의 패널 집계와 응답 검사에 같은 건너뜀 세 조건을 사용했다. completed는 모든 요청 CCTV 기록이 있고, 건너뜀을 뺀 대상이 한 건 이상이며 모두 성공·재사용일 때만 받는다. 원본 항목·재사용 사진 출처를 결과 콜백에 전달하고 다음 촬영 회차를 접수하는 것을 확인했다. 전부 건너뜀·다른 매핑 실패·방향이 있는 no_requested_road·분석 대기·CCTV 기록 누락의 잘못된 완료는 거절한다. 과거 성공·건너뜀을 partial로 저장한 회차의 읽기 호환은 유지했다.
+
+- 수정 후 JS: 기존 11파일과 `web_destination_capture`·`web_capture_results`·`web_capture_example`을 합친 14파일에서 **351건 통과·실패 0·건너뜀 0**, 8.758초. [전체 로그](20261119-gis-review-green.txt).
+- 문서·계약: `test_doc_fsck.py`·`test_doc_style.py`·`test_docref.py`·`test_reproducibility.py`·`test_contract.py` **171건 통과·조건부 건너뜀 54·실패 0**, 11.43초. [검사 로그](20261119-doc-contract.txt).
+- 모듈 그래프: web/js 96모듈·239 import, scene3d 108모듈·229 import. 양쪽 모두 순환·미해결 0.
+- `doc_fsck.py` 9개 항목 일치, 문서 숫자·인코딩 검사 통과. 기존 가상환경의 pytest·pygments 파일 누락으로 처음 문서 검사가 시작되지 않아 잠금 파일의 동일 버전으로 환경을 복구한 뒤 위 검사를 실행했다. 의존성 선언·잠금 파일은 바꾸지 않았다.
+- 위 로그 전달본은 저장소의 UTF-8·LF 규칙에 맞춰 개행만 정규화했다. 원래 실행 로그는 `C:/Users/aica_/AppData/Local/Temp/firelane-492-review-20261119/`에 보존했다.
+
+합성 API 응답과 가상 타이머를 사용하는 기존 단위 회귀이며 새 사진·AI·KPI 실험이 아니다. 서버·3D 구현을 이번에 바꾸지 않아 기존 PostgreSQL 근거는 그대로 보존했고 재실행으로 세지 않는다. 실제 브라우저 화면·EC2 회차·배포는 이번에 실행하지 않았다. 앞 절의 GIS 미수정 설명은 11/18 당시 판단이며, 이번 수정으로 GIS 응답 검사까지 서버 규칙에 맞췄다. README·MASTER와 DECISIONS §446의 11/19 정정 기록도 함께 갱신했다.

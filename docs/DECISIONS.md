@@ -11576,6 +11576,8 @@ GCTV3-1 정밀도 95.87%·차감 전 폭 4.842m는 해당 목표를 충족했지
 
 서버의 종료 검사, 3D의 종료 보고·응답 검사·배치 상태와 화면의 대상 수·실패 수를 함께 바꾼다. 3D 내부 부분 실패 이름 partial_failed는 API partial과 구별해 유지한다. GIS의 결과 적용과 판정 숫자·사진 분석·도로 선택·주기는 바꾸지 않는다. 서버 로그의 count는 기존대로 null 방향을 모두 제외하므로, 다른 매핑 실패까지 포함하는 회차 대상 수와 항상 같은 값은 아니다.
 
-서버와 3D를 같은 배포에 반영하고 열려 있던 3D 탭을 새로고침한다. 예전 집계 코드가 남으면 종료 보고가 422로 거절되거나 응답 검사가 실패할 수 있다. 과거 DB 회차와 로그를 소급 변경하지 않는다. dev 반영·EC2 배포 후 실제 회차의 DB 상태와 CloudWatch outcome=completed 확인은 별도 완료 조건이다. 회차 상태 수정은 폭 산출 실패나 시간 KPI 개선의 증거가 아니다.
+2026-11-19 [PR #492](https://github.com/woongtopia/fire-lane/pull/492) 검토 후 정정 — 처음에는 GIS의 결과 적용을 바꾸지 않는다고 적었으나, GIS 응답 검사도 새 회차 집계에 맞춰야 한다. 기존 `destination-capture.js`는 completed 안의 건너뜀을 실제 실패처럼 거부해 성공 결과 적용과 다음 회차 요청을 막았다. 성공·유효 재사용이 한 건 이상이고 나머지가 위 세 조건의 건너뜀인 completed를 받아들이며, 사진·재사용 출처·건너뜀을 포함한 원본 items를 결과 처리에 전달한다. 실제 실패·분석 대기·요청 CCTV 누락·전부 건너뜀인 completed는 계속 거부한다. 과거 서버가 성공·건너뜀을 partial로 저장한 응답의 읽기 호환은 유지하며 상태를 바꾸지 않는다. 이는 새 종료 보고에서 성공·건너뜀을 partial로 보내면 서버가 422로 거절하는 규칙과 구별한다. GIS의 도로색·경로 계산과 판정 숫자·사진 분석·도로 선택·주기는 유지한다. 당시 결정과 실험 수치는 덮어쓰지 않는다.
 
-강제자 — `tests/test_api_capture_requests.py`와 `scene3d/cctv/capture-batch.test.mjs`·`capture-request-client.test.mjs`, `scene3d/integrated/capture-request-worker.test.mjs`가 성공+건너뜀, 성공+실패+건너뜀, 건너뜀만 있는 경우와 제외 조건의 경계를 검사한다. PostgreSQL을 사용하는 API 회귀와 화면 확인은 실제 실행 결과로 별도 보고한다.
+서버·3D·GIS를 같은 배포에 반영하고 열려 있던 GIS·3D 탭을 새로고침한다. 예전 집계 코드가 남으면 종료 보고가 422로 거절되거나 응답 검사가 실패할 수 있다. 과거 DB 회차와 로그를 소급 변경하지 않는다. dev 반영·EC2 배포 후 실제 회차의 DB 상태와 CloudWatch outcome=completed 확인은 별도 완료 조건이다. 회차 상태 수정은 폭 산출 실패나 시간 KPI 개선의 증거가 아니다.
+
+강제자 — `tests/test_api_capture_requests.py`와 `scene3d/cctv/capture-batch.test.mjs`·`capture-request-client.test.mjs`, `scene3d/integrated/capture-request-worker.test.mjs`가 성공+건너뜀, 성공+실패+건너뜀, 건너뜀만 있는 경우와 제외 조건의 경계를 검사한다. GIS 응답 수용·원본 항목 전달·다음 회차 요청·과거 partial 읽기 호환은 `tests/web_destination_capture.test.mjs`로 검사한다. PostgreSQL을 사용하는 API 회귀와 화면 확인은 실제 실행 결과로 별도 보고한다.
