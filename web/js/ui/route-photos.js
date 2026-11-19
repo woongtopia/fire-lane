@@ -50,18 +50,15 @@ function projectToRoad(point,geometry,lngScale){
   return {...best,lengthM};
 }
 
-/* destination·distance 를 함께 받으면 목록 대상을 도착지 직선 CAPTURE_RADIUS_M(150m) 안의 설치 지점으로 바꾼다
-   (2026-11-19 사용자 요청). 지도 출동 범위·촬영 대상과 같은 selectDestinationCameras 를 재사용하며 숫자를 따로 두지 않는다.
-   이때 경로 radiusM 안의 도로는 대표 도로·통행 판단 표시에만 쓰고, 경로에서 먼 지점은 대표 도로 없이(primaryRoad=null) 남긴다.
-   받지 않으면 종전처럼 경로 radiusM 안의 지점을 출발→목적지 순서로 모은다. */
-export function collectRoutePhotos(route, catalog,{cctvFeatures=null,radiusM=0,destination=null,distance=null}={}){
+/* 도착지가 있으면 한 화면 창과 같은 collectDestinationPhotos의 대상·방향·사진·순서를 사용한다.
+   도착지가 없는 기존 호출은 경로 radiusM 안의 지점을 출발→목적지 순서로 모은다. */
+export function collectRoutePhotos(route, catalog,{cctvFeatures=null,radiusM=0,destination=null,distance=null,
+  virtualCameraState=null,matchesDirection=createRouteDirectionMatcher(route,destination)}={}){
   if(!route?.ok) return {status:"empty",roads:[],sites:[]};
   const status = catalog?.status === "ready" ? "ready" : catalog?.status === "error" ? "error" : "loading";
   const nearbyRadiusM = Number.isFinite(radiusM) && radiusM > 0 && Array.isArray(cctvFeatures) ? radiusM : null;
   const cctvStatus = nearbyRadiusM === null ? "unavailable" : "ready";
   const roads = new Map(), sites = new Map(), sections = [];
-  const scopeIds = cctvStatus === "ready" && validCoordinate(destination) && typeof distance === "function"
-    ? new Set(selectDestinationCameras(cctvFeatures,{lon:destination[0],lat:destination[1]},distance)) : null;
   const origin = route.features?.find(feature => feature.geometry?.type === "LineString" &&
     validCoordinate(feature.geometry.coordinates?.[0]))?.geometry.coordinates[0];
   const lngScale = 111320*Math.cos((origin?.[1] ?? 0)*Math.PI/180);
@@ -79,12 +76,37 @@ export function collectRoutePhotos(route, catalog,{cctvFeatures=null,radiusM=0,d
       routeLengthM += measured.lengthM;
     }
   }
+  if(validCoordinate(destination) && typeof distance === "function"){
+    const selected=collectDestinationPhotos(destination,catalog,{cctvFeatures,distance,route,virtualCameraState,matchesDirection});
+    const groups=new Map((catalog?.groups ?? []).map(group=>[group.siteId,group]));
+    for(const site of selected.sites){
+      // 목록 선정은 위 공통 함수가 맡고, 여기서는 실제로 비추는 도로의 이름·기존 판정만 붙인다.
+      const siteRoads=site.roadIds.filter(id=>roads.has(id)).map(id=>{
+        const road=roads.get(id),photos=site.photos.filter(photo=>(catalog.roadLinks?.get(photo.url) ?? photo.roadId)===id);
+        for(const photo of photos)if(!road.photos.some(entry=>entry.photo.url===photo.url))
+          road.photos.push({group:groups.get(site.siteId),photo});
+        return {...road,photos};
+      });
+      siteRoads.sort((a,b)=>a.order-b.order);
+      let closest=null;
+      for(const section of sections){
+        const road=siteRoads.find(road=>road.id===section.id);
+        if(!road)continue;
+        const projection=projectToRoad(site.coordinates,section.geometry,lngScale);
+        if(projection && (!closest || projection.distanceM<closest.distanceM-1e-7))
+          closest={...projection,road,positionM:section.startM+projection.offsetM};
+      }
+      site.roads=siteRoads;
+      site.primaryRoad=closest?.road ?? siteRoads[0] ?? null;
+      site.routePositionM=closest?.positionM ?? null;
+    }
+    return {...selected,nearbyRadiusM,scopeRadiusM:CAPTURE_RADIUS_M,roads:[...roads.values()]};
+  }
   // 사진 유무와 무관하게 실제 설치 좌표와 경로의 거리로 후보·대표 도로·순서를 먼저 확정한다.
   for(const feature of cctvStatus === "ready" ? cctvFeatures : []){
     const siteId = feature?.properties?.cctv_site_id, coordinates = feature?.geometry?.coordinates;
     if(typeof siteId !== "string" || !siteId || sites.has(siteId) ||
       feature.geometry?.type !== "Point" || !validCoordinate(coordinates)) continue;
-    if(scopeIds && !scopeIds.has(siteId)) continue;
     const nearbyRoads = new Map();
     let closest = null;
     for(const section of sections){
@@ -96,11 +118,10 @@ export function collectRoutePhotos(route, catalog,{cctvFeatures=null,radiusM=0,d
       if(!closest || projection.distanceM < closest.distanceM-1e-7)
         closest = {...projection,road:nearbyRoads.get(road.id),positionM:section.startM+projection.offsetM};
     }
-    if(!closest && !scopeIds) continue;
+    if(!closest) continue;
     sites.set(siteId,{siteId,label:"CCTV 지점",coordinates,
       address:feature.properties.소재지도로명주소 || "",roads:[...nearbyRoads.values()],photoUrls:[],
-      primaryRoad:closest?.road ?? null,routePositionM:closest?.positionM ?? null,
-      ...(scopeIds ? {distanceM:distance(destination,coordinates)} : {})});
+      primaryRoad:closest.road,routePositionM:closest.positionM});
   }
   // 사진은 반경 안의 실제 CCTV에만 붙이고 현재 경로에 속한 검수 연결만 보존한다.
   for(const group of status === "ready" ? catalog.groups : []){
@@ -119,15 +140,11 @@ export function collectRoutePhotos(route, catalog,{cctvFeatures=null,radiusM=0,d
   }
   for(const site of sites.values()){
     site.roads.sort((a,b) => a.order-b.order);
-    // 경로에서 먼 지점도 검수 사진이 현재 경로 도로에 연결돼 있으면 그 도로를 대표로 쓴다.
-    site.primaryRoad ??= site.roads[0] ?? null;
   }
-  const orderedSites = [...sites.values()].sort(scopeIds
-    ? (a,b) => a.distanceM-b.distanceM || a.siteId.localeCompare(b.siteId)
-    : (a,b) => (a.routePositionM ?? Infinity)-(b.routePositionM ?? Infinity) ||
+  const orderedSites = [...sites.values()].sort((a,b) => a.routePositionM-b.routePositionM ||
       a.primaryRoad.order-b.primaryRoad.order || a.siteId.localeCompare(b.siteId));
   orderedSites.forEach((site,index) => { site.order = index+1; });
-  return {status,cctvStatus,nearbyRadiusM,scopeRadiusM:scopeIds ? CAPTURE_RADIUS_M : null,
+  return {status,cctvStatus,nearbyRadiusM,scopeRadiusM:null,
     roads:[...roads.values()],sites:orderedSites};
 }
 
@@ -153,8 +170,11 @@ export function routePhotosHTML(evidence,{iconUrl="",selectedIconUrl=iconUrl,get
       : "경로의 사진 연결을 확인하고 있습니다."}</p>` : "";
   const locationNotice = evidence.cctvStatus !== "ready"
     ? '<p role="status">CCTV 설치 위치 자료를 확인할 수 없습니다.</p>'
-    : !evidence.sites.length ? `<p role="status">${scopeM ? `도착지에서 ${scopeM}m` : `경로에서 ${evidence.nearbyRadiusM}m`} 이내에 등록된 CCTV가 없습니다.</p>` : "";
-  const photoStatus = site => evidence.status === "error" ? "사진 연결 확인 실패"
+    : !evidence.sites.length ? `<p role="status">${scopeM ? `도착지에서 ${scopeM}m 이내에 추천 경로 구간을 비추는 CCTV가 없습니다.`
+      : `경로에서 ${evidence.nearbyRadiusM}m 이내에 등록된 CCTV가 없습니다.`}</p>` : "";
+  const photoStatus = site => site.virtualCamera ? "저장된 시나리오 사진 보기"
+    : site.waiting ? "이번 회차 사진 미수신"
+    : evidence.status === "error" ? "사진 연결 확인 실패"
     : evidence.status !== "ready" ? "사진 연결 확인 중"
     : site.photoUrls.length ? `사진 ${site.photoUrls.length}장` : "사진 없음";
   const selectionNote = moveOnSelect ? "항목을 누르면 실제 CCTV 설치 위치로 이동합니다."
@@ -186,7 +206,7 @@ export function routePhotosHTML(evidence,{iconUrl="",selectedIconUrl=iconUrl,get
         <span class="route-photo-detail"><span class="route-photo-selection"${selected ? "" : " hidden"}>선택됨 · </span>${photoStatus(site)}</span>
       </button>
     </li>`; }).join("")}</ul>
-    <p class="route-photo-note">${scopeM ? `도착지에서 직선 ${scopeM}m 이내인 CCTV를 경로·사진 유무와 관계없이 표시합니다. `
+    <p class="route-photo-note">${scopeM ? `도착지에서 직선 ${scopeM}m 이내에서 추천 경로 구간을 비추는 CCTV를 한 화면 창과 같은 대상으로 표시합니다. `
       : evidence.nearbyRadiusM ? `경로에서 ${evidence.nearbyRadiusM}m 이내인 CCTV를 사진 유무와 관계없이 표시합니다. ` : ""}${selectionNote} 보라색은 사진에 연결된 도로 또는 CCTV 주변 ${evidence.nearbyRadiusM ? `${evidence.nearbyRadiusM}m` : "지정 반경"} 이내의 경로 구간입니다. 실제 촬영 범위는 미확인이며 현장 사진은 실시간 영상이 아닙니다.</p>
   </section>`;
 }
@@ -282,10 +302,11 @@ export function collectDestinationPhotos(
     }
 
     const photos = [...photosByUrl.values()];
-    const waiting=!photos.length && directions.some(item=>item?.camera_id===siteId && matchesDirection({
+    const matchingDirections=directions.filter(item=>item?.camera_id===siteId && matchesDirection({
       siteId,siteCoordinates:coordinates,sourceFeatureIndex,roadId:item.road_segment_id,
       captureItem:item
     }));
+    const waiting=!photos.length && matchingDirections.length>0;
     if(!photos.length && !waiting)continue;
 
     result.sites.push({
@@ -296,6 +317,8 @@ export function collectDestinationPhotos(
       waiting,
       photos,
       photoUrls:photos.map(photo => photo.url),
+      roadIds:[...new Set([...photos.map(photo=>catalog.roadLinks?.get(photo.url) ?? photo.roadId),
+        ...matchingDirections.map(item=>item.road_segment_id)])],
     });
   }
 
@@ -306,7 +329,8 @@ export function collectDestinationPhotos(
       const distanceM=distance(destination,coordinates);
       if(!Number.isFinite(distanceM) || distanceM<0 || distanceM>CAPTURE_RADIUS_M || !matchesDirection({
         siteId,siteCoordinates:coordinates,roadId:camera.road_segment_id,virtualCamera:camera}))continue;
-      result.sites.push({siteId,coordinates,label:camera.display_name,address:"",distanceM,virtualCamera:camera,photos:[],photoUrls:[]});
+      result.sites.push({siteId,coordinates,label:camera.display_name,address:"",distanceM,virtualCamera:camera,
+        photos:[],photoUrls:[],roadIds:[camera.road_segment_id]});
       seen.add(siteId);
     }
   }
@@ -333,7 +357,7 @@ export function createRoutePhotos({
   let route = null, destination = null,matchesDirection=createRouteDirectionMatcher(null,null);
   let routeKey = "", endpointsKey = "", destroyed = false;
 
-  // 왼쪽 패널은 도착지가 있으면 도착지 150m 안의 CCTV 목록을, 없으면 기존 경로 기준 목록을 사용한다.
+  // 왼쪽 패널과 한 화면 창은 도착지가 있으면 같은 경로·방향 기준의 목록을 사용한다.
   const withCameraStates=evidence=>{
     const states=photos.getIncidentCctvStates?.();
     if(states)for(const site of evidence.sites){
@@ -342,7 +366,7 @@ export function createRoutePhotos({
     }
     return evidence;
   };
-  const evidence = () => withCameraStates(collectRoutePhotos(route,photos.getCatalog(),{...getNearbyCctvs(),destination,distance}));
+  const evidence = () => withCameraStates(collectRoutePhotos(route,photos.getCatalog(),{...getNearbyCctvs(),destination,distance,matchesDirection}));
 
   // 별도 목록 창은 도착지 기준 목록을 사용한다.
   const destinationEvidence = () => {
@@ -526,7 +550,9 @@ export function createRoutePhotos({
         return false;
       }
       if(!action.startsWith("route-photo:")) return false;
-      openSite(evidence().sites.find(site => site.siteId === action.slice("route-photo:".length)));
+      const site=evidence().sites.find(site => site.siteId === action.slice("route-photo:".length));
+      if(destination)openDestinationSite(site);
+      else openSite(site);
       return true;
     },
     destroy(){
