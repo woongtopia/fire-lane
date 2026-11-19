@@ -257,16 +257,17 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,getCa
     if(observerIncident && (!observeOnly || incidentId!==observerIncident)){
       stopObserverRead();observerContext=null;observerIncident=null;results?.clear();
     }
-    const problem=scenarioProblem();
-    if(problem){
-      resetExecutor();void controller.hold();
-      find("scenario-notice").textContent=problem;find("status").textContent=problem;
-      find("retry").hidden=false;return Promise.resolve();
-    }
-    return controller.update({enabled:enabled && !suspended && incidentId!==null && !observeOnly,
+    const input={enabled:enabled && !suspended && incidentId!==null && !observeOnly,
       incidentId,mode:connection?.mode,dataset:connection?.dataset,
       scenarioId:scenario.value.trim(),executorTabId:executor.value.trim(),destination,situationKey,
-      vehicleProfileId:currentVehicle(),configId:config.value});
+      vehicleProfileId:currentVehicle(),configId:config.value};
+    const problem=scenarioProblem();
+    if(problem){
+      resetExecutor();const held=controller.hold(input);
+      find("scenario-notice").textContent=problem;find("status").textContent=problem;
+      find("retry").hidden=false;return held;
+    }
+    return controller.update(input);
   }
   async function configure(){
     const revision=++epoch;

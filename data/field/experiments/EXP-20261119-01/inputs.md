@@ -30,3 +30,21 @@
 공용 GIS 사진창·EC2 두 탭 인수 검수, dev 병합·배포, 실제 촬영·AI 전체 연결 완료를 뜻하지 않는다.
 
 검사 로그의 원본 바이트는 `original-console-logs.zip`에 보존했다. 읽기용 `.log`는 저장소 규칙에 맞춰 개행과 줄 끝 공백만 정리했다.
+
+## 지혜 리뷰 반영과 최신 dev 통합
+
+- 초기 통합 커밋 `1e26acc5`의 원격 CI: 공통·엄격·양 OS 차량 검사 통과. 전체 Python 4118 통과·423 건너뜀·4 경고, 실제 PostgreSQL 408 통과. 이후 사람 리뷰에서 단위 검사가 빠뜨린 신고 전환 문제가 발견돼 추가 수정했다.
+- 최신 dev `adac86a0`(#492)를 `ea22b234`에서 병합했다. 충돌은 `index.csv` 한 파일이며, 먼저 병합된 dev의 모든 행과 우리 실험 6개를 보존했다. 공통 ID의 값 일치·최종 중복 ID 0을 확인했다. 충돌 기록은 [#498](https://github.com/woongtopia/fire-lane/issues/498), 발생 ID `C-9234d738cffcdb46`다.
+- 리뷰 P2: 시나리오 호환성 오류·조회 보류 중 신고나 설정을 바꾸면 이전 사진과 문맥이 남았다. 추가한 7개 회귀로 수정 전 동일 실패를 재현했다. 기존 입력 정규화 비교를 재사용해 입력이 바뀌면 이전 문맥을 해제하고 새 촬영은 보류한다. 같은 설정의 재조회는 기존 사진을 유지한다.
+- 수정 후 패널·촬영 제어·사진 표시 4파일 295개 통과. 최신 dev와 결합한 3D·시나리오 버전·나머지 GIS 12파일 215개 통과. 서로 다른 16파일 합계 510개 통과·실패와 건너뜀 0.
+- 신규 회귀는 구형 시나리오, 버전 확인 중 신고·도착지·상황·차량·분석 설정·촬영 탭 변경과 새 촬영 POST 금지를 검사한다. 기존 같은 설정 재조회 보존 검사도 유지했다.
+- 첫 RED 출력이 임시 sandbox 위치에 남아 소실돼 옛 호출만 잠시 복원해 같은 7개 실패를 다시 기록한 뒤 최종 수정 바이트를 복구했다. 재기록임을 구분하며 `review-original-logs.zip`에 원본 로그를 보존했다.
+- 최신 dev 병합 뒤 `doc_fsck.py` 9항목 전부 통과. #492의 기획서 정정이 반영돼 위 최초 검사에서 남았던 문서 오류도 해소됐다. 문서 참조·문체·번호 13개 통과.
+- 이번 추가는 Node DOM/제어 회귀다. 실제 공용 GIS·EC2 재검증으로 보고하지 않는다. 최신 수정본 CI와 지혜·재웅의 재검토는 별도다.
+
+추가 검사 명령:
+
+```text
+node --test --test-name-pattern '호환되지 않는 시나리오 선택|버전 확인 보류 중' tests/web_capture_panel.test.mjs
+node --test tests/web_capture_panel.test.mjs tests/web_destination_capture.test.mjs tests/web_capture_results.test.mjs tests/web_cctv_photo_support.test.mjs
+```

@@ -357,6 +357,55 @@ test("같은 버전 재조회는 마지막 사진을 유지하고 같은 촬영 
   assert.equal(f.panel.getState().contextId,context);assert.notEqual(f.panel.getState().status,"held");
 });
 
+test("호환되지 않는 시나리오 선택은 이전 사진 문맥을 비우고 새 촬영을 보류한다",async t=>{
+  const api=createCaptureExample(structuredClone(data)),contexts=[];
+  const f=await setup(t,{dataset:"simulation",read:api.request,
+    incidentOptions:{onJudgmentContext:value=>contexts.push(value)},
+    scenarioRead:async()=>({items:[savedScenario(data.scenario_id),savedScenario("old-scenario","구형",OLD_FINGERPRINT)],next_cursor:null})});
+  await f.panel.updateDestination({c:[data.destination.lon,data.destination.lat]});await f.advance(2000);
+  assert.ok(f.panel.getState().contextId);assert.equal(f.photoPackets.at(-1).photos.length,4);
+  const posts=f.actualCalls.filter(x=>x.path==="/capture-requests" && x.method==="POST").length;
+  await f.change("scenario","old-scenario");
+  assert.equal(f.panel.getState().contextId,null,"다른 시나리오에 이전 촬영 문맥을 남기지 않는다");
+  assert.equal(f.photoScopes.at(-1),null,"사진창의 contextId와 scenarioId를 함께 해제한다");
+  assert.equal(contexts.at(-1),null,"기존 사람 판단 문맥도 해제한다");
+  assert.equal(f.find("items").children.length,0);
+  assert.equal(f.panel.scenarioId(),"old-scenario");assert.match(f.find("status").textContent,/자료 버전/);
+  await f.advance(45000);
+  assert.equal(f.actualCalls.filter(x=>x.path==="/capture-requests" && x.method==="POST").length,posts);
+});
+
+for(const field of ["신고","도착지","상황","차량","분석 설정","촬영 탭"]){
+  test(`버전 확인 보류 중 ${field} 변경은 이전 사진 문맥을 비우고 촬영하지 않는다`,async t=>{
+    const mutable=structuredClone(data),next=deferred(),contexts=[];
+    mutable.catalog.analysis_configs.push({...mutable.catalog.analysis_configs[0],id:"config-alternative"});
+    mutable.catalog.vehicle_profiles.push({id:"vehicle-alternative",name:"두 번째 예시 차량",input_width_m:1.9});
+    const api=createCaptureExample(mutable);let reads=0,incidentId="00000000-0000-4000-8000-000000000459";
+    const f=await setup(t,{dataset:"simulation",exampleData:mutable,read:api.request,
+      incidentOptions:{getIncidentId:()=>incidentId,onJudgmentContext:value=>contexts.push(value)},
+      sceneVersion:async()=>++reads===1 ? versionResponse() : next.promise});
+    await f.panel.updateDestination({c:[data.destination.lon,data.destination.lat]},"situation-one");await f.advance(2000);
+    assert.equal(f.panel.getState().contextId,incidentId);assert.equal(f.photoPackets.at(-1).photos.length,4);
+    const posts=f.actualCalls.filter(x=>x.path==="/capture-requests" && x.method==="POST").length;
+    await f.click("scenario-reload");assert.equal(f.panel.getState().status,"held");
+    if(field==="신고"){incidentId="00000000-0000-4000-8000-000000000460";await f.panel.refreshVehicle();}
+    if(field==="도착지")await f.panel.updateDestination({c:[data.destination.lon+0.001,data.destination.lat]},"situation-one");
+    if(field==="상황")await f.panel.updateDestination({c:[data.destination.lon,data.destination.lat]},"situation-two");
+    if(field==="차량"){f.setVehicle("vehicle-alternative");await f.panel.refreshVehicle();}
+    if(field==="분석 설정")await f.change("config","config-alternative");
+    if(field==="촬영 탭")await f.change("executor","tab-other");
+    await settle();
+    assert.equal(f.panel.getState().contextId,null,"보류 중에도 변경된 입력의 이전 촬영 문맥을 해제한다");
+    assert.equal(f.photoScopes.at(-1),null);assert.equal(contexts.at(-1),null);
+    assert.equal(f.find("items").children.length,0);
+    await f.advance(45000);
+    assert.equal(f.actualCalls.filter(x=>x.path==="/capture-requests" && x.method==="POST").length,posts);
+    next.resolve(versionResponse(OLD_FINGERPRINT));await settle();await f.advance(45000);
+    assert.equal(f.panel.getState().contextId,null);
+    assert.equal(f.actualCalls.filter(x=>x.path==="/capture-requests" && x.method==="POST").length,posts);
+  });
+}
+
 test("늦은 버전 조회는 새로고침으로 확인한 버전과 시나리오를 덮지 않는다",async t=>{
   const pending=deferred();let reads=0;
   const api=createCaptureExample(structuredClone(data));
