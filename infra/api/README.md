@@ -67,7 +67,7 @@ uv run --no-sync python -m firelane_api --token-file .secrets/api_tokens.json --
 
 시작이 거부되면 `API 설정을 확인해 주세요(<단계>)` 뒤에 해결 방법이 나온다. 단계는 `token_file`(토큰 파일), `storage_config`(S3·로컬 폴더 저장 설정, AWS 로그인), `model_settings`(선택형 AI 경로), `app`(기능 라우터 규칙 위반)이다. 경로·비밀번호·토큰·예외 원문은 출력하지 않는다. API 계정 비밀번호 파일은 DB에 연결할 때 읽으므로 없거나 틀려도 API는 시작하고, health의 `db=unavailable`과 `dependency_check` 로그로 드러난다. 미리 확인하려면 아래 실행 전 점검을 쓴다. 같은 포트에 이미 응답하는 서버가 있으면 새 API를 시작하지 않고 그 서버가 FireLane API인지와 확인 명령을 알려 준다. 기존 프로그램은 종료하지 않는다. Windows에서 두 서버가 같은 포트를 함께 잡아 요청이 옛 서버로 가던 문제(#217 R11)를 막으려고 Windows에서는 배타적으로 바인딩한다.
 
-기본 실행의 `health`는 API와 DB를 실제로 확인한다. S3 설정을 주면 버킷 접근을, [선택형 AI 실행환경](#선택형-ai-docker-실행환경-준비)을 연결하면 실제 모델 실행도 검사한다. 연결하지 않은 구성은 `unknown`으로 표시하며 분석 작업자는 아직 연결하지 않아 전체 HTTP 503을 유지한다. 서버 실행 성공이나 health 응답 속도가 전체 기능 완료·5초 KPI 달성을 뜻하지 않는다.
+기본 실행의 `health`는 API와 DB를 실제로 확인한다. S3 설정을 주면 버킷 접근을, [선택형 AI 실행환경](#선택형-ai-docker-실행환경-준비)을 연결하면 실제 모델 실행도 검사한다. 연결하지 않은 구성은 `unknown`으로 표시하며 분석 작업자는 아직 연결하지 않아 전체 HTTP 503을 유지한다. 서버 실행 성공이나 health 응답 속도가 전체 기능 완료·10초 KPI 달성을 뜻하지 않는다.
 
 오류를 찾을 때는 응답의 `X-Request-Id`와 같은 `request_id`가 있는 서버 로그부터 확인한다. CLI에서는 실행한 터미널에, Docker에서는 `docker compose --profile api logs --tail 100 api`에 한 줄의 `key=value` 사건이 나온다. HTTP 요청 로그는 요청당 한 줄이며, 관련 검사·정리 사건이 같은 번호로 이어진다.
 
@@ -75,7 +75,7 @@ uv run --no-sync python -m firelane_api --token-file .secrets/api_tokens.json --
 | --- | --- |
 | `api_request` | `status`는 HTTP 상태, 오류 때 `reason`은 공통 오류 코드다. 같은 409도 `policy_unresolved`와 `storage_unavailable`을 구별한다. |
 | `analysis_job` | 개별 작업의 성공·재사용·실패·늦은 결과 무시는 서버 발급 `job_id`로 연결한다. 별도 스레드의 임대 갱신 실패도 같은 번호를 남긴다. 조회로 재실행하면 `request_id`는 달라질 수 있으므로 분석 접수 응답의 `job_id`를 함께 찾는다. 여러 구형 작업을 한꺼번에 정리한 사건은 기존 `count` 집계를 유지한다. |
-| `capture_round` | 촬영 회차 하나가 끝날 때(3D의 종료 보고, GIS의 취소) 한 줄이다. `capture_request_id`는 회차 번호, `outcome`은 completed·partial·failed·cancelled, `count`는 방향 수다(방향을 찾지 못한 CCTV의 실패 항목은 세지 않고, 방향이 정해진 뒤 실패한 항목은 센다). `claim_ms`는 접수부터 3D가 받아 가기까지, `elapsed_ms`는 접수부터 종료까지의 서버 기준 시간(ms)이다. GIS가 완료를 확인하고 화면에 그리는 시간은 들어 있지 않다. 촬영 회차 주소의 `api_request` 줄에도 같은 `capture_request_id`가 붙는다(DECISIONS §428, #462). |
+| `capture_round` | 촬영 회차 하나가 끝날 때(3D의 종료 보고, GIS의 취소) 한 줄이다. `capture_request_id`는 회차 번호, `outcome`은 completed·partial·failed·cancelled다. 회차 결과에서는 failed + no_requested_road + null 방향인 건너뜀을 제외하되 성공이 없으면 failed로 남긴다(09 §2.2, #477). `count`는 방향 수다(방향을 찾지 못한 CCTV의 실패 항목은 세지 않고, 방향이 정해진 뒤 실패한 항목은 센다). `claim_ms`는 접수부터 3D가 받아 가기까지, `elapsed_ms`는 접수부터 종료까지의 서버 기준 시간(ms)이다. GIS가 완료를 확인하고 화면에 그리는 시간은 들어 있지 않다. 촬영 회차 주소의 `api_request` 줄에도 같은 `capture_request_id`가 붙는다(DECISIONS §428, #462). |
 | `capture_display` | GIS가 촬영 회차 하나의 화면 표시를 보고할 때 한 줄이다(`POST /capture-requests/{id}/display`, 09 §7.2). `outcome`은 displayed·cancelled·expired·superseded·failed다. `gis_displayed_at`은 displayed일 때만 남기는 실제 GIS 표시 시각(UTC ISO 8601, 예: `2026-11-13T01:02:04.250000Z`)이다. `display_ms`는 GIS가 촬영 요청을 보낸 순간부터 결과와 경로가 화면에 표시될 때까지, `results_ms`·`route_ms`는 결과 반영·경로 다시 그리기까지이며 모두 GIS 브라우저 시계로 잰 값(ms)이다. 서버 시계의 `elapsed_ms`와 키를 나눴다. 표시하지 못한 회차는 그만둘 때까지 걸린 시간이 있으면 함께 남긴다. DB에는 저장하지 않는다(DECISIONS §430, #462). |
 | `dependency_check` | 연결한 준비 검사에서 미준비·예외·잘못된 반환값을 기록한다. `reason`은 db/storage/model 등의 대상, `error`는 `probe_unavailable`·`probe_exception` 등의 고정 코드다. |
 | `model_check` | 실제 모델 검사 프로세스 한 번의 결과다. `error`로 `interpreter_missing`·`probe_timeout`·`probe_cleanup_failed`·`model_files_invalid`·`inference_failed` 등을 구별한다. 캐시 재사용은 새 모델 실행으로 기록하지 않는다. |
@@ -402,7 +402,7 @@ docker run --rm --init --pull=never --network none --read-only `
 
 API 실행이 필요하면 위의 토큰·DB·마이그레이션·대기 상한을 준비한 뒤 같은 두 `-f`로 `up -d --no-build api`를 실행한다. `api-ai` 이미지는 모델 준비 검사를 자동으로 연결한다. 인증된 `/api/v1/health` 요청 때 AI Python에서 고정 모델 파일을 검증하고 메모리의 합성 RGB 32×32 이미지로 기존 추론 함수를 실제 실행한다. 성공하면 `model=ready`, 모델 누락·실행 실패·시간 초과이면 `model=unavailable`이다. 사진이나 결과를 저장하지 않으며 검사 프로세스는 종료한다. 시간 초과면 실행기가 띄운 실제 검사 Python까지 함께 끝낸다.
 
-같은 모델을 health 조회마다 다시 읽지 않도록 성공·실패 결과를 검사 완료 후 30초 동안 재사용한다. 따라서 모델 파일이나 실행환경이 바뀌어도 상태 반영이 최대 30초 늦을 수 있다. 첫 요청과 캐시 만료 뒤 요청에서 모델 검사 한 번의 대기 상한은 30초다. 이는 로컬 준비 점검값이며 분석 요청의 5초 KPI가 아니다. 검사가 끝나면 모델을 메모리에 유지하지 않으므로 다음 사진 분석은 별도로 모델을 준비한다. 합성 이미지의 성공은 모델 실행 가능 여부만 뜻하며 사진 정확도나 통행 판정의 증거가 아니다.
+같은 모델을 health 조회마다 다시 읽지 않도록 성공·실패 결과를 검사 완료 후 30초 동안 재사용한다. 따라서 모델 파일이나 실행환경이 바뀌어도 상태 반영이 최대 30초 늦을 수 있다. 첫 요청과 캐시 만료 뒤 요청에서 모델 검사 한 번의 대기 상한은 30초다. 이는 로컬 준비 점검값이며 분석 요청의 10초 KPI가 아니다. 검사가 끝나면 모델을 메모리에 유지하지 않으므로 다음 사진 분석은 별도로 모델을 준비한다. 합성 이미지의 성공은 모델 실행 가능 여부만 뜻하며 사진 정확도나 통행 판정의 증거가 아니다.
 
 CLI에서 별도로 연결할 때는 `--model-health-check` 또는 `FIRELANE_MODEL_HEALTH_CHECK`에 검사 스크립트 경로를 지정하고 `FIRE_LANE_SEGMENT_PYTHON`과 `FIRE_LANE_SEGFORMER_MODEL`도 준비한다. 명령 인자가 환경변수보다 우선하며, 검사 연결을 선택했는데 필수 경로 설정이 비어 있으면 API 시작을 거부한다. `api-ai` 이미지는 이 세 경로와 AI Python의 공통 계약 모듈을 포함한다. PC의 별도 AI Python에는 저장소 패키지를 설치하지 않아도 된다. 검사 스크립트가 저장소의 `src/contracts/model_readiness.py`를 직접 읽는다. API와 EC2 배포 검사는 실행 중인 릴리스의 같은 준비 검사기를 사용한다. 선택한 작업자 폴더에 폭 계산기가 있고 일반 B2 분석에 필요한 Python 모듈을 그 폴더에서 불러올 수 있어야 모델 추론 준비 검사를 통과할 수 있다. 일반 API 이미지·기본 PC 실행은 이 검사를 설정하지 않으면 `model=unknown`을 유지한다.
 
@@ -606,7 +606,7 @@ aws logs get-log-events --profile firelane --log-group-name /firelane/ai-test/ap
 - 토큰·비밀번호·원본 URL·요청 본문은 서버가 로그에 남기지 않으므로(위 "공통 API 로컬 실행과 확인"의 사건 표) CloudWatch에도 들어가지 않는다.
 - 대시보드·경보·지표 필터·수집 프로그램은 만들지 않는다.
 
-**응답시간 집계.** AWS 콘솔의 CloudWatch → Logs Insights에서 로그 그룹 `/firelane/ai-test/api`와 기간을 고르고 아래 검색문을 실행한다. 촬영 회차의 서버 기준 시간(`capture_round`, DECISIONS §428)이다.
+**응답시간 집계.** AWS 콘솔의 CloudWatch → Logs Insights에서 로그 그룹 `/firelane/ai-test/api`와 기간을 고르고 아래 검색문을 실행한다. 촬영 회차의 서버 기준 시간(`capture_round`, DECISIONS §428)이며 응답시간 KPI의 값이다(DECISIONS §445).
 
 ```
 filter @message like /event=capture_round/ and @message like /outcome=(completed|partial)/
@@ -614,10 +614,10 @@ filter @message like /event=capture_round/ and @message like /outcome=(completed
 | parse @message /claim_ms=(?<claim_ms>\d+)/
 | parse @message /elapsed_ms=(?<elapsed_ms>\d+)/
 | stats count(*) as rounds, avg(elapsed_ms) as avg_ms, max(elapsed_ms) as max_ms,
-        sum(elapsed_ms > 5000) as over_5s, avg(claim_ms) as avg_claim_ms by directions
+        sum(elapsed_ms > 10000) as over_10s, avg(claim_ms) as avg_claim_ms by directions
 ```
 
-이 값은 촬영 요청 접수부터 3D의 종료 보고까지다. 5초 KPI는 촬영 요청 성공 로그(`api_request`의 `POST /api/v1/capture-requests`, HTTP 201)와 GIS의 표시 보고(`capture_display`, DECISIONS §430)를 `capture_request_id`로 연결해 집계한다(08 일정 및 역할 계획서의 KPI 측정 문단).
+이 값은 촬영 요청 접수부터 3D의 종료 보고를 서버가 받아 처리하기 시작한 시각까지이며(그 뒤의 관제 판단 재검토와 저장 시간은 들어가지 않는다) 10초 KPI는 이 `elapsed_ms`로 판정한다(2026-11-18 변경, DECISIONS §445). 위 검색문은 completed·partial로 끝난 회차만 세므로 실패·만료·취소 회차는 따로 센다. 아래 검색문은 참고 지표인 GIS 화면 표시까지의 시간을 집계한다. 촬영 요청 성공 로그(`api_request`의 `POST /api/v1/capture-requests`, HTTP 201)와 GIS의 표시 보고(`capture_display`, DECISIONS §430)를 `capture_request_id`로 연결한다(08 일정 및 역할 계획서의 KPI 측정 문단).
 
 ```
 filter @message like /event=(api_request|capture_display)\s/
@@ -638,12 +638,12 @@ filter @message like /event=(api_request|capture_display)\s/
 | stats count(*) as rounds, sum(was_displayed) as displayed,
         sum(has_report) - sum(was_displayed) as not_displayed,
         count(*) - sum(has_report) as unconfirmed,
-        count(case(shown_ms <= 5000, shown_ms)) as within_5s,
+        count(case(shown_ms <= 10000, shown_ms)) as within_10s,
         avg(shown_ms) as avg_ms, max(shown_ms) as max_ms,
-        count(case(shown_ms > 5000, shown_ms)) as over_5s
+        count(case(shown_ms > 10000, shown_ms)) as over_10s
 ```
 
-성공한 접수는 같은 회차 번호로 한 번만 센다. 표시 결과와 시간은 같은 최신 `capture_display` 줄에서 읽는다. `not_displayed`는 취소·만료·다음 회차로 대체·실패를 보고한 회차다. `unconfirmed`(미확인)는 선택한 기간의 로그에 표시 보고가 없는 회차다. 두 경우 모두 `rounds`에 포함하고, 통과 비율은 `within_5s / rounds`로 구한다. 표시 시간의 평균·최대·5초 초과 횟수는 `displayed`의 `display_ms`만 쓴다. 표시 시간 표본이 없으면 평균과 최대는 비어 있다.
+성공한 접수는 같은 회차 번호로 한 번만 센다. 표시 결과와 시간은 같은 최신 `capture_display` 줄에서 읽는다. `not_displayed`는 취소·만료·다음 회차로 대체·실패를 보고한 회차다. `unconfirmed`(미확인)는 선택한 기간의 로그에 표시 보고가 없는 회차다. 두 경우 모두 `rounds`에 포함하고, 화면 표시 기준의 10초 이내 비율(참고 지표)은 `within_10s / rounds`로 구한다. 표시 시간의 평균·최대·10초 초과 횟수는 `displayed`의 `display_ms`만 쓴다. 표시 시간 표본이 없으면 평균과 최대는 비어 있다.
 
 첫 촬영 요청부터 늦게 도착한 표시 보고까지 포함하는 기간을 고른다. 같은 키로 접수 요청을 다시 보내도 201과 같은 회차 번호를 돌려주므로, 원래 접수가 기간 밖이고 재전송만 기간 안이면 그 회차도 전체 건수에 잡힌다. 보고가 기간 밖에 있거나 로그 전송 중 유실되면 미확인에 포함될 수 있다. 실제 CloudWatch 로그로 실행하는 검증은 GIS가 보고를 보내는 #462의 G1 연결 뒤에 한다.
 

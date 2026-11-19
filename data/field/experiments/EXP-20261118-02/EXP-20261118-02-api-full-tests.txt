@@ -1,0 +1,19 @@
+........................................................................ [ 17%]
+..................F..................................................... [ 34%]
+........................................................................ [ 52%]
+........................................................................ [ 69%]
+........................................................................ [ 86%]
+.......................................................                  [100%]
+================================== FAILURES ===================================
+___________ test_route_query_runs_on_db_and_keeps_snapshot_evidence ___________
+tests\test_api_postgres.py:1489: in test_route_query_runs_on_db_and_keeps_snapshot_evidence
+    load_roads(pg, road_source, schemas=("real",))
+tests\test_api_postgres.py:1219: in load_roads
+    with psycopg.connect(pg.admin_dsn) as admin:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\firelane-397-api-20261113\Lib\site-packages\psycopg\connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.errors.ConnectionTimeout: connection timeout expired
+=========================== short test summary info ===========================
+FAILED tests/test_api_postgres.py::test_route_query_runs_on_db_and_keeps_snapshot_evidence
+1 failed, 414 passed in 446.72s (0:07:26)

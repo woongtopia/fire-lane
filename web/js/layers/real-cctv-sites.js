@@ -1,7 +1,7 @@
 /* Fire-Lane · real 전용 추가 CCTV 지점
    ────────────────────────────────────────────────────────────
    공공 CCTV 대장(data/cctv.geojson, 파이프라인 발행)에 없는 팀 추가 지점을
-   real 데이터셋(현장 사진)에서만 기존 CCTV와 같은 마커로 보인다(DECISIONS §446).
+   real 데이터셋(현장 사진)에서만 기존 CCTV와 같은 마커로 보인다(DECISIONS §448).
    simulation에서는 보이지 않는다 — 3D 장면에 그 카메라가 없어 촬영할 수 없다.
 
    정본은 web/real-cctv-sites.geojson 하나다. 서버도 같은 파일로 real 사진 등록을 받는다.

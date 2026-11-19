@@ -458,7 +458,7 @@ test("통행 검토 요약은 순번 옆 배지 없이 칸의 제목과 data-jud
   for(const site of evidence.sites)delete site.judgment;
   grid.setEvidence(evidence,{endpointsKey:"judgment-od"});
   const doc=windows.current.document,find=id=>doc.querySelector(`[data-grid-site="${id}"]`);
-  assert.equal(doc.querySelector(".route-cctv-tile-judgment"),null,"순번 옆 가능·불가·보류 배지는 그리지 않는다(2026-11-19 사용자 요청, DECISIONS §447)");
+  assert.equal(doc.querySelector(".route-cctv-tile-judgment"),null,"순번 옆 가능·불가·보류 배지는 그리지 않는다(2026-11-19 사용자 요청, DECISIONS §449)");
   for(const site of evidence.sites){
     assert.equal(find(site.siteId).dataset.judgment,"pending","판단을 받기 전에는 사진 유무와 무관하게 보류다");
     assert.match(find(site.siteId).title,/ · 통행 검토 보류$/);

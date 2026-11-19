@@ -75,7 +75,7 @@ uv run --no-sync python tools/api_tokens.py list --token-file .secrets/api_token
 | 도로 `road_segment_id` | `DM-192892-283592-W4QT` (기존 `seg_uid` 그대로) | `web/data/segments.geojson`, DB `road_segment.id`(`tools/db_load_roads.py`) |
 | 차량 `vehicle_profile_id` | `vehicle-midsize-pumper-team-v1`(중형 2.5m) · `vehicle-narrow-pumper-team-v1`(경형 1.9m) | 경로 성공률 KPI의 팀 임시 차량 2종. `src/contracts/navigation.py` `TEAM_VEHICLE_WIDTHS_M`, DB 행은 `tools/db_load_roads.py`(DECISIONS §317·§372). 서버 반영 여부는 §5.1 차량 표 |
 | 분석 설정 `config_id` | `cfg-segformer-b2-corridor-v1` | 3D 클라이언트 기본값(`scene3d/cctv/analysis-input.js`). 0.3m 차감·노랑 상한 0.3m는 이 설정에 묶인다 |
-| GIS CCTV 지점 `cctv_site_id` | `CCTV-46d1bd3bd3915152b3c79e1ca8087a76` (`CCTV-` + 32자리) | `web/data/cctv.geojson` 104개, 동구 90개. 팀 추가 지점은 `web/real-cctv-sites.geojson`(현재 1개, `CCTV-b2353ec753b15bbb98ab7609644b2641`)이며 real에서만 표시·등록한다(DECISIONS §446) |
+| GIS CCTV 지점 `cctv_site_id` | `CCTV-46d1bd3bd3915152b3c79e1ca8087a76` (`CCTV-` + 32자리) | `web/data/cctv.geojson` 104개, 동구 90개. 팀 추가 지점은 `web/real-cctv-sites.geojson`(현재 1개, `CCTV-b2353ec753b15bbb98ab7609644b2641`)이며 real에서만 표시·등록한다(DECISIONS §448) |
 | 등록 GCTV | 내부 지점 `gis-cctv-site-<n>`, 서버 등록에는 위 GIS CCTV ID 사용 | `scene3d/cctv/generated/cameras.json`. `<n>`과 `source_feature_index`는 GIS feature 순번이며 화면 GCTV 번호와 다르다(§5.1 대응표) |
 | 사용자 설치 가상 CCTV | `virtual-cctv-{session_id}-{number}`, 화면 이름 `가상 CCTV n` | 설치 세션은 영문·숫자·`_`·`.`·`-` 1~128자, 저장 번호는 1~999999. 이동·회전 확정은 새 설치 ID이며 표시 번호와 Undo는 보존한다. 서버 연결·배포 조건은 §5.2 |
 | 서버 시나리오 `scenario_id` | `POST /scenarios` 응답의 새 ID와 자동 이름 `시나리오 N` | 새 저장은 새 시나리오다. 부분 카메라 등록의 재시도는 기존 응답 ID를 유지하며 로컬 장면 파일만으로 서버 등록을 대신하지 않는다 |
@@ -315,7 +315,7 @@ HTTP·DB 계약과 150m·15초 회차·방향 선택·분석 규칙은 그대로
 
 같은 촬영 문맥에서는 새 회차 대기·사진 0장 취소·상황 종료에도 마지막으로 받은 사진과 원래 촬영 시각을 표시한다. 이전 사진은 미수신 안내와 함께 표시용으로만 남기며 새 회차의 분석·판단 근거에는 넣지 않는다. 새 사진을 받으면 교체하고 신고 문맥·시나리오·차량/분석 설정이 바뀌면 초기화한다.
 
-기존 시나리오 4의 지문은 현재 입력에 과거 `roadside-walls-v4` 규격을 적용해 정확히 재현했다. 2026-11-19 공용 3D에서 배치 891건을 현재 미리보기와 함께 시나리오 5로 새 저장하고, 서버 재조회로 원본 보존과 전체 배치·환경·보기 설정 동일성을 확인했다. 실제 실행은 7개 partial 회차에서 사진 14장을 등록했으며 매회 서쪽 분석은 성공하고 북쪽은 `width_unavailable`로 폭을 산출하지 못했다. 원 GIS의 사진 2장 목록·방향별 상태 문구까지 대조했다([EXP-20261118-02](../data/field/experiments/EXP-20261118-02/inputs.md#확인-결과--2026-11-19-이어서-실행)). 이번 재발 방지·사진 유지 코드는 아직 공용 서버에 배포하지 않았고, 실제 이미지 픽셀 표시·종료 후 사진 유지는 미검증이다. 구형 저장본·기존 사진·분석을 보존하며 3D 최종 지문 검사는 유지한다.
+기존 시나리오 4의 지문은 현재 입력에 과거 `roadside-walls-v4` 규격을 적용해 정확히 재현했다. 2026-11-19 공용 3D에서 배치 891건을 현재 미리보기와 함께 시나리오 5로 새 저장하고, 서버 재조회로 원본 보존과 전체 배치·환경·보기 설정 동일성을 확인했다. 실제 실행은 7개 partial 회차에서 사진 14장을 등록했으며 매회 서쪽 분석은 성공하고 북쪽은 `width_unavailable`로 폭을 산출하지 못했다. 원 GIS의 사진 2장 목록·방향별 상태 문구까지 대조했다([EXP-20261118-03](../data/field/experiments/EXP-20261118-03/inputs.md#확인-결과--2026-11-19-이어서-실행)). 이번 재발 방지·사진 유지 코드는 아직 공용 서버에 배포하지 않았고, 실제 이미지 픽셀 표시·종료 후 사진 유지는 미검증이다. 구형 저장본·기존 사진·분석을 보존하며 3D 최종 지문 검사는 유지한다.
 
 <a id="live-view-flow"></a>
 

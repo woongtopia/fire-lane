@@ -23,6 +23,7 @@ import { getCaptureRegistrationError } from "../../cctv/camera-registration.js";
 import { bindBuildToolbar } from "../../integrated/build-toolbar.js";
 import { createAutomaticCapture } from "../../integrated/automatic-capture.js";
 import { createCaptureRequestWorker } from "../../integrated/capture-request-worker.js";
+import { isSkippedCaptureItem } from "../../cctv/capture-outcome.js";
 import { bindCaptureConnection } from "../../integrated/capture-connection.js";
 import { createCaptureExecutor } from "../../integrated/capture-executor.js";
 const $ = (id) => document.getElementById(id);
@@ -1394,14 +1395,17 @@ async function initialize() {
       onChange(next) {
         const panel=$('automatic-capture-progress');panel.hidden=false;
         const analyzing=next.items.some(item=>Object.hasOwn(item,'analysis_status'));
-        const registered=next.items.filter(item=>item.photo_id).length;
-        const analyzed=next.items.filter(item=>['succeeded','reused'].includes(item.analysis_status)).length;
-        const errors=next.items.filter(item=>item.analysis_status==='failed'
+        const targets=next.items.filter(item=>!isSkippedCaptureItem(item));
+        const skipped=next.items.length-targets.length;
+        const registered=targets.filter(item=>item.photo_id).length;
+        const analyzed=targets.filter(item=>['succeeded','reused'].includes(item.analysis_status)).length;
+        const errors=targets.filter(item=>item.analysis_status==='failed'
           || ['unavailable','capture_failed','registration_failed'].includes(item.status)).length;
         const labels=analyzing
           ? {running:'촬영·분석 중',paused:'촬영·분석 중단',completed:'촬영·분석 완료',partial_failed:'일부 촬영·분석 실패',failed:'촬영·분석 실패',cancelled:'중지됨'}
           : {running:'촬영·등록 중',paused:'등록 중단 · 같은 사진으로 재시도 가능',completed:'등록 완료',partial_failed:'일부 등록 실패',failed:'등록 실패',cancelled:'중지됨'};
-        $('automatic-capture-message').textContent=`자동 촬영 · ${labels[next.status] || next.status} · 등록 ${registered}/${next.items.length}${analyzing ? ` · 분석 ${analyzed}/${next.items.length}` : ''} · 실패 ${errors}`;
+        const label=next.status==='failed' && skipped && !targets.length ? '촬영 대상 없음' : labels[next.status] || next.status;
+        $('automatic-capture-message').textContent=`자동 촬영 · ${label} · 등록 ${registered}/${targets.length}${analyzing ? ` · 분석 ${analyzed}/${targets.length}` : ''} · 실패 ${errors}${skipped ? ` · 건너뜀 ${skipped}` : ''}`;
         $('automatic-capture-note').textContent=analyzing
           ? '사진 등록과 분석 진행 결과입니다. 빨강 판정도 분석 성공에 포함하며, 경로 반영 여부는 별도로 확인합니다.'
           : '사진 등록 결과입니다. AI 분석·통행 판정은 포함하지 않습니다.';

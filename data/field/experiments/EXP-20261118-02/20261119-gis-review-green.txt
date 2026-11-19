@@ -1,0 +1,2173 @@
+TAP version 13
+# Subtest: 자동 관제 촬영은 사전 정답을 만들지 않으며 명시적 미설정만 허용한다
+ok 1 - 자동 관제 촬영은 사전 정답을 만들지 않으며 명시적 미설정만 허용한다
+  ---
+  duration_ms: 43.2556
+  type: 'test'
+  ...
+# Subtest: capture and expected truth stay in manifest; analysis contains only configuration IDs
+ok 2 - capture and expected truth stay in manifest; analysis contains only configuration IDs
+  ---
+  duration_ms: 1.7269
+  type: 'test'
+  ...
+# Subtest: request is a frozen snapshot even when road, expectations or original capture changes
+ok 3 - request is a frozen snapshot even when road, expectations or original capture changes
+  ---
+  duration_ms: 1.4601
+  type: 'test'
+  ...
+# Subtest: only a registered captured GIS CCTV can become photo metadata; virtual and missing or mismatched source bindings fail
+ok 4 - only a registered captured GIS CCTV can become photo metadata; virtual and missing or mismatched source bindings fail
+  ---
+  duration_ms: 3.4616
+  type: 'test'
+  ...
+# Subtest: null GIS width allows registration while preserving unknown evidence without filling width
+ok 5 - null GIS width allows registration while preserving unknown evidence without filling width
+  ---
+  duration_ms: 2.2221
+  type: 'test'
+  ...
+# Subtest: registered virtual photos retain camera and scenario bindings with null GIS width unchanged
+ok 6 - registered virtual photos retain camera and scenario bindings with null GIS width unchanged
+  ---
+  duration_ms: 4.4304
+  type: 'test'
+  ...
+# Subtest: virtual photo registration cannot be rebound to another saved scenario or road
+ok 7 - virtual photo registration cannot be rebound to another saved scenario or road
+  ---
+  duration_ms: 1.3751
+  type: 'test'
+  ...
+# Subtest: source UID and actual road data hash are required rather than a hardcoded web version
+ok 8 - source UID and actual road data hash are required rather than a hardcoded web version
+  ---
+  duration_ms: 1.1
+  type: 'test'
+  ...
+# Subtest: road options preserve null widths and deduplicate clipped pieces by original ID
+ok 9 - road options preserve null widths and deduplicate clipped pieces by original ID
+  ---
+  duration_ms: 3.1097
+  type: 'test'
+  ...
+# Subtest: actual generated GIS input supplies unchanged source IDs, widths and file hash evidence
+ok 10 - actual generated GIS input supplies unchanged source IDs, widths and file hash evidence
+  ---
+  duration_ms: 12.6711
+  type: 'test'
+  ...
+# Subtest: expected free width is optional, accepts zero, and never derives from GIS width
+ok 11 - expected free width is optional, accepts zero, and never derives from GIS width
+  ---
+  duration_ms: 2.6113
+  type: 'test'
+  ...
+# Subtest: server selects ROI and width; supplied legacy measurements and mask cannot become analysis inputs
+ok 12 - server selects ROI and width; supplied legacy measurements and mask cannot become analysis inputs
+  ---
+  duration_ms: 0.5996
+  type: 'test'
+  ...
+# Subtest: expectations and connection IDs remain explicit, with only the agreed scenario categories
+ok 13 - expectations and connection IDs remain explicit, with only the agreed scenario categories
+  ---
+  duration_ms: 2.0553
+  type: 'test'
+  ...
+# Subtest: temporary server profile width mismatch stays in manifest and does not alter scene dimensions
+ok 14 - temporary server profile width mismatch stays in manifest and does not alter scene dimensions
+  ---
+  duration_ms: 0.6521
+  type: 'test'
+  ...
+# Subtest: only a real capture snapshot is accepted; unavailable frames and unrelated files are rejected
+ok 15 - only a real capture snapshot is accepted; unavailable frames and unrelated files are rejected
+  ---
+  duration_ms: 1.1351
+  type: 'test'
+  ...
+# Subtest: lens contamination is retained for an analysis-unavailable experiment, not rejected as blocked
+ok 16 - lens contamination is retained for an analysis-unavailable experiment, not rejected as blocked
+  ---
+  duration_ms: 1.0652
+  type: 'test'
+  ...
+# Subtest: connection settings accidentally placed beside capture metadata are not serialized
+ok 17 - connection settings accidentally placed beside capture metadata are not serialized
+  ---
+  duration_ms: 0.6294
+  type: 'test'
+  ...
+# Subtest: one request captures every direction sequentially, deduplicates CCTV IDs and preserves null road width
+ok 18 - one request captures every direction sequentially, deduplicates CCTV IDs and preserves null road width
+  ---
+  duration_ms: 18.6395
+  type: 'test'
+  ...
+# Subtest: omitted and null requested roads preserve all directions and the same request identity
+ok 19 - omitted and null requested roads preserve all directions and the same request identity
+  ---
+  duration_ms: 2.2891
+  type: 'test'
+  ...
+# Subtest: four-direction camera captures and claims only requested directions 2 and 4, keeping both views of the same road
+ok 20 - four-direction camera captures and claims only requested directions 2 and 4, keeping both views of the same road
+  ---
+  duration_ms: 52.3006
+  type: 'test'
+  ...
+# Subtest: a CCTV with no requested road reports one null-direction failure without rendering, uploading or analyzing
+ok 21 - a CCTV with no requested road reports one null-direction failure without rendering, uploading or analyzing
+  ---
+  duration_ms: 7.9987
+  type: 'test'
+  ...
+# Subtest: continuation source roads cannot select a direction whose primary road was not requested
+ok 22 - continuation source roads cannot select a direction whose primary road was not requested
+  ---
+  duration_ms: 2.0248
+  type: 'test'
+  ...
+# Subtest: invalid road filters are rejected before claims or any capture work
+ok 23 - invalid road filters are rejected before claims or any capture work
+  ---
+  duration_ms: 1.2445
+  type: 'test'
+  ...
+# Subtest: requested road sets are snapshotted before awaiting a frame and changed sets cannot reuse an active request
+ok 24 - requested road sets are snapshotted before awaiting a frame and changed sets cannot reuse an active request
+  ---
+  duration_ms: 3.5433
+  type: 'test'
+  ...
+# Subtest: the same requested road set in a different order reuses a completed request
+ok 25 - the same requested road set in a different order reuses a completed request
+  ---
+  duration_ms: 2.9558
+  type: 'test'
+  ...
+# Subtest: unknown cameras and invalid camera direction mappings remain distinct from no requested road
+ok 26 - unknown cameras and invalid camera direction mappings remain distinct from no requested road
+  ---
+  duration_ms: 4.1246
+  type: 'test'
+  ...
+# Subtest: unknown CCTV, duplicate source identity and virtual cameras fail without guessing another source
+ok 27 - unknown CCTV, duplicate source identity and virtual cameras fail without guessing another source
+  ---
+  duration_ms: 2.4476
+  type: 'test'
+  ...
+# Subtest: unlinked cardinal directions and duplicate direction IDs remain unavailable while valid directions continue
+ok 28 - unlinked cardinal directions and duplicate direction IDs remain unavailable while valid directions continue
+  ---
+  duration_ms: 1.8719
+  type: 'test'
+  ...
+# Subtest: capture failure is recorded per direction and does not prevent the remaining cameras
+ok 29 - capture failure is recorded per direction and does not prevent the remaining cameras
+  ---
+  duration_ms: 3.5956
+  type: 'test'
+  ...
+# Subtest: request, source direction and nested settings are copied before asynchronous capture
+ok 30 - request, source direction and nested settings are copied before asynchronous capture
+  ---
+  duration_ms: 55.6741
+  type: 'test'
+  ...
+# Subtest: duplicate request shares work, rejects changed conditions, and completed history does not recapture
+ok 31 - duplicate request shares work, rejects changed conditions, and completed history does not recapture
+  ---
+  duration_ms: 12.0324
+  type: 'test'
+  ...
+# Subtest: registration failure pauses with the same capture and run, then retry continues without recapture
+ok 32 - registration failure pauses with the same capture and run, then retry continues without recapture
+  ---
+  duration_ms: 5.6833
+  type: 'test'
+  ...
+# Subtest: stop during a capture does not register its late image or change a newer request
+ok 33 - stop during a capture does not register its late image or change a newer request
+  ---
+  duration_ms: 10.2824
+  type: 'test'
+  ...
+# Subtest: stop during registration ignores late success and does not claim server cancellation
+ok 34 - stop during registration ignores late success and does not claim server cancellation
+  ---
+  duration_ms: 3.8434
+  type: 'test'
+  ...
+# Subtest: malformed request is rejected before capture and disposed execution cannot restart
+ok 35 - malformed request is rejected before capture and disposed execution cannot restart
+  ---
+  duration_ms: 0.9676
+  type: 'test'
+  ...
+# Subtest: a failing observer cannot duplicate or interrupt registration
+ok 36 - a failing observer cannot duplicate or interrupt registration
+  ---
+  duration_ms: 13.3886
+  type: 'test'
+  ...
+# Subtest: an observer stopping at the registration transition cannot send a photo afterwards
+ok 37 - an observer stopping at the registration transition cannot send a photo afterwards
+  ---
+  duration_ms: 4.6349
+  type: 'test'
+  ...
+# Subtest: server mode fixes a unique UUID and explicit failure per unmappable camera before capture
+ok 38 - server mode fixes a unique UUID and explicit failure per unmappable camera before capture
+  ---
+  duration_ms: 6.4748
+  type: 'test'
+  ...
+# Subtest: a request check failure before capture pauses with no work, and stop preserves the claimed target IDs
+ok 39 - a request check failure before capture pauses with no work, and stop preserves the claimed target IDs
+  ---
+  duration_ms: 6.9217
+  type: 'test'
+  ...
+# Subtest: 안내 경로의 네 방향을 먼저 접수하고 분석 자리가 나면 차단 도로 재확인을 이어 간다
+ok 40 - 안내 경로의 네 방향을 먼저 접수하고 분석 자리가 나면 차단 도로 재확인을 이어 간다
+  ---
+  duration_ms: 39.6427
+  type: 'test'
+  ...
+# Subtest: serial rendering overlaps uploads while each analysis awaits its photo report and unfinished directions stay capped at four
+ok 41 - serial rendering overlaps uploads while each analysis awaits its photo report and unfinished directions stay capped at four
+  ---
+  duration_ms: 23.2112
+  type: 'test'
+  ...
+# Subtest: analysis concurrency defaults to one and rejects limits outside the server capacity
+ok 42 - analysis concurrency defaults to one and rejects limits outside the server capacity
+  ---
+  duration_ms: 10.4354
+  type: 'test'
+  ...
+# Subtest: a pipeline pause stops every outstanding run and retries the same photos and runs before new directions
+ok 43 - a pipeline pause stops every outstanding run and retries the same photos and runs before new directions
+  ---
+  duration_ms: 46.7344
+  type: 'test'
+  ...
+# Subtest: stopping the pipeline cancels all local runs and ignores their late results and reports
+ok 44 - stopping the pipeline cancels all local runs and ignores their late results and reports
+  ---
+  duration_ms: 7.2142
+  type: 'test'
+  ...
+# Subtest: a late photo report from a paused attempt cannot start retried analysis or release an unfinished slot
+ok 45 - a late photo report from a paused attempt cannot start retried analysis or release an unfinished slot
+  ---
+  duration_ms: 12.2347
+  type: 'test'
+  ...
+# Subtest: reused success preserves current photo and prior analysis provenance and counts as completed
+ok 46 - reused success preserves current photo and prior analysis provenance and counts as completed
+  ---
+  duration_ms: 3.0303
+  type: 'test'
+  ...
+# Subtest: publication reasons are recorded without changing succeeded analysis or inferring reuse from unrelated values
+ok 47 - publication reasons are recorded without changing succeeded analysis or inferring reuse from unrelated values
+  ---
+  duration_ms: 47.7457
+  type: 'test'
+  ...
+# Subtest: failed analysis keeps the server diagnosis and removes authentication text from the reported reason
+ok 48 - failed analysis keeps the server diagnosis and removes authentication text from the reported reason
+  ---
+  duration_ms: 13.3409
+  type: 'test'
+  ...
+# Subtest: missing or invalid server diagnosis uses the existing fallback within the capture report contract
+ok 49 - missing or invalid server diagnosis uses the existing fallback within the capture report contract
+  ---
+  duration_ms: 37.1777
+  type: 'test'
+  ...
+# Subtest: terminal report retry retains the successful result without recapture or rerunning analysis
+ok 50 - terminal report retry retains the successful result without recapture or rerunning analysis
+  ---
+  duration_ms: 4.646
+  type: 'test'
+  ...
+# Subtest: local monotonic timing includes registration retry wait and freezes the completed elapsed value
+ok 51 - local monotonic timing includes registration retry wait and freezes the completed elapsed value
+  ---
+  duration_ms: 5.8047
+  type: 'test'
+  ...
+# Subtest: pause and immediate retry share an unfinished render before continuing sequential capture
+ok 52 - pause and immediate retry share an unfinished render before continuing sequential capture
+  ---
+  duration_ms: 12.4792
+  type: 'test'
+  ...
+# Subtest: pause and immediate retry share unfinished run construction and dispose a late construction only on stop
+ok 53 - pause and immediate retry share unfinished run construction and dispose a late construction only on stop
+  ---
+  duration_ms: 14.8661
+  type: 'test'
+  ...
+# Subtest: a retained factory applies the replacement token before its first upload after retry
+ok 54 - a retained factory applies the replacement token before its first upload after retry
+  ---
+  duration_ms: 7.8483
+  type: 'test'
+  ...
+# Subtest: requested-road skips do not make successful analysis partial
+ok 55 - requested-road skips do not make successful analysis partial
+  ---
+  duration_ms: 1.937
+  type: 'test'
+  ...
+# Subtest: requested-road skips do not make reused analysis partial
+ok 56 - requested-road skips do not make reused analysis partial
+  ---
+  duration_ms: 1.1277
+  type: 'test'
+  ...
+# Subtest: real width failure remains partial alongside a success and a requested-road skip
+ok 57 - real width failure remains partial alongside a success and a requested-road skip
+  ---
+  duration_ms: 7.0715
+  type: 'test'
+  ...
+# Subtest: 공통 API 목록 조회는 simulation 헤더·지정 탭·페이지를 사용하고 URL 응답을 따라가지 않는다
+ok 58 - 공통 API 목록 조회는 simulation 헤더·지정 탭·페이지를 사용하고 URL 응답을 따라가지 않는다
+  ---
+  duration_ms: 143.5406
+  type: 'test'
+  ...
+# Subtest: 팀 사이트 로그인은 토큰 없이 같은 출처의 회차 목록·조회·보고에 쿠키를 사용한다
+ok 59 - 팀 사이트 로그인은 토큰 없이 같은 출처의 회차 목록·조회·보고에 쿠키를 사용한다
+  ---
+  duration_ms: 29.249
+  type: 'test'
+  ...
+# Subtest: 로그인 만료는 재로그인을 안내하며 재시도는 같은 PUT 본문과 키를 사용한다
+ok 60 - 로그인 만료는 재로그인을 안내하며 재시도는 같은 PUT 본문과 키를 사용한다
+  ---
+  duration_ms: 4.9011
+  type: 'test'
+  ...
+# Subtest: 다른 출처와 출처를 확인할 수 없는 화면에는 로그인 쿠키 요청을 만들지 않는다
+ok 61 - 다른 출처와 출처를 확인할 수 없는 화면에는 로그인 쿠키 요청을 만들지 않는다
+  ---
+  duration_ms: 0.7289
+  type: 'test'
+  ...
+# Subtest: 명시적 토큰은 로그인 쿠키와 섞지 않으며 잘못된 토큰은 세션 인증으로 바꾸지 않는다
+ok 62 - 명시적 토큰은 로그인 쿠키와 섞지 않으며 잘못된 토큰은 세션 인증으로 바꾸지 않는다
+  ---
+  duration_ms: 4.5139
+  type: 'test'
+  ...
+# Subtest: PUT 응답 유실·503 재전송은 같은 키와 본문이며 UI 필드를 보내지 않는다
+ok 63 - PUT 응답 유실·503 재전송은 같은 키와 본문이며 UI 필드를 보내지 않는다
+  ---
+  duration_ms: 4.6561
+  type: 'test'
+  ...
+# Subtest: 서버의 촬영시각 UTC 표기 정규화는 동일한 사진 기록으로 받아들인다
+ok 64 - 서버의 촬영시각 UTC 표기 정규화는 동일한 사진 기록으로 받아들인다
+  ---
+  duration_ms: 7.6128
+  type: 'test'
+  ...
+# Subtest: HTTP 401는 자동 재시도하지 않고 안전한 사유만 반환한다
+ok 65 - HTTP 401는 자동 재시도하지 않고 안전한 사유만 반환한다
+  ---
+  duration_ms: 1.5298
+  type: 'test'
+  ...
+# Subtest: HTTP 403는 자동 재시도하지 않고 안전한 사유만 반환한다
+ok 66 - HTTP 403는 자동 재시도하지 않고 안전한 사유만 반환한다
+  ---
+  duration_ms: 1.5958
+  type: 'test'
+  ...
+# Subtest: HTTP 404는 자동 재시도하지 않고 안전한 사유만 반환한다
+ok 67 - HTTP 404는 자동 재시도하지 않고 안전한 사유만 반환한다
+  ---
+  duration_ms: 1.7515
+  type: 'test'
+  ...
+# Subtest: HTTP 409는 자동 재시도하지 않고 안전한 사유만 반환한다
+ok 68 - HTTP 409는 자동 재시도하지 않고 안전한 사유만 반환한다
+  ---
+  duration_ms: 1.4949
+  type: 'test'
+  ...
+# Subtest: HTTP 422는 자동 재시도하지 않고 안전한 사유만 반환한다
+ok 69 - HTTP 422는 자동 재시도하지 않고 안전한 사유만 반환한다
+  ---
+  duration_ms: 0.5258
+  type: 'test'
+  ...
+# Subtest: 서버 응답의 다른 탭·누락 필드·완료 위장·반복 방향을 거부한다
+ok 70 - 서버 응답의 다른 탭·누락 필드·완료 위장·반복 방향을 거부한다
+  ---
+  duration_ms: 9.8264
+  type: 'test'
+  ...
+# Subtest: 요청 도로 목록은 생략·null인 기존 회차와 유효한 목록을 구분해 보존한다
+ok 71 - 요청 도로 목록은 생략·null인 기존 회차와 유효한 목록을 구분해 보존한다
+  ---
+  duration_ms: 0.5791
+  type: 'test'
+  ...
+# Subtest: 잘못된 요청 도로 목록을 전체 촬영으로 바꾸지 않고 API 응답 오류로 거부한다
+ok 72 - 잘못된 요청 도로 목록을 전체 촬영으로 바꾸지 않고 API 응답 오류로 거부한다
+  ---
+  duration_ms: 4.9037
+  type: 'test'
+  ...
+# Subtest: 회차의 비어 있지 않은 항목 도로는 요청 목록에 포함돼야 한다
+ok 73 - 회차의 비어 있지 않은 항목 도로는 요청 목록에 포함돼야 한다
+  ---
+  duration_ms: 1.7525
+  type: 'test'
+  ...
+# Subtest: 등록 사진만 있는 항목은 분석 완료로 보고할 수 없고 실패에는 사유가 필요하다
+ok 74 - 등록 사진만 있는 항목은 분석 완료로 보고할 수 없고 실패에는 사유가 필요하다
+  ---
+  duration_ms: 2.8732
+  type: 'test'
+  ...
+# Subtest: 정상 통행불가 red의 분석 성공은 회차 성공으로 표현할 수 있다
+ok 75 - 정상 통행불가 red의 분석 성공은 회차 성공으로 표현할 수 있다
+  ---
+  duration_ms: 0.6997
+  type: 'test'
+  ...
+# Subtest: PUT 응답이 잘못된 버전 또는 사진을 반환하면 진행하지 않는다
+ok 76 - PUT 응답이 잘못된 버전 또는 사진을 반환하면 진행하지 않는다
+  ---
+  duration_ms: 2.1601
+  type: 'test'
+  ...
+# Subtest: 타임아웃과 연결 해제는 토큰을 출력하지 않으며 늦은 응답을 사용하지 않는다
+ok 77 - 타임아웃과 연결 해제는 토큰을 출력하지 않으며 늦은 응답을 사용하지 않는다
+  ---
+  duration_ms: 36.1926
+  type: 'test'
+  ...
+# Subtest: 호출 전 취소된 요청은 HTTP를 보내지 않는다
+ok 78 - 호출 전 취소된 요청은 HTTP를 보내지 않는다
+  ---
+  duration_ms: 4.4482
+  type: 'test'
+  ...
+# Subtest: fetch가 AbortSignal을 무시하거나 응답 본문이 멈춰도 시간 제한으로 종료한다
+ok 79 - fetch가 AbortSignal을 무시하거나 응답 본문이 멈춰도 시간 제한으로 종료한다
+  ---
+  duration_ms: 27.7561
+  type: 'test'
+  ...
+# Subtest: succeeded와 요청 도로 건너뜀이 섞인 completed 응답을 보존한다
+ok 80 - succeeded와 요청 도로 건너뜀이 섞인 completed 응답을 보존한다
+  ---
+  duration_ms: 2.5114
+  type: 'test'
+  ...
+# Subtest: reused와 요청 도로 건너뜀이 섞인 completed 응답을 보존한다
+ok 81 - reused와 요청 도로 건너뜀이 섞인 completed 응답을 보존한다
+  ---
+  duration_ms: 1.1481
+  type: 'test'
+  ...
+# Subtest: 건너뜀만 있거나 실제 실패가 섞이면 성공한 실제 대상 수로 종료 상태를 검사한다
+ok 82 - 건너뜀만 있거나 실제 실패가 섞이면 성공한 실제 대상 수로 종료 상태를 검사한다
+  ---
+  duration_ms: 4.4403
+  type: 'test'
+  ...
+# Subtest: 건너뜀은 pending 종료 금지와 취소·만료 상태를 바꾸지 않는다
+ok 83 - 건너뜀은 pending 종료 금지와 취소·만료 상태를 바꾸지 않는다
+  ---
+  duration_ms: 7.216
+  type: 'test'
+  ...
+# Subtest: 자동 운영 미설정은 기존 촬영·등록 흐름을 쓰고 예상 정상값을 기록하지 않는다
+ok 84 - 자동 운영 미설정은 기존 촬영·등록 흐름을 쓰고 예상 정상값을 기록하지 않는다
+  ---
+  duration_ms: 37.7357
+  type: 'test'
+  ...
+# Subtest: 목록의 모든 방향을 선택 변경 없이 RGB로 촬영하고 기존 사진 등록 입력을 만든다
+ok 85 - 목록의 모든 방향을 선택 변경 없이 RGB로 촬영하고 기존 사진 등록 입력을 만든다
+  ---
+  duration_ms: 16.7596
+  type: 'test'
+  ...
+# Subtest: 비동기 촬영 중 장면·날씨·장애 설정이 달라져도 회차 시작 조건을 보존한다
+ok 86 - 비동기 촬영 중 장면·날씨·장애 설정이 달라져도 회차 시작 조건을 보존한다
+  ---
+  duration_ms: 33.404
+  type: 'test'
+  ...
+# Subtest: 회차의 모든 촬영은 하나의 GPU 세션을 쓰고 중복 요청은 새 세션을 만들지 않는다
+ok 87 - 회차의 모든 촬영은 하나의 GPU 세션을 쓰고 중복 요청은 새 세션을 만들지 않는다
+  ---
+  duration_ms: 37.3876
+  type: 'test'
+  ...
+# Subtest: 방향별 촬영 실패와 전체 실패도 회차 GPU 세션을 한 번 정리한다
+ok 88 - 방향별 촬영 실패와 전체 실패도 회차 GPU 세션을 한 번 정리한다
+  ---
+  duration_ms: 10.8969
+  type: 'test'
+  ...
+# Subtest: 중지한 회차의 늦은 PNG는 새 회차의 세션과 사진을 건드리지 않는다
+ok 89 - 중지한 회차의 늦은 PNG는 새 회차의 세션과 사진을 건드리지 않는다
+  ---
+  duration_ms: 20.6063
+  type: 'test'
+  ...
+# Subtest: 실제 등록 클라이언트로 사진마다 POST photos만 전송하고 분석 API는 호출하지 않는다
+ok 90 - 실제 등록 클라이언트로 사진마다 POST photos만 전송하고 분석 API는 호출하지 않는다
+  ---
+  duration_ms: 123.9833
+  type: 'test'
+  ...
+# Subtest: 같은 출처 로그인 세션으로 자동 촬영을 등록하고 만료 후 같은 사진으로 재시도한다
+ok 91 - 같은 출처 로그인 세션으로 자동 촬영을 등록하고 만료 후 같은 사진으로 재시도한다
+  ---
+  duration_ms: 62.5494
+  type: 'test'
+  ...
+# Subtest: 외부 API나 확인할 수 없는 출처에 로그인 세션을 보내지 않는다
+ok 92 - 외부 API나 확인할 수 없는 출처에 로그인 세션을 보내지 않는다
+  ---
+  duration_ms: 1.2204
+  type: 'test'
+  ...
+# Subtest: 토큰·기대 결과·근거 누락과 편집 중 실행을 촬영 전에 거부한다
+ok 93 - 토큰·기대 결과·근거 누락과 편집 중 실행을 촬영 전에 거부한다
+  ---
+  duration_ms: 5.7734
+  type: 'test'
+  ...
+# Subtest: 외부 설정의 road와 capture가 실제 촬영 방향·PNG·metadata를 바꾸지 못한다
+ok 94 - 외부 설정의 road와 capture가 실제 촬영 방향·PNG·metadata를 바꾸지 못한다
+  ---
+  duration_ms: 8.473
+  type: 'test'
+  ...
+# Subtest: 음수·NaN·무한대·문자열 기대 폭은 렌더와 사진 등록 전에 거부한다
+ok 95 - 음수·NaN·무한대·문자열 기대 폭은 렌더와 사진 등록 전에 거부한다
+  ---
+  duration_ms: 2.2441
+  type: 'test'
+  ...
+# Subtest: 고장 방향은 사유를 남기고 다음 방향은 등록하며 잠금을 해제한다
+ok 96 - 고장 방향은 사유를 남기고 다음 방향은 등록하며 잠금을 해제한다
+  ---
+  duration_ms: 4.3941
+  type: 'test'
+  ...
+# Subtest: 등록 재시도는 첫 PNG를 재사용하고 회차 완료 전까지 장면 잠금을 유지한다
+ok 97 - 등록 재시도는 첫 PNG를 재사용하고 회차 완료 전까지 장면 잠금을 유지한다
+  ---
+  duration_ms: 5.4048
+  type: 'test'
+  ...
+# Subtest: 촬영 중 중단·종료는 장면 잠금을 해제하고 늦은 프레임을 등록하지 않는다
+ok 98 - 촬영 중 중단·종료는 장면 잠금을 해제하고 늦은 프레임을 등록하지 않는다
+  ---
+  duration_ms: 13.7343
+  type: 'test'
+  ...
+# Subtest: 분석 모드는 토큰으로 수령한 UUID·사진·분석 보고를 순서대로 연결한다
+ok 99 - 분석 모드는 토큰으로 수령한 UUID·사진·분석 보고를 순서대로 연결한다
+  ---
+  duration_ms: 39.1112
+  type: 'test'
+  ...
+# Subtest: 분석 모드는 로그인 세션으로 수령한 UUID·사진·분석 보고를 순서대로 연결한다
+ok 100 - 분석 모드는 로그인 세션으로 수령한 UUID·사진·분석 보고를 순서대로 연결한다
+  ---
+  duration_ms: 35.0199
+  type: 'test'
+  ...
+# Subtest: 사진 보고 실패는 선행 촬영한 PNG를 보존하고 재시도는 같은 사진·UUID로 이어진다
+ok 101 - 사진 보고 실패는 선행 촬영한 PNG를 보존하고 재시도는 같은 사진·UUID로 이어진다
+  ---
+  duration_ms: 32.2334
+  type: 'test'
+  ...
+# Subtest: 정상 빨강 분석은 성공이며 폭 미산출은 실패 사유와 작업 번호를 보존한다
+ok 102 - 정상 빨강 분석은 성공이며 폭 미산출은 실패 사유와 작업 번호를 보존한다
+  ---
+  duration_ms: 21.6831
+  type: 'test'
+  ...
+# Subtest: 수령 거절·수령 대기 중 중단은 사진을 생성하지 않고 실행 상태를 보존한다
+ok 103 - 수령 거절·수령 대기 중 중단은 사진을 생성하지 않고 실행 상태를 보존한다
+  ---
+  duration_ms: 4.7316
+  type: 'test'
+  ...
+# Subtest: 분석 완료 보고 재시도는 서버 재사용 사유를 보존하고 다음 방향은 새 사진·작업으로 연결한다
+ok 104 - 분석 완료 보고 재시도는 서버 재사용 사유를 보존하고 다음 방향은 새 사진·작업으로 연결한다
+  ---
+  duration_ms: 21.5914
+  type: 'test'
+  ...
+# Subtest: 자동 분석은 4개까지 기다림을 겹치고 250ms 조회·120초 한도·서버 수용량 대기를 설정한다
+ok 105 - 자동 분석은 4개까지 기다림을 겹치고 250ms 조회·120초 한도·서버 수용량 대기를 설정한다
+  ---
+  duration_ms: 15.4267
+  type: 'test'
+  ...
+# Subtest: 주소 자동 연결은 복원 완료를 기다리고 기대 판정 없이 기존 시작 함수를 한 번 호출한다
+ok 106 - 주소 자동 연결은 복원 완료를 기다리고 기대 판정 없이 기존 시작 함수를 한 번 호출한다
+  ---
+  duration_ms: 325.0509
+  type: 'test'
+  ...
+# Subtest: 자동 복원 실패·중지·종료·문맥 변경 뒤 늦은 응답으로 대기를 시작하지 않는다
+ok 107 - 자동 복원 실패·중지·종료·문맥 변경 뒤 늦은 응답으로 대기를 시작하지 않는다
+  ---
+  duration_ms: 395.4781
+  type: 'test'
+  ...
+# Subtest: 자동 복원 실패·취소 뒤 수동 대기는 복원 전 장면의 ID만 사용한다
+ok 108 - 자동 복원 실패·취소 뒤 수동 대기는 복원 전 장면의 ID만 사용한다
+  ---
+  duration_ms: 223.3082
+  type: 'test'
+  ...
+# Subtest: 실제 시나리오 복원·연결 폼·탭 실행기는 성공한 장면만 확정하고 실패·중지를 보존한다
+ok 109 - 실제 시나리오 복원·연결 폼·탭 실행기는 성공한 장면만 확정하고 실패·중지를 보존한다
+  ---
+  duration_ms: 456.8211
+  type: 'test'
+  ...
+# Subtest: 실제 HTML의 시나리오 도구 안에서만 설정을 펼치고 자동으로 대기를 시작하지 않는다
+ok 110 - 실제 HTML의 시나리오 도구 안에서만 설정을 펼치고 자동으로 대기를 시작하지 않는다
+  ---
+  duration_ms: 181.485
+  type: 'test'
+  ...
+# Subtest: 실제 진입점의 GIS 대기 시작은 토큰 입력칸 없이 로그인용 API 설정을 전달한다
+ok 111 - 실제 진입점의 GIS 대기 시작은 토큰 입력칸 없이 로그인용 API 설정을 전달한다
+  ---
+  duration_ms: 191.8428
+  type: 'test'
+  ...
+# Subtest: 입력한 시나리오·기대 조건과 기존 접속 설정을 함께 전달하고 대기 중 수정·중복 시작을 막는다
+ok 112 - 입력한 시나리오·기대 조건과 기존 접속 설정을 함께 전달하고 대기 중 수정·중복 시작을 막는다
+  ---
+  duration_ms: 167.4066
+  type: 'test'
+  ...
+# Subtest: 기대 결과·근거와 잘못된 식별자가 빠지면 실행기를 호출하지 않는다
+ok 113 - 기대 결과·근거와 잘못된 식별자가 빠지면 실행기를 호출하지 않는다
+  ---
+  duration_ms: 172.1881
+  type: 'test'
+  ...
+# Subtest: 기대 폭은 0도 보존하며 음수는 거부하고 GIS 폭으로 채우지 않는다
+ok 114 - 기대 폭은 0도 보존하며 음수는 거부하고 GIS 폭으로 채우지 않는다
+  ---
+  duration_ms: 87.9056
+  type: 'test'
+  ...
+# Subtest: 실행기 상태를 표시하고 정상 회차 종료 뒤 다음 요청 대기 중에도 연결을 유지한다
+ok 115 - 실행기 상태를 표시하고 정상 회차 종료 뒤 다음 요청 대기 중에도 연결을 유지한다
+  ---
+  duration_ms: 89.5462
+  type: 'test'
+  ...
+# Subtest: 첫 조회를 기다리는 중에도 중지하고 늦은 시작 응답으로 연결을 되살리지 않는다
+ok 116 - 첫 조회를 기다리는 중에도 중지하고 늦은 시작 응답으로 연결을 되살리지 않는다
+  ---
+  duration_ms: 73.9596
+  type: 'test'
+  ...
+# Subtest: 시작 실패·서버 메시지를 글자로 표시하고 접속 토큰은 제거한다
+ok 117 - 시작 실패·서버 메시지를 글자로 표시하고 접속 토큰은 제거한다
+  ---
+  duration_ms: 85.6944
+  type: 'test'
+  ...
+# Subtest: 서버 시나리오 변경·초기화를 연결 중에도 실행기 문맥에 전달한다
+ok 118 - 서버 시나리오 변경·초기화를 연결 중에도 실행기 문맥에 전달한다
+  ---
+  duration_ms: 76.9617
+  type: 'test'
+  ...
+# Subtest: 종료 후 늦은 응답과 버튼·문맥 이벤트는 새 실행을 만들지 않는다
+ok 119 - 종료 후 늦은 응답과 버튼·문맥 이벤트는 새 실행을 만들지 않는다
+  ---
+  duration_ms: 78.7741
+  type: 'test'
+  ...
+# Subtest: URL은 두 ID 한 개씩만 허용하고 누락·빈값·중복·외부 경로 문자열을 거부한다
+ok 120 - URL은 두 ID 한 개씩만 허용하고 누락·빈값·중복·외부 경로 문자열을 거부한다
+  ---
+  duration_ms: 11.6575
+  type: 'test'
+  ...
+# Subtest: 상태 메시지의 필드·상수는 공유 JSON 계약과 일치한다
+ok 121 - 상태 메시지의 필드·상수는 공유 JSON 계약과 일치한다
+  ---
+  duration_ms: 3.4383
+  type: 'test'
+  ...
+# Subtest: 기본 주소·잘못된 주소·채널 미지원은 수동으로 남고 장면·worker를 호출하지 않는다
+ok 122 - 기본 주소·잘못된 주소·채널 미지원은 수동으로 남고 장면·worker를 호출하지 않는다
+  ---
+  duration_ms: 6.5477
+  type: 'test'
+  ...
+# Subtest: 경쟁 조회 후 장면 복원이 끝나야 한 번 시작하고 heartbeat·조회 응답·종료를 알린다
+ok 123 - 경쟁 조회 후 장면 복원이 끝나야 한 번 시작하고 heartbeat·조회 응답·종료를 알린다
+  ---
+  duration_ms: 34.7661
+  type: 'test'
+  ...
+# Subtest: 바깥 안내는 준비 이후 실제 상태 전환만 표시하고 반복 조회·heartbeat는 편집 안내를 덮지 않는다
+ok 124 - 바깥 안내는 준비 이후 실제 상태 전환만 표시하고 반복 조회·heartbeat는 편집 안내를 덮지 않는다
+  ---
+  duration_ms: 3.1161
+  type: 'test'
+  ...
+# Subtest: 자동 연결의 미설정 표시는 중지·오류·문맥 변경 뒤 수동 연결에 남지 않는다
+ok 125 - 자동 연결의 미설정 표시는 중지·오류·문맥 변경 뒤 수동 연결에 남지 않는다
+  ---
+  duration_ms: 2.5835
+  type: 'test'
+  ...
+# Subtest: 기존 대기 탭은 instance 정렬과 관계없이 우선하고 다른 문맥·자기 응답은 무시한다
+ok 126 - 기존 대기 탭은 instance 정렬과 관계없이 우선하고 다른 문맥·자기 응답은 무시한다
+  ---
+  duration_ms: 7.4601
+  type: 'test'
+  ...
+# Subtest: 동시에 연 두 탭은 하나만 복원·대기하며 페이지 종료 뒤 늦은 복원도 시작하지 않는다
+ok 127 - 동시에 연 두 탭은 하나만 복원·대기하며 페이지 종료 뒤 늦은 복원도 시작하지 않는다
+  ---
+  duration_ms: 3.7274
+  type: 'test'
+  ...
+# Subtest: 응답 지연으로 새 탭이 대기해도 촬영 중인 기존 탭을 보존한다
+ok 128 - 응답 지연으로 새 탭이 대기해도 촬영 중인 기존 탭을 보존한다
+  ---
+  duration_ms: 3.8167
+  type: 'test'
+  ...
+# Subtest: 같은 진행 상태로 늦게 발견한 중복 탭은 ID 순서로 한 탭만 남긴다
+ok 129 - 같은 진행 상태로 늦게 발견한 중복 탭은 ID 순서로 한 탭만 남긴다
+  ---
+  duration_ms: 2.5405
+  type: 'test'
+  ...
+# Subtest: 촬영 종료 상태가 늦게 도착해도 두 탭이 서로 양보해 모두 중지하지 않는다
+ok 130 - 촬영 종료 상태가 늦게 도착해도 두 탭이 서로 양보해 모두 중지하지 않는다
+  ---
+  duration_ms: 1.8565
+  type: 'test'
+  ...
+# Subtest: 중복 재확인 중 상대 종료·내 문맥 변경·페이지 종료는 예정된 중지를 해제한다
+ok 131 - 중복 재확인 중 상대 종료·내 문맥 변경·페이지 종료는 예정된 중지를 해제한다
+  ---
+  duration_ms: 3.7415
+  type: 'test'
+  ...
+# Subtest: 복원 실패와 사용자가 중지한 뒤 응답은 자동 대기를 시작하지 않는다
+ok 132 - 복원 실패와 사용자가 중지한 뒤 응답은 자동 대기를 시작하지 않는다
+  ---
+  duration_ms: 3.5823
+  type: 'test'
+  ...
+# Subtest: 자동 운영의 미설정 조건도 기존 수령·분석·완료 보고를 거친다
+ok 133 - 자동 운영의 미설정 조건도 기존 수령·분석·완료 보고를 거친다
+  ---
+  duration_ms: 36.4745
+  type: 'test'
+  ...
+# Subtest: 수령 PUT 뒤 각 방향 사진 보고→분석→완료 보고하며 GIS의 차량·설정을 사용한다
+ok 134 - 수령 PUT 뒤 각 방향 사진 보고→분석→완료 보고하며 GIS의 차량·설정을 사용한다
+  ---
+  duration_ms: 9.9121
+  type: 'test'
+  ...
+# Subtest: 멱등 응답의 JSONB 키 순서가 달라도 같은 도착지로 수령·촬영을 계속한다
+ok 135 - 멱등 응답의 JSONB 키 순서가 달라도 같은 도착지로 수령·촬영을 계속한다
+  ---
+  duration_ms: 5.9748
+  type: 'test'
+  ...
+# Subtest: 도착지 숫자가 바뀐 수령 응답은 키 순서 변경과 달리 거부한다
+ok 136 - 도착지 숫자가 바뀐 수령 응답은 키 순서 변경과 달리 거부한다
+  ---
+  duration_ms: 1.9437
+  type: 'test'
+  ...
+# Subtest: 요청 도로의 순서만 바뀐 응답은 같은 촬영 대상으로 받아들인다
+ok 137 - 요청 도로의 순서만 바뀐 응답은 같은 촬영 대상으로 받아들인다
+  ---
+  duration_ms: 13.998
+  type: 'test'
+  ...
+# Subtest: 기존 회차의 요청 도로 생략과 null 표기는 같은 전체 방향 요청이다
+ok 138 - 기존 회차의 요청 도로 생략과 null 표기는 같은 전체 방향 요청이다
+  ---
+  duration_ms: 8.6708
+  type: 'test'
+  ...
+# Subtest: 수령 응답에서 요청 도로가 바뀌면 첫 촬영과 추가 보고를 하지 않는다
+ok 139 - 수령 응답에서 요청 도로가 바뀌면 첫 촬영과 추가 보고를 하지 않는다
+  ---
+  duration_ms: 5.134
+  type: 'test'
+  ...
+# Subtest: 수령 이후 촬영 직전 요청 도로가 바뀌면 이미지를 만들지 않고 중지한다
+ok 140 - 수령 이후 촬영 직전 요청 도로가 바뀌면 이미지를 만들지 않고 중지한다
+  ---
+  duration_ms: 1.8761
+  type: 'test'
+  ...
+# Subtest: 방향 사이에 요청 도로가 바뀌면 다음 촬영과 변경된 회차의 덮어쓰기를 막는다
+ok 141 - 방향 사이에 요청 도로가 바뀌면 다음 촬영과 변경된 회차의 덮어쓰기를 막는다
+  ---
+  duration_ms: 5.4215
+  type: 'test'
+  ...
+# Subtest: 요청하지 않은 도로를 계획한 실행기는 수령 PUT과 촬영 전에 거부한다
+ok 142 - 요청하지 않은 도로를 계획한 실행기는 수령 PUT과 촬영 전에 거부한다
+  ---
+  duration_ms: 2.4547
+  type: 'test'
+  ...
+# Subtest: 요청 도로를 찍을 방향이 없는 CCTV의 null 실패 항목은 그대로 보고한다
+ok 143 - 요청 도로를 찍을 방향이 없는 CCTV의 null 실패 항목은 그대로 보고한다
+  ---
+  duration_ms: 3.1221
+  type: 'test'
+  ...
+# Subtest: 분석 실패가 섞이면 partial이며 등록만 된 사진을 completed로 보고하지 않는다
+ok 144 - 분석 실패가 섞이면 partial이며 등록만 된 사진을 completed로 보고하지 않는다
+  ---
+  duration_ms: 28.5345
+  type: 'test'
+  ...
+# Subtest: 미지원 방향도 수령 때 고정하고 실패 사유를 마지막 보고에 보존한다
+ok 145 - 미지원 방향도 수령 때 고정하고 실패 사유를 마지막 보고에 보존한다
+  ---
+  duration_ms: 6.0903
+  type: 'test'
+  ...
+# Subtest: 다른 시나리오 요청은 수령하거나 촬영하지 않는다
+ok 146 - 다른 시나리오 요청은 수령하거나 촬영하지 않는다
+  ---
+  duration_ms: 2.711
+  type: 'test'
+  ...
+# Subtest: 편집 중이면 기다리며 준비된 다음 조회에서 시작한다
+ok 147 - 편집 중이면 기다리며 준비된 다음 조회에서 시작한다
+  ---
+  duration_ms: 14.7156
+  type: 'test'
+  ...
+# Subtest: 실행기 장면 잠금으로 ready가 false가 되어도 자신의 회차를 중단하지 않는다
+ok 148 - 실행기 장면 잠금으로 ready가 false가 되어도 자신의 회차를 중단하지 않는다
+  ---
+  duration_ms: 14.2961
+  type: 'test'
+  ...
+# Subtest: 선점에서 409가 나면 촬영 없이 기다리고 다른 실행의 완료를 덮지 않는다
+ok 149 - 선점에서 409가 나면 촬영 없이 기다리고 다른 실행의 완료를 덮지 않는다
+  ---
+  duration_ms: 1.6847
+  type: 'test'
+  ...
+# Subtest: 서버 cancelled 확인 뒤 후속 촬영·등록·보고를 하지 않는다
+ok 150 - 서버 cancelled 확인 뒤 후속 촬영·등록·보고를 하지 않는다
+  ---
+  duration_ms: 2.2666
+  type: 'test'
+  ...
+# Subtest: 서버 expired 확인 뒤 후속 촬영·등록·보고를 하지 않는다
+ok 151 - 서버 expired 확인 뒤 후속 촬영·등록·보고를 하지 않는다
+  ---
+  duration_ms: 12.3398
+  type: 'test'
+  ...
+# Subtest: 연결 해제는 GIS 취소 권한을 사용하지 않고 남은 방향을 failed로 보고한다
+ok 152 - 연결 해제는 GIS 취소 권한을 사용하지 않고 남은 방향을 failed로 보고한다
+  ---
+  duration_ms: 35.6564
+  type: 'test'
+  ...
+# Subtest: 수령 응답 대기 중 해제해도 뒤늦게 확보된 회차를 촬영하지 않는다
+ok 153 - 수령 응답 대기 중 해제해도 뒤늦게 확보된 회차를 촬영하지 않는다
+  ---
+  duration_ms: 4.774
+  type: 'test'
+  ...
+# Subtest: 목록 여러 페이지에서 같은 시나리오만 선택하고 중복 체크는 동시에 실행하지 않는다
+ok 154 - 목록 여러 페이지에서 같은 시나리오만 선택하고 중복 체크는 동시에 실행하지 않는다
+  ---
+  duration_ms: 30.7252
+  type: 'test'
+  ...
+# Subtest: 반복 페이지 커서는 오류로 중지한다
+ok 155 - 반복 페이지 커서는 오류로 중지한다
+  ---
+  duration_ms: 1.3652
+  type: 'test'
+  ...
+# Subtest: 수령 HTTP 401 뒤 토큰을 로그에 남기거나 반복 요청하지 않는다
+ok 156 - 수령 HTTP 401 뒤 토큰을 로그에 남기거나 반복 요청하지 않는다
+  ---
+  duration_ms: 5.0177
+  type: 'test'
+  ...
+# Subtest: 수령 HTTP 403 뒤 토큰을 로그에 남기거나 반복 요청하지 않는다
+ok 157 - 수령 HTTP 403 뒤 토큰을 로그에 남기거나 반복 요청하지 않는다
+  ---
+  duration_ms: 2.9085
+  type: 'test'
+  ...
+# Subtest: 시나리오 변경은 새 촬영을 막고 기존 회차의 미완료 방향을 정리한다
+ok 158 - 시나리오 변경은 새 촬영을 막고 기존 회차의 미완료 방향을 정리한다
+  ---
+  duration_ms: 1.8343
+  type: 'test'
+  ...
+# Subtest: dispose 뒤 늦게 온 목록으로 실행하지 않는다
+ok 159 - dispose 뒤 늦게 온 목록으로 실행하지 않는다
+  ---
+  duration_ms: 0.4635
+  type: 'test'
+  ...
+# Subtest: 동시에 완료된 방향의 조회·PUT을 직렬화하고 낡은 snapshot이 성공을 되돌리지 않는다
+ok 160 - 동시에 완료된 방향의 조회·PUT을 직렬화하고 낡은 snapshot이 성공을 되돌리지 않는다
+  ---
+  duration_ms: 11.259
+  type: 'test'
+  ...
+# Subtest: 완료 보고와 GIS 취소의 409 경합 뒤 대기 중인 콜백·최종 보고를 보내지 않는다
+ok 161 - 완료 보고와 GIS 취소의 409 경합 뒤 대기 중인 콜백·최종 보고를 보내지 않는다
+  ---
+  duration_ms: 4.8615
+  type: 'test'
+  ...
+# Subtest: 직렬 조회를 기다리는 동안 중지하면 새 진행 보고 없이 성공과 남은 실패를 정리한다
+ok 162 - 직렬 조회를 기다리는 동안 중지하면 새 진행 보고 없이 성공과 남은 실패를 정리한다
+  ---
+  duration_ms: 9.2156
+  type: 'test'
+  ...
+# Subtest: 성공한 요청 방향과 건너뛴 CCTV가 섞여도 completed를 보고하고 항목을 보존한다
+ok 163 - 성공한 요청 방향과 건너뛴 CCTV가 섞여도 completed를 보고하고 항목을 보존한다
+  ---
+  duration_ms: 9.3335
+  type: 'test'
+  ...
+# Subtest: 건너뜀이 있어도 실제 실패·남은 pending은 성공으로 보고하지 않는다
+ok 164 - 건너뜀이 있어도 실제 실패·남은 pending은 성공으로 보고하지 않는다
+  ---
+  duration_ms: 13.8804
+  type: 'test'
+  ...
+# Subtest: 재사용한 요청 방향과 건너뜀은 completed이며 원본 분석 계보를 유지한다
+ok 165 - 재사용한 요청 방향과 건너뜀은 completed이며 원본 분석 계보를 유지한다
+  ---
+  duration_ms: 10.4336
+  type: 'test'
+  ...
+# Subtest: 건너뜀이 있어도 cancelled 회차를 완료 보고로 덮지 않는다
+ok 166 - 건너뜀이 있어도 cancelled 회차를 완료 보고로 덮지 않는다
+  ---
+  duration_ms: 5.5409
+  type: 'test'
+  ...
+# Subtest: 건너뜀이 있어도 expired 회차를 완료 보고로 덮지 않는다
+ok 167 - 건너뜀이 있어도 expired 회차를 완료 보고로 덮지 않는다
+  ---
+  duration_ms: 2.2539
+  type: 'test'
+  ...
+# Subtest: 통합 HTML은 공유 차량 컨트롤러의 기존 DOM 접점을 빠짐없이 제공한다
+ok 168 - 통합 HTML은 공유 차량 컨트롤러의 기존 DOM 접점을 빠짐없이 제공한다
+  ---
+  duration_ms: 2.8856
+  type: 'test'
+  ...
+# Subtest: 통합 화면은 도로 확대 선택창 없이 준비하고 독립 차량 화면은 기존 선택·이동을 유지한다
+ok 169 - 통합 화면은 도로 확대 선택창 없이 준비하고 독립 차량 화면은 기존 선택·이동을 유지한다
+  ---
+  duration_ms: 7.2716
+  type: 'test'
+  ...
+# Subtest: 방향·촬영설정·근거는 미리보기 카드에 있고 왼쪽 중복 조작은 제거한다
+ok 170 - 방향·촬영설정·근거는 미리보기 카드에 있고 왼쪽 중복 조작은 제거한다
+  ---
+  duration_ms: 5.0728
+  type: 'test'
+  ...
+# Subtest: GCTV·CCTV 이름 검색을 제공하고 지점 목록·페이지는 기본 접힘 안에 둔다
+ok 171 - GCTV·CCTV 이름 검색을 제공하고 지점 목록·페이지는 기본 접힘 안에 둔다
+  ---
+  duration_ms: 0.4841
+  type: 'test'
+  ...
+# Subtest: 두 화면은 원본 GIS 좌표 보존과 도로 임시 배치·N방향을 구분한다
+ok 172 - 두 화면은 원본 GIS 좌표 보존과 도로 임시 배치·N방향을 구분한다
+  ---
+  duration_ms: 4.7446
+  type: 'test'
+  ...
+# Subtest: 통합 화면만 채팅1 표현을 켜고 공용 전환 컨트롤을 재사용한다
+ok 173 - 통합 화면만 채팅1 표현을 켜고 공용 전환 컨트롤을 재사용한다
+  ---
+  duration_ms: 4.5435
+  type: 'test'
+  ...
+# Subtest: 두 화면은 같은 진입 모듈·Three.js를 한 번만 읽고 통합 모드만 명시적으로 켠다
+ok 174 - 두 화면은 같은 진입 모듈·Three.js를 한 번만 읽고 통합 모드만 명시적으로 켠다
+  ---
+  duration_ms: 1.9354
+  type: 'test'
+  ...
+# Subtest: 통합 화면의 상대 링크와 스타일·실행 모듈은 기존 파일로 연결된다
+ok 175 - 통합 화면의 상대 링크와 스타일·실행 모듈은 기존 파일로 연결된다
+  ---
+  duration_ms: 21.469
+  type: 'test'
+  ...
+# Subtest: 통합 시작 화면은 차량 0대이며 초기 표시 단계에서 차량을 자동 추가하지 않는다
+ok 176 - 통합 시작 화면은 차량 0대이며 초기 표시 단계에서 차량을 자동 추가하지 않는다
+  ---
+  duration_ms: 3.7372
+  type: 'test'
+  ...
+# Subtest: 통합 시작은 GCTV3의 도로 표시 위치를 지면 중심으로 위에서 보고 시점 버튼도 맞춘다
+ok 177 - 통합 시작은 GCTV3의 도로 표시 위치를 지면 중심으로 위에서 보고 시점 버튼도 맞춘다
+  ---
+  duration_ms: 8.4093
+  type: 'test'
+  ...
+# Subtest: 자동 촬영 진행 표시는 건너뜀을 대상·실패 수에서 빼고 실제 실패와 구분한다
+ok 178 - 자동 촬영 진행 표시는 건너뜀을 대상·실패 수에서 빼고 실제 실패와 구분한다
+  ---
+  duration_ms: 5.8609
+  type: 'test'
+  ...
+# Subtest: 서버 JSONB의 중첩 객체 키 순서만 달라지면 같은 촬영 조건으로 비교한다
+ok 179 - 서버 JSONB의 중첩 객체 키 순서만 달라지면 같은 촬영 조건으로 비교한다
+  ---
+  duration_ms: 23.5195
+  type: 'test'
+  ...
+# Subtest: 시나리오 문서는 장면 조건만 내보내고 인증·API·분석 값을 제외한다
+ok 180 - 시나리오 문서는 장면 조건만 내보내고 인증·API·분석 값을 제외한다
+  ---
+  duration_ms: 4.6191
+  type: 'test'
+  ...
+# Subtest: JSON·형식·버전·자료 지문·크기·필수 목록/설정이 잘못된 파일을 거부한다
+ok 181 - JSON·형식·버전·자료 지문·크기·필수 목록/설정이 잘못된 파일을 거부한다
+  ---
+  duration_ms: 10.1203
+  type: 'test'
+  ...
+# Subtest: 토큰 입력칸 없이 파일 저장·자동 저장을 실행하고 인증 정보를 제외한다
+ok 182 - 토큰 입력칸 없이 파일 저장·자동 저장을 실행하고 인증 정보를 제외한다
+  ---
+  duration_ms: 344.5308
+  type: 'test'
+  ...
+# Subtest: 서버 저장 버튼은 파일 다운로드 없이 장면 문서와 썸네일을 보내며 인증 값은 제외한다
+ok 183 - 서버 저장 버튼은 파일 다운로드 없이 장면 문서와 썸네일을 보내며 인증 값은 제외한다
+  ---
+  duration_ms: 185.9084
+  type: 'test'
+  ...
+# Subtest: 주소 시나리오는 이전 자동 복원 뒤 기존 검사·복원을 거쳐 등록 근거를 연결한다
+ok 184 - 주소 시나리오는 이전 자동 복원 뒤 기존 검사·복원을 거쳐 등록 근거를 연결한다
+  ---
+  duration_ms: 90.587
+  type: 'test'
+  ...
+# Subtest: 자동 촬영 탭을 닫아도 편집기의 현재·구형 초안을 그대로 복원한다
+ok 185 - 자동 촬영 탭을 닫아도 편집기의 현재·구형 초안을 그대로 복원한다
+  ---
+  duration_ms: 378.3664
+  type: 'test'
+  ...
+# Subtest: 불완전한 자동 연결 주소도 편집기 초안을 읽거나 덮어쓰지 않는다
+ok 186 - 불완전한 자동 연결 주소도 편집기 초안을 읽거나 덮어쓰지 않는다
+  ---
+  duration_ms: 245.9532
+  type: 'test'
+  ...
+# Subtest: 주소 복원은 조회 실패·지문 불일치·작업 중 편집·중지·종료 때 현재 장면을 보존한다
+ok 187 - 주소 복원은 조회 실패·지문 불일치·작업 중 편집·중지·종료 때 현재 장면을 보존한다
+  ---
+  duration_ms: 628.3846
+  type: 'test'
+  ...
+# Subtest: 서버 보관함의 선택 항목도 기존 JSON 검사·장면 복원·브라우저 저장을 거친다
+ok 188 - 서버 보관함의 선택 항목도 기존 JSON 검사·장면 복원·브라우저 저장을 거친다
+  ---
+  duration_ms: 130.7345
+  type: 'test'
+  ...
+# Subtest: 현재 시나리오 삭제는 서버 연결만 해제하고 다른 항목 삭제·실패·취소는 연결을 유지한다
+ok 189 - 현재 시나리오 삭제는 서버 연결만 해제하고 다른 항목 삭제·실패·취소는 연결을 유지한다
+  ---
+  duration_ms: 375.6292
+  type: 'test'
+  ...
+# Subtest: 불러온 서버 시나리오의 삭제도 촬영 연결을 해제한다
+ok 190 - 불러온 서버 시나리오의 삭제도 촬영 연결을 해제한다
+  ---
+  duration_ms: 99.9425
+  type: 'test'
+  ...
+# Subtest: 서버 조회의 등록 근거는 현재 세션에만 전달하고 저장 파일이나 자동 복원에 넣지 않는다
+ok 191 - 서버 조회의 등록 근거는 현재 세션에만 전달하고 저장 파일이나 자동 복원에 넣지 않는다
+  ---
+  duration_ms: 149.9928
+  type: 'test'
+  ...
+# Subtest: 저장된 장면과 다르면 카메라 등록 근거도 현재 장면으로 전달하지 않는다
+ok 192 - 저장된 장면과 다르면 카메라 등록 근거도 현재 장면으로 전달하지 않는다
+  ---
+  duration_ms: 122.1784
+  type: 'test'
+  ...
+# Subtest: 과거 저장본의 재시도 성공은 그 뒤에 편집한 장면의 서버 ID로 쓰지 않는다
+ok 193 - 과거 저장본의 재시도 성공은 그 뒤에 편집한 장면의 서버 ID로 쓰지 않는다
+  ---
+  duration_ms: 72.0373
+  type: 'test'
+  ...
+# Subtest: 실패한 저장을 닫고 화면 시점·선택·패널만 바꾼 뒤 재시도하면 원래 장면 연결을 유지한다
+ok 194 - 실패한 저장을 닫고 화면 시점·선택·패널만 바꾼 뒤 재시도하면 원래 장면 연결을 유지한다
+  ---
+  duration_ms: 94.3635
+  type: 'test'
+  ...
+# Subtest: 저장 전송 중 날씨 애니메이션 시간만 흘러도 저장된 시나리오 연결을 유지한다
+ok 195 - 저장 전송 중 날씨 애니메이션 시간만 흘러도 저장된 시나리오 연결을 유지한다
+  ---
+  duration_ms: 84.6109
+  type: 'test'
+  ...
+# Subtest: 저장 전송 중 실제 날씨·카메라·배치 변경은 이전 저장본의 연결을 무효화한다
+ok 196 - 저장 전송 중 실제 날씨·카메라·배치 변경은 이전 저장본의 연결을 무효화한다
+  ---
+  duration_ms: 215.0021
+  type: 'test'
+  ...
+# Subtest: 촬영 조건이 같아도 저장 문서의 자료 지문이 다르면 서버 시나리오 연결을 거절한다
+ok 197 - 촬영 조건이 같아도 저장 문서의 자료 지문이 다르면 서버 시나리오 연결을 거절한다
+  ---
+  duration_ms: 66.3642
+  type: 'test'
+  ...
+# Subtest: 서버 연결 미준비는 서버 성공으로 표시하지 않고 기존 파일 보관은 제공한다
+ok 198 - 서버 연결 미준비는 서버 성공으로 표시하지 않고 기존 파일 보관은 제공한다
+  ---
+  duration_ms: 69.5831
+  type: 'test'
+  ...
+# Subtest: 파일 선택 취소는 현재 장면을 유지하고 유효한 파일은 복원 후 자동 저장한다
+ok 199 - 파일 선택 취소는 현재 장면을 유지하고 유효한 파일은 복원 후 자동 저장한다
+  ---
+  duration_ms: 74.3114
+  type: 'test'
+  ...
+# Subtest: 거부된 파일은 현재 장면을 보존하고 비동기 파일 읽기 중 편집 시작도 확인한다
+ok 200 - 거부된 파일은 현재 장면을 보존하고 비동기 파일 읽기 중 편집 시작도 확인한다
+  ---
+  duration_ms: 76.3508
+  type: 'test'
+  ...
+# Subtest: 편집·촬영 중에는 파일 저장/선택을 막고 종료 뒤 다시 사용할 수 있다
+ok 201 - 편집·촬영 중에는 파일 저장/선택을 막고 종료 뒤 다시 사용할 수 있다
+  ---
+  duration_ms: 65.5283
+  type: 'test'
+  ...
+# Subtest: 자동 저장은 연속 조작을 합치고 동일 상태 중복 쓰기 없이 숨김/명시 flush에서 기록한다
+ok 202 - 자동 저장은 연속 조작을 합치고 동일 상태 중복 쓰기 없이 숨김/명시 flush에서 기록한다
+  ---
+  duration_ms: 58.4417
+  type: 'test'
+  ...
+# Subtest: 새로고침 시 이전 장면을 복원하고 초기 복원 실패는 원본 저장본을 덮어쓰지 않는다
+ok 203 - 새로고침 시 이전 장면을 복원하고 초기 복원 실패는 원본 저장본을 덮어쓰지 않는다
+  ---
+  duration_ms: 112.9106
+  type: 'test'
+  ...
+# Subtest: localStorage 접근/용량 실패를 표시하면서 파일 다운로드는 계속 제공한다
+ok 204 - localStorage 접근/용량 실패를 표시하면서 파일 다운로드는 계속 제공한다
+  ---
+  duration_ms: 114.5213
+  type: 'test'
+  ...
+# Subtest: 종료 뒤 늦게 도착한 파일은 현재 장면이나 저장소를 변경하지 않는다
+ok 205 - 종료 뒤 늦게 도착한 파일은 현재 장면이나 저장소를 변경하지 않는다
+  ---
+  duration_ms: 76.1651
+  type: 'test'
+  ...
+# Subtest: 초기화 확인을 취소하면 배치·편집 복원 호출·기존 자동 저장본을 그대로 유지한다
+ok 206 - 초기화 확인을 취소하면 배치·편집 복원 호출·기존 자동 저장본을 그대로 유지한다
+  ---
+  duration_ms: 66.304
+  type: 'test'
+  ...
+# Subtest: 초기화는 자동복원 전 기본 장면으로 돌아가며 다음 새로고침에서도 초기화 상태를 유지한다
+ok 207 - 초기화는 자동복원 전 기본 장면으로 돌아가며 다음 새로고침에서도 초기화 상태를 유지한다
+  ---
+  duration_ms: 135.0276
+  type: 'test'
+  ...
+# Subtest: 초기화는 편집·촬영 중 또는 파일 읽기 대기 중이면 확인창과 상태 변경을 막는다
+ok 208 - 초기화는 편집·촬영 중 또는 파일 읽기 대기 중이면 확인창과 상태 변경을 막는다
+  ---
+  duration_ms: 67.5634
+  type: 'test'
+  ...
+# Subtest: 초기화 저장 실패는 화면 변경과 재접속 보존 실패를 구분해 알리고 기존 파일을 보존한다
+ok 209 - 초기화 저장 실패는 화면 변경과 재접속 보존 실패를 구분해 알리고 기존 파일을 보존한다
+  ---
+  duration_ms: 61.6157
+  type: 'test'
+  ...
+# Subtest: 초기화 복원 자체가 거부되면 기존 장면과 자동 저장본을 유지한다
+ok 210 - 초기화 복원 자체가 거부되면 기존 장면과 자동 저장본을 유지한다
+  ---
+  duration_ms: 56.3333
+  type: 'test'
+  ...
+# Subtest: 파일 불러오기와 초기화는 이전 서버 시나리오 ID를 남기지 않는다
+ok 211 - 파일 불러오기와 초기화는 이전 서버 시나리오 ID를 남기지 않는다
+  ---
+  duration_ms: 70.5713
+  type: 'test'
+  ...
+# Subtest: 장면은 적용됐지만 화면 갱신이 실패하면 오래된 서버 ID를 무효화한다
+ok 212 - 장면은 적용됐지만 화면 갱신이 실패하면 오래된 서버 ID를 무효화한다
+  ---
+  duration_ms: 61.5601
+  type: 'test'
+  ...
+# Subtest: canvas 우클릭 회전이 포인터 전파를 중단해도 확정된 방향을 자동 저장한다
+ok 213 - canvas 우클릭 회전이 포인터 전파를 중단해도 확정된 방향을 자동 저장한다
+  ---
+  duration_ms: 62.9602
+  type: 'test'
+  ...
+# Subtest: 실제 예시 JSON으로 접수·사진 선표시·분석 완료·도로 결과를 서버 호출 없이 연결한다
+ok 214 - 실제 예시 JSON으로 접수·사진 선표시·분석 완료·도로 결과를 서버 호출 없이 연결한다
+  ---
+  duration_ms: 25.1425
+  type: 'test'
+  ...
+# Subtest: 장애물 변경 회차는 새 결과를 만들고 같은 장면의 다음 회차는 원 분석 사진을 재사용한다
+ok 215 - 장애물 변경 회차는 새 결과를 만들고 같은 장면의 다음 회차는 원 분석 사진을 재사용한다
+  ---
+  duration_ms: 4.513
+  type: 'test'
+  ...
+# Subtest: 한 CCTV의 여러 방향은 서로 다른 실행 ID와 사진을 만들고 방향별로 재사용한다
+ok 216 - 한 CCTV의 여러 방향은 서로 다른 실행 ID와 사진을 만들고 방향별로 재사용한다
+  ---
+  duration_ms: 0.8958
+  type: 'test'
+  ...
+# Subtest: 예시 방향이 없는 CCTV는 이유가 있는 실패로 남고 일부·전체 실패를 구별한다
+ok 217 - 예시 방향이 없는 CCTV는 이유가 있는 실패로 남고 일부·전체 실패를 구별한다
+  ---
+  duration_ms: 0.846
+  type: 'test'
+  ...
+# Subtest: 취소는 버전을 확인하고 같은 재전송 키는 한 번만 적용하며 이후 조회로 분석을 진행하지 않는다
+ok 218 - 취소는 버전을 확인하고 같은 재전송 키는 한 번만 적용하며 이후 조회로 분석을 진행하지 않는다
+  ---
+  duration_ms: 1.8848
+  type: 'test'
+  ...
+# Subtest: POST 재전송은 같은 접수 응답을 주고 같은 키의 다른 입력과 잘못된 예시 설정을 거부한다
+ok 219 - POST 재전송은 같은 접수 응답을 주고 같은 키의 다른 입력과 잘못된 예시 설정을 거부한다
+  ---
+  duration_ms: 0.8743
+  type: 'test'
+  ...
+# Subtest: 취소 신호·지원하지 않는 방법·잘못된 취소 입력으로 회차가 진행되지 않는다
+ok 220 - 취소 신호·지원하지 않는 방법·잘못된 취소 입력으로 회차가 진행되지 않는다
+  ---
+  duration_ms: 1.1954
+  type: 'test'
+  ...
+# Subtest: 새 context·차량·분석 설정은 이전 결과를 재사용하지 않는다
+ok 221 - 새 context·차량·분석 설정은 이전 결과를 재사용하지 않는다
+  ---
+  duration_ms: 1.8367
+  type: 'test'
+  ...
+# Subtest: 응답 객체 변경이 저장 상태에 영향을 주지 않고 원본 이미지는 지정된 예시 자원으로만 연다
+ok 222 - 응답 객체 변경이 저장 상태에 영향을 주지 않고 원본 이미지는 지정된 예시 자원으로만 연다
+  ---
+  duration_ms: 1.6957
+  type: 'test'
+  ...
+# Subtest: 도착지 controller가 예시의 사진 선표시·다방향 완료·실패 응답을 계약대로 받아들인다
+ok 223 - 도착지 controller가 예시의 사진 선표시·다방향 완료·실패 응답을 계약대로 받아들인다
+  ---
+  duration_ms: 30.7378
+  type: 'test'
+  ...
+# (node:27792) ExperimentalWarning: The MockTimers API is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: 주소는 같은 출처의 통합 화면과 두 식별자만 포함한다
+ok 224 - 주소는 같은 출처의 통합 화면과 두 식별자만 포함한다
+  ---
+  duration_ms: 3.7415
+  type: 'test'
+  ...
+# Subtest: 상태 메시지는 정해진 버전·필드·식별자만 받는다
+ok 225 - 상태 메시지는 정해진 버전·필드·식별자만 받는다
+  ---
+  duration_ms: 1.8634
+  type: 'test'
+  ...
+# Subtest: 같은 시나리오·탭이 starting이면 기존 탭을 재사용한다
+ok 226 - 같은 시나리오·탭이 starting이면 기존 탭을 재사용한다
+  ---
+  duration_ms: 5.6822
+  type: 'test'
+  ...
+# Subtest: 같은 시나리오·탭이 waiting이면 기존 탭을 재사용한다
+ok 227 - 같은 시나리오·탭이 waiting이면 기존 탭을 재사용한다
+  ---
+  duration_ms: 0.9167
+  type: 'test'
+  ...
+# Subtest: 같은 시나리오·탭이 running이면 기존 탭을 재사용한다
+ok 228 - 같은 시나리오·탭이 running이면 기존 탭을 재사용한다
+  ---
+  duration_ms: 1.1989
+  type: 'test'
+  ...
+# Subtest: 응답이 없으면 한 번 열고 준비 중 반복 요청과 침묵으로 중복 창을 만들지 않는다
+ok 229 - 응답이 없으면 한 번 열고 준비 중 반복 요청과 침묵으로 중복 창을 만들지 않는다
+  ---
+  duration_ms: 19.5257
+  type: 'test'
+  ...
+# Subtest: 새 촬영 문맥에서도 같은 설정으로 준비 중인 창은 다시 열지 않고 최초 대기 시간을 유지한다
+ok 230 - 새 촬영 문맥에서도 같은 설정으로 준비 중인 창은 다시 열지 않고 최초 대기 시간을 유지한다
+  ---
+  duration_ms: 5.402
+  type: 'test'
+  ...
+# Subtest: 새 문맥에서는 닫힌 창을 다시 열고 다른 시나리오는 새 주소로 준비한다
+ok 231 - 새 문맥에서는 닫힌 창을 다시 열고 다른 시나리오는 새 주소로 준비한다
+  ---
+  duration_ms: 1.0858
+  type: 'test'
+  ...
+# Subtest: 최초 탐색에서 stopped인 이전 탭만 있으면 새 연결을 연다
+ok 232 - 최초 탐색에서 stopped인 이전 탭만 있으면 새 연결을 연다
+  ---
+  duration_ms: 1.1793
+  type: 'test'
+  ...
+# Subtest: 연결된 탭의 stopped 응답은 자동 재시작 없이 수동 재개를 제공한다
+ok 233 - 연결된 탭의 stopped 응답은 자동 재시작 없이 수동 재개를 제공한다
+  ---
+  duration_ms: 13.9406
+  type: 'test'
+  ...
+# Subtest: 최초 탐색에서 error인 이전 탭만 있으면 새 연결을 연다
+ok 234 - 최초 탐색에서 error인 이전 탭만 있으면 새 연결을 연다
+  ---
+  duration_ms: 2.9044
+  type: 'test'
+  ...
+# Subtest: 연결된 탭의 error 응답은 자동 재시작 없이 수동 재개를 제공한다
+ok 235 - 연결된 탭의 error 응답은 자동 재시작 없이 수동 재개를 제공한다
+  ---
+  duration_ms: 1.3874
+  type: 'test'
+  ...
+# Subtest: 팝업이 막히면 사용자 클릭에서 동기적으로 같은 창을 다시 연다
+ok 236 - 팝업이 막히면 사용자 클릭에서 동기적으로 같은 창을 다시 연다
+  ---
+  duration_ms: 2.436
+  type: 'test'
+  ...
+# Subtest: 시나리오 전환·정리 후 이전 조회 타이머와 응답은 새 창을 열지 않는다
+ok 237 - 시나리오 전환·정리 후 이전 조회 타이머와 응답은 새 창을 열지 않는다
+  ---
+  duration_ms: 0.9281
+  type: 'test'
+  ...
+# Subtest: 종료 알림과 열린 창 닫힘은 안내하고 자동으로 재시작하지 않는다
+ok 238 - 종료 알림과 열린 창 닫힘은 안내하고 자동으로 재시작하지 않는다
+  ---
+  duration_ms: 0.7076
+  type: 'test'
+  ...
+# Subtest: 채널이 없는 브라우저도 고정 창 이름을 쓰고 연결 확인과 수동 열기를 제공한다
+ok 239 - 채널이 없는 브라우저도 고정 창 이름을 쓰고 연결 확인과 수동 열기를 제공한다
+  ---
+  duration_ms: 0.5713
+  type: 'test'
+  ...
+# Subtest: 정리하면 채널·타이머를 해제하고 늦은 작업으로 창을 열지 않는다
+ok 240 - 정리하면 채널·타이머를 해제하고 늦은 작업으로 창을 열지 않는다
+  ---
+  duration_ms: 3.9215
+  type: 'test'
+  ...
+# (node:22564) ExperimentalWarning: The MockTimers API is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# event=capture_round_display capture_request_id=example-capreq-1 outcome=cancelled elapsed_ms=28
+# event=capture_display_report capture_request_id=example-capreq-1 result=failed attempt=1 status=404 code=Error
+# event=capture_round_display capture_request_id=example-capreq-2 outcome=cancelled elapsed_ms=14
+# event=capture_display_report capture_request_id=example-capreq-2 result=failed attempt=1 status=404 code=Error
+# event=capture_round_display capture_request_id=example-capreq-3 outcome=cancelled elapsed_ms=63
+# event=capture_display_report capture_request_id=example-capreq-3 result=failed attempt=1 status=404 code=Error
+# Subtest: 새 문서는 복사된 촬영 탭 대신 새 UUID를 쓰고 HTTP 환경·수동 설정을 구분한다
+ok 241 - 새 문서는 복사된 촬영 탭 대신 새 UUID를 쓰고 HTTP 환경·수동 설정을 구분한다
+  ---
+  duration_ms: 412.6899
+  type: 'test'
+  ...
+# event=capture_round_display capture_request_id=example-capreq-1 outcome=displayed gis_displayed_at=2026-10-29T00:00:02.300Z elapsed_ms=42 results_ms=42
+# event=capture_display_report capture_request_id=example-capreq-1 result=failed attempt=1 status=404 code=Error
+# Subtest: 실제 회차 시작의 팝업 차단 안내와 열기 버튼은 접힌 설정 밖에 표시한다
+ok 242 - 실제 회차 시작의 팝업 차단 안내와 열기 버튼은 접힌 설정 밖에 표시한다
+  ---
+  duration_ms: 98.2247
+  type: 'test'
+  ...
+# event=capture_round_display capture_request_id=example-capreq-1 outcome=displayed gis_displayed_at=2026-10-29T00:00:02.000Z elapsed_ms=25 results_ms=25
+# event=capture_display_report capture_request_id=example-capreq-1 result=failed attempt=1 status=404 code=Error
+# event=capture_round_display capture_request_id=example-capreq-2 outcome=cancelled elapsed_ms=13
+# event=capture_display_report capture_request_id=example-capreq-2 result=failed attempt=1 status=404 code=Error
+# Subtest: scenario 입력 중인 다음 회차도 서버에 제출한 설정으로 3D를 연결한다
+ok 243 - scenario 입력 중인 다음 회차도 서버에 제출한 설정으로 3D를 연결한다
+  ---
+  duration_ms: 84.6787
+  type: 'test'
+  ...
+# event=capture_round_display capture_request_id=example-capreq-1 outcome=displayed gis_displayed_at=2026-10-29T00:00:02.000Z elapsed_ms=43 results_ms=43
+# event=capture_display_report capture_request_id=example-capreq-1 result=failed attempt=1 status=404 code=Error
+# event=capture_round_display capture_request_id=example-capreq-2 outcome=cancelled elapsed_ms=15
+# event=capture_display_report capture_request_id=example-capreq-2 result=failed attempt=1 status=404 code=Error
+# Subtest: executor 입력 중인 다음 회차도 서버에 제출한 설정으로 3D를 연결한다
+ok 244 - executor 입력 중인 다음 회차도 서버에 제출한 설정으로 3D를 연결한다
+  ---
+  duration_ms: 97.6223
+  type: 'test'
+  ...
+# event=capture_round_display capture_request_id=example-capreq-1 outcome=cancelled elapsed_ms=18
+# event=capture_display_report capture_request_id=example-capreq-1 result=failed attempt=1 status=404 code=Error
+# event=capture_round_display capture_request_id=example-capreq-2 outcome=cancelled elapsed_ms=23
+# event=capture_display_report capture_request_id=example-capreq-2 result=failed attempt=1 status=404 code=Error
+# Subtest: 출발지 변경으로 새 회차를 접수해도 같은 설정의 준비 중 3D 창을 재로드하지 않는다
+ok 245 - 출발지 변경으로 새 회차를 접수해도 같은 설정의 준비 중 3D 창을 재로드하지 않는다
+  ---
+  duration_ms: 88.2666
+  type: 'test'
+  ...
+# event=capture_round_display capture_request_id=example-capreq-1 outcome=cancelled elapsed_ms=12
+# event=capture_display_report capture_request_id=example-capreq-1 result=failed attempt=1 status=404 code=Error
+# Subtest: 끝내기 뒤 대기하던 자동 열기는 실행되지 않는다
+ok 246 - 끝내기 뒤 대기하던 자동 열기는 실행되지 않는다
+  ---
+  duration_ms: 61.357
+  type: 'test'
+  ...
+# event=capture_round_display capture_request_id=example-capreq-1 outcome=cancelled elapsed_ms=17
+# event=capture_display_report capture_request_id=example-capreq-1 result=failed attempt=1 status=404 code=Error
+# Subtest: 관제 종료 뒤 대기하던 자동 열기는 실행되지 않는다
+ok 247 - 관제 종료 뒤 대기하던 자동 열기는 실행되지 않는다
+  ---
+  duration_ms: 63.6817
+  type: 'test'
+  ...
+# event=capture_round_display capture_request_id=example-capreq-1 outcome=cancelled elapsed_ms=13
+# event=capture_display_report capture_request_id=example-capreq-1 result=failed attempt=1 status=404 code=Error
+# Subtest: 예시 전환 뒤 대기하던 자동 열기는 실행되지 않는다
+ok 248 - 예시 전환 뒤 대기하던 자동 열기는 실행되지 않는다
+  ---
+  duration_ms: 106.2199
+  type: 'test'
+  ...
+# event=capture_round_display capture_request_id=example-capreq-1 outcome=cancelled elapsed_ms=10
+# event=capture_display_report capture_request_id=example-capreq-1 result=failed attempt=1 status=404 code=Error
+# Subtest: 공유 신고 보기 뒤 대기하던 자동 열기는 실행되지 않는다
+ok 249 - 공유 신고 보기 뒤 대기하던 자동 열기는 실행되지 않는다
+  ---
+  duration_ms: 56.8902
+  type: 'test'
+  ...
+# event=capture_round_display capture_request_id=example-capreq-1 outcome=cancelled elapsed_ms=13
+# event=capture_display_report capture_request_id=example-capreq-1 result=failed attempt=1 status=404 code=Error
+# Subtest: 페이지 중단 뒤 대기하던 자동 열기는 실행되지 않는다
+ok 250 - 페이지 중단 뒤 대기하던 자동 열기는 실행되지 않는다
+  ---
+  duration_ms: 59.4504
+  type: 'test'
+  ...
+# event=capture_round_display capture_request_id=example-capreq-1 outcome=cancelled elapsed_ms=13
+# event=capture_display_report capture_request_id=example-capreq-1 result=failed attempt=1 status=404 code=Error
+# Subtest: 정리 뒤 대기하던 자동 열기는 실행되지 않는다
+ok 251 - 정리 뒤 대기하던 자동 열기는 실행되지 않는다
+  ---
+  duration_ms: 49.7273
+  type: 'test'
+  ...
+# Subtest: 저장 시나리오 목록을 끝까지 읽고 직접 입력한 ID와 촬영 상태를 유지한다
+ok 252 - 저장 시나리오 목록을 끝까지 읽고 직접 입력한 ID와 촬영 상태를 유지한다
+  ---
+  duration_ms: 37.7759
+  type: 'test'
+  ...
+# Subtest: 시나리오를 고르지 않으면 서버 목록에서 자동 선택해 출발지·도착지만으로 촬영을 접수한다
+ok 253 - 시나리오를 고르지 않으면 서버 목록에서 자동 선택해 출발지·도착지만으로 촬영을 접수한다
+  ---
+  duration_ms: 49.2809
+  type: 'test'
+  ...
+# Subtest: 시나리오 목록을 읽지 못하면 자동 선택 없이 설정 확인 상태로 남고 촬영을 접수하지 않는다
+ok 254 - 시나리오 목록을 읽지 못하면 자동 선택 없이 설정 확인 상태로 남고 촬영을 접수하지 않는다
+  ---
+  duration_ms: 24.5918
+  type: 'test'
+  ...
+# Subtest: 공유 링크의 두 번째 화면은 자기 신고의 최신 회차만 읽고 촬영을 접수하지 않는다
+ok 255 - 공유 링크의 두 번째 화면은 자기 신고의 최신 회차만 읽고 촬영을 접수하지 않는다
+  ---
+  duration_ms: 35.2724
+  type: 'test'
+  ...
+# Subtest: 예시 JSON을 선택하고 도착지를 지정하면 실제 서버 호출 없이 사진·분석·도로 상태를 연결한다
+ok 256 - 예시 JSON을 선택하고 도착지를 지정하면 실제 서버 호출 없이 사진·분석·도로 상태를 연결한다
+  ---
+  duration_ms: 108.8371
+  type: 'test'
+  ...
+# event=capture_round_display capture_request_id=example-capreq-1 outcome=displayed gis_displayed_at=2026-10-29T00:00:02.000Z elapsed_ms=83 results_ms=83
+# event=capture_display_report capture_request_id=example-capreq-1 result=failed attempt=1 status=404 code=Error
+# Subtest: 기존 보유 차량을 바꿔도 중형 기준 API 조회·촬영 문맥은 유지하고 화면의 비교 차량만 바뀐다
+ok 257 - 기존 보유 차량을 바꿔도 중형 기준 API 조회·촬영 문맥은 유지하고 화면의 비교 차량만 바뀐다
+  ---
+  duration_ms: 301.9963
+  type: 'test'
+  ...
+# Subtest: 같은 도착지·차량은 문맥을 유지하고 끝내기는 예시 반복과 실서버 복귀 조회를 멈춘다
+ok 258 - 같은 도착지·차량은 문맥을 유지하고 끝내기는 예시 반복과 실서버 복귀 조회를 멈춘다
+  ---
+  duration_ms: 108.8077
+  type: 'test'
+  ...
+# event=capture_round_display capture_request_id=example-capreq-1 outcome=cancelled elapsed_ms=24
+# event=capture_display_report capture_request_id=example-capreq-1 result=failed attempt=1 status=404 code=Error
+# event=capture_round_display capture_request_id=example-capreq-2 outcome=cancelled elapsed_ms=14
+# event=capture_display_report capture_request_id=example-capreq-2 result=failed attempt=1 status=404 code=Error
+# Subtest: \#416 같은 도착지라도 출발지가 달라진 신고는 새 촬영 문맥을 사용한다
+ok 259 - \#416 같은 도착지라도 출발지가 달라진 신고는 새 촬영 문맥을 사용한다
+  ---
+  duration_ms: 95.4281
+  type: 'test'
+  ...
+# Subtest: real 모드에서는 도착지를 바꾸거나 시작을 눌러도 촬영 요청을 보내지 않는다
+ok 260 - real 모드에서는 도착지를 바꾸거나 시작을 눌러도 촬영 요청을 보내지 않는다
+  ---
+  duration_ms: 37.1088
+  type: 'test'
+  ...
+# event=capture_round_display capture_request_id=example-capreq-1 outcome=displayed gis_displayed_at=2026-10-29T00:00:02.000Z elapsed_ms=26 results_ms=26
+# event=capture_display_report capture_request_id=example-capreq-1 result=failed attempt=1 status=404 code=Error
+# Subtest: real 분석 안내는 simulation 회차와 자동 촬영 탭 연결 상태를 덮지 않는다
+ok 261 - real 분석 안내는 simulation 회차와 자동 촬영 탭 연결 상태를 덮지 않는다
+  ---
+  duration_ms: 60.032
+  type: 'test'
+  ...
+# Subtest: 예시에서 real 서버로 돌아오면 한 번 다시 읽어 예시 사진·판정·차량 목록을 비운다
+ok 262 - 예시에서 real 서버로 돌아오면 한 번 다시 읽어 예시 사진·판정·차량 목록을 비운다
+  ---
+  duration_ms: 62.2706
+  type: 'test'
+  ...
+# Subtest: 늦은 이전 real 연결 응답은 이미 실행 중인 예시 모드의 연결을 덮지 않는다
+ok 263 - 늦은 이전 real 연결 응답은 이미 실행 중인 예시 모드의 연결을 덮지 않는다
+  ---
+  duration_ms: 100.8037
+  type: 'test'
+  ...
+# Subtest: 늦은 이전 서버 catalog는 예시의 선택 차량·분석 설정과 촬영 문맥을 바꾸지 않는다
+ok 264 - 늦은 이전 서버 catalog는 예시의 선택 차량·분석 설정과 촬영 문맥을 바꾸지 않는다
+  ---
+  duration_ms: 62.9561
+  type: 'test'
+  ...
+# Subtest: 예시 장애물 변경은 다음 회차에 새 사진과 빨강 상태를 반영한다
+ok 265 - 예시 장애물 변경은 다음 회차에 새 사진과 빨강 상태를 반영한다
+  ---
+  duration_ms: 92.5274
+  type: 'test'
+  ...
+# Subtest: \#416 방향 없는 CCTV가 함께 있어도 다른 CCTV의 빨강 결과로 합성 3구간 도로망의 차단 구간을 우회한다
+ok 266 - \#416 방향 없는 CCTV가 함께 있어도 다른 CCTV의 빨강 결과로 합성 3구간 도로망의 차단 구간을 우회한다
+  ---
+  duration_ms: 76.8546
+  type: 'test'
+  ...
+# Subtest: 같은 예시 장면의 다음 회차는 새 원본 사진을 유지하면서 이전 분석 출처를 표시한다
+ok 267 - 같은 예시 장면의 다음 회차는 새 원본 사진을 유지하면서 이전 분석 출처를 표시한다
+  ---
+  duration_ms: 83.3215
+  type: 'test'
+  ...
+# event=capture_round_display capture_request_id=example-capreq-1 outcome=cancelled elapsed_ms=7
+# event=capture_display_report capture_request_id=example-capreq-1 result=failed attempt=1 status=404 code=Error
+# event=capture_round_display capture_request_id=example-capreq-2 outcome=cancelled elapsed_ms=8
+# event=capture_display_report capture_request_id=example-capreq-2 result=failed attempt=1 status=404 code=Error
+# event=capture_round_display capture_request_id=example-capreq-3 outcome=cancelled elapsed_ms=14
+# event=capture_display_report capture_request_id=example-capreq-3 result=failed attempt=1 status=404 code=Error
+# event=capture_round_display capture_request_id=example-capreq-4 outcome=cancelled elapsed_ms=7
+# event=capture_display_report capture_request_id=example-capreq-4 result=failed attempt=1 status=404 code=Error
+# event=capture_round_display capture_request_id=example-capreq-5 outcome=cancelled elapsed_ms=8
+# event=capture_display_report capture_request_id=example-capreq-5 result=failed attempt=1 status=404 code=Error
+# Subtest: 서버 연결에서 시나리오·탭·분석 설정·차량 변경은 새 문맥을 만들고 이전 요청을 취소한다
+ok 268 - 서버 연결에서 시나리오·탭·분석 설정·차량 변경은 새 문맥을 만들고 이전 요청을 취소한다
+  ---
+  duration_ms: 86.2395
+  type: 'test'
+  ...
+# Subtest: 페이지 일시 중단·재개는 새 문맥으로 시작하고 제거 뒤에는 요청하지 않는다
+ok 269 - 페이지 일시 중단·재개는 새 문맥으로 시작하고 제거 뒤에는 요청하지 않는다
+  ---
+  duration_ms: 52.279
+  type: 'test'
+  ...
+# Subtest: 상황 종료는 촬영 반복·도로 조회를 멈추되 종료 뒤 재조회와 사진 범위 해제를 하지 않고, 재개는 같은 문맥으로 잇는다
+ok 270 - 상황 종료는 촬영 반복·도로 조회를 멈추되 종료 뒤 재조회와 사진 범위 해제를 하지 않고, 재개는 같은 문맥으로 잇는다
+  ---
+  duration_ms: 42.6279
+  type: 'test'
+  ...
+# Subtest: 종료 중 도착지가 바뀌면 재개(openSituation 뒤 갱신) 때 새 문맥으로 시작한다
+ok 271 - 종료 중 도착지가 바뀌면 재개(openSituation 뒤 갱신) 때 새 문맥으로 시작한다
+  ---
+  duration_ms: 51.3363
+  type: 'test'
+  ...
+# event=capture_round_display capture_request_id=example-capreq-1 outcome=cancelled elapsed_ms=23
+# event=capture_display_report capture_request_id=example-capreq-1 result=retry attempt=1 status=503 code=unavailable
+# Subtest: real 전환 뒤에도 이전 촬영의 취소·표시 보고·재전송은 simulation에 보낸다
+ok 272 - real 전환 뒤에도 이전 촬영의 취소·표시 보고·재전송은 simulation에 보낸다
+  ---
+  duration_ms: 112.3139
+  type: 'test'
+  ...
+# event=capture_round_display capture_request_id=example-capreq-1 outcome=displayed gis_displayed_at=2026-10-29T00:00:02.000Z elapsed_ms=28 results_ms=28
+# Subtest: 서버가 토큰을 보관하는 연결은 탭 세션 없이 촬영과 표시 보고를 같은 프록시로 보낸다
+ok 273 - 서버가 토큰을 보관하는 연결은 탭 세션 없이 촬영과 표시 보고를 같은 프록시로 보낸다
+  ---
+  duration_ms: 76.3884
+  type: 'test'
+  ...
+# Subtest: 담당 GIS reload는 저장한 촬영 탭으로 409 기존 회차와 사진 수신을 이어 간다
+ok 274 - 담당 GIS reload는 저장한 촬영 탭으로 409 기존 회차와 사진 수신을 이어 간다
+  ---
+  duration_ms: 54.2179
+  type: 'test'
+  ...
+# Subtest: 담당 GIS back_forward는 저장한 촬영 탭으로 409 기존 회차와 사진 수신을 이어 간다
+ok 275 - 담당 GIS back_forward는 저장한 촬영 탭으로 409 기존 회차와 사진 수신을 이어 간다
+  ---
+  duration_ms: 59.2934
+  type: 'test'
+  ...
+# Subtest: 새 navigate 문서는 복사된 실행기 ID를 복원하지 않는다
+ok 276 - 새 navigate 문서는 복사된 실행기 ID를 복원하지 않는다
+  ---
+  duration_ms: 18.1127
+  type: 'test'
+  ...
+# Subtest: 다른 신고의 담당 저장소는 복사된 실행기 ID를 복원하지 않는다
+ok 277 - 다른 신고의 담당 저장소는 복사된 실행기 ID를 복원하지 않는다
+  ---
+  duration_ms: 19.7709
+  type: 'test'
+  ...
+# Subtest: 신고 주소가 없는 문서는 복사된 실행기 ID를 복원하지 않는다
+ok 278 - 신고 주소가 없는 문서는 복사된 실행기 ID를 복원하지 않는다
+  ---
+  duration_ms: 18.5769
+  type: 'test'
+  ...
+# Subtest: 잘못된 저장 탭 ID는 복사된 실행기 ID를 복원하지 않는다
+ok 279 - 잘못된 저장 탭 ID는 복사된 실행기 ID를 복원하지 않는다
+  ---
+  duration_ms: 25.8646
+  type: 'test'
+  ...
+# Subtest: 수동으로 정한 유효 탭 ID는 보존하고 잘못된 입력·예시 탭은 저장값을 덮지 않는다
+ok 280 - 수동으로 정한 유효 탭 ID는 보존하고 잘못된 입력·예시 탭은 저장값을 덮지 않는다
+  ---
+  duration_ms: 43.5261
+  type: 'test'
+  ...
+# Subtest: 실제 촬영 수신 경로에서 첫 변화는 유지하고 같은 변화가 지속된 두 번째 빨강에서만 수동 판단을 푼다
+ok 281 - 실제 촬영 수신 경로에서 첫 변화는 유지하고 같은 변화가 지속된 두 번째 빨강에서만 수동 판단을 푼다
+  ---
+  duration_ms: 26.4575
+  type: 'test'
+  ...
+# Subtest: 3D가 수령한 방향 계획은 사진 촬영 전에 목록에 전달한다
+ok 282 - 3D가 수령한 방향 계획은 사진 촬영 전에 목록에 전달한다
+  ---
+  duration_ms: 2.1422
+  type: 'test'
+  ...
+# Subtest: 등록된 원본은 분석 요청이 끝나기 전에 먼저 표시하고 대기 사진에는 작업 조회를 보내지 않는다
+ok 283 - 등록된 원본은 분석 요청이 끝나기 전에 먼저 표시하고 대기 사진에는 작업 조회를 보내지 않는다
+  ---
+  duration_ms: 9.5997
+  type: 'test'
+  ...
+# Subtest: 사진·작업·결과·실행 ID가 일치하면 같은 회차 근거를 공개하고 도로 갱신은 마지막에 한다
+ok 284 - 사진·작업·결과·실행 ID가 일치하면 같은 회차 근거를 공개하고 도로 갱신은 마지막에 한다
+  ---
+  duration_ms: 0.976
+  type: 'test'
+  ...
+# Subtest: 재사용은 이번 사진을 먼저 보여 주고 과거 분석 원본을 별도로 확인한다
+ok 285 - 재사용은 이번 사진을 먼저 보여 주고 과거 분석 원본을 별도로 확인한다
+  ---
+  duration_ms: 1.3497
+  type: 'test'
+  ...
+# Subtest: 같은 방향의 이력 결과 재사용은 원본 ID를 관제 판단 입력에 남기고 미검증 폭은 경로에 넣지 않는다
+ok 286 - 같은 방향의 이력 결과 재사용은 원본 ID를 관제 판단 입력에 남기고 미검증 폭은 경로에 넣지 않는다
+  ---
+  duration_ms: 3.4172
+  type: 'test'
+  ...
+# Subtest: 사진 ID·시나리오·장면·시각·도로·카메라·버전 불일치는 받은 사진으로 표시하지 않는다
+ok 287 - 사진 ID·시나리오·장면·시각·도로·카메라·버전 불일치는 받은 사진으로 표시하지 않는다
+  ---
+  duration_ms: 4.6156
+  type: 'test'
+  ...
+# Subtest: 분석 ID·차량·설정·사진·작업·실행·게시 상태가 다르면 사진만 유지한다
+ok 288 - 분석 ID·차량·설정·사진·작업·실행·게시 상태가 다르면 사진만 유지한다
+  ---
+  duration_ms: 5.9546
+  type: 'test'
+  ...
+# Subtest: 재사용 분석의 원본 메타데이터 ID·시나리오·도로가 다르면 성공 근거로 쓰지 않는다
+ok 289 - 재사용 분석의 원본 메타데이터 ID·시나리오·도로가 다르면 성공 근거로 쓰지 않는다
+  ---
+  duration_ms: 3.8283
+  type: 'test'
+  ...
+# Subtest: 한 사진 조회 실패는 다른 사진 표시와 분석 확인을 막지 않는다
+ok 290 - 한 사진 조회 실패는 다른 사진 표시와 분석 확인을 막지 않는다
+  ---
+  duration_ms: 12.7904
+  type: 'test'
+  ...
+# Subtest: 느린 사진 조회 중 문맥이 바뀌면 이전 사진·분석·도로 알림을 적용하지 않는다
+ok 291 - 느린 사진 조회 중 문맥이 바뀌면 이전 사진·분석·도로 알림을 적용하지 않는다
+  ---
+  duration_ms: 19.9127
+  type: 'test'
+  ...
+# Subtest: 느린 분석 조회 중 취소되면 이미 표시한 원본 뒤로 늦은 결과를 적용하지 않는다
+ok 292 - 느린 분석 조회 중 취소되면 이미 표시한 원본 뒤로 늦은 결과를 적용하지 않는다
+  ---
+  duration_ms: 6.9903
+  type: 'test'
+  ...
+# Subtest: 새 회차로 바뀐 뒤 늦게 전달된 이전 회차는 문맥을 되돌리지 않는다
+ok 293 - 새 회차로 바뀐 뒤 늦게 전달된 이전 회차는 문맥을 되돌리지 않는다
+  ---
+  duration_ms: 0.6107
+  type: 'test'
+  ...
+# Subtest: 같은 회차의 낮은 버전과 잘못된 버전은 적용하지 않는다
+ok 294 - 같은 회차의 낮은 버전과 잘못된 버전은 적용하지 않는다
+  ---
+  duration_ms: 1.1301
+  type: 'test'
+  ...
+# Subtest: 같은 회차의 느린 이전 분석 응답도 새 버전의 실패 사유를 덮지 않는다
+ok 295 - 같은 회차의 느린 이전 분석 응답도 새 버전의 실패 사유를 덮지 않는다
+  ---
+  duration_ms: 2.3494
+  type: 'test'
+  ...
+# Subtest: 메타데이터를 정규화할 때 원본 촬영 시각과 예시 표시를 보존한다
+ok 296 - 메타데이터를 정규화할 때 원본 촬영 시각과 예시 표시를 보존한다
+  ---
+  duration_ms: 0.4036
+  type: 'test'
+  ...
+# Subtest: \#416 다른 방향의 사진 조회가 늦어도 먼저 확인한 같은 회차의 superseded_input 근거를 전달한다
+ok 297 - \#416 다른 방향의 사진 조회가 늦어도 먼저 확인한 같은 회차의 superseded_input 근거를 전달한다
+  ---
+  duration_ms: 11.9515
+  type: 'test'
+  ...
+# Subtest: 같은 방향의 완료 결과를 다시 조회하는 동안 이전 검증을 보존하고 새 불일치는 즉시 거절한다
+ok 298 - 같은 방향의 완료 결과를 다시 조회하는 동안 이전 검증을 보존하고 새 불일치는 즉시 거절한다
+  ---
+  duration_ms: 17.0801
+  type: 'test'
+  ...
+# Subtest: 150m 경계·좌표·Point·지점 ID를 검증하고 같은 CCTV는 한 번만 고른다
+ok 299 - 150m 경계·좌표·Point·지점 ID를 검증하고 같은 CCTV는 한 번만 고른다
+  ---
+  duration_ms: 5.3029
+  type: 'test'
+  ...
+# Subtest: 가상 공통 모드와 필수 설정·CCTV가 준비될 때만 요청한다
+ok 300 - 가상 공통 모드와 필수 설정·CCTV가 준비될 때만 요청한다
+  ---
+  duration_ms: 36.1505
+  type: 'test'
+  ...
+# Subtest: 도착지 선택은 동기 context 통지 후 한 회차를 접수하고 고정 경로로 진행을 조회한다
+ok 301 - 도착지 선택은 동기 context 통지 후 한 회차를 접수하고 고정 경로로 진행을 조회한다
+  ---
+  duration_ms: 7.8397
+  type: 'test'
+  ...
+# Subtest: 담당 화면 새로고침은 같은 신고에서 진행 중인 회차만 이어 읽는다
+ok 302 - 담당 화면 새로고침은 같은 신고에서 진행 중인 회차만 이어 읽는다
+  ---
+  duration_ms: 5.1364
+  type: 'test'
+  ...
+# Subtest: 회차마다 반경 안의 안내 경로와 현재 차단 도로만 요청하고, 경로가 없어도 계속 재확인한다
+ok 303 - 회차마다 반경 안의 안내 경로와 현재 차단 도로만 요청하고, 경로가 없어도 계속 재확인한다
+  ---
+  duration_ms: 25.868
+  type: 'test'
+  ...
+# Subtest: 안내 경로가 도로 ID 상한을 넘으면 미요청 경로 도로를 다음 회차에 확인한다
+ok 304 - 안내 경로가 도로 ID 상한을 넘으면 미요청 경로 도로를 다음 회차에 확인한다
+  ---
+  duration_ms: 11.7942
+  type: 'test'
+  ...
+# Subtest: 실제 방향 수로 마지막 묶음의 빈자리만 사용하고, 여러 방향이 함께 필요한 차단 도로는 한 회차 뒤 확인한다
+ok 305 - 실제 방향 수로 마지막 묶음의 빈자리만 사용하고, 여러 방향이 함께 필요한 차단 도로는 한 회차 뒤 확인한다
+  ---
+  duration_ms: 7.8326
+  type: 'test'
+  ...
+# Subtest: 경로만으로 네 장을 채우면 한 회차 미루고 이후 밀린 차단 도로를 회차마다 최대 한 곳씩 확인한다
+ok 306 - 경로만으로 네 장을 채우면 한 회차 미루고 이후 밀린 차단 도로를 회차마다 최대 한 곳씩 확인한다
+  ---
+  duration_ms: 16.7839
+  type: 'test'
+  ...
+# Subtest: 대응 방향이 없다는 보고를 받은 도로는 0장으로 세고 새 경로 도로는 실제 회차를 먼저 확인한다
+ok 307 - 대응 방향이 없다는 보고를 받은 도로는 0장으로 세고 새 경로 도로는 실제 회차를 먼저 확인한다
+  ---
+  duration_ms: 6.603
+  type: 'test'
+  ...
+# Subtest: 경로만 여섯 장이면 마지막 묶음 두 자리를 쓰고, 경로가 사라지면 네 방향을 넘는 차단 도로도 다시 찍는다
+ok 308 - 경로만 여섯 장이면 마지막 묶음 두 자리를 쓰고, 경로가 사라지면 네 방향을 넘는 차단 도로도 다시 찍는다
+  ---
+  duration_ms: 10.7896
+  type: 'test'
+  ...
+# Subtest: 새 도착지의 첫 요청은 같은 화면 갱신에서 다시 계산한 안내 경로를 읽는다
+ok 309 - 새 도착지의 첫 요청은 같은 화면 갱신에서 다시 계산한 안내 경로를 읽는다
+  ---
+  duration_ms: 2.6218
+  type: 'test'
+  ...
+# Subtest: 같은 신고의 기존 회차를 이어받으면 새 경로와 달라도 서버에 저장된 촬영 범위를 지킨다
+ok 310 - 같은 신고의 기존 회차를 이어받으면 새 경로와 달라도 서버에 저장된 촬영 범위를 지킨다
+  ---
+  duration_ms: 7.9325
+  type: 'test'
+  ...
+# Subtest: 실제 저장소 CCTV·도로에서 생성한 방향 ID를 바꾸지 않고 촬영 완료 응답에 전달한다
+ok 311 - 실제 저장소 CCTV·도로에서 생성한 방향 ID를 바꾸지 않고 촬영 완료 응답에 전달한다
+  ---
+  duration_ms: 59.62
+  type: 'test'
+  ...
+# Subtest: 같은 도로의 같은 방위로 생성한 branch-a·branch-b는 서로 다른 촬영 방향으로 보존한다
+ok 312 - 같은 도로의 같은 방위로 생성한 branch-a·branch-b는 서로 다른 촬영 방향으로 보존한다
+  ---
+  duration_ms: 3.1739
+  type: 'test'
+  ...
+# Subtest: 잘못된 방향 ID와 다른 식별자의 콜론은 거절하고 응답을 적용하지 않는다
+ok 313 - 잘못된 방향 ID와 다른 식별자의 콜론은 거절하고 응답을 적용하지 않는다
+  ---
+  duration_ms: 21.6796
+  type: 'test'
+  ...
+# Subtest: 진행 중에는 15초 tick을 건너뛰고 완료 뒤 다음 고정 tick에서 새 키로 촬영한다
+ok 314 - 진행 중에는 15초 tick을 건너뛰고 완료 뒤 다음 고정 tick에서 새 키로 촬영한다
+  ---
+  duration_ms: 7.2924
+  type: 'test'
+  ...
+# Subtest: 느린 GET 중에는 조회·촬영 회차를 겹치지 않는다
+ok 315 - 느린 GET 중에는 조회·촬영 회차를 겹치지 않는다
+  ---
+  duration_ms: 2.7432
+  type: 'test'
+  ...
+# Subtest: 화면 적용을 기다릴 때도 회차를 겹치지 않고 종료 신호로 늦은 적용을 구분한다
+ok 316 - 화면 적용을 기다릴 때도 회차를 겹치지 않고 종료 신호로 늦은 적용을 구분한다
+  ---
+  duration_ms: 3.6391
+  type: 'test'
+  ...
+# Subtest: 등록된 사진은 pending에서도 전달하고 reused·일부 실패 출처를 보존한다
+ok 317 - 등록된 사진은 pending에서도 전달하고 reused·일부 실패 출처를 보존한다
+  ---
+  duration_ms: 3.04
+  type: 'test'
+  ...
+# Subtest: 방향 매핑이 없는 CCTV가 섞여도 다른 CCTV의 성공과 실패 사유를 전달하고 다음 회차를 요청한다
+ok 318 - 방향 매핑이 없는 CCTV가 섞여도 다른 CCTV의 성공과 실패 사유를 전달하고 다음 회차를 요청한다
+  ---
+  duration_ms: 6.3776
+  type: 'test'
+  ...
+# Subtest: 전체 실패 응답에 성공·재사용·대기 항목이 있으면 사진·도로 적용 전에 거절한다
+ok 319 - 전체 실패 응답에 성공·재사용·대기 항목이 있으면 사진·도로 적용 전에 거절한다
+  ---
+  duration_ms: 4.3904
+  type: 'test'
+  ...
+# Subtest: 전부 실패한 방향 또는 사진 등록 전 전체 실패의 빈 항목은 실패 사유와 함께 전달한다
+ok 320 - 전부 실패한 방향 또는 사진 등록 전 전체 실패의 빈 항목은 실패 사유와 함께 전달한다
+  ---
+  duration_ms: 5.8561
+  type: 'test'
+  ...
+# Subtest: 접수 실패·404는 반복을 멈추고 재시도 때 같은 키와 본문을 보낸다
+ok 321 - 접수 실패·404는 반복을 멈추고 재시도 때 같은 키와 본문을 보낸다
+  ---
+  duration_ms: 2.7059
+  type: 'test'
+  ...
+# Subtest: 조회 실패 재시도는 접수한 ID를 재조회하고 POST를 중복 생성하지 않는다
+ok 322 - 조회 실패 재시도는 접수한 ID를 재조회하고 POST를 중복 생성하지 않는다
+  ---
+  duration_ms: 1.6668
+  type: 'test'
+  ...
+# Subtest: 도착지·시나리오·차량·설정·촬영 탭 변경은 이전 실행을 취소하고 새 context를 만든다
+ok 323 - 도착지·시나리오·차량·설정·촬영 탭 변경은 이전 실행을 취소하고 새 context를 만든다
+  ---
+  duration_ms: 6.5934
+  type: 'test'
+  ...
+# Subtest: 종료·real 전환 뒤 늦은 GET은 사진에 적용하지 않고 반복도 재개하지 않는다
+ok 324 - 종료·real 전환 뒤 늦은 GET은 사진에 적용하지 않고 반복도 재개하지 않는다
+  ---
+  duration_ms: 4.1407
+  type: 'test'
+  ...
+# Subtest: 취소 뒤 늦게 도착한 POST의 ID도 취소하고 결과 GET은 시작하지 않는다
+ok 325 - 취소 뒤 늦게 도착한 POST의 ID도 취소하고 결과 GET은 시작하지 않는다
+  ---
+  duration_ms: 1.7952
+  type: 'test'
+  ...
+# Subtest: 취소 409는 최신 version을 한 번 읽고 새 본문·키로 한 번만 다시 보낸다
+ok 326 - 취소 409는 최신 version을 한 번 읽고 새 본문·키로 한 번만 다시 보낸다
+  ---
+  duration_ms: 1.6291
+  type: 'test'
+  ...
+# Subtest: 취소 경합 반복은 두 번에서 멈추고 확인 실패를 남긴다
+ok 327 - 취소 경합 반복은 두 번에서 멈추고 확인 실패를 남긴다
+  ---
+  duration_ms: 1.7896
+  type: 'test'
+  ...
+# Subtest: 잘못된 context·입력·사진 출처·순번 응답은 적용하지 않고 자동 조회를 멈춘다
+ok 328 - 잘못된 context·입력·사진 출처·순번 응답은 적용하지 않고 자동 조회를 멈춘다
+  ---
+  duration_ms: 10.4121
+  type: 'test'
+  ...
+# Subtest: 현재 요청의 version이 되돌아가면 이미 확인한 사진 상태를 덮지 않는다
+ok 329 - 현재 요청의 version이 되돌아가면 이미 확인한 사진 상태를 덮지 않는다
+  ---
+  duration_ms: 6.3291
+  type: 'test'
+  ...
+# Subtest: 요청한 다른 CCTV의 결과가 빠진 응답을 전체 완료로 인정하지 않는다
+ok 330 - 요청한 다른 CCTV의 결과가 빠진 응답을 전체 완료로 인정하지 않는다
+  ---
+  duration_ms: 1.8366
+  type: 'test'
+  ...
+# Subtest: 상황 종료(hold)는 문맥과 사진 근거를 비우지 않고 반복·늦은 GET을 멈추며 같은 설정 update가 같은 문맥으로 재개한다
+ok 331 - 상황 종료(hold)는 문맥과 사진 근거를 비우지 않고 반복·늦은 GET을 멈추며 같은 설정 update가 같은 문맥으로 재개한다
+  ---
+  duration_ms: 6.9563
+  type: 'test'
+  ...
+# Subtest: 종료 중 바뀐 도착지는 재개 때 이전 문맥을 정리하고 새 문맥을 만든다
+ok 332 - 종료 중 바뀐 도착지는 재개 때 이전 문맥을 정리하고 새 문맥을 만든다
+  ---
+  duration_ms: 1.6372
+  type: 'test'
+  ...
+# Subtest: succeeded와 건너뜀의 completed를 전달하고 다음 촬영 회차를 시작한다
+ok 333 - succeeded와 건너뜀의 completed를 전달하고 다음 촬영 회차를 시작한다
+  ---
+  duration_ms: 2.9161
+  type: 'test'
+  ...
+# Subtest: reused와 건너뜀의 completed를 전달하고 다음 촬영 회차를 시작한다
+ok 334 - reused와 건너뜀의 completed를 전달하고 다음 촬영 회차를 시작한다
+  ---
+  duration_ms: 2.1828
+  type: 'test'
+  ...
+# Subtest: completed의 건너뜀 예외는 실제 성공·모든 CCTV 기록을 요구하며 실패와 대기를 숨기지 않는다
+ok 335 - completed의 건너뜀 예외는 실제 성공·모든 CCTV 기록을 요구하며 실패와 대기를 숨기지 않는다
+  ---
+  duration_ms: 5.8497
+  type: 'test'
+  ...
+# Subtest: 경로 도로를 찍지 않아 건너뛴 CCTV는 실패로 세지 않고 실제 분석 실패만 패널 문구에 남긴다
+ok 336 - 경로 도로를 찍지 않아 건너뛴 CCTV는 실패로 세지 않고 실제 분석 실패만 패널 문구에 남긴다
+  ---
+  duration_ms: 10.6136
+  type: 'test'
+  ...
+# Subtest: 회차 시간은 결과 반영과 경로 다시 그리기 중 늦은 쪽에서 끝난다
+ok 337 - 회차 시간은 결과 반영과 경로 다시 그리기 중 늦은 쪽에서 끝난다
+  ---
+  duration_ms: 6.8263
+  type: 'test'
+  ...
+# Subtest: 재시도는 처음 요청 시각을 유지하고, 다시 연결한 회차와 기록 오류는 넘어간다
+ok 338 - 재시도는 처음 요청 시각을 유지하고, 다시 연결한 회차와 기록 오류는 넘어간다
+  ---
+  duration_ms: 1.1814
+  type: 'test'
+  ...
+# Subtest: 표시하지 못한 회차는 표시 시각 없이 사유로 한 번만 기록한다
+ok 339 - 표시하지 못한 회차는 표시 시각 없이 사유로 한 번만 기록한다
+  ---
+  duration_ms: 0.7993
+  type: 'test'
+  ...
+# Subtest: 표시 보고는 회차마다 키 하나와 다섯 필드를 보내고 같은 키·본문으로 다시 보낸다
+ok 340 - 표시 보고는 회차마다 키 하나와 다섯 필드를 보내고 같은 키·본문으로 다시 보낸다
+  ---
+  duration_ms: 2.1429
+  type: 'test'
+  ...
+# Subtest: 표시 보고는 다시 보내도 같은 거절과 상한 초과에서 멈추고 오류를 던지지 않는다
+ok 341 - 표시 보고는 다시 보내도 같은 거절과 상한 초과에서 멈추고 오류를 던지지 않는다
+  ---
+  duration_ms: 2.1493
+  type: 'test'
+  ...
+# Subtest: 촬영 요청을 보낼 때 재기 시작하고 종료된 회차의 결과를 반영한 뒤에만 끝을 알린다
+ok 342 - 촬영 요청을 보낼 때 재기 시작하고 종료된 회차의 결과를 반영한 뒤에만 끝을 알린다
+  ---
+  duration_ms: 9.0904
+  type: 'test'
+  ...
+# Subtest: 만료된 회차와 표시 전에 그만둔 회차를 사유와 함께 알린다
+ok 343 - 만료된 회차와 표시 전에 그만둔 회차를 사유와 함께 알린다
+  ---
+  duration_ms: 6.6231
+  type: 'test'
+  ...
+# Subtest: 재연결한 회차의 미표시 사유는 시간 없이 한 번 보고하고 정상 표시 시간을 추정하지 않는다
+ok 344 - 재연결한 회차의 미표시 사유는 시간 없이 한 번 보고하고 정상 표시 시간을 추정하지 않는다
+  ---
+  duration_ms: 8.8083
+  type: 'test'
+  ...
+# Subtest: 재연결 조회에서 이미 만료됐으면 받은 결과로 보고하고 다시 조회하지 않는다
+ok 345 - 재연결 조회에서 이미 만료됐으면 받은 결과로 보고하고 다시 조회하지 않는다
+  ---
+  duration_ms: 5.3322
+  type: 'test'
+  ...
+# Subtest: 접수 전에 중단한 회차는 늦은 응답으로 번호만 받아 중단 시각을 보고한다
+ok 346 - 접수 전에 중단한 회차는 늦은 응답으로 번호만 받아 중단 시각을 보고한다
+  ---
+  duration_ms: 8.6309
+  type: 'test'
+  ...
+# Subtest: 종료 결과 패널을 그리지 못하면 failed를 한 번 보고하고 다음 회차를 계속한다
+ok 347 - 종료 결과 패널을 그리지 못하면 failed를 한 번 보고하고 다음 회차를 계속한다
+  ---
+  duration_ms: 3.7359
+  type: 'test'
+  ...
+# Subtest: 종료 결과 목록 갱신이 실패하면 즉시 failed를 기록하고 수동 재시도로 보고를 중복하지 않는다
+ok 348 - 종료 결과 목록 갱신이 실패하면 즉시 failed를 기록하고 수동 재시도로 보고를 중복하지 않는다
+  ---
+  duration_ms: 3.7182
+  type: 'test'
+  ...
+# Subtest: 공유 신고의 이번 회차 경로만 표시 시간을 확정하며 앞선 경로 그리기는 무시한다
+ok 349 - 공유 신고의 이번 회차 경로만 표시 시간을 확정하며 앞선 경로 그리기는 무시한다
+  ---
+  duration_ms: 3.7337
+  type: 'test'
+  ...
+# Subtest: 경로 응답 지연·실패가 다음 회차를 막지 않고 늦은 응답이 미표시 사유를 덮어쓰지 않는다
+ok 350 - 경로 응답 지연·실패가 다음 회차를 막지 않고 늦은 응답이 미표시 사유를 덮어쓰지 않는다
+  ---
+  duration_ms: 6.271
+  type: 'test'
+  ...
+# Subtest: 계측 오류는 촬영을 멈추지 않는다
+ok 351 - 계측 오류는 촬영을 멈추지 않는다
+  ---
+  duration_ms: 7.3449
+  type: 'test'
+  ...
+1..351
+# tests 351
+# suites 0
+# pass 351
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 8758.0078

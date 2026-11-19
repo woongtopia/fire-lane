@@ -114,7 +114,7 @@ function syncIncident(user=false){
   return job;
 }
 const situationEnded=()=>situation.state==="ended";
-// 팀이 추가한 CCTV 지점은 real(현장 사진)에서만 지도에 보인다. 로컬 사진 모드는 현장 사진이므로 real로 본다(DECISIONS §446).
+// 팀이 추가한 CCTV 지점은 real(현장 사진)에서만 지도에 보인다. 로컬 사진 모드는 현장 사진이므로 real로 본다(DECISIONS §448).
 const realCctvSites=createRealCctvSites();
 function syncRealCctvSites(){
   if(!sharedSettings)return; // 다시 연결하는 동안에는 직전 표시를 유지한다.

@@ -589,13 +589,14 @@ def test_claim_progress_and_finish_with_registered_photos_and_results(pg):
         assert create(client, key="round-2").status_code == 201  # 끝난 회차는 다음 회차를 막지 않는다
 
 
-def test_partial_and_failed_follow_the_reported_directions(pg):
+@pytest.mark.parametrize("reason_code", ["not_in_scene", "mapping_unavailable"])
+def test_partial_and_failed_follow_the_reported_directions(pg, reason_code):
     with api(pg) as client:
         request_id = create(client, camera_ids=[CAMERA_ID, OTHER_CAMERA]).json()["capture_request_id"]
         missing = {"camera_id": OTHER_CAMERA, "direction_id": None, "road_segment_id": None,
                    "client_run_id": str(uuid.uuid4()), "analysis_status": "failed", "photo_id": None,
                    "captured_at": None, "scene_version": None, "analysis_photo_id": None, "job_id": None,
-                   "analysis_result_id": None, "reason_code": "not_in_scene", "reason_message": None}
+                   "analysis_result_id": None, "reason_code": reason_code, "reason_message": None}
         assert put(client, request_id, report(1, [item("north")])).status_code == 422  # CCTV 하나 누락
         assert put(client, request_id, report(1, [item("north"), missing])).status_code == 200
         photo = register_photo(client)
@@ -606,9 +607,14 @@ def test_partial_and_failed_follow_the_reported_directions(pg):
         assert (partial.status_code, partial.json()["status"]) == (200, "partial")
 
 
-def test_round_with_roads_accepts_only_directions_on_those_roads(pg):
+@pytest.mark.parametrize("analysis_status", ["succeeded", "reused"])
+def test_round_with_roads_accepts_only_directions_on_those_roads(pg, caplog, analysis_status):
     """안전 경로의 도로만 요청한 회차(§418). 다른 도로를 찍은 방향은 수령부터 거절한다."""
+    caplog.set_level(logging.INFO, logger="firelane_api.audit")
     with api(pg) as client:
+        if analysis_status == "reused":
+            source_photo = register_photo(client)
+            source_job = analyze(client, source_photo["photo_id"], str(uuid.uuid4()))
         created = create(client, camera_ids=[CAMERA_ID, OTHER_CAMERA], road_segment_ids=[ROAD_ID])
         assert created.status_code == 201, created.text
         request_id = created.json()["capture_request_id"]
@@ -618,7 +624,7 @@ def test_round_with_roads_accepts_only_directions_on_those_roads(pg):
                              params={"executor_tab_id": TAB, "status": "pending"}).json()
         assert pending["items"] == [resource]  # 3D가 목록에서 바로 도로 목록을 읽는다
 
-        # 요청 도로를 찍는 방향이 없는 CCTV는 방향·도로 null의 실패 항목 하나로 보고한다.
+        # #477: 요청 도로에 대응하는 방향이 없어 건너뛴 기록은 종료 판정의 실패가 아니다.
         no_route_road = {"camera_id": OTHER_CAMERA, "direction_id": None, "road_segment_id": None,
                          "client_run_id": str(uuid.uuid4()), "analysis_status": "failed", "photo_id": None,
                          "captured_at": None, "scene_version": None, "analysis_photo_id": None,
@@ -633,12 +639,72 @@ def test_round_with_roads_accepts_only_directions_on_those_roads(pg):
 
         claimed = put(client, request_id, report(1, [item("north"), no_route_road]))
         assert claimed.status_code == 200, claimed.text
+        assert put(client, request_id, report(2, [item("north"), no_route_road], "completed")).status_code == 422
         photo = register_photo(client)
-        job = analyze(client, photo["photo_id"], item("north")["client_run_id"])
-        done = [analysed(photo, job, "north"), no_route_road]
+        if analysis_status == "reused":
+            success = photographed(photo, analysis_status="reused", analysis_photo_id=source_photo["photo_id"],
+                                   job_id=source_job["job_id"],
+                                   analysis_result_id=source_job["result"]["analysis_result_id"])
+        else:
+            job = analyze(client, photo["photo_id"], item("north")["client_run_id"])
+            success = analysed(photo, job, "north")
+        done = [success, no_route_road]
+        # 건너뛴 항목도 고정 대상에 남겨야 하며, 옛 실행기의 partial 종료는 거절한다.
+        assert put(client, request_id, report(2, [success], "completed")).status_code == 422
+        old_outcome = put(client, request_id, report(2, done, "partial"))
+        assert old_outcome.status_code == 422, old_outcome.text
+        assert old_outcome.json()["error"]["fields"]["status"] == "대상 1개 중 성공·재사용 1개"
+        assert client.get(created.json()["status_path"], headers=headers(VIEWER)).json() == claimed.json()
+        finished = put(client, request_id, report(2, done, "completed"))
+        assert (finished.status_code, finished.json()["status"]) == (200, "completed")
+        assert finished.json()["road_segment_ids"] == [ROAD_ID]
+        assert finished.json()["items"] == done
+    ended = [message for message in caplog.messages if "event=capture_round " in message]
+    assert len(ended) == 1
+    assert "outcome=completed " in ended[0] and "count=1 " in ended[0]
+
+
+@pytest.mark.parametrize("reason_code", ["analysis_failed", "no_requested_road"])
+def test_skipped_camera_does_not_hide_a_failed_direction(pg, reason_code):
+    """같은 사유 문자열이어도 방향이 정해진 실패는 건너뜀으로 바꾸지 않는다."""
+    skipped = item(camera_id=OTHER_CAMERA, direction_id=None, road_segment_id=None,
+                   client_run_id=str(uuid.uuid4()), analysis_status="failed", reason_code="no_requested_road")
+    failed = item("south", analysis_status="failed", reason_code=reason_code)
+    with api(pg) as client:
+        request_id = create(client, camera_ids=[CAMERA_ID, OTHER_CAMERA],
+                            road_segment_ids=[ROAD_ID]).json()["capture_request_id"]
+        assert put(client, request_id, report(1, [item(), failed, skipped])).status_code == 200
+        photo = register_photo(client)
+        job = analyze(client, photo["photo_id"], item()["client_run_id"])
+        done = [analysed(photo, job), failed, skipped]
+        rejected = put(client, request_id, report(2, done, "completed"))
+        assert rejected.status_code == 422
+        assert rejected.json()["error"]["fields"]["status"] == "대상 2개 중 성공·재사용 1개"
         finished = put(client, request_id, report(2, done, "partial"))
         assert (finished.status_code, finished.json()["status"]) == (200, "partial")
-        assert finished.json()["road_segment_ids"] == [ROAD_ID]
+        assert finished.json()["items"] == done
+
+
+@pytest.mark.parametrize("failure", [None, "mapping_unavailable", "capture_failed"])
+def test_skipped_round_without_success_is_failed(pg, failure):
+    """건너뜀만 있거나 실제 실패만 함께 있는 회차를 성공으로 만들지 않는다."""
+    skipped = item(camera_id=OTHER_CAMERA, direction_id=None, road_segment_id=None,
+                   client_run_id=str(uuid.uuid4()), analysis_status="failed", reason_code="no_requested_road")
+    targets = [skipped]
+    if failure is not None:
+        failed = item(analysis_status="failed", reason_code=failure)
+        if failure == "mapping_unavailable":
+            failed |= {"direction_id": None, "road_segment_id": None}
+        targets.append(failed)
+    with api(pg) as client:
+        request_id = create(client, camera_ids=[target["camera_id"] for target in targets],
+                            road_segment_ids=[ROAD_ID]).json()["capture_request_id"]
+        assert put(client, request_id, report(1, targets)).status_code == 200
+        for status in ("completed", "partial"):
+            assert put(client, request_id, report(2, targets, status)).status_code == 422
+        finished = put(client, request_id, report(2, targets, "failed"))
+        assert (finished.status_code, finished.json()["status"]) == (200, "failed")
+        assert finished.json()["items"] == targets
 
 
 def test_round_without_roads_replays_the_same_as_before_the_field(pg):

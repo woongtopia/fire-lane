@@ -1171,7 +1171,7 @@ test("전체 사진이 한 장이거나 빈 지점을 열면 화살표를 숨기
 });
 
 test("사진이 한 장인 CCTV에서도 화살표·방향키는 사진이 있는 이웃 CCTV로 넘어간다",t=>{
-  // 2026-11-18 사용자 요청(DECISIONS §445). 사진 선택 목록·장수는 현재 CCTV 기준 그대로다(#409).
+  // 2026-11-18 사용자 요청(DECISIONS §447). 사진 선택 목록·장수는 현재 CCTV 기준 그대로다(#409).
   const records=[groups[0],{...groups[1],photos:[{label:"서쪽",url:"./assets/demo/cctv/west.jpg"}]}];
   const changed=[];
   const ui=setup(t,{records,onPhotoChange:group=>changed.push(group)});ui.open(siteB);
@@ -1502,7 +1502,7 @@ for(const native of [false,true]){
     assert.deepEqual(changed,[records[0],records[0]]);
     assert.equal(ui.find(".cctv-photo-count").textContent,"사진 2 / 2");
     ui.find('[data-photo-step="1"]').click();
-    // 마지막 사진의 다음은 사진이 있는 이웃 CCTV의 첫 사진이다(2026-11-18 사용자 요청, DECISIONS §445).
+    // 마지막 사진의 다음은 사진이 있는 이웃 CCTV의 첫 사진이다(2026-11-18 사용자 요청, DECISIONS §447).
     assert.deepEqual(closed,[records[0]],"이웃 CCTV로 넘어가면 이전 강조를 정리한다");
     assert.deepEqual(changed,[records[0],records[0],records[1]],"넘어간 CCTV를 한 번 통지한다");
     assert.deepEqual(events.slice(-2),[["close",records[0].siteId],["change",records[1].siteId]]);

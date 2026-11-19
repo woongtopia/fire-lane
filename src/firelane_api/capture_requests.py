@@ -274,12 +274,17 @@ def _save(tx: ScopedTransaction, row: dict[str, Any], now: datetime, *, status: 
 
 
 def _check_outcome(status: str, items: list[dict[str, Any]]) -> None:
-    """모든 방향이 성공·재사용이면 completed, 일부면 partial, 하나도 없으면 failed다."""
-    good = sum(item["analysis_status"] in ("succeeded", "reused") for item in items)
-    expected = "completed" if good == len(items) else "partial" if good else "failed"
+    """요청 밖 건너뜀은 제외하고 성공·재사용이 전부면 completed, 일부면 partial이다."""
+    targets = [item for item in items if not (
+        item["analysis_status"] == "failed" and item["reason_code"] == "no_requested_road"
+        and item["direction_id"] is None
+    )]
+    good = sum(item["analysis_status"] in ("succeeded", "reused") for item in targets)
+    # 건너뜀만 남아 대상이 0개인 경우도 성공이 없는 failed 회차다(#477).
+    expected = "failed" if not good else "completed" if good == len(targets) else "partial"
     if status != expected:
         raise ApiError("invalid_input", f"보고한 결과로는 {expected} 회차입니다.",
-                       fields={"status": f"방향 {len(items)}개 중 성공·재사용 {good}개"})
+                       fields={"status": f"대상 {len(targets)}개 중 성공·재사용 {good}개"})
 
 
 def _checked_items(tx: ScopedTransaction, row: dict[str, Any], items: list[dict[str, Any]], *,

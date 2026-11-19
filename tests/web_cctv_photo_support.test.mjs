@@ -432,7 +432,7 @@ test("자동 이동 없이 사진을 넘겨도 검수 도로를 우선하고 연
   assertNearbyRoad(ui);
   ui.find('[data-photo-step="1"]').click();
   ui.find('[data-photo-step="1"]').click();
-  assert.equal(ui.photos.getSelectedSiteId(),data.groups[1].siteId,"마지막 사진의 다음은 사진이 있는 이웃 CCTV로 이어진다(DECISIONS §445)");
+  assert.equal(ui.photos.getSelectedSiteId(),data.groups[1].siteId,"마지막 사진의 다음은 사진이 있는 이웃 CCTV로 이어진다(DECISIONS §447)");
   assertPhotoRoad(ui,data.groups[1].photos[0]);
   ui.fire("m-cctv-sign",{cctv_site_id:data.groups[1].siteId});
   assert.equal(ui.photos.getSelectedSiteId(),data.groups[1].siteId);
@@ -920,7 +920,7 @@ test("지도 마커·사진 넘김·사진 닫기가 같은 선택 ID를 갱신�
   assert.equal(ui.photos.getSelectedSiteId(),first.siteId);
   assert.deepEqual(changes,[first.siteId],"같은 CCTV 안의 넘김은 선택을 다시 통지하지 않는다");
   ui.find('[data-photo-step="1"]').click();
-  assert.equal(ui.photos.getSelectedSiteId(),next.siteId,"마지막 사진의 다음은 이웃 CCTV를 선택한다(DECISIONS §445)");
+  assert.equal(ui.photos.getSelectedSiteId(),next.siteId,"마지막 사진의 다음은 이웃 CCTV를 선택한다(DECISIONS §447)");
   ui.fire("m-cctv-sign",{cctv_site_id:next.siteId});
   assert.equal(ui.photos.getSelectedSiteId(),next.siteId);
   assert.deepEqual(changes.filter(siteId=>siteId!==null),[first.siteId,next.siteId]);
@@ -1539,7 +1539,7 @@ for(const entry of ["index","demo"]){
         navigate(ui,lastIndex,1);flights++;
         assertGalleryPhoto(ui,{group,photo:group.photos[lastIndex]});
         assert.equal(ui.find('[data-photo-step="1"]').disabled,false,"마지막 사진에서도 다음 화살표를 누를 수 있다");
-        // 마지막 사진의 다음은 사진이 있는 이웃 CCTV로 이어지고, 전체 마지막의 다음은 첫 CCTV의 첫 사진이다(DECISIONS §445).
+        // 마지막 사진의 다음은 사진이 있는 이웃 CCTV로 이어지고, 전체 마지막의 다음은 첫 CCTV의 첫 사진이다(DECISIONS §447).
         const groupIndex=manifest.groups.indexOf(group);
         for(const neighbor of manifest.groups.slice(groupIndex+1)){
           for(const photo of neighbor.photos){
@@ -2996,7 +2996,7 @@ test("CCTV 판단 배지는 AI 최초 결과에서 사람 선택·철회·근거
   view.setRoute({ok:true,features:[segments.find(f=>f.properties.seg_uid===roadId)]},"badge-test",
     {endpointsKey:"badge-od",destination:camera.geometry.coordinates});
   const tile=popup.window.document.querySelector(`[data-grid-site="${group.siteId}"]`);
-  // 순번 옆 배지는 2026-11-19 화면에서 뺐다(DECISIONS §447). 같은 요약을 칸의 data-judgment·제목에서 읽는다.
+  // 순번 옆 배지는 2026-11-19 화면에서 뺐다(DECISIONS §449). 같은 요약을 칸의 data-judgment·제목에서 읽는다.
   const badge={get textContent(){return {passable:"가능",impassable:"불가",pending:"보류"}[tile.dataset.judgment];},get title(){return tile.title;}};
   const image=tile.querySelector("img[data-photo-url]");
   assert.equal(tile.querySelector(".route-cctv-tile-judgment"),null);

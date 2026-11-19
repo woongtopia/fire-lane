@@ -646,7 +646,7 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
 
   /* 화살표·방향키가 넘기는 차례. 범위를 준 창(경로 목록·촬영 패널)은 그 범위 안에서만 넘긴다.
      범위 없이 연 지도 마커 창은 사진 선택 목록·장수는 같은 CCTV로 두되(#409), 넘김은 끝에서
-     사진이 있는 이웃 CCTV로 이어진다(2026-11-18 사용자 요청, DECISIONS §445). */
+     사진이 있는 이웃 CCTV로 이어진다(2026-11-18 사용자 요청, DECISIONS §447). */
   function stepOrder(){
     if(allowedScope || photoIndex < 0) return {list:gallery,index:photoIndex};
     return {list:allPhotos,index:allPhotos.indexOf(gallery[photoIndex])};

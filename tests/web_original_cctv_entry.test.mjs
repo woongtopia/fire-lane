@@ -79,6 +79,8 @@ function mainUiHarness(){
       newBrowserId,setServerVehicleProfiles,onVehicleChange,registeredVehicleId,setVehicle,
       // real 출동의 등록 사진 자동 분석(#448)은 실제 모듈을 쓴다. 요청 내용은 web_real_dispatch_analysis가 검사한다.
       createRealDispatchAnalysis,
+      // 팀 추가 CCTV 지점의 불러오기·표시는 web_real_cctv_sites가 검사한다. 이 VM에서는 추가 지점 없이 둔다.
+      createRealCctvSites:()=>({setDataset:async()=>false}),
       createPhotoWindow(){calls.created++;return photoWindow;},
       // #459 탭 사이 통로는 이 VM에서 열지 않는다. 요청·수신은 web_cctv_photo_support의 #459 검사가 본다.
       createLiveView:()=>null,

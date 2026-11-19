@@ -223,7 +223,7 @@ export function createRouteCctvGrid({getCctvIconUrl=()=>"",formatRoadName=String
   }
 
   /* 목록 소유자가 보낸 최종 판단만 반영한다. 사진·순서가 같으면 카드와 포커스를 유지한 채 표시만 갱신한다.
-     순번 옆 가능·불가·보류 배지는 2026-11-19 사용자 요청으로 화면에서 뺐다(DECISIONS §447). 요약은 칸의
+     순번 옆 가능·불가·보류 배지는 2026-11-19 사용자 요청으로 화면에서 뺐다(DECISIONS §449). 요약은 칸의
      data-judgment 와 제목(title)에 남겨 마우스 안내로 확인할 수 있다. */
   function applyJudgments(sites){
     const judgments = new Map(sites.map(site => [site.siteId,site.judgment]));

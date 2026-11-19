@@ -140,7 +140,7 @@ def load_camera_ids(path: Path) -> frozenset[str]:
     return frozenset(ids)
 
 
-# 공공 대장에 없는 팀 추가 지점. 웹 루트 바로 아래에 두고 real 데이터셋에서만 쓴다(DECISIONS §446).
+# 공공 대장에 없는 팀 추가 지점. 웹 루트 바로 아래에 두고 real 데이터셋에서만 쓴다(DECISIONS §448).
 REAL_CAMERA_SITES_NAME = "real-cctv-sites.geojson"
 
 

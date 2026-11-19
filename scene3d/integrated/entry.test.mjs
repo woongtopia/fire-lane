@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {existsSync,readFileSync} from 'node:fs';
 import {test} from 'node:test';
+import { isSkippedCaptureItem } from '../cctv/capture-outcome.js';
 
 const entry=new URL('./index.html',import.meta.url);
 const legacyEntry=new URL('../vehicles/playground/index.html',import.meta.url);
@@ -193,4 +194,37 @@ test('통합 시작은 GCTV3의 도로 표시 위치를 지면 중심으로 위�
   calls.length=0;
   assert.throws(()=>run(cameras,new Map(),view,()=>calls.push(['cancel']),$),/GCTV3/);
   assert.deepEqual(calls,[],'시작 기준이 없으면 임의 지점으로 대체하지 않는다');
+});
+
+
+test('자동 촬영 진행 표시는 건너뜀을 대상·실패 수에서 빼고 실제 실패와 구분한다',()=>{
+  const source=readFileSync(new URL(moduleSources(html)[0],entry),'utf8');
+  const marker='      onChange(next) {';
+  const start=source.indexOf(marker)+marker.length;
+  const end=source.indexOf('      }});',start);
+  assert.ok(start>=marker.length && end>start,'자동 촬영 진행 표시 콜백을 찾는다.');
+  const elements=new Map();
+  const get=id=>{if(!elements.has(id))elements.set(id,{});return elements.get(id);};
+  const update=new Function('next','$','isSkippedCaptureItem',source.slice(start,end));
+  const success={analysis_status:'succeeded',status:'registered',photo_id:'photo-1'};
+  const skip={analysis_status:'failed',reason_code:'no_requested_road',direction_id:null,status:'unavailable',photo_id:null};
+  update({status:'completed',items:[success,skip]},get,isSkippedCaptureItem);
+  assert.equal(get('automatic-capture-message').textContent,'자동 촬영 · 촬영·분석 완료 · 등록 1/1 · 분석 1/1 · 실패 0 · 건너뜀 1');
+  for(const failure of [
+    {...skip,reason_code:'capture_mapping_unavailable'},
+    {...skip,direction_id:'site:road-1:north'},
+    {analysis_status:'failed',reason_code:'width_unavailable',status:'analysis_failed',photo_id:'photo-2'},
+  ]) {
+    update({status:'partial_failed',items:[success,failure,skip]},get,isSkippedCaptureItem);
+    assert.match(get('automatic-capture-message').textContent,/일부 촬영·분석 실패.*분석 1\/2 · 실패 1 · 건너뜀 1$/);
+  }
+  update({status:'failed',items:[skip]},get,isSkippedCaptureItem);
+  assert.equal(get('automatic-capture-message').textContent,'자동 촬영 · 촬영 대상 없음 · 등록 0/0 · 분석 0/0 · 실패 0 · 건너뜀 1');
+  assert.equal(get('automatic-capture-stop').hidden,true);
+  assert.equal(get('automatic-capture-close').hidden,false);
+  update({status:'running',items:[{analysis_status:'pending',status:'capturing'},skip]},get,isSkippedCaptureItem);
+  assert.match(get('automatic-capture-message').textContent,/촬영·분석 중.*분석 0\/1 · 실패 0 · 건너뜀 1$/);
+  assert.equal(get('automatic-capture-stop').hidden,false);
+  update({status:'cancelled',items:[skip]},get,isSkippedCaptureItem);
+  assert.match(get('automatic-capture-message').textContent,/중지됨/);
 });
