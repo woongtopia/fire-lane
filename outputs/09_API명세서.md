@@ -359,7 +359,7 @@ GIS는 이번 photo_id의 원본을 먼저 표시하고, 분석 대기·실패�
 | metadata 필드 | 타입 | 필수 | 설명 |
 | --- | --- | --- | --- |
 | road_segment_id | string | 예 | 같은 데이터셋의 road_segment ID(기존 seg_uid) |
-| camera_id | string 또는 null | 3D는 예 | 현행은 `web/data/cctv.geojson`의 cctv_site_id. 3D 사진은 필수, 현장 사진은 생략 가능. 가상 CCTV ID(`virtual-cctv-…`)는 §2.1대로 simulation 사진이고 그 `scenario_id`에 등록된 경우만 받는다(2026-11-05) |
+| camera_id | string 또는 null | 3D는 예 | 현행은 `web/data/cctv.geojson`의 cctv_site_id. real 데이터셋은 `web/real-cctv-sites.geojson`의 팀 추가 지점 ID도 받는다(2026-11-19, DECISIONS §446). 3D 사진은 필수, 현장 사진은 생략 가능. 가상 CCTV ID(`virtual-cctv-…`)는 §2.1대로 simulation 사진이고 그 `scenario_id`에 등록된 경우만 받는다(2026-11-05) |
 | source_kind | string | 아니요 | field_photo(기본) / saved_video_frame / simulation. 데이터셋과 일치해야 한다 |
 | label | string | 아니요 | 설명, 최대 2,000자. 생략하면 빈 문자열 |
 | captured_at | UTC string 또는 null | 아니요 | 촬영 시각 |

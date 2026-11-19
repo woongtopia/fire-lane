@@ -224,8 +224,8 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
       // 별도 창에서는 빈 곳을 눌러 초점이 body 에 있어도 키가 통한다.
       event.preventDefault(); event.stopPropagation();
       const delta = event.key === "ArrowRight" ? 1 : -1;
-      if(typeof cameraNavigation === "function") cameraNavigation(delta);
-      else stepPhoto(delta);
+      // 도착지 주변에 옮겨 갈 CCTV가 없으면(false) 키가 죽지 않게 사진 넘기기로 처리한다.
+      if(typeof cameraNavigation !== "function" || cameraNavigation(delta) === false) stepPhoto(delta);
     }
   }
 
@@ -644,9 +644,29 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
     renderRoadInfo(gallery[photoIndex]?.photo);
   }
 
+  /* 화살표·방향키가 넘기는 차례. 범위를 준 창(경로 목록·촬영 패널)은 그 범위 안에서만 넘긴다.
+     범위 없이 연 지도 마커 창은 사진 선택 목록·장수는 같은 CCTV로 두되(#409), 넘김은 끝에서
+     사진이 있는 이웃 CCTV로 이어진다(2026-11-18 사용자 요청, DECISIONS §445). */
+  function stepOrder(){
+    if(allowedScope || photoIndex < 0) return {list:gallery,index:photoIndex};
+    return {list:allPhotos,index:allPhotos.indexOf(gallery[photoIndex])};
+  }
+
   function stepPhoto(step){
-    const nextIndex = photoIndex + step;
-    selectPhoto(step > 0 && nextIndex === gallery.length ? 0 : nextIndex);
+    const {list,index} = stepOrder();
+    if(!dialog?.open || index < 0 || !Number.isInteger(step)) return;
+    const target = index + step;
+    const entry = list[step > 0 && target === list.length ? 0 : target];
+    if(!entry || entry === gallery[photoIndex]) return;
+    if(gallery.includes(entry)){ selectPhoto(gallery.indexOf(entry)); return; }
+    // 이웃 CCTV로 넘어가면 사진 목록·이름·장수를 새 CCTV 기준으로 바꾼다.
+    gallery = allPhotos.filter(item => item.group === entry.group);
+    photoIndex = gallery.indexOf(entry);
+    editor?.hide();
+    setCurrentGroup(entry.group);
+    renderNavigation();
+    renderPhoto();
+    notifyPhotoChange();
   }
 
   function selectPhoto(index){
@@ -713,10 +733,11 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
     renderRoadInfo(photo);
     refs.select.value = String(photoIndex);
     refs.navigation.hidden = !photo || gallery.length < 2;
+    const order = stepOrder();
     refs.arrows.forEach(button => {
-      button.hidden = !photo || gallery.length < 2;
+      button.hidden = !photo || order.list.length < 2;
       button.disabled = !photo || (Number(button.dataset.photoStep) < 0
-        ? photoIndex <= 0 : gallery.length < 2);
+        ? order.index <= 0 : order.list.length < 2);
     });
     refs.count.textContent = photo ? `사진 ${photoIndex + 1} / ${gallery.length}` : "사진 0장";
     refs.direction.textContent = photo?.label || "미제공";

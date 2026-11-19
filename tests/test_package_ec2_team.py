@@ -36,6 +36,18 @@ cameras = {"kind":"CCTV_AREA_EXPANSION", "version":1,
            "source":{"path":"web/data/cctv.geojson", "sha256":sha("web/data/cctv.geojson")},
            "selection":scope}
 (root / "scene3d/cctv/generated/camera-expansion.json").write_text(json.dumps(cameras), encoding="utf-8")
+version = {"format":"firelane.scene3d-version", "version":1,
+           "scene_fingerprint":sha("scene3d/gis/generated/expansion.json")}
+(root / "scene3d/integrated/scene-version.json").write_text(json.dumps(version), encoding="utf-8")
+'''
+
+VERSION_CHECK_HELPER = '''import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+const stored=JSON.parse(readFileSync('scene3d/integrated/scene-version.json'));
+const fingerprint=createHash('sha256').update(readFileSync('scene3d/gis/generated/expansion.json')).digest('hex');
+if(process.argv[2]!=='--check' || Object.keys(stored).length!==3
+  || stored.format!=='firelane.scene3d-version' || stored.version!==1
+  || stored.scene_fingerprint!==fingerprint)process.exitCode=1;
 '''
 
 
@@ -79,6 +91,7 @@ def source(tmp_path):
         "tools/console_output.py": "def safe_stdout(): pass\n",
         "tools/unrelated_report.py": "raise RuntimeError('not a runtime tool')\n",
         "tools/prepare_scene3d.py": PREPARE_HELPER,
+        "tools/build_scene_version.mjs": VERSION_CHECK_HELPER,
         "web/index.html": "<!doctype html><p>committed GIS</p>\n",
         "web/js/package.json": '{"type":"module"}\n',
         "web/data/segments.geojson": '{"features":[]}\n',
@@ -130,12 +143,14 @@ def test_package_uses_commit_and_excludes_local_settings_raw_inputs_and_document
     _write(repo, ".env", "UNTRACKED ENV MUST NOT SHIP")
     _write(repo, GENERATED[0], "untrusted local expansion")
     _write(repo, GENERATED[1], "untrusted local camera expansion")
+    _write(repo, GENERATED[2], "untrusted local scene version")
     before = _command(repo, "status", "--porcelain=v1", "-uall")
 
     result = package(repo, commit, tmp_path / "output")
 
     assert _command(repo, "status", "--porcelain=v1", "-uall") == before
     assert (repo / GENERATED[0]).read_text() == "untrusted local expansion"
+    assert (repo / GENERATED[2]).read_text() == "untrusted local scene version"
     output = Path(result["output_dir"])
     manifest = json.loads((output / "manifest.json").read_bytes())
     assert manifest["commit"] == commit
@@ -159,8 +174,10 @@ def test_package_uses_commit_and_excludes_local_settings_raw_inputs_and_document
             assert len(data) == item["bytes"]
             assert b"MUST NOT SHIP" not in data
     assert {item["origin"] for item in manifest["files"]} == {"git", "generated"}
+    assert all(item["origin"] == "generated" for item in manifest["files"] if item["path"] in GENERATED)
     assert {item["path"] for item in manifest["preparation_inputs"]} >= {
-        "data/processed/segments.geojson", "scene3d/data/building_ledger.csv"}
+        "data/processed/segments.geojson", "scene3d/data/building_ledger.csv",
+        "tools/build_scene_version.mjs"}
     for line in (output / "SHA256SUMS").read_text().splitlines():
         digest, name = line.split("  ", 1)
         assert hashlib.sha256((output / name).read_bytes()).hexdigest() == digest
@@ -380,6 +397,24 @@ def test_repeated_package_has_stable_artifact_fingerprints(source, tmp_path):
     assert {item["path"] for item in first["artifacts"]} == set(OUTPUT_NAMES)
 
 
+def test_stale_generated_scene_version_cannot_be_packaged(source, tmp_path):
+    repo, _ = source
+    _write(repo, "tools/prepare_scene3d.py", PREPARE_HELPER + '''
+version["scene_fingerprint"] = "0" * 64
+(root / "scene3d/integrated/scene-version.json").write_text(json.dumps(version), encoding="utf-8")
+''')
+    commit = _commit(repo)
+    with pytest.raises(PackagingError, match="scene version differs"):
+        package(repo, commit, tmp_path / "output")
+
+
+def test_dirty_scene_version_generator_is_rejected(source, tmp_path):
+    repo, commit = source
+    _write(repo, "tools/build_scene_version.mjs", "throw new Error('dirty local generator');\n")
+    with pytest.raises(PackagingError, match="differ from the requested commit"):
+        package(repo, commit, tmp_path / "output")
+
+
 def test_real_scene_generators_repackage_identically_and_retry_failed_release(source, tmp_path, monkeypatch):
     import deploy_ec2_release as deployer
 
@@ -389,6 +424,10 @@ def test_real_scene_generators_repackage_identically_and_retry_failed_release(so
     # Only the Docker/EC2 operations below are synthetic; no service is started.
     real_files = {
         "tools/prepare_scene3d.py", "scene3d/gis/build_expansion.py",
+        "tools/build_scene_version.mjs",
+        *(path.relative_to(actual).as_posix() for path in (actual / "scene3d").rglob("*.js")),
+        *(path.relative_to(actual).as_posix()
+          for path in (actual / "scene3d/vehicles/generated").glob("*-info.json")),
         "scene3d/gis/build_scene.py", "scene3d/gis/building_heights.py",
         "scene3d/cctv/build_cameras.py", "scene3d/cctv/build_camera_expansion.py",
         "scene3d/gis/generated/site.json", "scene3d/gis/expansion-scope.json",
@@ -411,6 +450,10 @@ def test_real_scene_generators_repackage_identically_and_retry_failed_release(so
         expansion_bytes = archive.extractfile(GENERATED[0]).read()
         expansion = json.loads(expansion_bytes)
         cameras = json.loads(archive.extractfile(GENERATED[1]).read())
+        version = json.loads(archive.extractfile(GENERATED[2]).read())
+    assert version["format"] == "firelane.scene3d-version"
+    assert version["version"] == 1
+    assert len(version["scene_fingerprint"]) == 64
     ledger = next(item for item in expansion["sources"] if item["role"] == "building_ledger")
     assert ledger["local_input_path"] == "scene3d/data/building_ledger.csv"
     assert cameras["gis_expansion_sha256"] == hashlib.sha256(expansion_bytes).hexdigest()
@@ -462,5 +505,6 @@ def test_new_docker_copy_of_excluded_configuration_is_refused(source, tmp_path):
 
 
 def test_git_failures_do_not_print_git_stderr(tmp_path):
+    _command(tmp_path, "init", "-q")  # An empty repository also fails inside a checkout's --basetemp.
     with pytest.raises(PackagingError, match="Git operation failed: rev-parse"):
         _git(tmp_path, "rev-parse", "HEAD")

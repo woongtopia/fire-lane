@@ -173,6 +173,7 @@ function fieldHTML(key){
      2026-10-28 사용자 요청으로 뺐고 도로 수정 버튼의 title 로만 남긴다(DECISIONS §365). */
   const roadState = !p ? ""
     : `${p.roadSelection === "apartment" ? "동 접근 지점 후보 · 폭·차량 통행 미확인"
+        : p.roadSelection === "station" ? "소방서 앞 도로 · 지정한 진출 지점"
         : p.roadC ? "직접 지정한 도로"
         : access?.selection === "entrance" ? "연결된 골목 입구 · 자동" : "도로 연결 후보 · 자동"}${
         access?.roadName ? " · " + access.roadName : ""}`;
@@ -554,6 +555,7 @@ function pickRow(key, it){
   setPoint(key, { name:it.name,
     sub:it.detail || it.addr || `${it.kind} · ${coordText(it.c)}`, c:it.c,
     src:it.sta != null ? "station" : "search", sta:it.sta,
+    ...(it.sta != null ? stationRoad(STATIONS[it.sta]) : {}),
     ...(it.complexId ? {roadC:it.roadC, complexId:it.complexId,
       apartmentId:it.apartmentId, roadSelection:it.roadSelection} : {}) });
   // 1층 외 업체는 검색으로 위치를 보여준다. 나머지 선택은 시야를 유지한다.
@@ -698,6 +700,22 @@ function bindPanel(){
   });
 }
 
+/* 소방서가 실제로 나가는 도로 지점(주소 기준). 본서와 대인119안전센터(제봉로 210)는 제봉로에
+   면하지만 대장 좌표에서 가장 가까운 도로 선은 뒤편 골목(제봉로212·222번길)이라, 자동 후보로
+   두면 큰길과 이어지지 않는 골목에서 출발한다(2026-11-19 사용자 확인: 실제 출동은 제봉로 쪽).
+   좌표는 대장 좌표를 제봉로 중심선(제봉로 205-213)에 내린 지점이며 차고 출입구 실측이 아니다.
+   도로 자료가 바뀌어 이 지점이 도로 선에서 STATION_EXIT_TOL_M 넘게 벗어나면 자동 후보로 돌아간다. */
+const STATION_ROAD_EXITS = { "광주광역시 동구 제봉로 210(대인동)":[126.914545, 35.154345] };
+const STATION_EXIT_TOL_M = 5; // 좌표 반올림·도로 선 재발행 허용 오차. 통행 판정 숫자가 아니다.
+
+function stationRoad(station){
+  const exit = STATION_ROAD_EXITS[station?.addr];
+  const roadC = exit ? projectRoadPoint(exit) : null;
+  if(!roadC) return {};
+  const meters = Math.hypot((roadC[0]-exit[0])*111320*Math.cos(exit[1]*Math.PI/180), (roadC[1]-exit[1])*111320);
+  return meters <= STATION_EXIT_TOL_M ? { roadC, roadSelection:"station" } : {};
+}
+
 function readStations(){
   const fc = S.DATA && S.DATA.sta;
   STATIONS = ((fc && fc.features) || []).map(f => {
@@ -768,7 +786,7 @@ export function initOD({routePhotos=null,routeReview=null,routeOptions=() => ({}
     const index=STATIONS.findIndex(station=>station.kind==="station" && station.fullName==="동부소방서");
     if(index>=0){
       const station=STATIONS[index];
-      OD.from={name:station.name,sub:station.addr,c:station.c,src:"station",sta:index};
+      OD.from={name:station.name,sub:station.addr,c:station.c,src:"station",sta:index,...stationRoad(station)};
     }
   }
   INITIALIZED=true;

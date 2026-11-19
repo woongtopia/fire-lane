@@ -56,6 +56,10 @@ jobs:
           ref: ${{ steps.verified.outputs.sha }}
           path: .deploy-source
           persist-credentials: false
+      - uses: actions/setup-node@v4
+        if: steps.verified.outputs.ready == 'true'
+        with:
+          node-version: "22"
       - name: 확정한 커밋의 실행 파일만 준비
         if: steps.verified.outputs.ready == 'true'
         env:

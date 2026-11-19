@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://firelane.local/contracts/scene_version.schema.json",
+  "title": "FireLane deployed integrated 3D scene version",
+  "description": "GET /scene3d/integrated/scene-version.json on the GIS origin. The provider computes this fingerprint from the deployed integrated scene inputs using the same calculation as the 3D runtime. Missing or invalid information does not establish compatibility. CONNECT section 5.3.",
+  "type": "object",
+  "required": ["format", "version", "scene_fingerprint"],
+  "additionalProperties": false,
+  "properties": {
+    "format": { "const": "firelane.scene3d-version" },
+    "version": { "const": 1 },
+    "scene_fingerprint": {
+      "type": "string",
+      "minLength": 64,
+      "maxLength": 64,
+      "pattern": "^[a-f0-9]{64}$"
+    }
+  }
+}

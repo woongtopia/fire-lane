@@ -21,7 +21,7 @@ function fixture(read=async path=>path.startsWith("/photos/") ? photo() : analys
   const calls=[],events=[],photoPackets=[],evidencePackets=[],itemPackets=[],scopes=[],refreshes=[];
   const results=createCaptureResults({
     photos:{
-      setCaptureScope(scope){scopes.push({target:"photos",scope});},
+      setCaptureScope(scope,options){scopes.push({target:"photos",scope,options});},
       replaceCapturePhotos(packet){events.push("photos");photoPackets.push(structuredClone(packet));return true;},
     },
     roadWidths:{
@@ -223,6 +223,63 @@ test("새 회차로 바뀐 뒤 늦게 전달된 이전 회차는 문맥을 되�
   await assert.rejects(f.apply(round()),{name:"AbortError"});
   assert.deepEqual(f.calls,[]);assert.deepEqual(f.photoPackets,[]);
   assert.equal(f.scopes.at(-1).scope.requestId,"capture-2");
+});
+
+test("다음 회차 대기에는 직전 사진을 표시하되 현재 분석 근거에 섞지 않고 새 사진이 오면 교체한다",async()=>{
+  const nextTime="2026-10-29T01:02:18Z";
+  const f=fixture(async path=>path==="/photos/photo-next"
+    ? photo({photo_id:"photo-next",captured_at:nextTime})
+    : path.startsWith("/photos/") ? photo() : analysis());
+  await f.apply();
+  const original=f.itemPackets.at(-1)[0].photo;
+  const displayStart=f.itemPackets.length,readCount=f.calls.length;
+  f.results.beginRound(null);
+  f.results.beginRound("capture-2");
+  assert.equal(f.scopes.at(-1).scope.requestId,"capture-2","도로 근거는 새 회차를 기다린다");
+  await f.apply(round({capture_request_id:"capture-2",status:"pending",camera_ids:["camera-1"],items:[]}));
+  assert.equal(f.calls.length,readCount,"대기 사진을 표시하려고 이전 원본을 다시 조회하지 않는다");
+  assert.ok(f.itemPackets.length>displayStart);
+  for(const entries of f.itemPackets.slice(displayStart)){
+    assert.equal(entries.length,1,"제출·대기 중에 표시 목록을 잠깐 비우지 않는다");
+    assert.equal(entries[0].previousRound,true);
+    assert.deepEqual(entries[0].photo,original,"원래 회차 ID와 촬영 시각을 그대로 표시한다");
+  }
+  assert.equal(f.evidencePackets.at(-1).requestId,"capture-2");
+  assert.deepEqual(f.evidencePackets.at(-1).entries,[],"직전 사진을 새 회차 분석 근거로 보내지 않는다");
+  assert.equal(f.photoPackets.at(-1).requestId,"capture-2");
+  assert.deepEqual(f.photoPackets.at(-1).photos,[]);
+
+  await f.apply(round({capture_request_id:"capture-2",version:2,status:"running",items:[item({
+    photo_id:"photo-next",client_run_id:"run-next",captured_at:nextTime,
+    analysis_status:"pending",job_id:null,analysis_result_id:null})]}));
+  const shown=f.itemPackets.at(-1);
+  assert.deepEqual(shown.map(entry=>entry.photo?.photoId),["photo-next"]);
+  assert.equal(shown[0].previousRound,undefined,"새 사진은 이전 회차 표시가 아니다");
+  assert.equal(shown[0].photo.captureRequestId,"capture-2");
+  assert.equal(shown[0].photo.capturedTimestamp,nextTime);
+  assert.deepEqual(f.evidencePackets.at(-1).entries.map(entry=>entry.photo?.photoId),["photo-next"]);
+  assert.equal(f.evidencePackets.at(-1).entries[0].verified,false,"새 사진 분석 대기는 그대로 유지한다");
+});
+
+test("새 신고 또는 같은 신고의 차량·분석 설정 변경은 보존한 이전 사진 표시를 초기화한다",async()=>{
+  for(const next of [
+    {contextId:"context-2",config},
+    {contextId:"context-1",config:{...config,vehicleProfileId:"vehicle-2"}},
+    {contextId:"context-1",config:{...config,configId:"config-2"}},
+  ]){
+    const f=fixture();await f.apply();
+    f.results.beginRound("capture-2");
+    assert.equal(f.itemPackets.at(-1)[0]?.previousRound,true);
+    const readCount=f.calls.length;
+    f.results.begin(next);
+    assert.deepEqual(f.itemPackets.at(-1),[],JSON.stringify(next));
+    const photoScope=f.scopes.findLast(scope=>scope.target==="photos");
+    assert.deepEqual(photoScope.scope,{contextId:next.contextId,requestId:null,scenarioId:null});
+    assert.equal(photoScope.options?.reset,true,"같은 신고 ID여도 차량·설정 변경은 표시 사진을 강제로 초기화한다");
+    assert.equal(f.scopes.at(-1).scope.vehicleProfileId,next.config.vehicleProfileId);
+    assert.equal(f.scopes.at(-1).scope.configId,next.config.configId);
+    assert.equal(f.calls.length,readCount,"초기화하면서 이전 사진을 다시 조회하지 않는다");
+  }
 });
 
 test("같은 회차의 낮은 버전과 잘못된 버전은 적용하지 않는다",async()=>{

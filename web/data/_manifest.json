@@ -1,13 +1,13 @@
 {
-  "generated_at": "2026-11-03T11:41:22+09:00",
+  "generated_at": "2026-11-19T13:48:40+09:00",
   "note": "publish_web.py 산출물. 손으로 고치지 마라 — 다음 실행에 덮어써진다.",
   "source": {
     "segments.geojson": {
-      "sha256": "b50bc8b89de681e50459ba0d49e6d851bfa3276697f0e74c2b47850d6658bfc1",
-      "bytes": 1261784
+      "sha256": "6e71b65a0d4fd3e2c71d109dbd89b0f576c5722814105de40a46b168981ff797",
+      "bytes": 1261781
     },
     "segments.schema.json": {
-      "sha256": "05a444d6b3cf543584d1588083fcab071c2857de83902ff5088d77874ae43dea",
+      "sha256": "7f3a46c8f7a9489776cf66f91b2ff4b5f5c9b853ec9c45b70a4821db812b9519",
       "bytes": 15108
     },
     "_manifest.json": {
@@ -17,7 +17,7 @@
   },
   "files": {
     "apartment_candidates.json": {
-      "sha256": "7d660f56dd3876a104fd5324809e58107e3403fa67699dd953d9f9bea07e44c4",
+      "sha256": "fcb557bb79766a44c4193e90a2f063f80f64284a21d952c1d1d33c5a584e1aa5",
       "bytes": 270422
     },
     "boundary.geojson": {
@@ -41,7 +41,7 @@
       "bytes": 733
     },
     "capture-request-example.json": {
-      "sha256": "f36f7b6e2330317cf4c98095af301e9641e387875bdab1bf6ef55349ef577626",
+      "sha256": "535cbe81a875519975822300868e89e0efe0cc64fbdd258bf5db77622618794a",
       "bytes": 2937
     },
     "cctv.geojson": {
@@ -81,11 +81,11 @@
       "bytes": 97372
     },
     "segments.geojson": {
-      "sha256": "093d75299652ecf8b5203ecf5f8dabbbc98a80a0f522c9e1c16e112b36d280a1",
-      "bytes": 1063342
+      "sha256": "e75a78b46de41185c93b821e4cedb4d84c1f2cb870bbd148d13343c3442ad270",
+      "bytes": 1063339
     },
     "segments.schema.json": {
-      "sha256": "fb745431dd3e53882e06b5dcd67f30ebc454f72e64b391823f205a0a03a164d5",
+      "sha256": "595d912af30aadc65e863ba3ae688926e7d2ee3d2eaaae4ff0316add9f16f9d7",
       "bytes": 14903
     },
     "stations.geojson": {
@@ -101,7 +101,7 @@
       "bytes": 349
     },
     "view.json": {
-      "sha256": "6affc69e4bc80e82d89078a4c344add8be81c1e1ef5d67edda6fc95df361c27f",
+      "sha256": "d8f7a9185b68e7dfbb240244b2c723a27de4844e02ceddbc82024522e0ce8301",
       "bytes": 590
     }
   },

@@ -809,7 +809,7 @@ web/
   index.html              뼈대                      공동
   style.css               색·간격·타이포             @marscoolcat
   config.js               색상표·임계값·마커·카메라   공동
-  js/                     로직·레이어 96개 모듈      이가연 (경로·사람 검토 연계 우지혜)
+  js/                     로직·레이어 97개 모듈      이가연 (경로·사람 검토 연계 우지혜)
   data/                   생성물. 손으로 고치지 않는다
 ```
 
@@ -945,7 +945,7 @@ lightpoles   1,143점             실제 폴 위치. 구분만 있고 등 수는
 
 ### 7-2. 아직 검증되지 않은 것
 
-- **야장(`obs_points.csv`) 기준 실측 입력은 0건이다.** 2026-09-08 확인에서 `data/field/obs_points.csv`는 후보 25구간에 연결된 75행이며 `measured_m` 입력 행은 0개다. 2026-10-22 장동로43번길 `DM-193292-283547-YR44` 한 구간만 사용자 보고 실측 4.47m를 `data/field/width_measurements.csv`로 반영해 `width_src=field` · `width_verified=true`다(DECISIONS §329). 측정 위치·방법이 없어 독립 검증으로 세지 않으며, 나머지 구간의 `width_verified`는 `false`다. 다른 기계의 수집 완료 여부까지 단정하지 않는다.
+- **야장(`obs_points.csv`) 기준 실측 입력은 0건이다.** 2026-09-08 확인에서 `data/field/obs_points.csv`는 후보 25구간에 연결된 75행이며 `measured_m` 입력 행은 0개다. 사용자 보고 실측을 `data/field/width_measurements.csv`로 반영한 구간은 두 곳이며 `width_src=field` · `width_verified=true`다: 2026-10-22 장동로43번길 `DM-193292-283547-YR44` 4.47m(DECISIONS §329), 2026-11-19 동명로14번길 `DM-193243-283727-367J` 4.5m(DECISIONS §449). 둘 다 측정 위치·방법이 없어 독립 검증으로 세지 않으며, 나머지 구간의 `width_verified`는 `false`다. 다른 기계의 수집 완료 여부까지 단정하지 않는다.
 - 2026-08-06 답사는 GPS 미기록으로 재현 가능한 실측에 포함하지 않는다.
 - 후보 CSV와 현재 웹 GIS는 같은 구간 키라도 폭·소스가 다를 수 있다. `DM-194338-283699-6CJO`의 후보값 6.01m/ngii와 웹값 2.72m/ngii1k는 서로 다른 스냅샷이다. 이를 실측 오차나 전후 개선량으로 계산하지 않는다(PLAN #4).
 - **`CCTV_RANGE` 25m 는 미확인 값이다.** 위치 후보 밖 판정은 이 값에 의존하며, 별도 검토로 제외한 옆길 1구간과 구분한다.
@@ -1304,7 +1304,7 @@ CORS 로 막힌다. 설치할 것은 없다. MapLibre 와 deck.gl 은 CDN 에서
 
 기존 1,260줄 지도 코드는 `web/js/`의 모듈로 분리됐다.
 `app.js`는 기본 진입점의 초기화 순서만 담당한다.
-현재 96개 모듈이며 수의 정본은 `node tools/js_graph_check.mjs` 출력이다.
+현재 97개 모듈이며 수의 정본은 `node tools/js_graph_check.mjs` 출력이다.
 모듈 구조는 `web/README.md` 가 정본이다.
 
 ### 11-3. `config.js` — UI 담당이 조정하는 값
@@ -1375,7 +1375,7 @@ CCTV  cover 실선    "이 범위를 본다"           radius 25m
 
 현재 GIS 기반·분석 연결 인수는 이가연, 경로·사람 검토 기능과 관련 GIS 화면은 우지혜가 맡는다. 아래 필드·색 규칙은 기존 정적 GIS의 실행 계약이다. 새로운 ROI 상태와 차량별 판정을 같은 verdict로 임의 치환하지 않고 별도 매핑을 합의한다.
 
-폭 값은 실측 반영 구간(`width_src: field` · `width_verified: true`, 2026-10-22 현재 1건)을 빼면
+폭 값은 실측 반영 구간(`width_src: field` · `width_verified: true`, 2026-11-19 현재 2건)을 빼면
 **미검증** 상태이고(`width_verified: false`) 실측 후 일부 구간의 `verdict` 가 바뀐다. 그때 UI 를 다시 만들지 않으려면 셋만 지키면 된다.
 
 **1. 숫자가 아니라 `verdict` 문자열로 분기한다**
@@ -1424,7 +1424,7 @@ if (p.width_max_m < 3.0)  …        // 이러면 안 된다
 | `width_cov` | 채택 소스의 커버율. 낮을수록 실측 우선순위가 높다 |
 | `n_sample` | **정규표본 수**(값이 나온 표본). 1이면 `verdict()` 가 통과 확정을 보류한다 |
 | `n_try` | 시도한 표본 수. `n_sample / n_try` 가 곧 커버율이다 |
-| `width_verified` | 현장 실측 폭으로 대체된 구간. `width_src=field` 와 동치. 입력은 `data/field/width_measurements.csv`(DECISIONS §329), 2026-10-22 현재 1건 |
+| `width_verified` | 현장 실측 폭으로 대체된 구간. `width_src=field` 와 동치. 입력은 `data/field/width_measurements.csv`(DECISIONS §329·§449), 2026-11-19 현재 2건 |
 | `midpoint_fallback` | 정규표본이 없어 중점 하나로 잰 구간 |
 | `inherited` | 인접 구간 상속 여부. 폐기됐고 항상 `false` |
 | `road_name` | 겹침 길이 최대 매칭 |
@@ -3836,7 +3836,7 @@ CCTV 사진창은 관제실 사람이 장애물과 촬영 근거를 확인하는
 
 2026-11-06 [격자와 사진창의 표시 기준](DECISIONS.md#407-2-도착지-cctv-목록에는-추천-경로-구간을-비추는-방향만-표시한다)은 목적지 150m 안의 실제 경로 구간을 비추는 방향이다. 설치 지점과 해당 도로·방향을 확인하며 차량을 마주 보는 사진도 포함한다. 3D가 보고한 방향으로 사진 미수신 상태도 표시한다. 아래는 이전 목록 범위의 이력이다.
 
-2026-10-30 도입한 별도 CCTV 격자 창(DECISIONS §393)은 2026-11-04 이슈 #398에서 **도착지 주변 CCTV**로 대상을 정정한다(DECISIONS §405). `route-photos.js`의 `collectDestinationPhotos`가 출발·도착이 정해진 상황의 도착지 중심 직선 150m 안 CCTV를 가까운 순서로 구성한다. `destination-capture.js`의 `selectDestinationCameras`·`CAPTURE_RADIUS_M`과 촬영 패널의 거리 함수를 재사용하며 좌측 `collectRoutePhotos`의 경로 25m 안·출발→목적지 목록은 유지한다. `od.js`는 `setRoute`에 도착지 좌표와 출발·도착 키를 직접 넘기므로 경로 계산 실패에도 격자 대상이 남는다. real은 해당 CCTV의 등록 사진을, simulation은 사진 카탈로그의 현재 `captureScope`와 `captureContextId`·`captureRequestId`가 모두 일치하는 사진만 표시한다. 회차가 없거나 아직 사진을 받지 못하면 과거 사진으로 채우지 않는다. 도착지 변경은 대상을 갱신하고 상황 종료는 기존 촬영 중단·마지막 사진 보존을 따른다.
+2026-10-30 도입한 별도 CCTV 격자 창(DECISIONS §393)은 2026-11-04 이슈 #398에서 **도착지 주변 CCTV**로 대상을 정정한다(DECISIONS §405). `route-photos.js`의 `collectDestinationPhotos`가 출발·도착이 정해진 상황의 도착지 중심 직선 150m 안 CCTV를 가까운 순서로 구성한다. `destination-capture.js`의 `selectDestinationCameras`·`CAPTURE_RADIUS_M`과 촬영 패널의 거리 함수를 재사용한다. 좌측 `collectRoutePhotos`는 2026-11-19부터 도착지 좌표와 거리 함수를 받으면 같은 `selectDestinationCameras`로 도착지 150m 안의 설치 지점 전체를 가까운 순서로 모으며, 경로 25m 안의 도로는 대표 도로·통행 판단 표시에만 쓴다(DECISIONS §450). 도착지를 받지 않는 호출은 종전의 경로 25m 안·출발→목적지 목록이다. `od.js`는 `setRoute`에 도착지 좌표와 출발·도착 키를 직접 넘기므로 경로 계산 실패에도 격자 대상이 남는다. real은 해당 CCTV의 등록 사진을, simulation은 사진 카탈로그의 현재 `captureScope`와 `captureContextId`·`captureRequestId`가 모두 일치하는 사진만 표시한다. 회차가 없거나 아직 사진을 받지 못하면 과거 사진으로 채우지 않는다. 도착지 변경은 대상을 갱신하고 상황 종료는 기존 촬영 중단·마지막 사진 보존을 따른다.
 
 `web/js/ui/route-cctv-grid.js`는 이 결과를 `window.open`(이름 `firelane-route-cctv`, 화면 가로 절반·오른쪽 자리)으로 연 별도 창에 두 칸씩 배치하며 본 화면의 스타일시트·테마를 쓴다. 칸 클릭은 `openSite`/`locateSite`로 기존 사진창에 이어지고 목록 창은 남아 선택된 칸을 표시한다. 사진창 왼쪽 위 ←는 `setBackAction`으로 목록 창에 돌아가며, `setCameraNavigation`으로 연결한 ←/→ 키는 도착지 대상의 이전·다음 CCTV로 양끝을 순환한다. 같은 CCTV의 사진은 화면의 ‹ › 버튼·선택 목록으로 넘기고, 출발·도착이 없으면 키보드도 같은 CCTV의 사진을 넘긴다. 사진창은 `web/js/ui/photo-window.js`가 별도 창(`firelane-cctv-photo`) 문서로 dialog를 옮기고 닫을 때 복원하며 팝업 차단 시 본 화면 안에 띄운다. 사용자가 닫은 목록 창은 같은 출발·도착에서 자동으로 다시 열지 않고 `한 화면` 버튼으로 연다. 입력 해제 시 열린 창은 빈 상태로 남고 본 화면 종료 시 함께 닫힌다. 공유 사진 blob 미리보기는 `web/js/ui/photo-thumbnails.js`를 재사용하며 창 열림·닫힘은 좌측 목록 DOM을 다시 만들지 않는다. 회귀 대상은 `tests/web_route_cctv_grid.test.mjs`·`tests/web_photo_window.test.mjs`이며 실제 브라우저·공통 API 전체 검수와 구분한다.
 
