@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-03T11:41:22+09:00",
+  "generated_at": "2026-11-20T09:12:07+09:00",
   "note": "publish_web.py 산출물. 손으로 고치지 마라 — 다음 실행에 덮어써진다.",
   "source": {
     "segments.geojson": {
@@ -41,7 +41,7 @@
       "bytes": 733
     },
     "capture-request-example.json": {
-      "sha256": "f36f7b6e2330317cf4c98095af301e9641e387875bdab1bf6ef55349ef577626",
+      "sha256": "535cbe81a875519975822300868e89e0efe0cc64fbdd258bf5db77622618794a",
       "bytes": 2937
     },
     "cctv.geojson": {

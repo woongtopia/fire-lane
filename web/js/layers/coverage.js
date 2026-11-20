@@ -20,17 +20,23 @@ export const circleRing = (lng,lat,m,steps=44) => {
   return c;
 };
 
+/* 한 마커 자료의 반경 원. 지점 목록이 바뀌면(real 추가 지점) 같은 식으로 다시 만든다. */
+export function coverageData(spec, src){
+  const cv = spec.cover;
+  return { type:"FeatureCollection", features:
+    (src.features||[]).filter(f=>f.geometry && f.geometry.type==="Point").map(f=>({
+      type:"Feature", properties:{...f.properties},
+      geometry:{type:"Polygon", coordinates:[ circleRing(
+        f.geometry.coordinates[0], f.geometry.coordinates[1],
+        cv.by ? (+f.properties[cv.by] || 50) : cv.radius) ]} })) };
+}
+
 export function addCoverage(){
   const map = S.map;
   for (const spec of CONFIG.markers){
     const cv = spec.cover, src = S.DATA[spec.data];
     if (!cv || !src) continue;
-    const fc = { type:"FeatureCollection", features:
-      (src.features||[]).filter(f=>f.geometry && f.geometry.type==="Point").map(f=>({
-        type:"Feature", properties:{...f.properties},
-        geometry:{type:"Polygon", coordinates:[ circleRing(
-          f.geometry.coordinates[0], f.geometry.coordinates[1],
-          cv.by ? (+f.properties[cv.by] || 50) : cv.radius) ]} })) };
+    const fc = coverageData(spec, src);
     const id = spec.id + "-cov";
     /* 테마 연동은 선언(cover.themed)으로 정한다. id 로 분기하면
        마커가 늘 때마다 if 가 늘어난다. */

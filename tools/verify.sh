@@ -169,7 +169,7 @@ step "CCTV 사진 저장·로컬 분석 연결 회귀" node --test tests/web_cct
 
 step "사진 통행 판단 임시 저장·경로 회귀" node --test tests/web_manual_judgments.test.mjs tests/web_photo_review.test.mjs tests/web_photo_judgment_ui.test.mjs tests/web_manual_review_routing.test.mjs tests/web_route_review.test.mjs
 
-step "신고 공유·CCTV 재검토·경로 비교 회귀" node --test tests/web_shared_incident.test.mjs tests/web_shared_manual_judgments.test.mjs tests/web_judgment_frame_policy.test.mjs tests/web_route_cctv_directions.test.mjs tests/web_virtual_cameras.test.mjs tests/web_jisan_comparison.test.mjs tests/web_map_assessment.test.mjs
+step "신고 공유·CCTV 재검토·경로 비교 회귀" node --test tests/web_shared_incident.test.mjs tests/web_real_cctv_sites.test.mjs tests/web_shared_manual_judgments.test.mjs tests/web_judgment_frame_policy.test.mjs tests/web_route_cctv_directions.test.mjs tests/web_virtual_cameras.test.mjs tests/web_jisan_comparison.test.mjs tests/web_map_assessment.test.mjs
 
 step "DaCUP 마스크·사진 분석 근거 회귀" node --test tests/dacup_mask.test.mjs tests/web_photo_evidence.test.mjs
 

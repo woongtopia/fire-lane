@@ -41,7 +41,9 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,getCa
   const automaticExecutorId=initialExecutorId(win);
   const section=host.ownerDocument.createElement("section");section.className="capture-panel";
   section.setAttribute("aria-label","도착지 촬영");
-  section.innerHTML=`<details class="panel-fold"><summary>도착지 촬영 · 연결 설정</summary>
+  /* 시험 기간에는 펼친 채로 둔다(2026-11-18 사용자 요청). 예시 JSON·예시 버튼, 촬영 탭 수동 입력, 분석 설정 선택은
+     시험용이며 시험이 끝나면 빼고 이 구역을 「레이어」처럼 접는다(PLAN §4-3, DECISIONS §442). 아래 open 을 지우면 접힌다. */
+  section.innerHTML=`<details class="panel-fold" open><summary>도착지 촬영 · 연결 설정</summary>
     <p>도착지 150m 안의 CCTV를 15초마다 촬영합니다. 진행 중인 회차가 끝나면 다음 회차를 시작합니다.</p>
     <label>연결<select data-capture="mode"><option value="server">공통 서버</option><option value="example">예시 JSON</option></select></label>
     <label>시나리오<input data-capture="scenario" list="capture-saved-scenarios" placeholder="저장된 시나리오 선택 또는 ID 입력" autocomplete="off"></label>
@@ -50,7 +52,6 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,getCa
     <p data-capture="scenario-notice" role="status"></p>
     <label>촬영 탭<input data-capture="executor" value="${automaticExecutorId}" autocomplete="off"></label>
     <label>분석 설정<select data-capture="config" aria-label="촬영 분석 설정"></select></label>
-    <div class="capture-actions"><button type="button" class="capture-icon" data-capture="start" aria-label="연결·시작" title="연결·시작"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg></button><button type="button" class="capture-icon" data-capture="stop" aria-label="끝내기" title="끝내기"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 5.5h3.5v13H7zM13.5 5.5H17v13h-3.5z" fill="currentColor"/></svg></button></div>
     <div class="capture-actions" data-capture="example-actions" hidden><button type="button" data-capture="location">예시 도착지 선택</button><button type="button" data-capture="obstacle">예시 장애물 추가</button></div>
     </details><p data-capture="virtual-status" role="status" hidden></p><p data-capture="notice"></p><p data-capture="status" role="status" aria-live="polite"></p>
     <p data-capture="executor-status" role="status" hidden></p>
@@ -64,7 +65,7 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,getCa
   const layerFold=panel?.querySelector("#layer-fold");
   if(layerFold)layerFold.before(section);else if(panel)panel.append(section);else host.after(section);
   const find=name=>section.querySelector(`[data-capture="${name}"]`),mode=find("mode"),scenario=find("scenario"),executor=find("executor"),config=find("config");
-  let controller=null,results=null,example=null,catalog=null,connection=null,destination=null,enabled=true,suspended=false,destroyed=false,epoch=0;
+  let controller=null,results=null,example=null,catalog=null,connection=null,destination=null,suspended=false,destroyed=false,epoch=0;
   let roundTiming=null;
   let situationKey=null;
   let ended=false; // 관제팀이 상황을 종료한 상태. 반복 요청은 멈추고 사진·도로 근거는 남긴다.
@@ -78,7 +79,7 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,getCa
     }});
   const resetExecutor=()=>{executorScopeKey=null;executorConnection.reset();};
   const canConnectExecutor=()=>mode.value==="server" && connection?.mode==="shared" && connection.dataset==="simulation"
-    && enabled && !suspended && !ended && !destroyed && !isIncidentObserver()
+    && !suspended && !ended && !destroyed && !isIncidentObserver()
     && getIncidentId?.()!==null;
   const executorKey=()=>JSON.stringify([scenario.value.trim(),executor.value.trim()]);
   find("executor-open").addEventListener("click",()=>{
@@ -193,7 +194,7 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,getCa
   async function observeSharedIncident(incident){
     if(isIncidentObserver())resetExecutor();
     await configuring;
-    if(!readShared || !results || !isIncidentObserver() || mode.value!=="server" || !enabled || suspended || ended
+    if(!readShared || !results || !isIncidentObserver() || mode.value!=="server" || suspended || ended
       || destroyed || incident?.dataset!=="simulation" || incident.incident_id!==getIncidentId?.())return;
     const ref=incident.latest_capture;
     if(!ref){stopObserverRead();if(observerContext)results.clear();observerContext=null;observerIncident=null;return;}
@@ -257,7 +258,7 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,getCa
     if(observerIncident && (!observeOnly || incidentId!==observerIncident)){
       stopObserverRead();observerContext=null;observerIncident=null;results?.clear();
     }
-    const input={enabled:enabled && !suspended && incidentId!==null && !observeOnly,
+    const input={enabled:!suspended && incidentId!==null && !observeOnly,
       incidentId,mode:connection?.mode,dataset:connection?.dataset,
       scenarioId:scenario.value.trim(),executorTabId:executor.value.trim(),destination,situationKey,
       vehicleProfileId:currentVehicle(),configId:config.value};
@@ -281,7 +282,7 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,getCa
     find("status").textContent="촬영 연결을 확인하고 있습니다.";
     find("example-actions").hidden=mode.value!=="example";
     const isExample=mode.value==="example";
-    find("notice").textContent=isExample ? "예시 JSON 모드 · 실제 촬영·AI 분석·통행 판정이 아닙니다. 끝내기를 누르면 반복을 멈춥니다."
+    find("notice").textContent=isExample ? "예시 JSON 모드 · 실제 촬영·AI 분석·통행 판정이 아닙니다. 상황을 종료하면 반복을 멈춥니다."
       : "촬영은 simulation 전용 · 같은 시나리오의 3D 촬영 탭을 자동으로 연결합니다. real은 출동 시 등록된 현장 사진을 분석합니다.";
     try {
       let read;
@@ -360,7 +361,7 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,getCa
   mode.addEventListener("change",()=>{
     if(mode.value==="example"){serverScenario=scenario.value;serverExecutor=executor.value;}
     else {scenario.value=serverScenario;executor.value=serverExecutor;}
-    enabled=true;void connect();
+    void connect();
   });
   for(const field of [scenario,executor,config])field.addEventListener("change",()=>{
     if(field===scenario){
@@ -372,11 +373,6 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,getCa
       serverExecutor=executor.value;rememberExecutor(win,executor.value.trim());
     }
     void update();
-  });
-  find("start").addEventListener("click",()=>{enabled=true;void connect();});
-  find("stop").addEventListener("click",()=>{
-    enabled=false;resetExecutor();stopObserverRead();controller?.stop();roadWidths.pauseShared?.({clearPending:true});access.cancelAnalyses?.();
-    if(mode.value!=="example"){void photos.refreshSharedPhotos?.();void roadWidths.refreshShared?.({once:true});}
   });
   find("retry").addEventListener("click",()=>{
     if(!controller){void connect();return;}
@@ -421,7 +417,6 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,getCa
     refreshVehicle:update,
     ownsRoadPolling:()=>mode.value==="example" || Boolean(observerContext || controller?.getState()?.contextId),
     usesExample:()=>mode.value==="example",
-    isStopped:()=>!enabled,
     refreshConnection(){if(mode.value==="server")return connect();},
     loadSource:photo=>example?.loadSource(photo),
     // 페이지 숨김·복원. 종료한 상황은 숨김 때도 문맥을 비우지 않고, 복원은 update()가 종료 상태면 건너뛴다.

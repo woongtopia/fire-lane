@@ -193,7 +193,7 @@ test("출발지 변경으로 새 회차를 접수해도 같은 설정의 준비 
   assert.equal(opened.length,1,"3D 응답 전 경로를 바꿔도 창 초기화를 다시 시작하지 않는다");
 });
 
-for(const action of ["끝내기","관제 종료","예시 전환","공유 신고 보기","페이지 중단","정리"]){
+for(const action of ["관제 종료","예시 전환","공유 신고 보기","페이지 중단","정리"]){
   test(`${action} 뒤 대기하던 자동 열기는 실행되지 않는다`,async t=>{
     const opened=[],api=createCaptureExample(structuredClone(data));let observer=false;
     const f=await setup(t,{dataset:"simulation",read:api.request,incidentOptions:{isIncidentObserver:()=>observer,
@@ -202,8 +202,7 @@ for(const action of ["끝내기","관제 종료","예시 전환","공유 신고 
     }});
     await f.change("scenario",data.scenario_id);
     await f.panel.updateDestination({c:[data.destination.lon,data.destination.lat]});await settle();
-    if(action==="끝내기")await f.click("stop");
-    else if(action==="관제 종료")await f.panel.endSituation();
+    if(action==="관제 종료")await f.panel.endSituation();
     else if(action==="예시 전환")await f.change("mode","example");
     else if(action==="공유 신고 보기"){observer=true;await f.panel.refreshVehicle();}
     else if(action==="페이지 중단")f.panel.pause();
@@ -271,6 +270,7 @@ test("최초 차량·분석 목록 조회 실패도 다시 시도 한 번으로 
     return api.request(path,options);
   }});
   assert.equal(f.panel.getState(),null);assert.equal(f.find("scenario").value,"");
+  assert.equal(f.panel.element.querySelectorAll("datalist option").length,1);
   await f.panel.updateDestination({c:[data.destination.lon,data.destination.lat]});await settle();
   assert.ok(!f.actualCalls.some(call=>call.method==="POST"));
   ready=true;await f.click("retry");
@@ -522,18 +522,15 @@ test("기존 보유 차량을 바꿔도 중형 기준 API 조회·촬영 문맥�
   assert.equal(f.actualCalls.length,callCount);
 });
 
-test("같은 도착지·차량은 문맥을 유지하고 끝내기는 예시 반복과 실서버 복귀 조회를 멈춘다",async t=>{
+test("같은 도착지·차량은 문맥을 유지하고 촬영 패널에는 시작·끝내기 버튼이 없다",async t=>{
   const f=await setup(t);await f.change("mode","example");await f.click("location");
   await f.advance(2000);const before=f.panel.getState();
   await f.panel.updateDestination(f.destinationCalls[0]);await f.panel.refreshVehicle();await settle();
   assert.equal(f.panel.getState().contextId,before.contextId);
   assert.equal(f.panel.getState().requestId,before.requestId);
-  const calls=f.actualCalls.length,photoRefreshes=f.refreshPhotos.length;
-  await f.click("stop");const packets=f.photoPackets.length;
-  await f.advance(60000);
-  assert.equal(f.panel.getState().status,"idle");assert.equal(f.photoPackets.length,packets);
-  assert.equal(f.actualCalls.length,calls,"예시 종료가 실제 API 조회를 시작하지 않는다");
-  assert.equal(f.refreshPhotos.length,photoRefreshes,"예시 종료가 전역 사진 목록을 조회하지 않는다");
+  // 멈춤·재개는 사이렌 버튼의 상황 종료·관제 재개가 맡는다(2026-11-18 사용자 요청).
+  for(const name of ["start","stop","toggle"])assert.equal(f.find(name),null);
+  assert.equal(f.panel.element.querySelector(".capture-icon"),null);
 });
 
 test("#416 같은 도착지라도 출발지가 달라진 신고는 새 촬영 문맥을 사용한다",async t=>{
@@ -554,9 +551,9 @@ test("#416 같은 도착지라도 출발지가 달라진 신고는 새 촬영 �
   assert.ok(requests.every(call=>!("situationKey" in call.body)),"GIS의 신고 구분값은 서버에 보내지 않는다");
 });
 
-test("real 모드에서는 도착지를 바꾸거나 시작을 눌러도 촬영 요청을 보내지 않는다",async t=>{
+test("real 모드에서는 도착지를 바꿔도 촬영 요청을 보내지 않는다",async t=>{
   const f=await setup(t);await f.panel.updateDestination({c:[data.destination.lon,data.destination.lat]});
-  await f.click("start");await f.advance(30000);
+  await f.advance(30000);
   assert.equal(f.panel.getState(),null);
   assert.match(f.find("status").textContent,/real 모드는 등록 사진/);
   f.panel.setRealAnalysisStatus("등록 사진 2장 · 분석 요청 2장");
@@ -621,7 +618,9 @@ test("늦은 이전 real 연결 응답은 이미 실행 중인 예시 모드의 
 
 test("늦은 이전 서버 catalog는 예시의 선택 차량·분석 설정과 촬영 문맥을 바꾸지 않는다",async t=>{
   const oldCatalog=deferred(),f=await setup(t,{dataset:"simulation",read:()=>oldCatalog.promise});
-  assert.deepEqual(f.actualCalls.map(call=>call.path),["/catalog"]);
+  // 연결 설정 구역을 펼쳐 두는 동안에는 연결할 때 시나리오 목록도 함께 읽는다(2026-11-18).
+  assert.deepEqual(f.actualCalls.map(call=>call.path),["/scenarios","/catalog"]);
+  const serverCalls=f.actualCalls.length;
   await f.change("mode","example");await f.click("location");await f.advance(2000);
   const current=f.panel.getState();assert.equal(current.status,"completed");
   oldCatalog.resolve({dataset_id:"simulation",vehicle_profiles:[{id:"obsolete-vehicle",input_width_m:6}],
@@ -631,7 +630,7 @@ test("늦은 이전 서버 catalog는 예시의 선택 차량·분석 설정과 
   assert.equal(f.panel.getState().status,"completed");
   assert.equal(f.find("config").value,data.catalog.analysis_configs[0].id);
   assert.equal(f.store.getVehicleSelection().profiles[0].id,data.catalog.vehicle_profiles[0].id);
-  assert.equal(f.actualCalls.length,1,"늦은 응답 이후에도 실제 서버 요청을 추가하지 않는다");
+  assert.equal(f.actualCalls.length,serverCalls,"늦은 응답 이후에도 실제 서버 요청을 추가하지 않는다");
 });
 
 test("예시 장애물 변경은 다음 회차에 새 사진과 빨강 상태를 반영한다",async t=>{
@@ -740,7 +739,7 @@ test("상황 종료는 촬영 반복·도로 조회를 멈추되 종료 뒤 재�
   assert.equal(f.panel.getState().status,"held");
   assert.equal(f.panel.getState().contextId,contextId,"문맥을 유지한다");
   assert.equal(f.photoScopes.length,scopes,"사진 범위를 비우지 않아 마지막 사진이 남는다");
-  assert.equal(f.refreshPhotos.length,refreshes,"'끝내기'와 달리 종료 뒤 한 번 더 조회하지 않는다");
+  assert.equal(f.refreshPhotos.length,refreshes,"종료 뒤 한 번 더 조회하지 않는다");
   assert.equal(f.panel.ownsRoadPolling(),true,"종료 중에도 전역 도로 조회로 돌아가지 않는다");
   await f.advance(45000);
   assert.equal(f.photoPackets.length,packets,"종료 중에는 새 회차의 사진을 받지 않는다");

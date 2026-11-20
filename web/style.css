@@ -57,9 +57,9 @@ body.jisan-comparison :is(.panel-resizer,.panel-collapse-toggle,#hud-clock){disp
 body.jisan-comparison #tip{visibility:hidden}
 body.jisan-comparison #panel{width:min(30vw,288px);visibility:visible;transform:none}
 body.jisan-comparison #map{left:min(30vw,288px)}
-#jisan-compare-panel h2{font-size:20px;letter-spacing:-.03em;line-height:1.4;color:var(--fg,#eef5fe);margin:22px 0 5px}
-#jisan-compare-panel .compare-note{font-size:12px;color:var(--dim);margin:0 0 18px}
-.compare-row{display:flex;align-items:center;gap:8px;font-size:13px;margin:13px 0}
+#jisan-compare-panel h2{font-size:calc(20px*var(--fs,1));letter-spacing:-.03em;line-height:1.4;color:var(--fg,#eef5fe);margin:22px 0 5px}
+#jisan-compare-panel .compare-note{font-size:calc(12px*var(--fs,1));color:var(--dim);margin:0 0 18px}
+.compare-row{display:flex;align-items:center;gap:8px;font-size:calc(13px*var(--fs,1));margin:13px 0}
 .compare-row strong{margin-left:auto;font-variant-numeric:tabular-nums}
 .compare-key{display:inline-block;flex:none;width:27px}
 .compare-key.original{border-top:4px solid #48aaff}
@@ -78,13 +78,13 @@ body.jisan-comparison #map{left:min(30vw,288px)}
   body.jisan-comparison #panel{width:100%;height:170px;max-height:170px;padding:10px 16px}
   body.jisan-comparison #panel>.brand{display:none}
   body.jisan-comparison #map{left:0;top:170px}
-  #jisan-compare-panel h2{font-size:17px;margin:0}
+  #jisan-compare-panel h2{font-size:calc(17px*var(--fs,1));margin:0}
   #jisan-compare-panel .compare-note{display:none}
   #jisan-compare-panel .compare-row{margin:5px 0}
   #jisan-compare-panel .compare-views{display:inline-flex;margin:5px 12px 3px 0}
   #jisan-compare-panel a{margin:3px 0}
 }
-.maplibregl-ctrl-attrib{font-size:10px}
+.maplibregl-ctrl-attrib{font-size:calc(10px*var(--fs,1))}
 
 /* 항공영상 정합 검증 상태. 화면에 남는 것은 항공사진과 얇은 판정선뿐이다.
    모드 중 레이어 토글을 막는 이유는 종료 시 복원할 원래 상태와 화면 상태가
@@ -92,7 +92,7 @@ body.jisan-comparison #map{left:min(30vw,288px)}
 #ortho-mode-badge{position:absolute;top:18px;left:306px;z-index:16;
   padding:8px 12px;border-radius:7px;color:#e9f4ff;background:rgba(8,18,32,.86);
   border:1px solid rgba(110,190,255,.58);box-shadow:0 5px 18px rgba(0,0,0,.35);
-  font-size:12px;font-weight:700;letter-spacing:.01em;opacity:0;
+  font-size:calc(12px*var(--fs,1));font-weight:700;letter-spacing:.01em;opacity:0;
   transform:translateY(-5px);pointer-events:none;transition:opacity .18s,transform .18s}
 body.ortho-validation #ortho-mode-badge{opacity:1;transform:none}
 
@@ -104,22 +104,22 @@ body.ortho-validation #ortho-mode-badge{opacity:1;transform:none}
   pointer-events:none;font-variant-numeric:tabular-nums}
 [data-theme="light"] #hud-clock{color:var(--text);background:rgba(250,248,243,.94);border-color:var(--line)}
 #hud-clock .hud-now{display:flex;align-items:baseline;justify-content:space-between;gap:12px;
-  padding-bottom:6px;border-bottom:1px dashed rgba(110,190,255,.4);font-size:16px;font-weight:600}
+  padding-bottom:6px;border-bottom:1px dashed rgba(110,190,255,.4);font-size:calc(16px*var(--fs,1));font-weight:600}
 [data-theme="light"] #hud-clock .hud-now{border-bottom-color:var(--line)}
 /* 현재 시간 숫자는 초록(--clear)으로 둔다. 2026-11-16 점검에서 글자색으로 바꿨다가 같은 날 사용자 요청으로 되돌렸다. */
-#hud-clock .hud-now b{font-size:28px;line-height:1;font-weight:800;color:var(--clear);
+#hud-clock .hud-now b{font-size:calc(28px*var(--fs,1));line-height:1;font-weight:800;color:var(--clear);
   font-family:var(--mono);letter-spacing:.02em}
 /* 「발생 시간」 행은 버튼이다. 누르면 아래 시계 다이얼이 열려 시각을 직접 넣는다. 글자 오른쪽 연필이 그 표시다.
    상자 자체는 pointer-events:none 이라 지도 조작을 막지 않고, 이 행만 받는다. */
 #hud-clock .hud-incident{display:flex;align-items:center;gap:6px;width:100%;margin-top:7px;padding:2px 0;
-  font:inherit;font-size:13px;color:var(--dim);background:none;border:0;border-radius:6px;
+  font:inherit;font-size:calc(13px*var(--fs,1));color:var(--dim);background:none;border:0;border-radius:6px;
   text-align:left;cursor:pointer;pointer-events:auto}
 #hud-clock .hud-incident:hover,#hud-clock .hud-incident:focus-visible{outline:1px solid rgba(110,190,255,.6);outline-offset:3px}
 #hud-clock .hud-incident .hud-pencil{width:13px;height:13px;flex:none;opacity:.75}
 #hud-clock .hud-incident:hover .hud-pencil{opacity:1}
-#hud-clock .hud-incident b{margin-left:auto;font-size:19px;line-height:1;font-weight:800;
+#hud-clock .hud-incident b{margin-left:auto;font-size:calc(19px*var(--fs,1));line-height:1;font-weight:800;
   font-family:var(--mono);color:var(--text)}
-#hud-clock .hud-incident.empty b{font-size:13px;font-weight:600;color:var(--dim)}
+#hud-clock .hud-incident.empty b{font-size:calc(13px*var(--fs,1));font-weight:600;color:var(--dim)}
 #hud-clock .hud-incident.editing{color:var(--text)}
 
 /* ── 시계 다이얼(ui/time-dial.js). Material 3 TimePicker 의 다이얼을 본떴다.
@@ -128,26 +128,26 @@ body.ortho-validation #ortho-mode-badge{opacity:1;transform:none}
 [data-theme="light"] #hud-clock .hud-dial-host{border-top-color:var(--line)}
 .time-dial{--dial-accent:var(--accent);--dial-on:#fff;display:grid;gap:10px;width:256px;user-select:none;touch-action:none}
 .time-dial-head{display:flex;align-items:center;justify-content:center;gap:4px}
-.time-dial-head button{min-width:84px;padding:6px 8px;font:inherit;font-family:var(--mono);font-size:34px;line-height:1;font-weight:800;
+.time-dial-head button{min-width:84px;padding:6px 8px;font:inherit;font-family:var(--mono);font-size:calc(34px*var(--fs,1));line-height:1;font-weight:800;
   color:var(--text);background:var(--panel-up);border:1px solid var(--line);border-radius:10px;cursor:pointer}
 .time-dial-head button.on{color:var(--dial-accent);background:color-mix(in srgb,var(--accent) 16%,transparent);border-color:var(--dial-accent)}
-.time-dial-colon{font-size:34px;font-weight:800;line-height:1;color:var(--dim)}
+.time-dial-colon{font-size:calc(34px*var(--fs,1));font-weight:800;line-height:1;color:var(--dim)}
 .time-dial-face svg{display:block;width:256px;height:256px}
 .time-dial .dial-bg{fill:var(--panel-up)}
 .time-dial .dial-hand{stroke:var(--dial-accent);stroke-width:2}
 .time-dial .dial-center{fill:var(--dial-accent)}
 .time-dial .dial-knob{fill:var(--dial-accent)}
-.time-dial .dial-knob-text{fill:var(--dial-on);font-size:12px;font-weight:700;pointer-events:none}
+.time-dial .dial-knob-text{fill:var(--dial-on);font-size:calc(12px*var(--fs,1));font-weight:700;pointer-events:none}
 .time-dial .dial-label{cursor:pointer}
 .time-dial .dial-label .dial-hit{fill:transparent}
-.time-dial .dial-label text{fill:var(--text);font-size:14px;font-weight:600;pointer-events:none}
-.time-dial .dial-label.inner text{fill:var(--dim);font-size:12px}
+.time-dial .dial-label text{fill:var(--text);font-size:calc(14px*var(--fs,1));font-weight:600;pointer-events:none}
+.time-dial .dial-label.inner text{fill:var(--dim);font-size:calc(12px*var(--fs,1))}
 .time-dial .dial-label.on text{fill:var(--dial-on)}
 .time-dial .dial-label:focus-visible{outline:none}
 .time-dial .dial-label:focus-visible .dial-hit{stroke:var(--dial-accent);stroke-width:2}
 /* 취소·확인은 다이얼 맨 위(「발생 시간」 줄과 시:분 사이)에 가운데 정렬한다. 2026-10-27 사용자 요청. */
 .time-dial-actions{display:flex;justify-content:center;gap:8px}
-.time-dial-actions button{padding:6px 12px;font:inherit;font-size:13px;font-weight:700;color:var(--text);
+.time-dial-actions button{padding:6px 12px;font:inherit;font-size:calc(13px*var(--fs,1));font-weight:700;color:var(--text);
   background:var(--panel-up);border:1px solid var(--line);border-radius:8px;cursor:pointer}
 .time-dial-actions button.primary{color:var(--dial-accent);border-color:var(--dial-accent)}
 .time-dial-actions button:focus-visible,.time-dial-head button:focus-visible{outline:2px solid var(--dial-accent);outline-offset:2px}
@@ -158,15 +158,21 @@ body.ortho-validation #panel .row[data-t]:not([data-t="ortho"]):not([data-t="the
 /* 패널 너비는 --panel-w 한 곳에서 정한다. 오른쪽 가장자리의 .panel-resizer 를 끌면
    ui/panel-resize.js 가 이 변수를 바꾸고, 사진창·경로 검토 창 폭도 같은 변수를 읽는다(2026-10-28). */
 :root{--panel-w:288px}
+/* 글자 배율. 모든 font-size 는 calc(Npx*var(--fs,1)) 로 적어 이 한 값으로 함께 커진다.
+   전체 화면(F11)에서는 패널이 화면에 비해 좁고 글자가 작게 보여 글자와 패널 기본 너비를 1.2배로 키운다
+   (2026-11-19 사용자 요청). --panel-w 는 panel-resize.js 가 직접 쓰므로 건드리지 않고,
+   화면에 그리는 너비 --panel-wx 에만 배율을 곱한다. */
+:root{--fs:1;--panel-wx:calc(var(--panel-w,288px)*var(--fs,1))}
+@media(display-mode:fullscreen){:root{--fs:1.2}}
 /* 패널이 차지하는 가로 공간. 접히면(html.panel-collapsed) 0 이고 아니면 --panel-w 와 같다.
    오른쪽 창의 폭·접기 탭 위치는 --panel-w 대신 이 변수를 읽는다(ui/panel-collapse.js, 2026-10-28). */
-:root{--panel-space:var(--panel-w,288px)}
+:root{--panel-space:var(--panel-wx,288px)}
 html.panel-collapsed{--panel-space:0px}
-#panel{position:absolute;top:0;left:0;bottom:0;width:var(--panel-w,288px);z-index:10;
+#panel{position:absolute;top:0;left:0;bottom:0;width:var(--panel-wx,288px);z-index:10;
   background:var(--panel);backdrop-filter:blur(12px);
   border-right:1px solid var(--line);overflow-y:auto;padding:20px 18px 28px}
-h1{font-size:15px;font-weight:700;letter-spacing:-.01em}
-.sub{font-size:11px;color:var(--dim);margin-top:3px}
+h1{font-size:calc(15px*var(--fs,1));font-weight:700;letter-spacing:-.01em}
+.sub{font-size:calc(11px*var(--fs,1));color:var(--dim);margin-top:3px}
 /* 로고 블록. 패널이 스크롤돼도 위에 남는다(2026-10-27 사용자 요청).
    #panel 의 위·옆 padding 을 음수 margin 으로 되감아 스크롤포트 맨 위에 붙이고,
    아래로 지나가는 내용이 비치지 않게 패널색을 깐다. 드롭다운(z 18)보다 위다.
@@ -180,20 +186,20 @@ h1{font-size:15px;font-weight:700;letter-spacing:-.01em}
 .brand-logo svg{display:block;height:48px;width:auto;max-width:100%}
 .brand-logo .on-light,[data-theme="light"] .brand-logo .on-dark{display:none}
 [data-theme="light"] .brand-logo .on-light{display:inline}
-h2{font-size:10px;font-weight:600;letter-spacing:.09em;color:var(--dim);
+h2{font-size:calc(10px*var(--fs,1));font-weight:600;letter-spacing:.09em;color:var(--dim);
   text-transform:uppercase;margin:24px 0 9px}
 /* 패널 섹션 제목은 본문(12px)보다 한 단계 크게 적는다. 종전의 10px·넓은 자간·흐린 색은 본문보다 작아
    제목으로 읽히지 않았다(2026-11-16, DECISIONS §438). 창(dialog) 제목은 각자 규칙을 쓰므로 위 기본값은 남긴다. */
-#panel>h2{font-size:13px;letter-spacing:0;text-transform:none;color:var(--text);margin:22px 0 8px}
+#panel>h2{font-size:calc(13px*var(--fs,1));letter-spacing:0;text-transform:none;color:var(--text);margin:22px 0 8px}
 
 /* 접는 패널 구역(레이어). 제목 줄 전체가 버튼이고 오른쪽 꺾쇠가 펼침 상태를 알린다(2026-11-17 사용자 요청). */
 .panel-fold{margin-top:16px}
 .panel-fold>summary{display:flex;align-items:center;justify-content:space-between;cursor:pointer;
-  list-style:none;padding:6px 7px;margin:0 -7px;border-radius:5px;font-size:13px;font-weight:600;color:var(--text)}
+  list-style:none;padding:6px 7px;margin:0 -7px;border-radius:5px;font-size:calc(13px*var(--fs,1));font-weight:600;color:var(--text)}
 .panel-fold>summary::-webkit-details-marker{display:none}
 .panel-fold>summary:hover{background:var(--hover)}
 .panel-fold>summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.panel-fold>summary h2{font-size:13px;letter-spacing:0;text-transform:none;color:var(--text);margin:0}
+.panel-fold>summary h2{font-size:calc(13px*var(--fs,1));letter-spacing:0;text-transform:none;color:var(--text);margin:0}
 .panel-fold>summary::after{content:"";width:7px;height:7px;margin-right:4px;border-right:2px solid var(--dim);
   border-bottom:2px solid var(--dim);transform:translateY(-2px) rotate(45deg);transition:transform .15s}
 .panel-fold[open]>summary::after{transform:translateY(2px) rotate(-135deg)}
@@ -201,7 +207,7 @@ h2{font-size:10px;font-weight:600;letter-spacing:.09em;color:var(--dim);
 @media(prefers-reduced-motion:reduce){.panel-fold>summary::after{transition:none}}
 
 h2.veh-heading{display:flex;align-items:center;gap:7px}
-.veh-heading-icon{flex:none;font-size:24px;line-height:1;letter-spacing:0}
+.veh-heading-icon{flex:none;font-size:calc(24px*var(--fs,1));line-height:1;letter-spacing:0}
 
 /* 범례 */
 .lg{display:flex;align-items:center;gap:9px;padding:6px 7px;border-radius:6px;
@@ -209,17 +215,17 @@ h2.veh-heading{display:flex;align-items:center;gap:7px}
 .lg:hover{background:var(--hover)}
 .lg.off{opacity:.34}
 .sw{width:15px;height:3px;border-radius:2px;flex:none}
-.lg .nm{font-size:12px;flex:1}
-.lg .ct{font-family:var(--mono);font-size:11px;color:var(--dim)}
+.lg .nm{font-size:calc(12px*var(--fs,1));flex:1}
+.lg .ct{font-family:var(--mono);font-size:calc(11px*var(--fs,1));color:var(--dim)}
 
 /* 토글 */
 .row{display:flex;align-items:center;justify-content:space-between;
-  padding:7px 7px;font-size:12px;cursor:pointer;border-radius:6px}
+  padding:7px 7px;font-size:calc(12px*var(--fs,1));cursor:pointer;border-radius:6px}
 .row:hover{background:var(--hover)}
 /* 키보드 초점(dom.js makePressable 이 줄에 tabindex 를 붙인다). */
 #panel :is(.row[data-t],.lg):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 /* 하위 토글. 상위 항목에 딸린 것임을 들여쓰기와 크기로 보인다 */
-.row.sub{padding-left:18px;font-size:11px;color:var(--dim)}
+.row.sub{padding-left:18px;font-size:calc(11px*var(--fs,1));color:var(--dim)}
 .row.sub .tg{width:28px;height:16px}
 .row.sub .tg::after{width:12px;height:12px}
 .row.sub .tg.on::after{transform:translateX(12px)}
@@ -230,21 +236,21 @@ h2.veh-heading{display:flex;align-items:center;gap:7px}
 .tg.on{background:color-mix(in srgb,var(--accent) 40%,transparent)} .tg.on::after{transform:translateX(14px);background:var(--accent)}
 
 .maplibregl-popup-content{background:var(--panel)!important;border:1px solid var(--line);
-  border-radius:6px;padding:10px 12px;color:var(--text);font-size:12px;line-height:1.6;
+  border-radius:6px;padding:10px 12px;color:var(--text);font-size:calc(12px*var(--fs,1));line-height:1.6;
   box-shadow:0 8px 28px rgba(0,0,0,.6)}
 .maplibregl-popup-tip{border-top-color:var(--panel)!important;border-bottom-color:var(--panel)!important}
 /* 지도 창의 닫기(×). 기본 크기는 누르기 어려워 32px 로 키웠다(2026-11-17 사용자 요청). */
 .maplibregl-popup-close-button{top:3px;right:3px;width:32px;height:32px;padding:0;border-radius:6px;
-  font-size:24px;line-height:1;color:var(--dim)}
+  font-size:calc(24px*var(--fs,1));line-height:1;color:var(--dim)}
 .maplibregl-popup-close-button:hover{background:var(--hover);color:var(--text)}
 .maplibregl-popup-content:has(>.maplibregl-popup-close-button):not(:has(.building-detail)){padding-right:40px}
-.pop b{font-size:13px} .pop .a{color:var(--dim);font-size:11px}
-.pop .pop-title{font-size:13px;font-weight:700;color:var(--text);margin-bottom:6px}
+.pop b{font-size:calc(13px*var(--fs,1))} .pop .a{color:var(--dim);font-size:calc(11px*var(--fs,1))}
+.pop .pop-title{font-size:calc(13px*var(--fs,1));font-weight:700;color:var(--text);margin-bottom:6px}
 .pop .pop-details{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 12px}
 .pop .pop-details dt{color:var(--dim)}
 .pop .pop-details dd{min-width:0;color:var(--text);text-align:right;overflow-wrap:anywhere}
-.note{font-size:11px;color:var(--dim);line-height:1.6;padding:0 7px;margin-top:8px}
-kbd{font-family:var(--mono);font-size:11px;background:#202834;border:1px solid var(--line);
+.note{font-size:calc(11px*var(--fs,1));color:var(--dim);line-height:1.6;padding:0 7px;margin-top:8px}
+kbd{font-family:var(--mono);font-size:calc(11px*var(--fs,1));background:#202834;border:1px solid var(--line);
   border-radius:3px;padding:1px 4px}
 
 /* ── 출발지 · 도착지 ──────────────────────────
@@ -268,24 +274,24 @@ kbd{font-family:var(--mono);font-size:11px;background:#202834;border:1px solid v
 #od .od-field.picking .od-box{border-color:var(--od-to-fill);
   background:color-mix(in srgb,var(--od-to-fill) 16%,transparent)}
 /* 출발·도착은 회색과 흰색을 반대로 쓰고, 출발 배경만 회색을 조금 밝힌다. */
-#od .od-tag{font-style:normal;flex:none;font-size:11px;font-weight:700;
+#od .od-tag{font-style:normal;flex:none;font-size:calc(11px*var(--fs,1));font-weight:700;
   padding:3px 5px;border-radius:4px;letter-spacing:.02em;border:1px solid transparent}
 #od .od-tag.from{background:color-mix(in srgb,var(--od-from-fill) 90%,white);color:#ffffff;border-color:currentColor}
 #od .od-tag.to{background:#ffffff;color:var(--od-from-fill);border-color:var(--od-from-fill)}
 #od .od-in{flex:1;min-width:0;height:100%;border:none;outline:none;background:none;
-  color:var(--text);font-size:12px;
+  color:var(--text);font-size:calc(12px*var(--fs,1));
   font-family:Pretendard,-apple-system,system-ui,sans-serif}
 #od .od-in::placeholder{color:var(--dim)}
 #od .od-ico{display:flex;align-items:center;justify-content:center;flex:none;
   width:22px;height:22px;padding:0;border:none;border-radius:6px;background:none;
-  color:var(--dim);font-size:14px;line-height:1;cursor:pointer}
+  color:var(--dim);font-size:calc(14px*var(--fs,1));line-height:1;cursor:pointer}
 #od button.od-ico:hover{color:var(--text);background:var(--hover)}
 /* 119 버튼. 출발·도착 **양쪽**에서 소방서·안전센터를 고른다.
    ★ 색은 「시설」 범례의 소방서 빨강(#e2221c)이다 — 같은 것을 같은 색으로
      칠한다. 출동 모드는 면을 가득 채운 넓은 행이라 형태가 달라 안 겹친다.
    ★ 글자를 그대로 쓴다. 소방 아이콘은 이 크기에서 무엇인지 안 읽히고,
      🚒 를 쓰면 기준 차량과 같은 그림이 되어 다시 헷갈린다. */
-#od .od-sta-btn{width:auto;padding:0 5px;font-size:11px;font-weight:700;
+#od .od-sta-btn{width:auto;padding:0 5px;font-size:calc(11px*var(--fs,1));font-weight:700;
   letter-spacing:.02em;color:#e2221c;border:1px solid rgba(226,34,28,.45);
   background:rgba(226,34,28,.10)}
 #od .od-sta-btn:hover{color:#ffffff;background:#e2221c;border-color:#e2221c}
@@ -296,15 +302,15 @@ kbd{font-family:var(--mono);font-size:11px;background:#202834;border:1px solid v
 #od .od-road-choice{margin:5px 0 0 8px}
 #od .od-road-actions{display:flex;flex-wrap:wrap;gap:5px}
 #od .od-road-actions button{padding:3px 6px;border:1px solid var(--line);border-radius:4px;
-  background:transparent;color:var(--text);font:inherit;font-size:11px;cursor:pointer}
+  background:transparent;color:var(--text);font:inherit;font-size:calc(11px*var(--fs,1));cursor:pointer}
 #od .od-road-actions button:hover{border-color:var(--accent)}
 #od .od-road-choice.picking button[aria-pressed="true"]{background:var(--accent);color:#fff}
-#od .od-road-note{margin-top:3px;font-size:11px;line-height:1.5;color:var(--dim);overflow-wrap:anywhere}
+#od .od-road-note{margin-top:3px;font-size:calc(11px*var(--fs,1));line-height:1.5;color:var(--dim);overflow-wrap:anywhere}
 #od .od-road-choice.picking .od-road-note{color:var(--text)}
 
 /* 경로 주변 CCTV 목록. */
-.route-photos{margin-top:14px;border-top:1px solid var(--line);padding-top:12px;font-size:11px;line-height:1.6}
-.route-photos h3{font-size:13px;margin:0 0 6px}
+.route-photos{margin-top:14px;border-top:1px solid var(--line);padding-top:12px;font-size:calc(11px*var(--fs,1));line-height:1.6}
+.route-photos h3{font-size:calc(13px*var(--fs,1));margin:0 0 6px}
 .route-photos p{margin:6px 0}
 .route-photo-sites{list-style:none;padding:0;margin:8px 0;display:grid;gap:5px}
 .route-photos button{display:grid;gap:3px;width:100%;box-sizing:border-box;text-align:left;padding:8px;font:inherit;color:var(--text);background:var(--panel-up);border:1px solid var(--line);border-radius:6px;cursor:pointer}
@@ -312,7 +318,7 @@ kbd{font-family:var(--mono);font-size:11px;background:#202834;border:1px solid v
 .route-photos-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
 .route-photos-heading h3{margin:0 auto 0 0}
 /* 한 화면(격자 창 다시 열기)·전체 경로 버튼은 제목 오른쪽에 나란히 둔다. */
-.route-photos .route-photos-overview,.route-photos .route-photos-grid{display:inline-flex;align-items:center;justify-content:center;gap:4px;width:auto;flex:none;padding:5px 7px;white-space:nowrap;font-size:11px;line-height:1.2}
+.route-photos .route-photos-overview,.route-photos .route-photos-grid{display:inline-flex;align-items:center;justify-content:center;gap:4px;width:auto;flex:none;padding:5px 7px;white-space:nowrap;font-size:calc(11px*var(--fs,1));line-height:1.2}
 .route-photos .route-photos-grid[aria-pressed="true"]{border-color:var(--accent)}
 .route-photos-overview svg,.route-photos-grid svg{flex:none}
 .route-photo-sites button.is-selected{border-color:var(--route-cctv-selected);background:color-mix(in srgb,var(--route-cctv-selected) 18%,var(--panel-up))}
@@ -322,25 +328,25 @@ kbd{font-family:var(--mono);font-size:11px;background:#202834;border:1px solid v
 .route-photo-sites .route-photo-order{min-width:22px;height:auto;padding:0;border:0;border-radius:0;background:none;color:var(--text)}
 .route-photo-selection{color:var(--text);font-weight:700}
 .route-photo-main{display:flex;align-items:center;gap:8px;min-width:0}
-.route-photo-road-name{flex:1;min-width:0;font-size:13px;line-height:1.4;overflow-wrap:anywhere}
+.route-photo-road-name{flex:1;min-width:0;font-size:calc(13px*var(--fs,1));line-height:1.4;overflow-wrap:anywhere}
 /* CCTV별 통행 판단(2026-11-10 사용자 요청). 대표 도로의 현재 판정색·통행 문구를 목록에서 바로 보인다. */
-.route-photo-verdict{flex:0 0 auto;font-size:11px;line-height:1.3;padding:2px 7px;border-radius:999px;white-space:nowrap;
+.route-photo-verdict{flex:0 0 auto;font-size:calc(11px*var(--fs,1));line-height:1.3;padding:2px 7px;border-radius:999px;white-space:nowrap;
   font-weight:600;border:1px solid var(--verdict,var(--unknown));color:var(--verdict,var(--unknown));
   background:color-mix(in srgb,var(--verdict,var(--unknown)) 14%,transparent)}
 .route-photo-verdict[data-verdict="clear"]{--verdict:var(--clear)}
 .route-photo-verdict[data-verdict="needs_cv"]{--verdict:var(--needs)}
 .route-photo-verdict[data-verdict="unknown"]{--verdict:var(--unknown)}
 .route-photo-verdict[data-verdict="blocked"]{--verdict:var(--blocked)}
-.route-photo-order{display:grid;place-items:center;flex:none;min-width:36px;height:36px;box-sizing:border-box;padding:0 4px;border:2px solid #c9d1dc;border-radius:50%;background:#fff;color:#17202b;font-size:22px;line-height:1;font-weight:800;font-variant-numeric:tabular-nums}
+.route-photo-order{display:grid;place-items:center;flex:none;min-width:36px;height:36px;box-sizing:border-box;padding:0 4px;border:2px solid #c9d1dc;border-radius:50%;background:#fff;color:#17202b;font-size:calc(22px*var(--fs,1));line-height:1;font-weight:800;font-variant-numeric:tabular-nums}
 .route-photo-camera{width:34px;height:34px;flex:none;object-fit:contain}
 @media(prefers-reduced-motion:no-preference){
   .cctv-icon-recheck{animation:cctv-icon-recheck 1s ease-in-out infinite}
   @keyframes cctv-icon-recheck{50%{filter:grayscale(1)}}
 }
-.route-photo-address{font-size:11px;line-height:1.5;overflow-wrap:anywhere}
+.route-photo-address{font-size:calc(11px*var(--fs,1));line-height:1.5;overflow-wrap:anywhere}
 .route-photo-detail,.route-photo-note{color:var(--dim)}
-.route-photo-detail{font-size:11px}
-.route-photo-note{font-size:11px}
+.route-photo-detail{font-size:calc(11px*var(--fs,1))}
+.route-photo-note{font-size:calc(11px*var(--fs,1))}
 
 /* 결과 목록. 검색 결과와 119 목록이 같은 자리·같은 모양으로 뜬다.
    ★ 패널을 밀어내지 않고 위에 뜬다. 밀어내면 글자를 칠 때마다 아래
@@ -350,19 +356,19 @@ kbd{font-family:var(--mono);font-size:11px;background:#202834;border:1px solid v
   overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.5)}
 #od .od-drop.show{display:block}
 #od .od-row{display:flex;align-items:center;gap:8px;padding:7px 10px;cursor:pointer;
-  font-size:12px;border-bottom:1px solid rgba(255,255,255,.05)}
+  font-size:calc(12px*var(--fs,1));border-bottom:1px solid rgba(255,255,255,.05)}
 #od .od-row:last-child{border-bottom:none}
 #od .od-row:hover,#od .od-row.sel{background:color-mix(in srgb,var(--accent) 16%,transparent)}
-#od .od-row .k{flex:none;font-family:var(--mono);font-size:11px;color:var(--dim)}
+#od .od-row .k{flex:none;font-family:var(--mono);font-size:calc(11px*var(--fs,1));color:var(--dim)}
 /* 119 줄은 종류 표시를 소방서 빨강으로 — 목록에서도 같은 것이 같은 색이다 */
 #od .od-row.sta .k{color:#e2221c;font-weight:700}
 #od .od-row .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #od .od-row .apt-nm{display:flex;align-items:baseline;gap:4px;min-width:0}
 #od .od-row .apt-name{min-width:0;overflow:hidden;text-overflow:ellipsis}
 #od .od-row .apt-dong{flex:none;font-weight:700}
-#od .od-row .ad{flex:none;max-width:36%;font-size:11px;color:var(--dim);
+#od .od-row .ad{flex:none;max-width:36%;font-size:calc(11px*var(--fs,1));color:var(--dim);
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#od .od-none{padding:9px 11px;font-size:12px;color:var(--dim)}
+#od .od-none{padding:9px 11px;font-size:calc(12px*var(--fs,1));color:var(--dim)}
 
 /* ── 경로 요약 ─────────────────────────────
    ★ 숫자보다 기준이 길다. 그래야 한다 — 이 경로는 중형펌프차 고정이고
@@ -381,7 +387,7 @@ kbd{font-family:var(--mono);font-size:11px;background:#202834;border:1px solid v
 #od .od-route-option:disabled{cursor:default;opacity:.65}
 #od .od-option-title{display:flex;align-items:center;justify-content:space-between;gap:3px;
   margin:-9px -8px 3px;padding:7px 8px;border-radius:9px 9px 0 0;
-  background:var(--route-accent);color:#14231b;font-size:11px;font-weight:700;white-space:nowrap}
+  background:var(--route-accent);color:#14231b;font-size:calc(11px*var(--fs,1));font-weight:700;white-space:nowrap}
 /* 선택 원은 카드 버튼의 aria-pressed를 따르는 장식이다. 별도 클릭 영역을 만들지 않는다. */
 #od .od-option-radio{display:inline-flex;align-items:center;justify-content:center;flex:none;
   width:16px;height:16px;border:2px solid var(--route-ink);border-radius:50%;color:var(--route-ink)}
@@ -393,30 +399,30 @@ kbd{font-family:var(--mono);font-size:11px;background:#202834;border:1px solid v
 #od .od-route-option[aria-pressed="false"] .od-option-title{
   background:color-mix(in srgb,var(--panel-up) 75%,var(--route-accent));color:var(--text)}
 #od .od-route-option[aria-pressed="false"] .od-option-radio{border-color:var(--dim)}
-#od .od-route-option strong{font-size:16px;line-height:1.3;font-variant-numeric:tabular-nums;color:var(--route-accent)}
+#od .od-route-option strong{font-size:calc(16px*var(--fs,1));line-height:1.3;font-variant-numeric:tabular-nums;color:var(--route-accent)}
 [data-theme="light"] #od .od-route-option strong{color:var(--route-ink)}
 #od .od-route-option[aria-pressed="false"] strong{color:color-mix(in srgb,var(--route-accent) 50%,var(--dim))}
 [data-theme="light"] #od .od-route-option[aria-pressed="false"] strong{color:color-mix(in srgb,var(--route-ink) 50%,var(--dim))}
-#od .od-option-metric{font-size:11px;line-height:1.4;color:var(--text)}
+#od .od-option-metric{font-size:calc(11px*var(--fs,1));line-height:1.4;color:var(--text)}
 #od .od-route-option[aria-pressed="false"] .od-option-metric{color:color-mix(in srgb,var(--text) 72%,var(--dim))}
-#od .od-option-hint{font-size:11px;line-height:1.4;color:var(--dim);margin-top:auto;padding-top:3px}
+#od .od-option-hint{font-size:calc(11px*var(--fs,1));line-height:1.4;color:var(--dim);margin-top:auto;padding-top:3px}
 #od .od-route-option[aria-pressed="true"]:not(:disabled) .od-option-hint{color:var(--route-accent)}
 [data-theme="light"] #od .od-route-option[aria-pressed="true"]:not(:disabled) .od-option-hint{color:var(--route-ink)}
-#od .od-option-unavailable{font-size:11px;line-height:1.5;overflow-wrap:anywhere}
-#od .od-route-same{font-size:11px;line-height:1.4;color:var(--dim);padding:0 2px}
+#od .od-option-unavailable{font-size:calc(11px*var(--fs,1));line-height:1.5;overflow-wrap:anywhere}
+#od .od-route-same{font-size:calc(11px*var(--fs,1));line-height:1.4;color:var(--dim);padding:0 2px}
 /* 거리 카드의 바탕·테두리는 2026-11-16 사용자 요청으로 뺐다. 경로 없음(.bad) 안내만 상자를 유지한다. */
 #od .od-route{padding:2px}
 #od .od-route.bad{padding:8px 9px;border-radius:10px;background:rgba(255,171,46,.10);border:1px solid rgba(255,171,46,.30)}
 #od .od-rt-top{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:3px 6px}
-#od .od-rt-top b{font-size:13px;font-weight:700;color:var(--text);white-space:nowrap}
+#od .od-rt-top b{font-size:calc(13px*var(--fs,1));font-weight:700;color:var(--text);white-space:nowrap}
 #od .od-rt-top span{white-space:nowrap}
-#od .od-rt-top span{font-size:11px;color:var(--dim);font-family:var(--mono)}
+#od .od-rt-top span{font-size:calc(11px*var(--fs,1));color:var(--dim);font-family:var(--mono)}
 /* 예상 시간·판정별 구간 수·선택 차량 줄·시설 접근 블록은 2026-10-28 화면에서 뺐다(DECISIONS §365). */
 /* 거리 강조(2026-11-10 사용자 요청). 거리는 요약에서 가장 먼저 읽는 숫자라 크게 둔다.
    「N구간」 버튼과 판정 색별 펼침은 2026-11-16 사용자 요청으로 뺐다(DECISIONS §438). */
-#od .od-rt-km{font-size:28px;line-height:1.2;font-weight:800;letter-spacing:.02em;font-family:var(--mono);color:var(--clear)}
-#od .od-route.bad b{display:block;font-size:12px;color:var(--needs)}
-#od .od-route.bad span{display:block;margin-top:2px;font-size:11px;color:var(--text);
+#od .od-rt-km{font-size:calc(28px*var(--fs,1));line-height:1.2;font-weight:800;letter-spacing:.02em;font-family:var(--mono);color:var(--clear)}
+#od .od-route.bad b{display:block;font-size:calc(12px*var(--fs,1));color:var(--needs)}
+#od .od-route.bad span{display:block;margin-top:2px;font-size:calc(11px*var(--fs,1));color:var(--text);
   opacity:.8;line-height:1.5}
 
 /* 맞바꾸기. 두 칸 사이에 놓여 무엇을 바꾸는지가 자리로 읽힌다.
@@ -437,14 +443,14 @@ kbd{font-family:var(--mono);font-size:11px;background:#202834;border:1px solid v
 
 #od .od-foot{display:flex;align-items:center;justify-content:space-between;
   gap:6px;padding:1px 2px}
-#od .od-foot button{font:inherit;font-size:11px;padding:3px 6px;color:var(--dim);
+#od .od-foot button{font:inherit;font-size:calc(11px*var(--fs,1));padding:3px 6px;color:var(--dim);
   background:transparent;border:1px solid var(--line);border-radius:6px;cursor:pointer}
 #od .od-foot button:hover:not(:disabled){color:var(--text);border-color:var(--dim)}
 #od .od-foot button:disabled{opacity:.4;cursor:default}
 /* '직선' 이라고 적어 둔다. 경로 거리와 구분되지 않으면 숫자가 거짓말이 된다 */
-#od .od-dist{font-family:var(--mono);font-size:11px;color:var(--dim)}
+#od .od-dist{font-family:var(--mono);font-size:calc(11px*var(--fs,1));color:var(--dim)}
 #od .od-dist b{color:var(--text);font-weight:500}
-#od .od-note{font-size:11px;color:var(--dim);line-height:1.5;padding:0 2px}
+#od .od-note{font-size:calc(11px*var(--fs,1));color:var(--dim);line-height:1.5;padding:0 2px}
 /* 지정 대기 중에는 지도 전체가 찍는 자리다. 마커 위에서 커서가 pointer 로
    바뀌어도 유지되도록 !important 로 덮는다. */
 body.od-picking #map,body.od-picking #map canvas{cursor:crosshair!important}
@@ -455,25 +461,25 @@ body.ortho-validation #od{opacity:.38;pointer-events:none}
 /* ── 툴팁 ─────────────────────────────────── */
 #tip{position:absolute;z-index:20;pointer-events:none;display:none;
   background:var(--panel);border:1px solid var(--line);border-radius:6px;
-  padding:9px 11px;font-size:11px;line-height:1.65;min-width:172px;
+  padding:9px 11px;font-size:calc(11px*var(--fs,1));line-height:1.65;min-width:172px;
   box-shadow:0 8px 28px rgba(0,0,0,.6)}
 /* ★ 2026-08-22. 이 줄에 들어가는 값이 바뀌었다.
    종전: DM-192942-283921-YM7N (내부 키) — 일부러 작고 흐리게
    지금: 동명로25번길 9-14 (도로명주소 기초번호)
    119 가 무전에서 쓰는 표기이고 관제사가 제일 먼저 읽어야 하는 줄이다.
    고정폭(--mono)은 뺐다. 숫자 키가 아니라 한글 주소라 오히려 읽기 나쁘다. */
-#tip .id{font-size:13px;font-weight:700;color:var(--text);margin-bottom:3px}
-#tip .vd{font-weight:700;font-size:13px;margin:2px 0 6px}
-#tip dl{display:grid;grid-template-columns:auto 1fr;gap:1px 10px;font-family:var(--mono);font-size:11px}
+#tip .id{font-size:calc(13px*var(--fs,1));font-weight:700;color:var(--text);margin-bottom:3px}
+#tip .vd{font-weight:700;font-size:calc(13px*var(--fs,1));margin:2px 0 6px}
+#tip dl{display:grid;grid-template-columns:auto 1fr;gap:1px 10px;font-family:var(--mono);font-size:calc(11px*var(--fs,1))}
 #tip dt{color:var(--dim)} #tip dd{text-align:right}
 
 /* 기준 차량 줄. 기준을 안 밝힌 수치는 뜻을 잃는다(설계 원칙 5). */
 #tip .basis-v{margin-top:5px;padding-top:5px;border-top:1px solid var(--line);
-  font-size:11px;line-height:1.45;color:var(--dim)}
+  font-size:calc(11px*var(--fs,1));line-height:1.45;color:var(--dim)}
 
 /* 패널 너비 손잡이. 패널 오른쪽 경계에 7px 폭으로 겹쳐 두고 잡으면 col-resize 커서가 뜬다.
    평소엔 투명하고 올리거나 끌 때·키보드 초점일 때만 파란 띠를 보인다(2026-10-28 사용자 요청). */
-.panel-resizer{position:absolute;top:0;bottom:0;left:calc(var(--panel-w,288px) - 3px);width:7px;z-index:11;
+.panel-resizer{position:absolute;top:0;bottom:0;left:calc(var(--panel-wx,288px) - 3px);width:7px;z-index:11;
   cursor:col-resize;touch-action:none;background:transparent;transition:background .12s}
 .panel-resizer:hover,.panel-resizer.dragging,.panel-resizer:focus-visible{background:color-mix(in srgb,var(--accent) 45%,transparent);outline:none}
 body.panel-resizing{cursor:col-resize;user-select:none}
@@ -550,7 +556,7 @@ html.panel-collapsed .panel-collapse-toggle svg{transform:rotate(180deg)}
     0 0 12px rgba(110,88,215,.38);
   transition:background .28s, box-shadow .28s}
 .tg.dn::before{content:"다크";position:absolute;right:12px;top:0;line-height:38px;
-  font-size:12px;font-weight:700;letter-spacing:-.01em;color:#ece8ff}
+  font-size:calc(12px*var(--fs,1));font-weight:700;letter-spacing:-.01em;color:#ece8ff}
 .tg.dn::after{width:30px;height:30px;top:4px;left:4px;background:#e8edf6
   url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23222b3a'%3E%3Cpath d='M20.5 14.8A8.6 8.6 0 0 1 9.2 3.5 8.6 8.6 0 1 0 20.5 14.8z'/%3E%3C/svg%3E")
   center/17px no-repeat;
@@ -601,8 +607,8 @@ html.panel-collapsed .panel-collapse-toggle svg{transform:rotate(180deg)}
   #ortho-mode-badge{top:calc(47% + 12px);left:50%;transform:translate(-50%,-5px)}
   body.ortho-validation #ortho-mode-badge{transform:translateX(-50%)}
   #hud-clock{top:calc(47% + 12px);right:12px;min-width:200px;padding:8px 10px 7px}
-  #hud-clock .hud-now{font-size:14px}
-  #hud-clock .hud-now b{font-size:22px}
+  #hud-clock .hud-now{font-size:calc(14px*var(--fs,1))}
+  #hud-clock .hud-now b{font-size:calc(22px*var(--fs,1))}
 }
 
 
@@ -623,7 +629,7 @@ html.panel-collapsed .panel-collapse-toggle svg{transform:rotate(180deg)}
   width:6px;height:6px;margin-top:-4px;pointer-events:none;
   border-right:1.5px solid var(--dim);border-bottom:1.5px solid var(--dim);
   transform:rotate(45deg)}
-#veh select{font:inherit;font-size:12px;width:100%;cursor:pointer;
+#veh select{font:inherit;font-size:calc(12px*var(--fs,1));width:100%;cursor:pointer;
   padding:8px 26px 8px 10px;border-radius:6px;color:var(--text);
   background:var(--panel-up);border:1px solid var(--line);
   -webkit-appearance:none;appearance:none;
@@ -662,7 +668,7 @@ html.panel-collapsed .panel-collapse-toggle svg{transform:rotate(180deg)}
      거기서는 예전처럼 밋밋하게 보이고, 기능은 멀쩡하다. */
 #veh select option{background:var(--panel-up);color:#ffffff;padding:6px 8px}
 #veh select optgroup{background:#272046;color:#ff9478;
-  font-style:normal;font-weight:700;font-size:11px;letter-spacing:.02em}
+  font-style:normal;font-weight:700;font-size:calc(11px*var(--fs,1));letter-spacing:.02em}
 [data-theme="light"] #veh select option{color:var(--text)}
 [data-theme="light"] #veh select optgroup{background:#fdf1e3;color:#b8402c}
 
@@ -671,31 +677,25 @@ html.panel-collapsed .panel-collapse-toggle svg{transform:rotate(180deg)}
 
 /* 선택 경로 노랑 구간의 CCTV 사진 모아보기·판단 창. 사진창(cctv-photos.css)과 같은 비모달 규칙이며 오른쪽 위에 둔다. */
 #od .route-review-button{display:grid;gap:2px;width:100%;box-sizing:border-box;margin-top:12px;padding:9px 10px;text-align:left;font:inherit;color:var(--text);background:var(--panel-up);border:1px solid var(--needs);border-left-width:4px;border-radius:10px;cursor:pointer}
-#od .route-review-button span{font-size:12px;font-weight:700}
-#od .route-review-button small{font-size:11px;color:var(--dim)}
+#od .route-review-button span{font-size:calc(12px*var(--fs,1));font-weight:700}
+#od .route-review-button small{font-size:calc(11px*var(--fs,1));color:var(--dim)}
 #od .route-review-button[aria-pressed="true"]{outline:2px solid var(--accent);outline-offset:1px}
 #od .route-review-button:hover,#od .route-review-button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .route-review-dialog{position:fixed;inset:104px 18px auto auto;z-index:29;box-sizing:border-box;width:min(600px,calc(100vw - var(--panel-space,var(--panel-w,288px)) - 40px));max-width:none;max-height:min(calc(100dvh - 122px),780px);padding:12px;margin:0;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--text);box-shadow:0 12px 40px #0005;overflow:hidden;font:inherit}
 /* 촬영 연결 설정은 「레이어」와 같은 접는 구역 모양을 쓴다(2026-11-17). 상자 테두리를 빼 패널의 다른 구역과 같은 줄에 맞춘다. */
-.capture-panel{margin:16px 0 0;font-size:12px;line-height:1.5}
+.capture-panel{margin:16px 0 0;font-size:calc(12px*var(--fs,1));line-height:1.5}
 .capture-panel>.panel-fold{margin-top:0}
 .capture-panel [hidden]{display:none!important}
 .capture-panel p{margin:8px 0;overflow-wrap:anywhere}
-.capture-panel label{display:grid;gap:4px;margin:10px 0;font-size:11px;color:var(--dim)}
-.capture-panel label :is(select,input){font-size:12px;color:var(--text);min-height:32px;padding:6px 8px}
+.capture-panel label{display:grid;gap:4px;margin:10px 0;font-size:calc(11px*var(--fs,1));color:var(--dim)}
+.capture-panel label :is(select,input){font-size:calc(12px*var(--fs,1));color:var(--text);min-height:32px;padding:6px 8px}
 .capture-panel :is(select,input):hover{border-color:var(--dim)}
 .capture-panel :is(select,input,button):focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .capture-panel select,.capture-panel input,.capture-panel button{box-sizing:border-box;max-width:100%;font:inherit;color:var(--text);background:var(--panel-up);border:1px solid var(--line);border-radius:6px;padding:6px}
 .capture-panel input,.capture-panel select{width:100%}
 .capture-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-/* 연결·시작(재생)과 끝내기(멈춤)는 아이콘 버튼이다(2026-11-17 사용자 요청). 이름은 aria-label·title 에 남긴다. */
-/* 재생·멈춤 두 버튼은 줄 가운데에 둔다(2026-11-17 사용자 요청). 예시 JSON 버튼 줄은 왼쪽 그대로다. */
-.capture-actions:has(>.capture-icon){justify-content:center;gap:12px}
-.capture-panel button.capture-icon{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0;border-radius:50%}
-.capture-panel button.capture-icon:hover:not(:disabled){background:var(--hover)}
-.capture-icon svg{width:18px;height:18px}
 /* 공통 API 연결 줄(데이터셋 선택·로그인 표시·토큰). real/simulation 은 나란한 라디오 버튼이다(2026-11-17 사용자 요청). */
-.api-token-form{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:10px 0 0;font-size:12px}
+.api-token-form{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:10px 0 0;font-size:calc(12px*var(--fs,1))}
 .api-token-form [hidden]{display:none!important}
 .api-token-form :is(input:not([type="radio"]),button){font:inherit;color:var(--text);background:var(--panel-up);border:1px solid var(--line);border-radius:6px;padding:5px 8px;min-width:0}
 .api-token-form button{cursor:pointer}
@@ -703,7 +703,7 @@ html.panel-collapsed .panel-collapse-toggle svg{transform:rotate(180deg)}
 .api-dataset-choice label{display:flex;align-items:center;gap:6px;padding:5px 10px;border-radius:6px;cursor:pointer}
 .api-dataset-choice input{margin:0;accent-color:var(--accent)}
 .api-dataset-choice label:has(input:checked){background:color-mix(in srgb,var(--accent) 16%,transparent);font-weight:600}
-.api-token-form>span{font-size:13px;font-weight:600;color:var(--text)}
+.api-token-form>span{font-size:calc(13px*var(--fs,1));font-weight:600;color:var(--text)}
 .api-dataset-choice label:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:1px}
 .capture-panel button{cursor:pointer;text-align:left;overflow-wrap:anywhere}
 .capture-panel button:disabled{opacity:.55;cursor:default}
@@ -718,17 +718,17 @@ html.panel-collapsed .panel-collapse-toggle svg{transform:rotate(180deg)}
 .route-review-dialog button:disabled{opacity:.4;cursor:default}
 .route-review-dialog button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .route-review-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.route-review-dialog h2{margin:0;font-size:17px;letter-spacing:-.03em;font-weight:700}
-.route-review-dialog .route-review-close{flex:0 0 40px;width:40px;height:40px;padding:0;font-size:20px}
-.route-review-lead{margin:4px 0 0;font-size:12px;line-height:1.5;color:var(--dim)}
+.route-review-dialog h2{margin:0;font-size:calc(17px*var(--fs,1));letter-spacing:-.03em;font-weight:700}
+.route-review-dialog .route-review-close{flex:0 0 40px;width:40px;height:40px;padding:0;font-size:calc(20px*var(--fs,1))}
+.route-review-lead{margin:4px 0 0;font-size:calc(12px*var(--fs,1));line-height:1.5;color:var(--dim)}
 .route-review-body{min-height:0;overflow:auto;padding-right:4px}
 .route-review-roads{display:grid;gap:10px;margin:0;padding:0;list-style:none}
 .route-review-road{display:grid;gap:8px;padding:10px;border:1px solid var(--line);border-left:4px solid var(--needs);border-radius:10px;background:var(--panel-up)}
 .route-review-road-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
-.route-review-order{display:grid;place-items:center;flex:0 0 24px;width:24px;height:24px;border-radius:50%;background:var(--needs);color:#1a1200;font-size:12px;font-weight:800}
-.route-review-road-head strong{font-size:14px}
-.route-review-margin{font-size:11px;color:var(--dim)}
-.route-review-road-state{margin:0;font-size:11px;line-height:1.5;color:var(--text)}
+.route-review-order{display:grid;place-items:center;flex:0 0 24px;width:24px;height:24px;border-radius:50%;background:var(--needs);color:#1a1200;font-size:calc(12px*var(--fs,1));font-weight:800}
+.route-review-road-head strong{font-size:calc(14px*var(--fs,1))}
+.route-review-margin{font-size:calc(11px*var(--fs,1));color:var(--dim)}
+.route-review-road-state{margin:0;font-size:calc(11px*var(--fs,1));line-height:1.5;color:var(--text)}
 /* 사진 줄은 flex로 가운데에 모으고, 사진 아래 방향 문구도 가운데로 맞춘다(2026-11-15 사용자 요청). */
 .route-review-photos{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
 .route-review-photo{display:flex;flex-direction:column;align-items:center;flex:0 1 180px;margin:0;min-width:0}
@@ -736,23 +736,23 @@ html.panel-collapsed .panel-collapse-toggle svg{transform:rotate(180deg)}
 .route-review-dialog .route-review-zoom{position:relative;display:block;width:100%;min-height:0;padding:0;overflow:hidden;aspect-ratio:4/3;border-radius:8px;background:#080c12;cursor:zoom-in}
 .route-review-zoom img{display:block;width:100%;height:100%;object-fit:cover}
 .route-review-photo.is-selected .route-review-zoom{outline:3px solid var(--accent);outline-offset:-3px}
-.route-review-evidence{position:absolute;left:6px;top:6px;padding:2px 6px;border-radius:6px;background:color-mix(in srgb,var(--accent) 90%,transparent);color:#fff;font-size:11px;font-weight:700}
-.route-review-photo figcaption{width:100%;margin-top:4px;text-align:center;font-size:11px;line-height:1.4;color:var(--dim);overflow-wrap:anywhere}
+.route-review-evidence{position:absolute;left:6px;top:6px;padding:2px 6px;border-radius:6px;background:color-mix(in srgb,var(--accent) 90%,transparent);color:#fff;font-size:calc(11px*var(--fs,1));font-weight:700}
+.route-review-photo figcaption{width:100%;margin-top:4px;text-align:center;font-size:calc(11px*var(--fs,1));line-height:1.4;color:var(--dim);overflow-wrap:anywhere}
 /* 사진 이름은 판단 근거 사진을 고르는 버튼이다. 글자처럼 보이게 두고 고른 사진의 이름만 진하게 적는다. */
 .route-review-dialog .route-review-pick{display:block;width:100%;min-height:0;padding:2px 0;border:0;background:transparent;color:inherit;font:inherit;text-align:center;white-space:normal;cursor:pointer}
 .route-review-dialog .route-review-pick[aria-pressed="true"]{color:var(--text);font-weight:600}
-.route-review-empty{margin:0;padding:8px 10px;border:1px dashed var(--line);border-radius:8px;font-size:11px;line-height:1.5;color:var(--dim)}
+.route-review-empty{margin:0;padding:8px 10px;border:1px dashed var(--line);border-radius:8px;font-size:calc(11px*var(--fs,1));line-height:1.5;color:var(--dim)}
 .route-review-controls{justify-content:flex-start}
 /* 판단 성공 알림은 사진창과 같은 모양으로 창 아래쪽 가운데에 1초 겹쳐 보인다(DECISIONS §436). */
 .route-review-dialog .route-review-toast{bottom:20px}
 .route-review-summary:empty{display:none}
-.route-review-summary{margin:0;font-size:11px;line-height:1.5;color:var(--text)}
+.route-review-summary{margin:0;font-size:calc(11px*var(--fs,1));line-height:1.5;color:var(--text)}
 .route-review-pager{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0 6px}
-.route-review-pager .route-review-page{min-height:34px;padding:6px 12px;font-size:12px;font-weight:700}
-.route-review-page-status{font-size:11px;color:var(--dim);font-variant-numeric:tabular-nums}
-.route-review-footer p{margin:0;padding-top:8px;border-top:1px solid var(--line);font-size:11px;line-height:1.6;color:var(--dim)}
+.route-review-pager .route-review-page{min-height:34px;padding:6px 12px;font-size:calc(12px*var(--fs,1));font-weight:700}
+.route-review-page-status{font-size:calc(11px*var(--fs,1));color:var(--dim);font-variant-numeric:tabular-nums}
+.route-review-footer p{margin:0;padding-top:8px;border-top:1px solid var(--line);font-size:calc(11px*var(--fs,1));line-height:1.6;color:var(--dim)}
 @media(max-width:820px){
   .route-review-dialog{inset:8px 8px auto 8px;width:auto;max-height:46dvh;padding:10px;border-radius:10px}
-  .route-review-dialog h2{font-size:15px}
+  .route-review-dialog h2{font-size:calc(15px*var(--fs,1))}
   .route-review-photo{flex-basis:140px}
 }

@@ -85,5 +85,13 @@ export function setDispatchScope(center, radiusM = DISPATCH_SCOPE_RADIUS_M){
   return true;
 }
 
+/* 지점 목록이 바뀐 뒤(real 추가 지점 표시·해제) 같은 중심으로 범위 안 ID를 다시 고른다. */
+export function refreshDispatchScope(){
+  if(!scope) return false;
+  const {center, radiusM} = scope;
+  scope = null;
+  return setDispatchScope(center, radiusM);
+}
+
 export const getDispatchScope = () => scope ? {center:[...scope.center], radiusM:scope.radiusM,
   ids:Object.fromEntries([...scope.ids].map(([kind,list]) => [kind,[...list]]))} : null;
