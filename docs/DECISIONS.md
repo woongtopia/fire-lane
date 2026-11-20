@@ -11616,6 +11616,8 @@ GCTV3-1 정밀도 95.87%·차감 전 폭 4.842m는 해당 목표를 충족했지
 
 강제자 — `tests/web_real_cctv_sites.test.mjs`(real에서만 표시·되돌림·형식/중복 거절·출동 범위·발행 파일 검사), `tests/test_api_photos.py`의 `test_real_added_sites_are_separate_from_the_public_catalog`·`test_real_added_site_is_accepted_only_in_the_real_dataset`, `tests/test_api_cli.py`의 대장 연결 검사. 2026-11-19 로컬 8000 화면(로컬 사진 모드)에서 마커 표시와 사진 0장 사진창을 확인했다. 공통 API의 real·simulation 전환 화면, EC2 배포, 실제 사진 등록은 확인하지 않았다.
 
+2026-11-20 후속 — 웹 루트 없이 실행하는 Compose·EC2 API는 이 파일을 읽지 못해 팀 추가 지점의 사진 등록을 거절했다. 연결 방법은 §453을 따른다.
+
 ## 449. CCTV 목록과 한 화면 창은 통행 판단을 색으로 보이고 순번 옆 요약 배지를 뺀다
 
 > 2026-11-19 · 사용자 요청
@@ -11680,7 +11682,20 @@ GCTV3-1 정밀도 95.87%·차감 전 폭 4.842m는 해당 목표를 충족했지
 - 대표 도로·통행 판단은 선택한 방향이 연결된 경로 도로를 사용한다. 좌측 항목에서 연 사진창에도 같은 방향 필터를 유지한다. 지도에 남은 차단 도로의 근거 사진 조회와 촬영 요청 대상은 바꾸지 않는다.
 - 회귀 검사는 반경 안의 경로 밖·반대 골목·방향 미확인 지점 제외, 좌측/한 화면의 대상·사진 일치, 재계산·맞바꾸기 뒤 갱신을 확인하도록 정정한다. 관련 검사는 `tests/web_route_cctv_grid.test.mjs`와 `tests/web_od_state.test.mjs`다. 초기 브라우저 확인을 이 수정의 실제 화면·공용 서버 검증으로 승계하지 않는다.
 
-## 453. 동명로14번길·동계천로 네 구간의 도면 폭을 실측값으로 바꾼다
+## 453. Compose·EC2 API는 팀 추가 CCTV 지점 파일을 이미지에 넣고 경로를 직접 받는다
+
+> 2026-11-20 · 사용자 요청
+
+PR #499(§448)를 병합한 뒤 EC2에서 팀 추가 지점의 사진을 등록할 수 있는지 확인했다. 공통 API는 웹 루트(`--web-root`)가 있을 때만 `real-cctv-sites.geojson`을 읽는다. Compose·EC2 API는 웹 루트 없이 `--photo-camera-catalog /app/web/data/cctv.geojson`만 받아 시작하므로 팀 추가 지점 목록이 비었고, real 사진 등록이 `CCTV 대장에 없는 ID`로 거절됐다. API 이미지에도 이 파일이 없었다. 사용자가 시연 도착지의 경로 안내를 새 CCTV 사진으로 확인하려 해서 바로 고쳤다.
+
+- API에 `--real-camera-sites`(환경변수 `FIRELANE_REAL_CAMERA_SITES`)를 더한다. 지정하면 그 파일을 읽고, 파일이 없거나 형식이 틀리거나 대장 ID와 겹치면 `photo_camera_catalog` 단계 오류로 시작을 멈춘다. 대장 인자를 생략해 요청 검사가 개발 저장소 대장(`DEVELOPMENT_CAMERA_CATALOG`)을 읽는 실행도 시작 때 그 대장과 겹침을 본다(PR #501 리뷰). 팀 추가 지점 인자를 지정하지 않으면 종전처럼 웹 루트의 같은 파일을 읽고, 둘 다 없으면 빈 목록이다.
+- `infra/api/Dockerfile`이 `web/real-cctv-sites.geojson`을 대장 옆(`/app/web/`)에 복사하고 빌드 허용 목록에 이 파일 하나만 더한다. `docker-compose.yml`이 `--real-camera-sites /app/web/real-cctv-sites.geojson`을 넘긴다. 화면과 서버가 같은 파일을 쓴다는 §448의 기준은 그대로다.
+- EC2 자동 배포는 이 파일이 바뀌면 API 이미지를 다시 만든다(`tools/deploy_ec2_release.py`의 `API_WEB_FILES`). 대장(`web/data/`)은 종전처럼 폴더째 지문에 들어간다.
+- real 전용·simulation 거절, 판정 숫자, 도로의 CCTV 거리 판정, 3D 자료는 바꾸지 않았다.
+
+강제자 — `tests/test_api_cli.py`의 `test_container_without_web_root_reads_the_selected_team_cctv_sites`(인자·환경변수)·`test_bad_team_cctv_sites_stop_cleanly_without_exposing_path`(없음·중복·형식)·`test_team_cctv_sites_are_checked_against_the_default_catalog`(대장 인자 생략), `tests/test_api_compose_ai.py`의 `test_compose_camera_lists_point_at_files_copied_into_the_api_image`·빌드 허용 목록 검사, `tests/test_deploy_ec2_release.py`의 `test_team_cctv_site_change_also_builds_new_image`·`test_all_docker_copied_web_modules_are_fingerprinted`. 처음 8개 검사는 수정 전 코드에서 실패한다. 대장 인자 생략 사례는 같은 중복 파일로 보완 전 시작 성공(0)·보완 후 시작 거절(2)을 확인했다. 로컬 Docker 이미지 빌드와 컨테이너 안 시작 코드에서 팀 CCTV ID를 읽는 것은 확인했고, EC2 배포, 실제 사진 등록과 경로 변경은 확인하지 않았다.
+
+## 454. 동명로14번길·동계천로 네 구간의 도면 폭을 실측값으로 바꾼다
 
 > 2026-11-20 · 사용자 요청 · §451의 11/20 일괄 실측 반영
 
@@ -11702,7 +11717,7 @@ GCTV3-1 정밀도 95.87%·차감 전 폭 4.842m는 해당 목표를 충족했지
 
 강제자 — `tests/test_field_width.py`의 `test_repository_ledger_is_loadable_and_published`가 대장의 다섯 행과 발행 산출물의 폭·출처·확인 표시가 같은지 검사하고, `tests/test_scene3d_preserved_bytes.py`·`tests/test_prepare_scene3d.py`가 3D 기준 자료의 지문 대응을 검사한다. 현장 재측정·배포 화면은 확인하지 않았다.
 
-## 454. 11월 20일 빈 도로 사진 5장을 기존 CCTV 두 지점의 등록 사진에 더한다
+## 455. 11월 20일 빈 도로 사진 5장을 기존 CCTV 두 지점의 등록 사진에 더한다
 
 > 2026-11-20 · 사용자 요청
 
@@ -11723,7 +11738,7 @@ GCTV3-1 정밀도 95.87%·차감 전 폭 4.842m는 해당 목표를 충족했지
 
 강제자 — `tests/test_demo_photos.py`(파일·해시·EXIF 없음·지점 좌표·개수), `tests/web_marker_photos.test.mjs`·`tests/web_cctv_photo_support.test.mjs`·`tests/web_cctv_photos.test.mjs`·`tests/web_route_photos.test.mjs`(목록·도로 연결 개수), `tests/web_route_cctv_directions.test.mjs`(12장 모두 연결 도로를 비추는 방향으로 인정). 브라우저 화면·사진 AI 분석 결과·배포는 확인하지 않았다.
 
-## 455. 시나리오 영상의 빈 도로 프레임 6장을 1~6번 위치의 등록 사진에 더한다
+## 456. 시나리오 영상의 빈 도로 프레임 6장을 1~6번 위치의 등록 사진에 더한다
 
 > 2026-11-20 · 사용자 요청
 
@@ -11738,10 +11753,10 @@ GCTV3-1 정밀도 95.87%·차감 전 폭 4.842m는 해당 목표를 충족했지
 | 5 | `photo-frame-05.jpg` | 같은 지점 | `DM-193158-283742-367J` | 서 |
 | 6 | `photo-frame-06.jpg` | 같은 지점 | `DM-193192-283724-JFYG` | 남 |
 
-- 도로는 §453의 번호 대응을 그대로 쓴다. 2번은 §453에 없던 구간으로, 1번 교차점에서 남쪽으로 이어지는 동계천로다. 3~6번 교차점 90m 안에는 공공 대장 CCTV가 없어 사용자가 이 용도로 더한 팀 추가 지점에 붙였다.
-- 프레임에는 위치·방위·촬영일 기록이 없다. 방향은 「CCTV 지점에서 그 번호의 도로를 바라본다」는 가정으로 구간 방향을 8방위로 적었고(§454의 7~11번 사진이 그렇게 찍혀 있었다), 촬영 위치는 교차점에서 그 도로 쪽으로 3m 들어간 추정 지점·오차 30m로 적었다. `capturedAt`은 프레임 파일 생성일 2026-11-19이며 실제 촬영일은 확인 전이다. 모두 `captureLocationBasis`·`viewBearingBasis`에 추정임을 남겼다.
+- 도로는 §454의 번호 대응을 그대로 쓴다. 2번은 §454에 없던 구간으로, 1번 교차점에서 남쪽으로 이어지는 동계천로다. 3~6번 교차점 90m 안에는 공공 대장 CCTV가 없어 사용자가 이 용도로 더한 팀 추가 지점에 붙였다.
+- 프레임에는 위치·방위·촬영일 기록이 없다. 방향은 「CCTV 지점에서 그 번호의 도로를 바라본다」는 가정으로 구간 방향을 8방위로 적었고(§455의 7~11번 사진이 그렇게 찍혀 있었다), 촬영 위치는 교차점에서 그 도로 쪽으로 3m 들어간 추정 지점·오차 30m로 적었다. `capturedAt`은 프레임 파일 생성일 2026-11-19이며 실제 촬영일은 확인 전이다. 모두 `captureLocationBasis`·`viewBearingBasis`에 추정임을 남겼다.
 - 1번과 3번은 같은 구간의 양 끝이라 한 도로에 두 지점의 사진이 붙는다. 사진창의 도로 범위는 지점별로 넘기므로 섞이지 않는다.
-- §454와 같이 900×1600 JPEG 사본만 두고 번호판·사람을 눈으로 골라 흐리게 했다. 자동 검수가 아니다.
+- §455와 같이 900×1600 JPEG 사본만 두고 번호판·사람을 눈으로 골라 흐리게 했다. 자동 검수가 아니다.
 - 팀 추가 지점은 real·로컬 사진 모드에서만 마커가 보인다(§448). simulation에서는 3~6번 사진을 마커로 열 수 없다.
 - 등록 목록은 18장·15구간·6지점이 된다. 판정 숫자·도로 자료·화면 코드는 바꾸지 않았다.
 

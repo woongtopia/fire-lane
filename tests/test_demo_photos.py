@@ -12,7 +12,7 @@ WEB = Path(__file__).resolve().parents[1] / "web"
 def test_public_photo_assets_and_locations():
     manifest = json.loads((WEB / "demo-photo-sites.json").read_text(encoding="utf-8"))
     cctv = json.loads((WEB / "data/cctv.geojson").read_text(encoding="utf-8"))
-    # 팀 추가 지점(DECISIONS §448)에도 등록 사진을 둘 수 있다(§455).
+    # 팀 추가 지점(DECISIONS §448)에도 등록 사진을 둘 수 있다(§456).
     added = json.loads((WEB / "real-cctv-sites.geojson").read_text(encoding="utf-8"))
     sites = {f["properties"]["cctv_site_id"]: f for f in cctv["features"] + added["features"]}
     assets = []

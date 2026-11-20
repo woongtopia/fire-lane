@@ -12,7 +12,7 @@ const gallery = manifest.groups.flatMap(group=>group.photos.map(photo=>({group,p
 const roadManifest = JSON.parse(read("demo-road-photos.json"));
 const segments = JSON.parse(read("data/segments.geojson")).features;
 const cctvs = JSON.parse(read("data/cctv.geojson"));
-// 팀 추가 지점(§448)에도 등록 사진이 있어 real·로컬 사진 모드처럼 대장과 합쳐 쓴다(§455).
+// 팀 추가 지점(§448)에도 등록 사진이 있어 real·로컬 사진 모드처럼 대장과 합쳐 쓴다(§456).
 cctvs.features.push(...JSON.parse(read("real-cctv-sites.geojson")).features);
 const siteWithoutPhotos = cctvs.features.find(feature =>
   !manifest.groups.some(group => group.siteId === feature.properties.cctv_site_id));

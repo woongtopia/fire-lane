@@ -99,6 +99,9 @@ services:
       # 3D 사진의 camera_id를 대조할 CCTV 대장. infra/api/Dockerfile이 이미지에 복사한다(DECISIONS §347).
       - --photo-camera-catalog
       - /app/web/data/cctv.geojson
+      # real에서만 받는 팀 추가 CCTV 지점. 같은 이미지에 복사한다(DECISIONS §448·§453).
+      - --real-camera-sites
+      - /app/web/real-cctv-sites.geojson
     secrets:
       - postgres_api_password
       - api_tokens

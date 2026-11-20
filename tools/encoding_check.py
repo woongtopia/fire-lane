@@ -53,7 +53,7 @@ GENERATED = ("data/processed/", "data/golden/", "data/baseline/", "web/data/")
 
 # 비공개 시연 인계에서 원본 바이트를 보존하는 정확한 파일만 허용한다.
 # 새 파일이나 수정본은 자동으로 예외가 되지 않는다. SHA가 다르면 --fix도 실패한다.
-# GIS·CCTV는 2026-11-20 실측 폭 4구간 반영에 맞춰 전후 값 비교 후 갱신했다(DECISIONS §334·§453).
+# GIS·CCTV는 2026-11-20 실측 폭 4구간 반영에 맞춰 전후 값 비교 후 갱신했다(DECISIONS §334·§454).
 # Sportage는 외관 개정·법선 수치 안정화의 재생성·치수 검증 후 갱신했다(DECISIONS §282-1·§282-2).
 # EC2 bootstrap.sh는 Terraform user_data(user_data_replace_on_change=true)의 바이트 그대로다.
 # 마지막 개행 하나만 붙여도 다음 apply에서 시험 서버와 디스크가 교체되므로 고정한다.
