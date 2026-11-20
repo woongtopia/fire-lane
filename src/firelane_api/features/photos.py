@@ -154,6 +154,10 @@ def load_real_camera_ids(path: Path) -> frozenset[str]:
     return load_camera_ids(path)
 
 
+# 앱에 대장을 연결하지 않았을 때 읽는 개발 저장소의 공공 대장. 시작 검사와 요청 검사가 같은 경로를 쓴다.
+DEVELOPMENT_CAMERA_CATALOG = Path(__file__).resolve().parents[3] / "web/data/cctv.geojson"
+
+
 def registered_camera_ids(request: Request) -> frozenset[str]:
     """앱에 연결한 CCTV 대장의 ID. 없으면 개발 저장소의 대장을 읽는다. 촬영 요청도 이 목록을 쓴다.
 
@@ -162,11 +166,10 @@ def registered_camera_ids(request: Request) -> frozenset[str]:
     ids = getattr(request.app.state, "photo_camera_ids", None)
     extra = getattr(request.app.state, "real_camera_ids", None)
     if ids is None:
-        web = Path(__file__).resolve().parents[3] / "web"
         try:
-            ids = load_camera_ids(web / "data/cctv.geojson")
+            ids = load_camera_ids(DEVELOPMENT_CAMERA_CATALOG)
             if extra is None:
-                extra = load_real_camera_ids(web / REAL_CAMERA_SITES_NAME)
+                extra = load_real_camera_ids(DEVELOPMENT_CAMERA_CATALOG.parents[1] / REAL_CAMERA_SITES_NAME)
         except (OSError, ValueError, KeyError, TypeError):
             raise ApiError("dependency_unavailable", "CCTV 위치 대장을 읽을 수 없습니다.") from None
     if extra and resolve_context(request).schema_name == "real":
