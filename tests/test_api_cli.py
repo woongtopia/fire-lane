@@ -521,6 +521,8 @@ def test_wheel_api_receives_camera_ids_from_selected_catalog(tmp_path, monkeypat
         arguments += ["--web-root", str(web)]
     assert cli.main(arguments) == 0
     assert apps[0].state.photo_camera_ids == frozenset({"stable-test-camera"})
+    # 팀 추가 지점 파일이 없는 웹 루트·대장 직접 지정은 빈 목록이다(개발 저장소 파일로 대체하지 않는다).
+    assert apps[0].state.real_camera_ids == frozenset()
     if source == "web-root":
         assert apps[0].state.photo_source_catalog == web.resolve() / "demo-photo-sites.json"
 

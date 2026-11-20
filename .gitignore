@@ -36,6 +36,9 @@ data/processed/_lineage.json
 # ── web/data 는 커밋한다 ───────────────────────────────────
 !web/data/**
 
+# 같은 장면 입력으로 준비·패키징할 때 생성하는 3D 호환 버전이다.
+/scene3d/integrated/scene-version.json
+
 # ── 작업 잔해 ──────────────────────────────────────────────
 .work/
 data/desk/

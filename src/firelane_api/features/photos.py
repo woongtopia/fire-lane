@@ -140,14 +140,37 @@ def load_camera_ids(path: Path) -> frozenset[str]:
     return frozenset(ids)
 
 
+# 공공 대장에 없는 팀 추가 지점. 웹 루트 바로 아래에 두고 real 데이터셋에서만 쓴다(DECISIONS §448).
+REAL_CAMERA_SITES_NAME = "real-cctv-sites.geojson"
+
+
+def load_real_camera_ids(path: Path) -> frozenset[str]:
+    """real 전용 추가 지점의 ID. 파일이 없거나 지점이 없으면 빈 목록이며 형식이 틀리면 거절한다."""
+    if not path.is_file():
+        return frozenset()
+    value = json.loads(path.read_text(encoding="utf-8"))
+    if isinstance(value, dict) and value.get("features") == []:
+        return frozenset()
+    return load_camera_ids(path)
+
+
 def registered_camera_ids(request: Request) -> frozenset[str]:
-    """앱에 연결한 CCTV 대장의 ID. 없으면 개발 저장소의 대장을 읽는다. 촬영 요청도 이 목록을 쓴다."""
+    """앱에 연결한 CCTV 대장의 ID. 없으면 개발 저장소의 대장을 읽는다. 촬영 요청도 이 목록을 쓴다.
+
+    real 데이터셋 요청에는 팀 추가 지점을 더한다. simulation은 3D 장면에 없는 지점을 받지 않는다.
+    """
     ids = getattr(request.app.state, "photo_camera_ids", None)
+    extra = getattr(request.app.state, "real_camera_ids", None)
     if ids is None:
+        web = Path(__file__).resolve().parents[3] / "web"
         try:
-            ids = load_camera_ids(Path(__file__).resolve().parents[3] / "web/data/cctv.geojson")
+            ids = load_camera_ids(web / "data/cctv.geojson")
+            if extra is None:
+                extra = load_real_camera_ids(web / REAL_CAMERA_SITES_NAME)
         except (OSError, ValueError, KeyError, TypeError):
             raise ApiError("dependency_unavailable", "CCTV 위치 대장을 읽을 수 없습니다.") from None
+    if extra and resolve_context(request).schema_name == "real":
+        return ids | extra
     return ids
 
 

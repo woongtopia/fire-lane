@@ -14,7 +14,14 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from firelane_api.app import create_app
-from firelane_api.features.photos import load_camera_ids, parse_metadata, router, write_router
+from firelane_api.features.photos import (
+    REAL_CAMERA_SITES_NAME,
+    load_camera_ids,
+    load_real_camera_ids,
+    parse_metadata,
+    router,
+    write_router,
+)
 from firelane_api.storage import ObjectStorage, StorageUnavailable
 from firelane_api.testing import MemoryObjectStore
 from tests.test_api_postgres import HTTP_HEADERS, operator_registry
@@ -60,6 +67,38 @@ def test_real_camera_catalog():
     ids = load_camera_ids(Path(__file__).resolve().parents[1] / "web/data/cctv.geojson")
     assert CAMERA_ID in ids
     assert "not-a-camera" not in ids
+
+
+def test_real_added_sites_are_separate_from_the_public_catalog(tmp_path):
+    web = Path(__file__).resolve().parents[1] / "web"
+    added = load_real_camera_ids(web / REAL_CAMERA_SITES_NAME)
+    assert "CCTV-b2353ec753b15bbb98ab7609644b2641" in added
+    assert not added & load_camera_ids(web / "data/cctv.geojson")
+    assert load_real_camera_ids(tmp_path / "missing.geojson") == frozenset()
+    empty = tmp_path / "empty.geojson"
+    empty.write_text('{"type":"FeatureCollection","features":[]}', encoding="utf-8")
+    assert load_real_camera_ids(empty) == frozenset()
+    empty.write_text('{"features":[{"properties":{}}]}', encoding="utf-8")
+    with pytest.raises(ValueError):
+        load_real_camera_ids(empty)
+
+
+def test_real_added_site_is_accepted_only_in_the_real_dataset(client):
+    added = "CCTV-" + "b" * 32
+    query = {"camera_id": added}
+    simulation = {**HTTP_HEADERS, "X-Dataset-Id": "simulation"}
+
+    def camera_rejected(response):
+        return response.status_code == 422 and "metadata.camera_id" in response.json()["error"].get("fields", {})
+
+    # 추가 지점을 연결하지 않은 서버는 real에서도 대장 밖 ID를 거절한다.
+    assert camera_rejected(upload(client, {**METADATA, "camera_id": added}, content=b"not a photo"))
+    client.app.state.real_camera_ids = frozenset({added})
+    # real: CCTV 검사를 지나 사진 형식 검사(415)까지 간다. simulation: 대장 밖 ID로 거절한다.
+    assert upload(client, {**METADATA, "camera_id": added}, content=b"not a photo").status_code == 415
+    assert not camera_rejected(client.get("/api/v1/photos", headers=HTTP_HEADERS, params=query))
+    assert camera_rejected(client.get("/api/v1/photos", headers=simulation, params=query))
+    assert not camera_rejected(client.get("/api/v1/photos", headers=simulation, params={"camera_id": CAMERA_ID}))
 
 
 def test_captured_date_does_not_invent_midnight():

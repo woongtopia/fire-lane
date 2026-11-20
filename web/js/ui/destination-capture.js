@@ -426,9 +426,12 @@ export function createDestinationCapture({request,getCctvs=()=>[],getCaptureRoad
   /* 상황 종료. 반복 타이머와 진행 중 조회를 멈추고 접수한 회차의 취소를 보내되,
      촬영 문맥(contextId)과 지금까지 받은 사진·도로 근거는 비우지 않는다(onContext(null)을 부르지 않는다).
      중단 뒤 도착하는 늦은 응답은 끊긴 controller 때문에 current()에서 걸러진다. */
-  function hold(){
+  function hold(input){
+    if(destroyed)return Promise.resolve();
+    // 호환성 확인 동안 같은 입력의 사진만 유지한다. 신고·설정이 바뀌면 새 촬영 없이 문맥을 해제한다.
+    if(input!==undefined && configKey!==JSON.stringify(configOf(input)))return stop();
     const session=active;
-    if(destroyed || !session || session.held)return Promise.resolve();
+    if(!session || session.held)return Promise.resolve();
     session.held=true;
     leaveRound(session);
     clearTimers(session);session.controller.abort();

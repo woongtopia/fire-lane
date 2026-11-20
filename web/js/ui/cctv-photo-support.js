@@ -51,7 +51,7 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
   let sharedCatalogStatus=sharedApi?.connection ? "loading" : null,refreshingShared=false;
   let reviewPhotosKey=null,reviewLinksKey=null;
   let captureScope=null,captureVersion=0,captureSnapshotKey=null,captureSelection=null,captureSitePhotos=false;
-  let captureDirections=[],scopedPhotoFilter=null;
+  let captureDirections=[],scopedPhotoFilter=null,lastCaptureDisplay=null;
   let missingCameraIds=new Set(),captureStatus=null;
   // 사진 목록에는 방향 ID가 없다. 같은 신고에서 실제 확인한 사진·버전의 방향만 기억한다.
   const directionPhotos=new Map();
@@ -183,19 +183,26 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
     syncReviewSigns();
     for(const listener of [...catalogListeners])listener();
   };
+  function previousCaptureDisplay(){
+    return captureScope && lastCaptureDisplay && captureScope.contextId===lastCaptureDisplay.scope.contextId
+      && captureScope.scenarioId===lastCaptureDisplay.scope.scenarioId
+      && captureScope.requestId!==lastCaptureDisplay.scope.requestId
+      && ![...sharedPhotos.values()].some(photos=>photos.length) ? lastCaptureDisplay : null;
+  }
   function getCatalog(){
+    const previous=previousCaptureDisplay();
     return {
-      status:sharedCatalogStatus || (
+      status:previous ? "ready" : sharedCatalogStatus || (
         sharedCatalogReady ? "ready"
           : photoLoadFailed || roadLoadFailed ? "error"
           : basePhotosLoaded && baseRoadLinks ? "ready"
           : "loading"
       ),
-      groups:photoGroups || [],
-      roadLinks:roadLinks || new Map(),
+      groups:previous?.groups ?? photoGroups ?? [],
+      roadLinks:previous?.roadLinks ?? roadLinks ?? new Map(),
       dataset:sharedDataset,
-      captureScope:captureScope ? {...captureScope} : null,
-      captureDirections:captureDirections.map(direction=>({...direction})),
+      captureScope:previous ? {...previous.scope} : captureScope ? {...captureScope} : null,
+      captureDirections:(previous?.directions ?? captureDirections).map(direction=>({...direction})),
     };
   }
 
@@ -362,6 +369,9 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
     return captureScope.scenarioId && missingCameraIds.has(siteId) ? "missedCapture" : null;
   }
   function waitingMessage(siteId){
+    if(previousCaptureDisplay()?.groups.some(group=>group.siteId===siteId && group.photos.length))
+      return captureStatus==="expired" ? "촬영 요청이 만료되어 새 사진을 받지 못했습니다. 이전 회차의 마지막 사진을 표시합니다."
+        : "이번 회차의 새 사진을 아직 받지 못해 이전 회차의 마지막 사진을 표시합니다.";
     if(missingCameraIds.has(siteId) && !isOffRoute(siteId))return captureStatus==="expired"
       ? "촬영 요청이 만료되어 새 사진을 받지 못했습니다."
       : "이번 촬영의 새 사진을 아직 받지 못했습니다.";
@@ -429,7 +439,8 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
   async function loadPreview(siteId){
     // 재확인·불가로 표시한 CCTV는 신고의 근거 사진과 판단을 보여야 하므로 최신 사진으로 바꾸지 않는다.
     const kind=previewKind(siteId);
-    if(destroyed || !sharedApi?.list || !kind)return;
+    if(destroyed || !sharedApi?.list || !kind
+      || previousCaptureDisplay()?.groups.some(group=>group.siteId===siteId && group.photos.length))return;
     const previous=preview?.siteId===siteId && preview.kind===kind ? preview : null;
     if(previous && (kind==="offRoute" || previous.requestId===captureScope.requestId && previous.expired===(captureStatus==="expired"))){
       requestLive(previous);return;
@@ -496,8 +507,17 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
       reviewLinksKey=linksKey;
       review?.setRoadLinks?.([...roadLinks].filter(([,id])=>id).map(([photo_url,road_id])=>({photo_url,road_id,mapping_status:"candidate"})));
     }
+    // 새 회차의 근거는 위의 현재 목록으로만 갱신한다. 마지막 수신 사진은 별도 표시본이다.
+    if(captureScope?.requestId && [...sharedPhotos.values()].some(photos=>photos.length)){
+      lastCaptureDisplay={scope:{...captureScope},directions:captureDirections.map(direction=>({...direction})),
+        roadLinks:new Map(roadLinks),groups:photoGroups.map(group=>({...group,missedCapture:true,
+          photos:group.photos.map(photo=>({...photo,captureItem:{...photo.captureItem}}))}))};
+    }
+    const previous=previousCaptureDisplay(),displayGroups=previous?.groups ?? photoGroups;
+    // 회차를 비우라는 수신 상태로 표시본의 URL 범위까지 비우지 않는다.
+    if(previous && options.photoUrls?.length===0)delete options.photoUrls;
     if(scopedPhotoFilter && viewer?.getSelection().group?.siteId===scopedPhotoFilter.siteId){
-      const allowed=(groups.get(scopedPhotoFilter.siteId)?.photos || []).filter(scopedPhotoFilter.matches);
+      const allowed=(displayGroups.find(group=>group.siteId===scopedPhotoFilter.siteId)?.photos || []).filter(scopedPhotoFilter.matches);
       // 사진 URL이 바뀐 다음 회차와 서버 재조회에도 현재 경로를 보는 사진만 그린다.
       options.photoUrls=allowed.map(photo=>photo.url);
       if(options.preferredPhotoId && !allowed.some(photo=>photo.photoId===options.preferredPhotoId))
@@ -505,8 +525,8 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
     }
     const viewingVirtual=viewer?.getSelection().group?.virtualCamera;
     // 저장 사진은 팝업에만 전달한다. 현재 회차의 목록과 판단 근거는 photoGroups를 사용한다.
-    const display=previewGroup();
-    const viewerGroups=display ? [...photoGroups.filter(group=>group.siteId!==display.siteId),display] : photoGroups;
+    const display=previous?.groups.some(group=>group.siteId===preview?.siteId && group.photos.length) ? null : previewGroup();
+    const viewerGroups=display ? [...displayGroups.filter(group=>group.siteId!==display.siteId),display] : displayGroups;
     if(display && viewer?.getSelection().group?.siteId===display.siteId)
       options={photoUrls:display.photos.map(photo=>photo.url),
         ...(display.photos[0] && !display.photos[0].live ? {siteId:display.siteId,preferredPhotoId:display.photos[0].photoId} : {})};
@@ -652,13 +672,13 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
     return true;
   }
 
-  function setCaptureScope(next){
+  function setCaptureScope(next,{reset=false}={}){
     if(destroyed)return false;
     if(next!==null && (!next || typeof next.contextId!=="string" || !next.contextId
       || (next.requestId!==null && (typeof next.requestId!=="string" || !next.requestId))))return false;
     const scenarioId=next?.scenarioId || null;
-    const sameContext=next && captureScope?.contextId===next.contextId && captureScope.scenarioId===scenarioId;
-    if((!next && !captureScope) || (sameContext && captureScope.requestId===next.requestId))return true;
+    const sameContext=!reset && next && captureScope?.contextId===next.contextId && captureScope.scenarioId===scenarioId;
+    if(!reset && ((!next && !captureScope) || (sameContext && captureScope.requestId===next.requestId)))return true;
     const selection=viewer?.getSelection();
     if(sameContext && selection?.photo?.captureItem)captureSelection={siteId:selection.group.siteId,roadId:selection.photo.roadId,
       directionId:selection.photo.captureItem.direction_id};
@@ -667,6 +687,7 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
     sharedPhotos.clear();loadedSites.clear();sharedLoads.clear();sharedRevisions.clear();analysisSequences.clear();failedPhotoLists.clear();
     sharedDataset=next ? "simulation" : null;sharedCatalogReady=false;sharedCatalogStatus="loading";
     if(!sameContext){
+      lastCaptureDisplay=null;
       captureDirections=[];captureSelection=null;
       missingCameraIds.clear();directionPhotos.clear();clearPreview();
       if(!selection?.group?.virtualCamera){viewer?.close();clearHighlight();scopedPhotos=false;}

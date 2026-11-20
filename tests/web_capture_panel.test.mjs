@@ -19,17 +19,22 @@ const {initVehicleSelect}=await import("../web/js/ui/vehicle.js");
 const {createVehicleAssessment}=await import("../web/js/ui/vehicle-assessment.js");
 const settle=async()=>{for(let n=0;n<4;n++)await new Promise(resolve=>setImmediate(resolve));};
 const deferred=()=>{let resolve;const promise=new Promise(done=>{resolve=done;});return {promise,resolve};};
+const SCENE_FINGERPRINT="a".repeat(64),OLD_FINGERPRINT="b".repeat(64);
+const savedScenario=(id,name=id,fingerprint=SCENE_FINGERPRINT)=>({scenario_id:id,name,scene_fingerprint:fingerprint});
+const versionResponse=(fingerprint=SCENE_FINGERPRINT)=>Response.json({format:"firelane.scene3d-version",version:1,scene_fingerprint:fingerprint});
 
 async function setup(t,{dataset="real",read,connect,session,exampleData=data,integratedVehicle=false,incidentOptions={},
+  scenarioRead=async()=>({items:[savedScenario(exampleData.scenario_id)],next_cursor:null}),sceneVersion=async()=>versionResponse(),
   executorId=exampleData.executor_tab_id,prepareWindow=()=>{},cameraIds=[...new Set(exampleData.directions.map(item=>item.camera_id))]}={}){
   t.mock.timers.enable({apis:["setTimeout","Date"],now:Date.UTC(2026,9,29)});
   const dom=new JSDOM('<!doctype html><div id="veh"></div><div id="host"></div>',{url:"http://localhost:8080/index.html"});
   prepareWindow(dom.window);
-  const actualCalls=[],photoPackets=[],photoScopes=[],opens=[],refreshPhotos=[],destinationCalls=[];
+  const actualCalls=[],photoPackets=[],photoScopes=[],opens=[],refreshPhotos=[],destinationCalls=[],versionCalls=[];
   const executorCalls={ensure:[],reset:0,open:0,destroy:0};let executorStatus;
   let selectedVehicle=exampleData.catalog.vehicle_profiles[0].id,cancelCount=0;
   const actualRequest=async(path,options={})=>{
     actualCalls.push({path,...options});
+    if(path==="/scenarios")return scenarioRead(options);
     if(read)return read(path,options);
     if(path==="/catalog")return {...structuredClone(exampleData.catalog),dataset_id:dataset};
     if(path==="/roads/status")return {items:[],next_cursor:null};
@@ -72,7 +77,10 @@ async function setup(t,{dataset="real",read,connect,session,exampleData=data,int
       open:()=>{executorCalls.open++;return true;},destroy:()=>{executorCalls.destroy++;},
     };},
     request:actualRequest,session,...incidentOptions,loadExample:async()=>structuredClone(exampleData),
-    fetchImpl:()=>assert.fail("예시 화면 연결 검사가 실제 네트워크에 접근하면 안 됩니다.")});
+    fetchImpl:(url,options)=>{
+      assert.equal(String(url),"http://localhost:8080/scene3d/integrated/scene-version.json");
+      versionCalls.push({url,options});return sceneVersion(url,options);
+    }});
   t.after(()=>{
     unsubscribeVehicle?.();assessment?.destroy();panel.destroy();store.stop();dom.window.close();
     if(integratedVehicle){S.vehicle=savedVehicle;
@@ -85,7 +93,7 @@ async function setup(t,{dataset="real",read,connect,session,exampleData=data,int
   // 기존 합성 전송기의 고정 ID는 수동 설정으로 명시한다. 제품 자동 ID와 혼동하지 않는다.
   if(executorId!==null)await change("executor",executorId);
   return {panel,store,photos,actualCalls,photoPackets,photoScopes,opens,refreshPhotos,destinationCalls,pauses,resumes,assessment,
-    executorCalls,executorStatus:value=>executorStatus(value),window:dom.window,
+    executorCalls,executorStatus:value=>executorStatus(value),window:dom.window,versionCalls,
     find,change,click,setVehicle:id=>{selectedVehicle=id;},get cancelCount(){return cancelCount;},
     selectVehicle:async id=>{const select=dom.window.document.querySelector("#veh select");select.value=id;
       select.dispatchEvent(new dom.window.Event("change"));await settle();},
@@ -185,7 +193,7 @@ test("출발지 변경으로 새 회차를 접수해도 같은 설정의 준비 
   assert.equal(opened.length,1,"3D 응답 전 경로를 바꿔도 창 초기화를 다시 시작하지 않는다");
 });
 
-for(const action of ["끝내기","관제 종료","예시 전환","공유 신고 보기","페이지 중단","정리"]){
+for(const action of ["관제 종료","예시 전환","공유 신고 보기","페이지 중단","정리"]){
   test(`${action} 뒤 대기하던 자동 열기는 실행되지 않는다`,async t=>{
     const opened=[],api=createCaptureExample(structuredClone(data));let observer=false;
     const f=await setup(t,{dataset:"simulation",read:api.request,incidentOptions:{isIncidentObserver:()=>observer,
@@ -194,8 +202,7 @@ for(const action of ["끝내기","관제 종료","예시 전환","공유 신고 
     }});
     await f.change("scenario",data.scenario_id);
     await f.panel.updateDestination({c:[data.destination.lon,data.destination.lat]});await settle();
-    if(action==="끝내기")await f.click("stop");
-    else if(action==="관제 종료")await f.panel.endSituation();
+    if(action==="관제 종료")await f.panel.endSituation();
     else if(action==="예시 전환")await f.change("mode","example");
     else if(action==="공유 신고 보기"){observer=true;await f.panel.refreshVehicle();}
     else if(action==="페이지 중단")f.panel.pause();
@@ -207,11 +214,11 @@ for(const action of ["끝내기","관제 종료","예시 전환","공유 신고 
 test("저장 시나리오 목록을 끝까지 읽고 직접 입력한 ID와 촬영 상태를 유지한다",async t=>{
   let refreshed=0;
   const f=await setup(t,{dataset:"simulation",incidentOptions:{onScenarioRefresh:()=>refreshed++},
+    scenarioRead:async options=>options.query.cursor
+      ? {items:[savedScenario("older","시나리오 1")],next_cursor:null}
+      : {items:[savedScenario("newer","시나리오 2")],next_cursor:"previous"},
     read:async(path,options)=>{
       if(path==="/catalog")return data.catalog;
-      if(path==="/scenarios")return options.query.cursor
-        ? {items:[{scenario_id:"older",name:"시나리오 1"}],next_cursor:null}
-        : {items:[{scenario_id:"newer",name:"시나리오 2"}],next_cursor:"previous"};
       throw new Error("예상하지 않은 요청 "+path);
     }});
   f.find("scenario").value="entered";
@@ -226,12 +233,9 @@ test("시나리오를 고르지 않으면 서버 목록에서 자동 선택해 �
   const api=createCaptureExample(structuredClone(data));
   const selections=[];
   const f=await setup(t,{dataset:"simulation",incidentOptions:{onScenarioChange:event=>selections.push(event)},
-    read:async(path,options)=>{
-      if(path==="/scenarios")return options.query.cursor
-        ? {items:[{scenario_id:"older",name:"시나리오 1"}],next_cursor:null}
-        : {items:[{scenario_id:"newer",name:"시나리오 2"}],next_cursor:"previous"};
-      return api.request(path,options);
-    }});
+    scenarioRead:async options=>options.query.cursor
+      ? {items:[savedScenario("older","시나리오 1")],next_cursor:null}
+      : {items:[savedScenario("newer","시나리오 2")],next_cursor:"previous"},read:api.request});
   // 연결만으로 첫 항목(최신)을 고르고 변경 알림을 보낸다. 사용자가 입력한 것은 없다.
   assert.equal(f.find("scenario").value,"newer");assert.deepEqual(selections,[{user:false}]);
   assert.match(f.find("scenario-notice").textContent,/자동 선택 · 시나리오 2/);
@@ -251,16 +255,180 @@ test("시나리오를 고르지 않으면 서버 목록에서 자동 선택해 �
 
 test("시나리오 목록을 읽지 못하면 자동 선택 없이 설정 확인 상태로 남고 촬영을 접수하지 않는다",async t=>{
   const api=createCaptureExample(structuredClone(data));
-  const f=await setup(t,{dataset:"simulation",read:async(path,options)=>{
-    if(path==="/scenarios")throw new Error("목록 읽기 실패");
-    return api.request(path,options);
-  }});
+  const f=await setup(t,{dataset:"simulation",read:api.request,scenarioRead:async()=>{throw new Error("목록 읽기 실패");}});
   await f.panel.updateDestination({c:[data.destination.lon,data.destination.lat]});await settle();
   assert.equal(f.find("scenario").value,"");
   assert.match(f.find("scenario-notice").textContent,/목록 읽기 실패/);
-  assert.match(f.find("status").textContent,/시나리오·촬영 탭/);
+  assert.match(f.find("status").textContent,/목록 읽기 실패/);
   assert.ok(!f.actualCalls.some(call=>call.method==="POST"));
 });
+
+test("최초 차량·분석 목록 조회 실패도 다시 시도 한 번으로 연결하고 선택한 도착지를 촬영한다",async t=>{
+  const api=createCaptureExample(structuredClone(data));let ready=false;
+  const f=await setup(t,{dataset:"simulation",read:async(path,options)=>{
+    if(path==="/catalog" && !ready)throw new Error("목록 일시 오류");
+    return api.request(path,options);
+  }});
+  assert.equal(f.panel.getState(),null);assert.equal(f.find("scenario").value,"");
+  assert.equal(f.panel.element.querySelectorAll("datalist option").length,1);
+  await f.panel.updateDestination({c:[data.destination.lon,data.destination.lat]});await settle();
+  assert.ok(!f.actualCalls.some(call=>call.method==="POST"));
+  ready=true;await f.click("retry");
+  assert.notEqual(f.panel.getState(),null);
+  assert.equal(f.panel.scenarioId(),data.scenario_id);
+  assert.equal(f.actualCalls.filter(call=>call.path==="/capture-requests" && call.method==="POST").length,1);
+  await f.advance(2000);
+  assert.equal(f.panel.getState().status,"completed");assert.ok(f.photoPackets.at(-1).photos.length>0);
+});
+
+test("기억한 구형 ID와 최신 구형 저장본을 건너뛰고 호환 저장본을 자동 선택한다",async t=>{
+  const api=createCaptureExample(structuredClone(data));
+  const f=await setup(t,{dataset:"simulation",read:api.request,
+    prepareWindow:win=>win.localStorage.setItem("firelane.capture.scenario","old"),
+    scenarioRead:async()=>({items:[savedScenario("old","구형",OLD_FINGERPRINT),savedScenario(data.scenario_id,"호환")],next_cursor:null})});
+  assert.equal(f.panel.scenarioId(),data.scenario_id);
+  assert.equal(f.window.localStorage.getItem("firelane.capture.scenario"),data.scenario_id);
+  assert.deepEqual([...f.panel.element.querySelectorAll("datalist option")].map(x=>x.value),[data.scenario_id]);
+  await f.panel.updateDestination({c:[data.destination.lon,data.destination.lat]});await settle();
+  assert.equal(f.actualCalls.find(x=>x.method==="POST").body.scenario_id,data.scenario_id);
+  assert.equal(f.executorCalls.ensure.at(-1).scenarioId,data.scenario_id);
+});
+
+for(const fingerprint of [OLD_FINGERPRINT,null,"invalid"]){
+  test(`호환 저장본 없음(${fingerprint})은 자동·수동 선택 모두 촬영과 3D 열기를 막는다`,async t=>{
+    const api=createCaptureExample(structuredClone(data));
+    const f=await setup(t,{dataset:"simulation",read:api.request,
+      scenarioRead:async()=>({items:[savedScenario(data.scenario_id,"이전 저장본",fingerprint)],next_cursor:null})});
+    await f.panel.updateDestination({c:[data.destination.lon,data.destination.lat]});await settle();
+    assert.equal(f.find("scenario").value,"");assert.match(f.find("status").textContent,/맞는 저장 시나리오가 없습니다/);
+    await f.change("scenario",data.scenario_id);
+    assert.equal(f.panel.scenarioId(),data.scenario_id,"기존 신고와 저장 사진을 조회할 ID는 보존한다");assert.match(f.find("status").textContent,/자료 버전/);
+    await f.click("executor-open");await f.advance(45000);
+    assert.equal(f.actualCalls.filter(x=>x.method==="POST").length,0);
+    assert.equal(f.executorCalls.ensure.length,0);assert.equal(f.executorCalls.open,0);
+  });
+}
+
+test("목록에 없는 수동 ID는 촬영하지 않고 목록 갱신으로 확인한 뒤만 시작한다",async t=>{
+  const api=createCaptureExample(structuredClone(data));let available=false;
+  const f=await setup(t,{dataset:"simulation",read:api.request,
+    scenarioRead:async()=>({items:available ? [savedScenario(data.scenario_id)] : [],next_cursor:null})});
+  await f.change("scenario",data.scenario_id);
+  await f.panel.updateDestination({c:[data.destination.lon,data.destination.lat]});await settle();
+  assert.match(f.find("status").textContent,/서버 목록에서 확인하지 못했습니다/);
+  assert.equal(f.actualCalls.filter(x=>x.method==="POST").length,0);
+  available=true;await f.click("scenario-reload");
+  assert.equal(f.actualCalls.filter(x=>x.method==="POST").length,1);
+  assert.equal(f.panel.scenarioId(),data.scenario_id);
+});
+
+test("현재 버전 파일이 없으면 담당 신고의 복원 ID도 차단하고 다시 확인 후 재개한다",async t=>{
+  const api=createCaptureExample(structuredClone(data));let available=false;
+  const f=await setup(t,{dataset:"simulation",read:api.request,
+    sceneVersion:async()=>available ? versionResponse() : new Response("not found",{status:404})});
+  f.panel.restoreScenario(data.scenario_id);
+  await f.panel.updateDestination({c:[data.destination.lon,data.destination.lat]});await settle();
+  assert.equal(f.panel.scenarioId(),data.scenario_id);assert.match(f.find("status").textContent,/버전 정보가 서버에 없습니다/);
+  assert.equal(f.actualCalls.filter(x=>x.method==="POST").length,0);assert.equal(f.executorCalls.ensure.length,0);
+  available=true;await f.click("retry");
+  assert.equal(f.actualCalls.filter(x=>x.method==="POST").length,1);
+});
+
+test("버전 재조회 중 기존 반복을 보류하고 변경된 버전이면 다음 회차를 보내지 않는다",async t=>{
+  const api=createCaptureExample(structuredClone(data)),next=deferred();let reads=0;
+  const f=await setup(t,{dataset:"simulation",read:api.request,sceneVersion:async()=>++reads===1 ? versionResponse() : next.promise});
+  await f.panel.updateDestination({c:[data.destination.lon,data.destination.lat]});await f.advance(2000);
+  const posts=f.actualCalls.filter(x=>x.method==="POST").length;
+  await f.click("scenario-reload");await f.advance(45000);
+  assert.equal(f.actualCalls.filter(x=>x.method==="POST").length,posts);
+  next.resolve(versionResponse(OLD_FINGERPRINT));await settle();await f.advance(45000);
+  assert.equal(f.actualCalls.filter(x=>x.method==="POST").length,posts);
+  assert.equal(f.panel.scenarioId(),data.scenario_id);assert.match(f.find("status").textContent,/현재 3D와 달라/);
+});
+
+test("같은 버전 재조회는 마지막 사진을 유지하고 같은 촬영 문맥을 재개한다",async t=>{
+  const api=createCaptureExample(structuredClone(data)),next=deferred();let reads=0;
+  const f=await setup(t,{dataset:"simulation",read:api.request,sceneVersion:async()=>++reads===1 ? versionResponse() : next.promise});
+  await f.panel.updateDestination({c:[data.destination.lon,data.destination.lat]});await f.advance(2000);
+  const context=f.panel.getState().contextId,scopes=f.photoScopes.length;
+  await f.click("scenario-reload");assert.equal(f.panel.getState().status,"held");assert.equal(f.photoScopes.length,scopes);
+  assert.equal(f.panel.scenarioId(),data.scenario_id,"5초 신고 폴링이 재조회 중에도 같은 신고를 유지할 수 있다");
+  next.resolve(versionResponse());await settle();
+  assert.equal(f.panel.getState().contextId,context);assert.notEqual(f.panel.getState().status,"held");
+});
+
+test("호환되지 않는 시나리오 선택은 이전 사진 문맥을 비우고 새 촬영을 보류한다",async t=>{
+  const api=createCaptureExample(structuredClone(data)),contexts=[];
+  const f=await setup(t,{dataset:"simulation",read:api.request,
+    incidentOptions:{onJudgmentContext:value=>contexts.push(value)},
+    scenarioRead:async()=>({items:[savedScenario(data.scenario_id),savedScenario("old-scenario","구형",OLD_FINGERPRINT)],next_cursor:null})});
+  await f.panel.updateDestination({c:[data.destination.lon,data.destination.lat]});await f.advance(2000);
+  assert.ok(f.panel.getState().contextId);assert.equal(f.photoPackets.at(-1).photos.length,4);
+  const posts=f.actualCalls.filter(x=>x.path==="/capture-requests" && x.method==="POST").length;
+  await f.change("scenario","old-scenario");
+  assert.equal(f.panel.getState().contextId,null,"다른 시나리오에 이전 촬영 문맥을 남기지 않는다");
+  assert.equal(f.photoScopes.at(-1),null,"사진창의 contextId와 scenarioId를 함께 해제한다");
+  assert.equal(contexts.at(-1),null,"기존 사람 판단 문맥도 해제한다");
+  assert.equal(f.find("items").children.length,0);
+  assert.equal(f.panel.scenarioId(),"old-scenario");assert.match(f.find("status").textContent,/자료 버전/);
+  await f.advance(45000);
+  assert.equal(f.actualCalls.filter(x=>x.path==="/capture-requests" && x.method==="POST").length,posts);
+});
+
+for(const field of ["신고","도착지","상황","차량","분석 설정","촬영 탭"]){
+  test(`버전 확인 보류 중 ${field} 변경은 이전 사진 문맥을 비우고 촬영하지 않는다`,async t=>{
+    const mutable=structuredClone(data),next=deferred(),contexts=[];
+    mutable.catalog.analysis_configs.push({...mutable.catalog.analysis_configs[0],id:"config-alternative"});
+    mutable.catalog.vehicle_profiles.push({id:"vehicle-alternative",name:"두 번째 예시 차량",input_width_m:1.9});
+    const api=createCaptureExample(mutable);let reads=0,incidentId="00000000-0000-4000-8000-000000000459";
+    const f=await setup(t,{dataset:"simulation",exampleData:mutable,read:api.request,
+      incidentOptions:{getIncidentId:()=>incidentId,onJudgmentContext:value=>contexts.push(value)},
+      sceneVersion:async()=>++reads===1 ? versionResponse() : next.promise});
+    await f.panel.updateDestination({c:[data.destination.lon,data.destination.lat]},"situation-one");await f.advance(2000);
+    assert.equal(f.panel.getState().contextId,incidentId);assert.equal(f.photoPackets.at(-1).photos.length,4);
+    const posts=f.actualCalls.filter(x=>x.path==="/capture-requests" && x.method==="POST").length;
+    await f.click("scenario-reload");assert.equal(f.panel.getState().status,"held");
+    if(field==="신고"){incidentId="00000000-0000-4000-8000-000000000460";await f.panel.refreshVehicle();}
+    if(field==="도착지")await f.panel.updateDestination({c:[data.destination.lon+0.001,data.destination.lat]},"situation-one");
+    if(field==="상황")await f.panel.updateDestination({c:[data.destination.lon,data.destination.lat]},"situation-two");
+    if(field==="차량"){f.setVehicle("vehicle-alternative");await f.panel.refreshVehicle();}
+    if(field==="분석 설정")await f.change("config","config-alternative");
+    if(field==="촬영 탭")await f.change("executor","tab-other");
+    await settle();
+    assert.equal(f.panel.getState().contextId,null,"보류 중에도 변경된 입력의 이전 촬영 문맥을 해제한다");
+    assert.equal(f.photoScopes.at(-1),null);assert.equal(contexts.at(-1),null);
+    assert.equal(f.find("items").children.length,0);
+    await f.advance(45000);
+    assert.equal(f.actualCalls.filter(x=>x.path==="/capture-requests" && x.method==="POST").length,posts);
+    next.resolve(versionResponse(OLD_FINGERPRINT));await settle();await f.advance(45000);
+    assert.equal(f.panel.getState().contextId,null);
+    assert.equal(f.actualCalls.filter(x=>x.path==="/capture-requests" && x.method==="POST").length,posts);
+  });
+}
+
+test("늦은 버전 조회는 새로고침으로 확인한 버전과 시나리오를 덮지 않는다",async t=>{
+  const pending=deferred();let reads=0;
+  const api=createCaptureExample(structuredClone(data));
+  const f=await setup(t,{dataset:"simulation",read:api.request,sceneVersion:async()=>++reads===1 ? pending.promise : versionResponse()});
+  await f.click("scenario-reload");assert.equal(f.panel.scenarioId(),data.scenario_id);
+  pending.resolve(versionResponse(OLD_FINGERPRINT));await settle();
+  assert.equal(f.panel.scenarioId(),data.scenario_id);assert.doesNotMatch(f.find("scenario-notice").textContent,/현재 3D와 달라/);
+});
+
+for(const action of ["real","example","destroy"]){
+  test(`늦은 버전 조회는 ${action} 전환 후 촬영·화면을 바꾸지 않는다`,async t=>{
+    const pending=deferred(),api=createCaptureExample(structuredClone(data));let dataset="simulation";
+    const f=await setup(t,{dataset,read:api.request,sceneVersion:()=>pending.promise,
+      connect:async()=>({mode:"shared",dataset,serverSession:true})});
+    if(action==="real"){dataset="real";await f.panel.refreshConnection();}
+    if(action==="example")await f.change("mode","example");
+    if(action==="destroy")f.panel.destroy();
+    const text=f.panel.element.textContent;
+    pending.resolve(versionResponse());await settle();
+    assert.equal(f.panel.element.textContent,text);assert.equal(f.executorCalls.ensure.length,0);
+    assert.equal(f.actualCalls.filter(x=>x.method==="POST").length,0);
+  });
+}
 
 test("공유 링크의 두 번째 화면은 자기 신고의 최신 회차만 읽고 촬영을 접수하지 않는다",async t=>{
   const incidentId="00000000-0000-4000-8000-000000000456",id="capture-owner";
@@ -272,6 +440,7 @@ test("공유 링크의 두 번째 화면은 자기 신고의 최신 회차만 �
     config_id:data.catalog.analysis_configs[0].id,executor_tab_id:"owner-3d",camera_ids:["CCTV-a"],
     radius_m:150,vehicle_profile_id:incident.vehicle_profile_id,scenario_id:incident.scenario_id,destination:data.destination};
   const f=await setup(t,{dataset:"simulation",incidentOptions:{getIncidentId:()=>incidentId,isIncidentObserver:()=>true},
+    sceneVersion:async()=>new Response("not found",{status:404}),
     read:async path=>{
       if(path==="/catalog")return structuredClone(data.catalog);
       if(path==="/roads/status")return {items:[],next_cursor:null};
@@ -353,18 +522,15 @@ test("기존 보유 차량을 바꿔도 중형 기준 API 조회·촬영 문맥�
   assert.equal(f.actualCalls.length,callCount);
 });
 
-test("같은 도착지·차량은 문맥을 유지하고 끝내기는 예시 반복과 실서버 복귀 조회를 멈춘다",async t=>{
+test("같은 도착지·차량은 문맥을 유지하고 촬영 패널에는 시작·끝내기 버튼이 없다",async t=>{
   const f=await setup(t);await f.change("mode","example");await f.click("location");
   await f.advance(2000);const before=f.panel.getState();
   await f.panel.updateDestination(f.destinationCalls[0]);await f.panel.refreshVehicle();await settle();
   assert.equal(f.panel.getState().contextId,before.contextId);
   assert.equal(f.panel.getState().requestId,before.requestId);
-  const calls=f.actualCalls.length,photoRefreshes=f.refreshPhotos.length;
-  await f.click("stop");const packets=f.photoPackets.length;
-  await f.advance(60000);
-  assert.equal(f.panel.getState().status,"idle");assert.equal(f.photoPackets.length,packets);
-  assert.equal(f.actualCalls.length,calls,"예시 종료가 실제 API 조회를 시작하지 않는다");
-  assert.equal(f.refreshPhotos.length,photoRefreshes,"예시 종료가 전역 사진 목록을 조회하지 않는다");
+  // 멈춤·재개는 사이렌 버튼의 상황 종료·관제 재개가 맡는다(2026-11-18 사용자 요청).
+  for(const name of ["start","stop","toggle"])assert.equal(f.find(name),null);
+  assert.equal(f.panel.element.querySelector(".capture-icon"),null);
 });
 
 test("#416 같은 도착지라도 출발지가 달라진 신고는 새 촬영 문맥을 사용한다",async t=>{
@@ -385,9 +551,9 @@ test("#416 같은 도착지라도 출발지가 달라진 신고는 새 촬영 �
   assert.ok(requests.every(call=>!("situationKey" in call.body)),"GIS의 신고 구분값은 서버에 보내지 않는다");
 });
 
-test("real 모드에서는 도착지를 바꾸거나 시작을 눌러도 촬영 요청을 보내지 않는다",async t=>{
+test("real 모드에서는 도착지를 바꿔도 촬영 요청을 보내지 않는다",async t=>{
   const f=await setup(t);await f.panel.updateDestination({c:[data.destination.lon,data.destination.lat]});
-  await f.click("start");await f.advance(30000);
+  await f.advance(30000);
   assert.equal(f.panel.getState(),null);
   assert.match(f.find("status").textContent,/real 모드는 등록 사진/);
   f.panel.setRealAnalysisStatus("등록 사진 2장 · 분석 요청 2장");
@@ -452,7 +618,9 @@ test("늦은 이전 real 연결 응답은 이미 실행 중인 예시 모드의 
 
 test("늦은 이전 서버 catalog는 예시의 선택 차량·분석 설정과 촬영 문맥을 바꾸지 않는다",async t=>{
   const oldCatalog=deferred(),f=await setup(t,{dataset:"simulation",read:()=>oldCatalog.promise});
-  assert.deepEqual(f.actualCalls.map(call=>call.path),["/catalog"]);
+  // 연결 설정 구역을 펼쳐 두는 동안에는 연결할 때 시나리오 목록도 함께 읽는다(2026-11-18).
+  assert.deepEqual(f.actualCalls.map(call=>call.path),["/scenarios","/catalog"]);
+  const serverCalls=f.actualCalls.length;
   await f.change("mode","example");await f.click("location");await f.advance(2000);
   const current=f.panel.getState();assert.equal(current.status,"completed");
   oldCatalog.resolve({dataset_id:"simulation",vehicle_profiles:[{id:"obsolete-vehicle",input_width_m:6}],
@@ -462,7 +630,7 @@ test("늦은 이전 서버 catalog는 예시의 선택 차량·분석 설정과 
   assert.equal(f.panel.getState().status,"completed");
   assert.equal(f.find("config").value,data.catalog.analysis_configs[0].id);
   assert.equal(f.store.getVehicleSelection().profiles[0].id,data.catalog.vehicle_profiles[0].id);
-  assert.equal(f.actualCalls.length,1,"늦은 응답 이후에도 실제 서버 요청을 추가하지 않는다");
+  assert.equal(f.actualCalls.length,serverCalls,"늦은 응답 이후에도 실제 서버 요청을 추가하지 않는다");
 });
 
 test("예시 장애물 변경은 다음 회차에 새 사진과 빨강 상태를 반영한다",async t=>{
@@ -528,7 +696,8 @@ test("서버 연결에서 시나리오·탭·분석 설정·차량 변경은 새
   mutable.catalog.analysis_configs.push({...mutable.catalog.analysis_configs[0],id:"config-alternative"});
   mutable.catalog.vehicle_profiles.push({id:"vehicle-alternative",name:"두 번째 예시 차량",input_width_m:1.9});
   const api=createCaptureExample(mutable);
-  const f=await setup(t,{dataset:"simulation",exampleData:mutable,read:api.request});
+  const f=await setup(t,{dataset:"simulation",exampleData:mutable,read:api.request,
+    scenarioRead:async()=>({items:[savedScenario(mutable.scenario_id),savedScenario("scenario-other")],next_cursor:null})});
   await f.change("scenario",mutable.scenario_id);
   await f.panel.updateDestination({c:[data.destination.lon,data.destination.lat]});await settle();
   let previous=f.panel.getState().contextId;
@@ -570,7 +739,7 @@ test("상황 종료는 촬영 반복·도로 조회를 멈추되 종료 뒤 재�
   assert.equal(f.panel.getState().status,"held");
   assert.equal(f.panel.getState().contextId,contextId,"문맥을 유지한다");
   assert.equal(f.photoScopes.length,scopes,"사진 범위를 비우지 않아 마지막 사진이 남는다");
-  assert.equal(f.refreshPhotos.length,refreshes,"'끝내기'와 달리 종료 뒤 한 번 더 조회하지 않는다");
+  assert.equal(f.refreshPhotos.length,refreshes,"종료 뒤 한 번 더 조회하지 않는다");
   assert.equal(f.panel.ownsRoadPolling(),true,"종료 중에도 전역 도로 조회로 돌아가지 않는다");
   await f.advance(45000);
   assert.equal(f.photoPackets.length,packets,"종료 중에는 새 회차의 사진을 받지 않는다");
