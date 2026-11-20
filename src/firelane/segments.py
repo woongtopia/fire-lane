@@ -52,7 +52,7 @@ from firelane.paths import PROCESSED
 from firelane.seg import graph as seg_graph
 from firelane.seg import report as seg_report
 from firelane.seg.basisno import BasisIntervalIndex
-from firelane.seg.cctv import CctvAssessor
+from firelane.seg.cctv import CctvAssessor, team_cctv_points
 from firelane.seg.centerline_addition import apply_approved_centerline_additions
 from firelane.seg.centerline_correction import apply_approved_centerline_corrections
 from firelane.seg.geom import _dirv, _join, _seal, verdict
@@ -488,7 +488,8 @@ def main():
 
     # CCTV 유효 범위. needs_cv 구간이 이 안에 없으면 영상판정 자체가 불가능하다.
     cctv = gpd.read_file(OUT/"cctv_5186.gpkg").to_crs(CRS_M)
-    cctv_u = unary_union(list(cctv.geometry))
+    # 팀 추가 지점도 공공 CCTV와 같은 25m 기준으로 센다(DECISIONS §454). 공공 대장 발행에는 넣지 않는다.
+    cctv_u = unary_union([*cctv.geometry, *team_cctv_points(crs=CRS_M)])
     cctv_assessor = CctvAssessor(cctv_u)
 
     corridors = [c["geometry"] for c in corr]

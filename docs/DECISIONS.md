@@ -11618,6 +11618,8 @@ GCTV3-1 정밀도 95.87%·차감 전 폭 4.842m는 해당 목표를 충족했지
 
 2026-11-20 후속 — 웹 루트 없이 실행하는 Compose·EC2 API는 이 파일을 읽지 못해 팀 추가 지점의 사진 등록을 거절했다. 연결 방법은 §453을 따른다.
 
+2026-11-20 후속 — 이 지점도 도로의 CCTV 25m 판정에 넣기로 했다. 방법은 §454를 따른다.
+
 ## 449. CCTV 목록과 한 화면 창은 통행 판단을 색으로 보이고 순번 옆 요약 배지를 뺀다
 
 > 2026-11-19 · 사용자 요청
@@ -11694,3 +11696,22 @@ PR #499(§448)를 병합한 뒤 EC2에서 팀 추가 지점의 사진을 등록�
 - real 전용·simulation 거절, 판정 숫자, 도로의 CCTV 거리 판정, 3D 자료는 바꾸지 않았다.
 
 강제자 — `tests/test_api_cli.py`의 `test_container_without_web_root_reads_the_selected_team_cctv_sites`(인자·환경변수)·`test_bad_team_cctv_sites_stop_cleanly_without_exposing_path`(없음·중복·형식)·`test_team_cctv_sites_are_checked_against_the_default_catalog`(대장 인자 생략), `tests/test_api_compose_ai.py`의 `test_compose_camera_lists_point_at_files_copied_into_the_api_image`·빌드 허용 목록 검사, `tests/test_deploy_ec2_release.py`의 `test_team_cctv_site_change_also_builds_new_image`·`test_all_docker_copied_web_modules_are_fingerprinted`. 처음 8개 검사는 수정 전 코드에서 실패한다. 대장 인자 생략 사례는 같은 중복 파일로 보완 전 시작 성공(0)·보완 후 시작 거절(2)을 확인했다. 로컬 Docker 이미지 빌드와 컨테이너 안 시작 코드에서 팀 CCTV ID를 읽는 것은 확인했고, EC2 배포, 실제 사진 등록과 경로 변경은 확인하지 않았다.
+
+## 454. 팀 추가 CCTV 지점도 공공 CCTV와 같은 25m 도로 판정에 넣는다
+
+> 2026-11-20 · 사용자 요청
+
+§448의 팀 추가 지점(`web/real-cctv-sites.geojson`)은 지도·사진창·사진 등록에는 공공 CCTV처럼 쓰이지만, 도로 판정은 공공 대장(`cctv_5186.gpkg`)만으로 25m 안 CCTV 여부를 정했다. 그래서 이 지점 바로 옆 도로도 "CCTV 없음"으로 남았다. 2026-11-20 발행 자료 기준으로 동명로14번길 2구간과 동계천로 2구간(`DM-193158-283742-367J`·`DM-193192-283724-JFYG`·`DM-193199-283765-367J`·`DM-193150-283690-JFYG`)이 지점에서 25m 안이지만 `unknown`·`no_cctv_band`다. 사용자는 이 지점을 공공 CCTV와 똑같이 판정에 쓰기를 원했다. 공공 대장 파일은 파이프라인이 공공 원천으로 다시 만드는 발행물이라 손으로 고치지 않는다.
+
+- 판정 입력은 같은 내용의 수동 입력 사본 `data/field/team_cctv_sites.geojson`이다. 수동 입력은 `data/field`에 두고 대장에 등록한다는 규칙(`tests/test_apartment_candidates.py`·`tests/test_guards.py`) 때문이며, 화면·API는 그대로 `web/real-cctv-sites.geojson`을 읽는다. 지점을 고칠 때는 두 파일을 함께 고치고, 내용이 다르면 `tests/test_team_cctv_sites.py`가 실패한다.
+- `src/firelane/seg/cctv.py`의 `team_cctv_points`가 판정 입력을 판정 좌표계의 점으로 읽는다. 지점이 없으면 빈 목록이고, Point가 아니거나 ID가 좌표 규칙(`contracts.cctv`)과 다르면 멈춘다.
+- `segments.py`의 CCTV 거리·영상판정 후보(`cctv_dist_m`·`cv_feasible`)와 `cctv_review.py`의 재검토가 공공 대장에 이 점들을 더한 같은 목록을 쓴다. 25m 기준(`CCTV_RANGE`)과 판정 규칙은 그대로다.
+- 판정 입력은 `sources.yaml`의 `team_cctv_sites`로 등록하고 `pipeline.EXTERNAL_INPUTS`·segments 단계 reads로 선언했다. 바뀌면 segments부터 다시 돈다.
+- 공공 대장 발행(`web/data/cctv.geojson`)과 3D 카메라 자료에는 넣지 않는다. 25m 판정은 real·simulation이 같은 도로 자료를 쓰므로 두 데이터셋에 함께 반영된다. 3D 장면에는 이 지점의 카메라가 없다.
+- GIS는 공용 사진 목록이 이 파일보다 먼저 도착하면 지점을 못 찾아 사진을 빠뜨렸다. 지점을 바꿔 끼운 뒤 목록을 한 번 더 읽는다(`web/js/main.js`).
+
+2026-11-20 재생성 결과 — 팀이 전달한 원천 자료 사본(`data.zip`, 56종)과 사용자가 따로 준 동구 원룸·오피스텔 현황(675행, 2026-09-25판)을 `FIRE_LANE_DATA`로 지정해 `fire-lane` 전체를 실행했다(583초). 원천 계약 검사는 실패 0이다. 판정이 바뀐 것은 위 4구간의 `unknown`(`no_cctv_band`)→`needs_cv`뿐이고 기하는 같다. 분포는 `needs_cv` 235→239, `unknown` 467→463, `no_cctv_band` 183→179다. 따라오는 값으로 CCTV 거리 11구간, 영상판정 후보 5구간(폭 미산출이라 `unknown`에 남는 `DM-193189-283705-JFYG` 포함), 새 노랑 4구간(245.8m)이 기존 노랑 연속 구간 369.6m·505.6m를 이어 18구간의 연속 구간장이 1,121.0m가 됐다. golden을 다시 잠그고 MASTER의 현재 판정 수를 고쳤다. 지형·항공 타일, 건물 상세, 차량 제원, 구간 키 대응표는 내용이 같아 바꾸지 않았다. processed `_manifest.json`은 이번 실행의 원천 목록(9/9 기록에 없던 119 출동·화재 자료, 원룸 현황 포함)으로 갱신됐다.
+
+3D는 §334 순서로 `expansion-scope.json`의 도로 지문을 맞추고 기준 장면·장소·가로등·카메라를 다시 만들었다. 차량 모델은 다시 만들지 않았다. 기준 장면의 도로 24·건물 78·CCTV 4·장소 2,079·가로등 1,143은 같고, `site.json`은 도로 출처의 지문·바이트·실행 시간과 건축물대장 출처 경로(이번 실행 폴더) 기록만 달라졌다. 보존 지문을 갱신했고 장면 지문은 `013b906e…`에서 `22560f24…`로 바뀐다. 이전 지문으로 저장한 시뮬레이션 시나리오는 배포 뒤 새 장면에서 다시 저장해야 GIS의 호환 대상이 된다. 이 재생성은 11/20 정적 폭 일괄 반영보다 먼저 했으므로, 폭 반영 때 같은 재생성을 한 번 더 한다.
+
+강제자 — `tests/test_team_cctv_sites.py`(저장소 파일 읽기, 팀 지점 5m 옆 도로의 후보 전환, 빈 파일, 좌표·형식 오류 거절), `tests/web_original_cctv_entry.test.mjs`의 §454 검사(지점을 바꿔 끼운 뒤 공용 사진 목록 재조회, 바뀌지 않으면 재조회 없음). 사진 목록 재조회 검사는 수정 전 `main.js`에서 실패한다. 재생성 결과는 `tools/golden.py check`·`tools/docnum_check.py`·`tools/encoding_check.py`·`build_scene_version.mjs --check`로 확인했다. 실제 화면과 EC2는 확인하지 않았다.

@@ -7,11 +7,49 @@
 """
 from __future__ import annotations
 
+import json
 from collections import Counter
 from dataclasses import dataclass
+from pathlib import Path
 
+from contracts.cctv import cctv_site_id
+from firelane.paths import FIELD, ROOT
 from firelane.seg.centerline_correction import geometry_sha256
 from firelane.seg.params import CCTV_RANGE
+
+# 공공 대장에 없는 팀 추가 CCTV 지점(DECISIONS §448)의 25m 판정 입력(§454). 수동 입력은 data/field 에 둔다.
+# 화면·API는 같은 내용의 web/real-cctv-sites.geojson 을 읽는다. 두 파일이 다르면 tests/test_team_cctv_sites.py 가 막는다.
+TEAM_CCTV_SITES = FIELD / "team_cctv_sites.geojson"
+WEB_TEAM_CCTV_SITES = ROOT / "web" / "real-cctv-sites.geojson"
+
+
+def team_cctv_points(path: Path = TEAM_CCTV_SITES, crs="EPSG:5186"):
+    """팀 추가 지점을 판정 좌표계의 점 목록으로 읽는다. 지점이 없으면 빈 목록이다.
+
+    ID는 공공 대장과 같은 좌표 규칙(``contracts.cctv``)이어야 한다. 좌표를 옮겼는데 ID를
+    그대로 두면 사진·판정의 지점이 갈리므로 멈춘다.
+    """
+    import geopandas as gpd
+
+    value = json.loads(path.read_text(encoding="utf-8"))
+    features = value.get("features") if isinstance(value, dict) else None
+    if not isinstance(features, list):
+        raise ValueError("팀 추가 CCTV 파일에 features 목록이 없습니다")
+    lons, lats = [], []
+    for feature in features:
+        geometry = (feature or {}).get("geometry") or {}
+        coordinates = geometry.get("coordinates")
+        if (geometry.get("type") != "Point" or not isinstance(coordinates, list) or len(coordinates) != 2
+                or not all(isinstance(value, (int, float)) for value in coordinates)):
+            raise ValueError("팀 추가 CCTV는 경도·위도 Point여야 합니다")
+        lon, lat = coordinates
+        if (feature.get("properties") or {}).get("cctv_site_id") != cctv_site_id(lon, lat):
+            raise ValueError("팀 추가 CCTV ID가 좌표 규칙과 다릅니다")
+        lons.append(lon)
+        lats.append(lat)
+    if not lons:
+        return []
+    return list(gpd.GeoSeries.from_xy(lons, lats, crs="EPSG:4326").to_crs(crs))
 
 
 @dataclass(frozen=True)
