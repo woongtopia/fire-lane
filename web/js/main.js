@@ -119,7 +119,13 @@ const realCctvSites=createRealCctvSites();
 function syncRealCctvSites(){
   if(!sharedSettings)return; // 다시 연결하는 동안에는 직전 표시를 유지한다.
   const dataset=sharedSettings.mode==="shared" ? sharedSettings.dataset : "real";
-  void realCctvSites.setDataset(dataset).then(changed=>{if(changed)virtualCameras?.syncDisplay();});
+  void realCctvSites.setDataset(dataset).then(changed=>{
+    if(!changed)return;
+    virtualCameras?.syncDisplay();
+    // 공용 사진 목록이 팀 추가 지점 파일보다 먼저 오면 그 지점의 사진은 지점을 못 찾아 빠진다.
+    // 지점을 바꿔 끼운 뒤 한 번 더 읽어 공공 CCTV와 같은 시점에 보이게 한다(DECISIONS §455).
+    if(!situationEnded())void photos.refreshSharedPhotos?.({reset:false});
+  });
 }
 function syncVirtualScope(){
   const scope=sharedSettings?.mode==="shared" && sharedSettings.dataset==="simulation" && !capture?.usesExample()

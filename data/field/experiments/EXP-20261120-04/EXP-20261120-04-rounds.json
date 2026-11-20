@@ -1,0 +1,1758 @@
+{
+ "note": "executor_tab_id tab-exp-1120, simulation. case = 배치(출동 incident 앞 8자로 대응). 취소된 회차는 뺐다. H4-void는 방향 -2.41°가 거절돼 H3 장면으로 촬영된 무효 실행, 같은 배치를 357.59°로 다시 실행했다. H7은 첫 출동(8e2553ea)이 409로 촬영되지 않아 새 출동으로 다시 실행했다.",
+ "rounds": [
+  {
+   "case": "H1",
+   "capture_request_id": "capture-request-3bf19075",
+   "incident": "1e0afe98",
+   "status": "completed",
+   "created_at": "2026-11-20T02:47:33.365554Z",
+   "road_segment_ids": [
+    "DM-193201-283504-GO22",
+    "DM-193296-283454-GO22",
+    "DM-193315-283468-1GLE",
+    "DM-193327-283490-U9HZ"
+   ],
+   "directions": [
+    {
+     "direction_id": "DM-193296-283454-GO22:west",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-6492d52022284bf183bc8a9f39bd458a",
+     "analysis_result_id": "analysis-233c0254f79b43dc81b74baf2337e64c",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 6.14,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193315-283468-1GLE:south",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-3ea6499d743544018dbab82832cefb03",
+     "analysis_result_id": "analysis-3ea2fbc09a8941f680641a4fad786a3e",
+     "publication_reason_code": "superseded_input",
+     "free_width_m": 4.57,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193315-283468-1GLE:north",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-0c89fa05ac6340bda7870a7bb1dd5657",
+     "analysis_result_id": "analysis-5abc7d7fa3614ef39030f138b672c038",
+     "publication_reason_code": null,
+     "free_width_m": 5.1,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193327-283490-U9HZ:east",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-f77a876befc24e01a23e69c380e7d25a",
+     "analysis_result_id": "analysis-0d407115e692440ba4735a1c829f27c1",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 3.98,
+     "color": "green"
+    }
+   ]
+  },
+  {
+   "case": "H1",
+   "capture_request_id": "capture-request-0e2cd4a0",
+   "incident": "1e0afe98",
+   "status": "completed",
+   "created_at": "2026-11-20T02:47:48.299711Z",
+   "road_segment_ids": [
+    "DM-193201-283504-GO22",
+    "DM-193296-283454-GO22",
+    "DM-193315-283468-1GLE",
+    "DM-193327-283490-U9HZ"
+   ],
+   "directions": [
+    {
+     "direction_id": "DM-193296-283454-GO22:west",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-e9e265c531cf46598b3a35a1fab6a92b",
+     "analysis_result_id": "analysis-ad0957a47bac4b6bb252a666ab99d660",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 6.14,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193315-283468-1GLE:south",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-6c7af729449b470c91e4ba57de4c17ae",
+     "analysis_result_id": "analysis-9ed83de4cba4424b8739f8b9f2ab2098",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 4.57,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193315-283468-1GLE:north",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-966e04cd92de4ea58d10a19f1ff2b5b1",
+     "analysis_result_id": "analysis-91f95c58ad034e19b84c65d496cf6002",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 5.1,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193327-283490-U9HZ:east",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-505f41f66d594535ab966fa5ba760f76",
+     "analysis_result_id": "analysis-ef49b237bad441fdb9e65f5eac477032",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 3.98,
+     "color": "green"
+    }
+   ]
+  },
+  {
+   "case": "H1",
+   "capture_request_id": "capture-request-b82518b4",
+   "incident": "1e0afe98",
+   "status": "completed",
+   "created_at": "2026-11-20T02:48:03.298197Z",
+   "road_segment_ids": [
+    "DM-193201-283504-GO22",
+    "DM-193296-283454-GO22",
+    "DM-193315-283468-1GLE",
+    "DM-193327-283490-U9HZ"
+   ],
+   "directions": [
+    {
+     "direction_id": "DM-193296-283454-GO22:west",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-5efc53475ec446e8819dae07494e5ac4",
+     "analysis_result_id": "analysis-67ca161faa8544b4b8c1adeb782d804b",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 6.14,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193315-283468-1GLE:south",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-d2cf49d8f8a3437e99796372484a41d7",
+     "analysis_result_id": "analysis-c2ad1b41e5174c20ad674f6eea13effa",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 4.57,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193315-283468-1GLE:north",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-3b2e14a7e977458b8d9597b68f2ce05b",
+     "analysis_result_id": "analysis-d7cd587c423c4529b0dc07092b62bd33",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 5.1,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193327-283490-U9HZ:east",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-ce08075bea5c444f866f00834282e251",
+     "analysis_result_id": "analysis-88c8ca7b112348988fe58633f3f1e436",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 3.98,
+     "color": "green"
+    }
+   ]
+  },
+  {
+   "case": "H2",
+   "capture_request_id": "capture-request-971254e8",
+   "incident": "e3051d12",
+   "status": "completed",
+   "created_at": "2026-11-20T02:48:18.169638Z",
+   "road_segment_ids": [
+    "DM-193201-283504-GO22",
+    "DM-193296-283454-GO22",
+    "DM-193315-283468-1GLE",
+    "DM-193327-283490-U9HZ"
+   ],
+   "directions": [
+    {
+     "direction_id": "DM-193296-283454-GO22:west",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-8c4375b9244c42cfada5c45772d0bd0b",
+     "analysis_result_id": "analysis-1e63e55dc3544d189a94b339329e70c8",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 6.14,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193315-283468-1GLE:south",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-45321504fdd840e88b217748b76c0b15",
+     "analysis_result_id": "analysis-433b8b51124740adb96a7ec39891ffe9",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 4.57,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193315-283468-1GLE:north",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-1e42babbf0744b52a1e3a9821247139a",
+     "analysis_result_id": "analysis-3d35e2284d514cc9aa412b8805811e0b",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 5.1,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193327-283490-U9HZ:east",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-45ae9241855a48f8b39bb16a4937eb9c",
+     "analysis_result_id": "analysis-336f79c31e6d4df1a1f21b0d6837f2a1",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 3.98,
+     "color": "green"
+    }
+   ]
+  },
+  {
+   "case": "H2",
+   "capture_request_id": "capture-request-a095a4da",
+   "incident": "e3051d12",
+   "status": "completed",
+   "created_at": "2026-11-20T02:48:48.153262Z",
+   "road_segment_ids": [
+    "DM-193201-283504-GO22",
+    "DM-193296-283454-GO22",
+    "DM-193315-283468-1GLE",
+    "DM-193327-283490-U9HZ"
+   ],
+   "directions": [
+    {
+     "direction_id": "DM-193296-283454-GO22:west",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-aa6bab18ce4543a790467d574c1c7026",
+     "analysis_result_id": "analysis-a5a356da45934f9d8d417b723ea28e5a",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 6.14,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193315-283468-1GLE:south",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-7ef149d4ebb2462ebc7c378e22c989d5",
+     "analysis_result_id": "analysis-c05a5dc2007040b8922d996c9490e0f4",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 4.57,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193315-283468-1GLE:north",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-3122c3da51f74df6848cdcf12abf5cc2",
+     "analysis_result_id": "analysis-c80a2b0e39e0459da1dd462b261756a9",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 5.1,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193327-283490-U9HZ:east",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-b9aa93c042754394bd6e26baee8bde3a",
+     "analysis_result_id": "analysis-5cb62f77a6d6409d8f8f17ab73d0b508",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 3.98,
+     "color": "green"
+    }
+   ]
+  },
+  {
+   "case": "H3",
+   "capture_request_id": "capture-request-fcb16125",
+   "incident": "0ba7a0c2",
+   "status": "completed",
+   "created_at": "2026-11-20T02:49:04.357093Z",
+   "road_segment_ids": [
+    "DM-193201-283504-GO22",
+    "DM-193296-283454-GO22",
+    "DM-193315-283468-1GLE",
+    "DM-193327-283490-U9HZ"
+   ],
+   "directions": [
+    {
+     "direction_id": "DM-193296-283454-GO22:west",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-bae862945a834acfa881cfaba6150c9e",
+     "analysis_result_id": "analysis-e09ccb7313f14440aafb85d68d139137",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 6.14,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193315-283468-1GLE:south",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-90ce5e8064294a88afc5721c8450d7e4",
+     "analysis_result_id": "analysis-113b429a62354e92b47fcee0b296822b",
+     "publication_reason_code": null,
+     "free_width_m": 1.21,
+     "color": "red"
+    },
+    {
+     "direction_id": "DM-193315-283468-1GLE:north",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-5df14d3196ef493e816e08f13426009a",
+     "analysis_result_id": "analysis-d9596effe7c04e1b9b9063d868e4436f",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 5.1,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193327-283490-U9HZ:east",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-e416a7c8994d472488eb02e028d2ed13",
+     "analysis_result_id": "analysis-bf6f1c39545c48668ffce18d7621e9db",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 3.98,
+     "color": "green"
+    }
+   ]
+  },
+  {
+   "case": "H3",
+   "capture_request_id": "capture-request-a5ad03fe",
+   "incident": "0ba7a0c2",
+   "status": "completed",
+   "created_at": "2026-11-20T02:49:34.315128Z",
+   "road_segment_ids": [
+    "DM-193267-283624-JFYG",
+    "DM-193304-283639-JFYG",
+    "DM-193325-283628-1GLE",
+    "DM-193322-283550-1GLE",
+    "DM-193327-283490-U9HZ"
+   ],
+   "directions": [
+    {
+     "direction_id": "DM-193304-283639-JFYG:west",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-fa121d70ff6d4e8ab9b9b1dd6af4c8ad",
+     "analysis_result_id": "analysis-9ce2d01a17b648bf8614a28e8e668d83",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 8.96,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193325-283628-1GLE:south",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-d87ce83cd68e407e90d8117c6cbe7fab",
+     "analysis_result_id": "analysis-f97bd22aa14d4cc99b1c50738b332e70",
+     "publication_reason_code": null,
+     "free_width_m": 5.17,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193322-283550-1GLE:north",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-3c110ee42fc041819864886069543e44",
+     "analysis_result_id": "analysis-833795272ebb4ec7a345f74d5bf2ddc7",
+     "publication_reason_code": "frame_unchanged",
+     "free_width_m": 4.84,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193327-283490-U9HZ:east",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-849d36b8b9f9464dac53a01009723f2c",
+     "analysis_result_id": "analysis-cf9428ffa45747e2be4749af6edbf2c1",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 3.98,
+     "color": "green"
+    }
+   ]
+  },
+  {
+   "case": "H4-void(장면 불러오기 거절, H3 장면으로 촬영)",
+   "capture_request_id": "capture-request-d9992e82",
+   "incident": "db211c3c",
+   "status": "completed",
+   "created_at": "2026-11-20T02:49:51.967470Z",
+   "road_segment_ids": [
+    "DM-193201-283504-GO22",
+    "DM-193296-283454-GO22",
+    "DM-193315-283468-1GLE",
+    "DM-193327-283490-U9HZ"
+   ],
+   "directions": [
+    {
+     "direction_id": "DM-193296-283454-GO22:west",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-0c3cc668f1004350b6f72462e1cbe863",
+     "analysis_result_id": "analysis-ac536304c4424831b434f137bc1061a9",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 6.14,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193315-283468-1GLE:south",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-094ae04e66d9451b8353b01a60ba0784",
+     "analysis_result_id": "analysis-34469e03fecf4d048d290bb421c957fd",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 1.21,
+     "color": "red"
+    },
+    {
+     "direction_id": "DM-193315-283468-1GLE:north",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-dc306c3bb21c46ee8d62791ed65bc23c",
+     "analysis_result_id": "analysis-e53716ea6fa64d78a16bbd1805dda05b",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 5.1,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193327-283490-U9HZ:east",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-3d0eb17c7a2e4a4d8ab12e56a2c57b51",
+     "analysis_result_id": "analysis-fbaa6d12c5404f798c067c5fcbcb1910",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 3.98,
+     "color": "green"
+    }
+   ]
+  },
+  {
+   "case": "H4-void(장면 불러오기 거절, H3 장면으로 촬영)",
+   "capture_request_id": "capture-request-ae51944f",
+   "incident": "db211c3c",
+   "status": "completed",
+   "created_at": "2026-11-20T02:50:06.969246Z",
+   "road_segment_ids": [
+    "DM-193267-283624-JFYG",
+    "DM-193304-283639-JFYG",
+    "DM-193325-283628-1GLE",
+    "DM-193322-283550-1GLE",
+    "DM-193327-283490-U9HZ"
+   ],
+   "directions": [
+    {
+     "direction_id": "DM-193304-283639-JFYG:west",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-327973e6d00a40eda3af5513f00493ed",
+     "analysis_result_id": "analysis-fbae275aa00b4300a8a74a551038ecd6",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 8.96,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193325-283628-1GLE:south",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-bb724d82931741acac77b13bd69f83eb",
+     "analysis_result_id": "analysis-f52010889d26478cbc1782b4c9f8918e",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 5.17,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193322-283550-1GLE:north",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-78fa48281b3f4590a0f35c6a6403a489",
+     "analysis_result_id": "analysis-4e22f3111acf4a35a27806bb0104868a",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 4.84,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193327-283490-U9HZ:east",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-174ee89bc7eb4d28962e1d32497e2740",
+     "analysis_result_id": "analysis-673c3751c5a54008bd8668f2b2252b0d",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 3.98,
+     "color": "green"
+    }
+   ]
+  },
+  {
+   "case": "H4-void(장면 불러오기 거절, H3 장면으로 촬영)",
+   "capture_request_id": "capture-request-dc7e6593",
+   "incident": "db211c3c",
+   "status": "completed",
+   "created_at": "2026-11-20T02:50:21.984718Z",
+   "road_segment_ids": [
+    "DM-193267-283624-JFYG",
+    "DM-193304-283639-JFYG",
+    "DM-193325-283628-1GLE",
+    "DM-193322-283550-1GLE",
+    "DM-193327-283490-U9HZ",
+    "DM-193315-283468-1GLE"
+   ],
+   "directions": [
+    {
+     "direction_id": "DM-193304-283639-JFYG:west",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-fe74e04d9dcd4c8bbe407edfd24cac27",
+     "analysis_result_id": "analysis-58ec2006495f4012afc94b04629ce4c8",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 8.96,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193325-283628-1GLE:south",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-b783e53039d3494383180d8fdfa72e73",
+     "analysis_result_id": "analysis-86d8d6bcebcd4359b0f0f82c808825a7",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 5.17,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193322-283550-1GLE:north",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-ed768a5bfe8744eaba09abb611de6f39",
+     "analysis_result_id": "analysis-79325048a5ee49d88468e9a24e5e5099",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 4.84,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193327-283490-U9HZ:east",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-4e55e32d18f94134b320a9c30360efd2",
+     "analysis_result_id": "analysis-3913119bc3e34904a685723899c9396b",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 3.98,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193315-283468-1GLE:south",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-4ccb144813a9481f928b91bc4082e05e",
+     "analysis_result_id": "analysis-d95541fd981a44239ecc91be7d72d7f0",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 1.21,
+     "color": "red"
+    },
+    {
+     "direction_id": "DM-193315-283468-1GLE:north",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-f07478c757444fc5a3207ac8cc2e451c",
+     "analysis_result_id": "analysis-c1b6b5afef5c4df999a2ce1dddf4fc68",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 5.1,
+     "color": "green"
+    }
+   ]
+  },
+  {
+   "case": "H4",
+   "capture_request_id": "capture-request-dbef4d33",
+   "incident": "6d06f42a",
+   "status": "completed",
+   "created_at": "2026-11-20T02:50:41.072196Z",
+   "road_segment_ids": [
+    "DM-193201-283504-GO22",
+    "DM-193296-283454-GO22",
+    "DM-193315-283468-1GLE",
+    "DM-193327-283490-U9HZ"
+   ],
+   "directions": [
+    {
+     "direction_id": "DM-193296-283454-GO22:west",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-3f6849e9bce842d2897ec6236435686c",
+     "analysis_result_id": "analysis-5f7b250bca9346c7a21b9f114268c8a2",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 6.14,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193315-283468-1GLE:south",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-399a4aedf1ab42a9accc3d1784d7ab64",
+     "analysis_result_id": "analysis-8213a1b4c347493f99362eb71e1daf38",
+     "publication_reason_code": "superseded_input",
+     "free_width_m": 0.98,
+     "color": "red"
+    },
+    {
+     "direction_id": "DM-193315-283468-1GLE:north",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-7b64c5fbf7c3413cb6a9726851d458cd",
+     "analysis_result_id": "analysis-57b7fe29b4c74b9bb9ebcfda52602767",
+     "publication_reason_code": null,
+     "free_width_m": 5.13,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193327-283490-U9HZ:east",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-d706da19f43b4defb5b8ed3566fa62a4",
+     "analysis_result_id": "analysis-8d2755ad33e3468c8152a71a180ea8c0",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 3.98,
+     "color": "green"
+    }
+   ]
+  },
+  {
+   "case": "H4",
+   "capture_request_id": "capture-request-05f3998b",
+   "incident": "6d06f42a",
+   "status": "completed",
+   "created_at": "2026-11-20T02:50:56.048282Z",
+   "road_segment_ids": [
+    "DM-193267-283624-JFYG",
+    "DM-193304-283639-JFYG",
+    "DM-193325-283628-1GLE",
+    "DM-193322-283550-1GLE",
+    "DM-193327-283490-U9HZ"
+   ],
+   "directions": [
+    {
+     "direction_id": "DM-193304-283639-JFYG:west",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-314bed57711a4fdd87992f289f8690fb",
+     "analysis_result_id": "analysis-bdced576e0a641f59842f0d6f4ed98b8",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 8.96,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193325-283628-1GLE:south",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-75f652419f5646229456beea34e4ee8a",
+     "analysis_result_id": "analysis-e884444858024c71be3899c582f80ece",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 5.17,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193322-283550-1GLE:north",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-77b8c4dce1c340599d5a38b7dc679bc7",
+     "analysis_result_id": "analysis-1333c2a92e5e46e188b3f9ba64a0cc1c",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 4.84,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193327-283490-U9HZ:east",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-e7193ac479cf43c697d324bbaa28147e",
+     "analysis_result_id": "analysis-9b14d592ad344a19a51c770f86f6eb48",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 3.98,
+     "color": "green"
+    }
+   ]
+  },
+  {
+   "case": "H4",
+   "capture_request_id": "capture-request-ba126b8e",
+   "incident": "6d06f42a",
+   "status": "completed",
+   "created_at": "2026-11-20T02:51:11.098727Z",
+   "road_segment_ids": [
+    "DM-193267-283624-JFYG",
+    "DM-193304-283639-JFYG",
+    "DM-193325-283628-1GLE",
+    "DM-193322-283550-1GLE",
+    "DM-193327-283490-U9HZ",
+    "DM-193315-283468-1GLE"
+   ],
+   "directions": [
+    {
+     "direction_id": "DM-193304-283639-JFYG:west",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-8a8508060e5541debe4ff88979f38c35",
+     "analysis_result_id": "analysis-ec1014b6907a4dd48c2460eeca8185bf",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 8.96,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193325-283628-1GLE:south",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-08663543d0b74a49b22aa123e3efa088",
+     "analysis_result_id": "analysis-a9553536f8e34fecadf0a648c7b35dd1",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 5.17,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193322-283550-1GLE:north",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-b7d3879f001949d58e37b8f9d6db7a53",
+     "analysis_result_id": "analysis-11d9031249a542289b89b6ce2769c85c",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 4.84,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193327-283490-U9HZ:east",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-5533b0ec68464f489f504fff5b98ed52",
+     "analysis_result_id": "analysis-50e2d791081f476e9a28e690ac3f04ad",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 3.98,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193315-283468-1GLE:south",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-ce9557249801476b861310e4d260d5ea",
+     "analysis_result_id": "analysis-d8df5fcdf84c45898b041041cb475107",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 0.98,
+     "color": "red"
+    },
+    {
+     "direction_id": "DM-193315-283468-1GLE:north",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-7f512b4be09842abacc937a65d5e6382",
+     "analysis_result_id": "analysis-51a6342e267643f29b44fed1a163eef6",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 5.13,
+     "color": "green"
+    }
+   ]
+  },
+  {
+   "case": "H5",
+   "capture_request_id": "capture-request-39257d02",
+   "incident": "459f5b6b",
+   "status": "completed",
+   "created_at": "2026-11-20T02:51:29.004937Z",
+   "road_segment_ids": [
+    "DM-193201-283504-GO22",
+    "DM-193296-283454-GO22",
+    "DM-193315-283468-1GLE",
+    "DM-193327-283490-U9HZ"
+   ],
+   "directions": [
+    {
+     "direction_id": "DM-193296-283454-GO22:west",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-0ca7c39491a4469e925c37f0fff245d7",
+     "analysis_result_id": "analysis-9b4e843ddc084b0e9a3a592757065657",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 6.14,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193315-283468-1GLE:south",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-528bdd4330a84413970ea9cf1f966616",
+     "analysis_result_id": "analysis-faac75d80ea64e1a9768f2068e1acaf2",
+     "publication_reason_code": "superseded_input",
+     "free_width_m": 4.58,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193315-283468-1GLE:north",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-a9544c2df17f45ff9fac227f1fff166f",
+     "analysis_result_id": "analysis-38bac2321cf041928b9200fd2dc7c652",
+     "publication_reason_code": null,
+     "free_width_m": 0.99,
+     "color": "red"
+    },
+    {
+     "direction_id": "DM-193327-283490-U9HZ:east",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-98c1fe8ae5cd42cfa2f6f8c073dc9a32",
+     "analysis_result_id": "analysis-8fd4ee4ebaba4a2ea16db039855f053a",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 3.98,
+     "color": "green"
+    }
+   ]
+  },
+  {
+   "case": "H5",
+   "capture_request_id": "capture-request-09636979",
+   "incident": "459f5b6b",
+   "status": "completed",
+   "created_at": "2026-11-20T02:51:43.960646Z",
+   "road_segment_ids": [
+    "DM-193267-283624-JFYG",
+    "DM-193304-283639-JFYG",
+    "DM-193325-283628-1GLE",
+    "DM-193322-283550-1GLE",
+    "DM-193327-283490-U9HZ"
+   ],
+   "directions": [
+    {
+     "direction_id": "DM-193304-283639-JFYG:west",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-56f78ed535ba45288291b335d4e27145",
+     "analysis_result_id": "analysis-89976b3000b14fa182b8f4d436b0e515",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 8.96,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193325-283628-1GLE:south",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-53f9f8ebc90648f3beb6aa13ec5212cf",
+     "analysis_result_id": "analysis-9e0058a3b0764e43a88bdd9467979e5c",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 5.17,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193322-283550-1GLE:north",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-da08cdaa03cb4727b30c72b05ae72a0b",
+     "analysis_result_id": "analysis-c31b541c14094f778162ce80403e20fe",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 4.84,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193327-283490-U9HZ:east",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-67bbbc1065ad44de9750cfecc9ef42b8",
+     "analysis_result_id": "analysis-480406b096914c76b96947de7e3052b8",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 3.98,
+     "color": "green"
+    }
+   ]
+  },
+  {
+   "case": "H5",
+   "capture_request_id": "capture-request-0ed1c41f",
+   "incident": "459f5b6b",
+   "status": "completed",
+   "created_at": "2026-11-20T02:51:58.958083Z",
+   "road_segment_ids": [
+    "DM-193267-283624-JFYG",
+    "DM-193304-283639-JFYG",
+    "DM-193325-283628-1GLE",
+    "DM-193322-283550-1GLE",
+    "DM-193327-283490-U9HZ",
+    "DM-193315-283468-1GLE"
+   ],
+   "directions": [
+    {
+     "direction_id": "DM-193304-283639-JFYG:west",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-802e1d1a40ac44fc94a8b286d6c01251",
+     "analysis_result_id": "analysis-e9dd45378788400a994157ff4e08f166",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 8.96,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193325-283628-1GLE:south",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-6da8f5bed3594098bc2d834f05caa7aa",
+     "analysis_result_id": "analysis-56e2abb0d65342889ddc87e51ccab78c",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 5.17,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193322-283550-1GLE:north",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-87f88b583f0c403a8b295bd22f0d354d",
+     "analysis_result_id": "analysis-04fadbd7df3d4e8b80e596425bf529ed",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 4.84,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193327-283490-U9HZ:east",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-892ebda4d61642f0a591d7f6a2915026",
+     "analysis_result_id": "analysis-634c1291d65e4f198d027ae10d572353",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 3.98,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193315-283468-1GLE:south",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-81d01aa392bc44dab28bf03233016632",
+     "analysis_result_id": "analysis-5dcfd055f8e54fca8fde8a9d19fb4851",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 4.58,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193315-283468-1GLE:north",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-0038d983973e494eb7601ecab722d4d5",
+     "analysis_result_id": "analysis-116771679eaf4de089ac90fa6ababeed",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 0.99,
+     "color": "red"
+    }
+   ]
+  },
+  {
+   "case": "H6",
+   "capture_request_id": "capture-request-a45bcf10",
+   "incident": "db9ec645",
+   "status": "completed",
+   "created_at": "2026-11-20T02:52:16.726154Z",
+   "road_segment_ids": [
+    "DM-193201-283504-GO22",
+    "DM-193296-283454-GO22",
+    "DM-193315-283468-1GLE",
+    "DM-193327-283490-U9HZ"
+   ],
+   "directions": [
+    {
+     "direction_id": "DM-193296-283454-GO22:west",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-87651af1075447108be8f30ed8d9ece9",
+     "analysis_result_id": "analysis-9efc44558ab5499ea33a2585ce27e4c9",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 6.14,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193315-283468-1GLE:south",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-607f01f7edd040c689f7dd3353899697",
+     "analysis_result_id": "analysis-dd404672e78447bab31bd14f75832ddf",
+     "publication_reason_code": "superseded_input",
+     "free_width_m": 4.61,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193315-283468-1GLE:north",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-7b1e69261c8f4133859745a6af38acc6",
+     "analysis_result_id": "analysis-900d57e7eba0442d82493be4bb97db01",
+     "publication_reason_code": null,
+     "free_width_m": 4.45,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193327-283490-U9HZ:east",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-ef0564d47d7b44f9bc2a31ae82c37d80",
+     "analysis_result_id": "analysis-50589e7b35b34aea92bfc880cd03f1d7",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 3.98,
+     "color": "green"
+    }
+   ]
+  },
+  {
+   "case": "H6",
+   "capture_request_id": "capture-request-e663bd6a",
+   "incident": "db9ec645",
+   "status": "completed",
+   "created_at": "2026-11-20T02:52:46.568888Z",
+   "road_segment_ids": [
+    "DM-193201-283504-GO22",
+    "DM-193296-283454-GO22",
+    "DM-193315-283468-1GLE",
+    "DM-193327-283490-U9HZ"
+   ],
+   "directions": [
+    {
+     "direction_id": "DM-193296-283454-GO22:west",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-4b6f4e735829439d987f29c0f7791a44",
+     "analysis_result_id": "analysis-6d5322acfe504dbcb163b1fdea7091c5",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 6.14,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193315-283468-1GLE:south",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-aac91fead0eb4c2c8a2d8c1a7644a899",
+     "analysis_result_id": "analysis-4501df92a39c4ff9aa5e557861b67e13",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 4.61,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193315-283468-1GLE:north",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-029a8b376ab840e88263c571becbd84e",
+     "analysis_result_id": "analysis-8ae930aa5b414c79b1356eaebd649fdf",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 4.45,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193327-283490-U9HZ:east",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-65c6644c234c44c285f4c5a9573b0c1c",
+     "analysis_result_id": "analysis-a839d37e8a5b4e3fb5d4d07a61cb4b31",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 3.98,
+     "color": "green"
+    }
+   ]
+  },
+  {
+   "case": "H6",
+   "capture_request_id": "capture-request-948b43ef",
+   "incident": "db9ec645",
+   "status": "completed",
+   "created_at": "2026-11-20T02:53:01.572464Z",
+   "road_segment_ids": [
+    "DM-193201-283504-GO22",
+    "DM-193296-283454-GO22",
+    "DM-193315-283468-1GLE",
+    "DM-193327-283490-U9HZ"
+   ],
+   "directions": [
+    {
+     "direction_id": "DM-193296-283454-GO22:west",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-f0fd49011d1f4c5c98d75431770033fe",
+     "analysis_result_id": "analysis-47f2b9dbc9414f91ac6770bd9d58c169",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 6.14,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193315-283468-1GLE:south",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-f6b8047aa05e45908da4d862d097e14b",
+     "analysis_result_id": "analysis-9c92ebae59494f37801d26753e038fa5",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 4.61,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193315-283468-1GLE:north",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-87da1a6658a240e4a3d5fedc7f671ffe",
+     "analysis_result_id": "analysis-e50bc477f97642f2b8966dd46f8e030d",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 4.45,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193327-283490-U9HZ:east",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-54f2427eb7f94027b1ebcccdff803632",
+     "analysis_result_id": "analysis-5d35a2c6ffb54669aea4b9aa76a68e22",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 3.98,
+     "color": "green"
+    }
+   ]
+  },
+  {
+   "case": "H7-경형 중간 출동(집계 안 함)",
+   "capture_request_id": "capture-request-fb0abdac",
+   "incident": "0d12f211",
+   "status": "completed",
+   "created_at": "2026-11-20T02:53:41.243572Z",
+   "road_segment_ids": [
+    "DM-193201-283504-GO22",
+    "DM-193296-283454-GO22",
+    "DM-193315-283468-1GLE",
+    "DM-193327-283490-U9HZ"
+   ],
+   "directions": [
+    {
+     "direction_id": "DM-193296-283454-GO22:west",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-9130216144a94f5e935060fe4ae17239",
+     "analysis_result_id": "analysis-87108230e16c4257a5866c487352b0a2",
+     "publication_reason_code": null,
+     "free_width_m": 6.14,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193315-283468-1GLE:south",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-0868b9b771fe4453aa68d54a0a7d86c1",
+     "analysis_result_id": "analysis-ea3696250185475bbf47f0295923a43c",
+     "publication_reason_code": "superseded_input",
+     "free_width_m": 4.57,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193315-283468-1GLE:north",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-26823f9160d744549a8e4b7197fb9d88",
+     "analysis_result_id": "analysis-9755a444266c4060bfc7788e1c507fa2",
+     "publication_reason_code": null,
+     "free_width_m": 5.1,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193327-283490-U9HZ:east",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-9a4317b511764e668e91ad4bfab5a512",
+     "analysis_result_id": "analysis-6c2af81de0b44eaebd5c9a86ca66999e",
+     "publication_reason_code": null,
+     "free_width_m": 0.67,
+     "color": "red"
+    }
+   ]
+  },
+  {
+   "case": "H7",
+   "capture_request_id": "capture-request-b07a971d",
+   "incident": "6da6be3e",
+   "status": "completed",
+   "created_at": "2026-11-20T02:55:10.432143Z",
+   "road_segment_ids": [
+    "DM-193201-283504-GO22",
+    "DM-193296-283454-GO22",
+    "DM-193315-283468-1GLE",
+    "DM-193327-283490-U9HZ"
+   ],
+   "directions": [
+    {
+     "direction_id": "DM-193296-283454-GO22:west",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-42c0616027284bb8815ec358851d620f",
+     "analysis_result_id": "analysis-782e617f77ff414492899b248480b7cf",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 6.14,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193315-283468-1GLE:south",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-2a31b1f6464a4c6ea8214f87932f47ac",
+     "analysis_result_id": "analysis-ca9a35aa90db488aad6fcf91f5936461",
+     "publication_reason_code": "superseded_input",
+     "free_width_m": 4.57,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193315-283468-1GLE:north",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-fd7cf265befd41a0b9c40d523dc79974",
+     "analysis_result_id": "analysis-2a05c78bb79a48e4811adcb84aadf028",
+     "publication_reason_code": null,
+     "free_width_m": 5.1,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193327-283490-U9HZ:east",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-9b19f43ed09245d19e35bf8023c0e1b1",
+     "analysis_result_id": "analysis-1ce1dcf448fa4c52894dbf91bc5d70a5",
+     "publication_reason_code": null,
+     "free_width_m": 0.67,
+     "color": "red"
+    }
+   ]
+  },
+  {
+   "case": "H7",
+   "capture_request_id": "capture-request-071b3e74",
+   "incident": "6da6be3e",
+   "status": "completed",
+   "created_at": "2026-11-20T02:55:40.432518Z",
+   "road_segment_ids": [
+    "DM-193201-283504-GO22",
+    "DM-193296-283454-GO22",
+    "DM-193315-283468-1GLE",
+    "DM-193327-283490-U9HZ"
+   ],
+   "directions": [
+    {
+     "direction_id": "DM-193296-283454-GO22:west",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-4d44a1efc8f74d4abfe7e949dd6239ba",
+     "analysis_result_id": "analysis-b11b0a000c7c477db527af542b460eb3",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 6.14,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193315-283468-1GLE:south",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-cd8346aad403440380467d2b21b6cc16",
+     "analysis_result_id": "analysis-cb834f437c9e40309b72f8630c7ce3ee",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 4.57,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193315-283468-1GLE:north",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-f008073a00814c4fa9b346b2253f74ff",
+     "analysis_result_id": "analysis-513a3778de3540c3a3e1b5b3482a193a",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 5.1,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193327-283490-U9HZ:east",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-9b5349a4215a42d8af54b8ab73b8e241",
+     "analysis_result_id": "analysis-f705f39239b84f9da8a8c7a638a15aac",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 0.67,
+     "color": "red"
+    }
+   ]
+  },
+  {
+   "case": "H8",
+   "capture_request_id": "capture-request-4b794e19",
+   "incident": "00e4007d",
+   "status": "completed",
+   "created_at": "2026-11-20T02:55:56.387529Z",
+   "road_segment_ids": [
+    "DM-193201-283504-GO22",
+    "DM-193296-283454-GO22",
+    "DM-193315-283468-1GLE",
+    "DM-193327-283490-U9HZ"
+   ],
+   "directions": [
+    {
+     "direction_id": "DM-193296-283454-GO22:west",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-592a1122c652422f8831f863a2334c78",
+     "analysis_result_id": "analysis-db112a222100412d8a8377b4a41c47a3",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 6.14,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193315-283468-1GLE:south",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-41ebaa0266b548d8b69b22442da754f8",
+     "analysis_result_id": "analysis-ac578324704944fea8445c9330eed899",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 4.57,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193315-283468-1GLE:north",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-74c4fd5c222f419492c6669eae2f4f72",
+     "analysis_result_id": "analysis-4a3241f8e1ee457f930d64b34f401fc8",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 5.1,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193327-283490-U9HZ:east",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-27754ae902cb4e72a2cc29e8196fff2e",
+     "analysis_result_id": "analysis-18ca3c310b1e41019642b849f1dacc5a",
+     "publication_reason_code": null,
+     "free_width_m": 1.6,
+     "color": "red"
+    }
+   ]
+  },
+  {
+   "case": "H8",
+   "capture_request_id": "capture-request-9ea19fb1",
+   "incident": "00e4007d",
+   "status": "completed",
+   "created_at": "2026-11-20T02:56:11.341780Z",
+   "road_segment_ids": [
+    "DM-193201-283504-GO22",
+    "DM-193296-283454-GO22",
+    "DM-193315-283468-1GLE",
+    "DM-193327-283490-U9HZ"
+   ],
+   "directions": [
+    {
+     "direction_id": "DM-193296-283454-GO22:west",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-2b1a855c7aad44d091297a9011ac37fa",
+     "analysis_result_id": "analysis-d593c87f99e5451f9fa6f4335dff1f0a",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 6.14,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193315-283468-1GLE:south",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-15d2006748bf48159b42308271aa54f1",
+     "analysis_result_id": "analysis-1d701936624f493cb05b1ec1e40a7b2e",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 4.57,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193315-283468-1GLE:north",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-1114f9d4b8be44bdb92cbf08a187a0c6",
+     "analysis_result_id": "analysis-d8a7170aba66490caf5b42d1e9d4665f",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 5.1,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193327-283490-U9HZ:east",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-f7a1077c08ae428aa6d40aaa7d843453",
+     "analysis_result_id": "analysis-8e0de98771a04aa8837e15a71ee333b8",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 1.6,
+     "color": "red"
+    }
+   ]
+  },
+  {
+   "case": "H8",
+   "capture_request_id": "capture-request-23f2755d",
+   "incident": "00e4007d",
+   "status": "completed",
+   "created_at": "2026-11-20T02:56:26.363059Z",
+   "road_segment_ids": [
+    "DM-193201-283504-GO22",
+    "DM-193296-283454-GO22",
+    "DM-193315-283468-1GLE",
+    "DM-193327-283490-U9HZ"
+   ],
+   "directions": [
+    {
+     "direction_id": "DM-193296-283454-GO22:west",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-597e45512347439d80e2227663167a41",
+     "analysis_result_id": "analysis-8d43dc7471a0487b8997b8354e7f682a",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 6.14,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193315-283468-1GLE:south",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-5ba8fd86636f44c688b418b0e22c658d",
+     "analysis_result_id": "analysis-c5fb66761a81441e84c78e3a7feac157",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 4.57,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193315-283468-1GLE:north",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-c7184c555dba4e248834fcc9951775ee",
+     "analysis_result_id": "analysis-531a338878c94cb28dfb303bc4c39366",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 5.1,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193327-283490-U9HZ:east",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-c4b81afb29ad442d82c75e822d055aaf",
+     "analysis_result_id": "analysis-5406030b98db4d69a8339617d39a0050",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 1.6,
+     "color": "red"
+    }
+   ]
+  },
+  {
+   "case": "H9",
+   "capture_request_id": "capture-request-c0d6d64e",
+   "incident": "9718c704",
+   "status": "completed",
+   "created_at": "2026-11-20T02:56:44.699048Z",
+   "road_segment_ids": [
+    "DM-193201-283504-GO22",
+    "DM-193296-283454-GO22",
+    "DM-193315-283468-1GLE",
+    "DM-193327-283490-U9HZ"
+   ],
+   "directions": [
+    {
+     "direction_id": "DM-193296-283454-GO22:west",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-4b75664f70ab4ab2900cc0c512b76a08",
+     "analysis_result_id": "analysis-d144df877773454cbcdf30465ea0d234",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 6.14,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193315-283468-1GLE:south",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-3c1f9b16d9334c9dabcd57b76f76d3ce",
+     "analysis_result_id": "analysis-078989c69ea34673b4edf5124ce9a8f0",
+     "publication_reason_code": "superseded_input",
+     "free_width_m": 1.46,
+     "color": "red"
+    },
+    {
+     "direction_id": "DM-193315-283468-1GLE:north",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-ca6ec84b60234cf2b8c7689f2b8a381f",
+     "analysis_result_id": "analysis-6db76631b11644fca9c8e132ce5f8aec",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 5.1,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193327-283490-U9HZ:east",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-a616287ff7264acf92b86867c5730f48",
+     "analysis_result_id": "analysis-824c8ef5cbe64aad8bb294a3f114e1b3",
+     "publication_reason_code": null,
+     "free_width_m": 3.98,
+     "color": "green"
+    }
+   ]
+  },
+  {
+   "case": "H9",
+   "capture_request_id": "capture-request-2676be88",
+   "incident": "9718c704",
+   "status": "completed",
+   "created_at": "2026-11-20T02:56:59.676382Z",
+   "road_segment_ids": [
+    "DM-193267-283624-JFYG",
+    "DM-193304-283639-JFYG",
+    "DM-193325-283628-1GLE",
+    "DM-193322-283550-1GLE",
+    "DM-193327-283490-U9HZ"
+   ],
+   "directions": [
+    {
+     "direction_id": "DM-193304-283639-JFYG:west",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-d6cd0d76390741329407892ec49ee4b6",
+     "analysis_result_id": "analysis-9a0bb4a937b349fe83da2b6af8659c41",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 8.96,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193325-283628-1GLE:south",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-1af9645b68fe49ec90af085e14489837",
+     "analysis_result_id": "analysis-8016adc10d8248c7bab9b6807e66c2d1",
+     "publication_reason_code": null,
+     "free_width_m": 1.63,
+     "color": "red"
+    },
+    {
+     "direction_id": "DM-193322-283550-1GLE:north",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-7fbd5a8bea584f659cdf6f69b505a121",
+     "analysis_result_id": "analysis-1c95b6c23c1c4da2bf57560eaea3fd2e",
+     "publication_reason_code": "frame_unchanged",
+     "free_width_m": 4.84,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193327-283490-U9HZ:east",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-c6460c39e9924a418f50e04a7d840ad4",
+     "analysis_result_id": "analysis-2a68f58eded647a9959806782ca1132f",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 3.98,
+     "color": "green"
+    }
+   ]
+  },
+  {
+   "case": "H9",
+   "capture_request_id": "capture-request-18d8a022",
+   "incident": "9718c704",
+   "status": "completed",
+   "created_at": "2026-11-20T02:57:14.669297Z",
+   "road_segment_ids": [
+    "DM-193315-283468-1GLE",
+    "DM-193325-283628-1GLE"
+   ],
+   "directions": [
+    {
+     "direction_id": "DM-193315-283468-1GLE:south",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-4f178a4c78dd4faa961571beba6b5250",
+     "analysis_result_id": "analysis-59bce6ad27f64707b8579622a6e51390",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 1.46,
+     "color": "red"
+    },
+    {
+     "direction_id": "DM-193315-283468-1GLE:north",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-cdb162751daf4fda99fc328906f2da1c",
+     "analysis_result_id": "analysis-62886468c82d4be3b1da6bab21f41746",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 5.1,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193325-283628-1GLE:south",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-1328a4d3bc34497eb19dc43005c8fb84",
+     "analysis_result_id": "analysis-368545cbf0954ef0b4d6925eede6d694",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 1.63,
+     "color": "red"
+    }
+   ]
+  },
+  {
+   "case": "H10",
+   "capture_request_id": "capture-request-190b5aa9",
+   "incident": "8fd24bbe",
+   "status": "completed",
+   "created_at": "2026-11-20T02:57:35.170674Z",
+   "road_segment_ids": [
+    "DM-193201-283504-GO22",
+    "DM-193296-283454-GO22",
+    "DM-193315-283468-1GLE",
+    "DM-193327-283490-U9HZ"
+   ],
+   "directions": [
+    {
+     "direction_id": "DM-193296-283454-GO22:west",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-fec23c9efc944c7f8cc3504804052822",
+     "analysis_result_id": "analysis-3800aad56c68425e99eae383d72dc407",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 6.14,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193315-283468-1GLE:south",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-10a14722cfab453a8858f1864b7484ed",
+     "analysis_result_id": "analysis-b41735a888a44350b46acb2d49bec35b",
+     "publication_reason_code": "superseded_input",
+     "free_width_m": 4.59,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193315-283468-1GLE:north",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-d90bc5909eb94806b86038ef1f755cd6",
+     "analysis_result_id": "analysis-056a493687264856b3b1d6627832af3c",
+     "publication_reason_code": null,
+     "free_width_m": 0.79,
+     "color": "red"
+    },
+    {
+     "direction_id": "DM-193327-283490-U9HZ:east",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-74e6f1a19bad485bbcfed3be95a55577",
+     "analysis_result_id": "analysis-d64d2b9df3f44f15be5b77855eb6e367",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 3.98,
+     "color": "green"
+    }
+   ]
+  },
+  {
+   "case": "H10",
+   "capture_request_id": "capture-request-07124357",
+   "incident": "8fd24bbe",
+   "status": "completed",
+   "created_at": "2026-11-20T02:57:50.127337Z",
+   "road_segment_ids": [
+    "DM-193267-283624-JFYG",
+    "DM-193304-283639-JFYG",
+    "DM-193325-283628-1GLE",
+    "DM-193322-283550-1GLE",
+    "DM-193327-283490-U9HZ"
+   ],
+   "directions": [
+    {
+     "direction_id": "DM-193304-283639-JFYG:west",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-38c44965bf6b40fd98376cddec1b9998",
+     "analysis_result_id": "analysis-2cef004aa9af43ebbea761d939629a7f",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 8.96,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193325-283628-1GLE:south",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-68a6a5cfd6874405a71f8162a5a0f22a",
+     "analysis_result_id": "analysis-18b9a3b0f10047fc99ffa8b6a61a64ca",
+     "publication_reason_code": null,
+     "free_width_m": 5.13,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193322-283550-1GLE:north",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-efb30318ef00440d9b7cf57e9d050ef6",
+     "analysis_result_id": "analysis-37a62da53a2e4110a4f94d49c6145369",
+     "publication_reason_code": null,
+     "free_width_m": 0.92,
+     "color": "red"
+    },
+    {
+     "direction_id": "DM-193327-283490-U9HZ:east",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-3cbacdc495964bab9761e0a6a5148f71",
+     "analysis_result_id": "analysis-97af4cecab034288832c759162d32eb2",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 3.98,
+     "color": "green"
+    }
+   ]
+  },
+  {
+   "case": "H10",
+   "capture_request_id": "capture-request-0b44e235",
+   "incident": "8fd24bbe",
+   "status": "completed",
+   "created_at": "2026-11-20T02:58:05.135377Z",
+   "road_segment_ids": [
+    "DM-193315-283468-1GLE",
+    "DM-193322-283550-1GLE"
+   ],
+   "directions": [
+    {
+     "direction_id": "DM-193315-283468-1GLE:south",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-b747411996c44ce3841f9bb05b6d6042",
+     "analysis_result_id": "analysis-c8782fd5c5734d1b86f6e1df9e02b16f",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 4.59,
+     "color": "green"
+    },
+    {
+     "direction_id": "DM-193315-283468-1GLE:north",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-a61dd49fa6c04a1ca7cf4122add673e1",
+     "analysis_result_id": "analysis-501d0fa352ad45d7975a7a33ea9aea07",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 0.79,
+     "color": "red"
+    },
+    {
+     "direction_id": "DM-193322-283550-1GLE:north",
+     "analysis_status": "succeeded",
+     "reason_code": null,
+     "photo_id": "photo-7c9ed4efe7204f888090516b4758da01",
+     "analysis_result_id": "analysis-f38d9a3b3b6f465ab47bc899a0cff362",
+     "publication_reason_code": "same_frame",
+     "free_width_m": 0.92,
+     "color": "red"
+    }
+   ]
+  }
+ ]
+}

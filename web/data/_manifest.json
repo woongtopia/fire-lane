@@ -1,23 +1,23 @@
 {
-  "generated_at": "2026-11-20T09:12:07+09:00",
+  "generated_at": "2026-11-20T11:57:08+09:00",
   "note": "publish_web.py 산출물. 손으로 고치지 마라 — 다음 실행에 덮어써진다.",
   "source": {
     "segments.geojson": {
-      "sha256": "b50bc8b89de681e50459ba0d49e6d851bfa3276697f0e74c2b47850d6658bfc1",
-      "bytes": 1261784
+      "sha256": "76339c62f855796ce64b03fec9c8e626972f53f62d10f759970e4fb29be1d9df",
+      "bytes": 1261758
     },
     "segments.schema.json": {
-      "sha256": "05a444d6b3cf543584d1588083fcab071c2857de83902ff5088d77874ae43dea",
+      "sha256": "84e785fe62f12e27bb273084ebc138daaf89e8196436fe61fbcc942d03e6fbc9",
       "bytes": 15108
     },
     "_manifest.json": {
-      "sha256": "74696960c0a3e46c841298a4baf048b87219b02d7b62643a2e37df1150dab340",
-      "bytes": 67025
+      "sha256": "9b0b5ea5bbe7638a2dfd09062d39f11c9054ec8b2b06c501c0da0fdd4352b980",
+      "bytes": 74294
     }
   },
   "files": {
     "apartment_candidates.json": {
-      "sha256": "7d660f56dd3876a104fd5324809e58107e3403fa67699dd953d9f9bea07e44c4",
+      "sha256": "702c15cd5d7bb7142a7617fcc9220edee26727447d062d97fc5aed0f72ef17d4",
       "bytes": 270422
     },
     "boundary.geojson": {
@@ -81,11 +81,11 @@
       "bytes": 97372
     },
     "segments.geojson": {
-      "sha256": "093d75299652ecf8b5203ecf5f8dabbbc98a80a0f522c9e1c16e112b36d280a1",
-      "bytes": 1063342
+      "sha256": "7f46c7d0dd6745e8447eeb260c019c3b35b622da7740c0ca6c38e4f59bbcab89",
+      "bytes": 1063316
     },
     "segments.schema.json": {
-      "sha256": "fb745431dd3e53882e06b5dcd67f30ebc454f72e64b391823f205a0a03a164d5",
+      "sha256": "6e624e2b49aba269e6bb3fd2636a1160fa1451a316731e0d9d11f0e3c97c78cb",
       "bytes": 14903
     },
     "stations.geojson": {
@@ -101,7 +101,7 @@
       "bytes": 349
     },
     "view.json": {
-      "sha256": "6affc69e4bc80e82d89078a4c344add8be81c1e1ef5d67edda6fc95df361c27f",
+      "sha256": "e930c21e3a4a3e33ce2013c53b1717509e5395808ce16afdadd249d1871f49c9",
       "bytes": 590
     }
   },

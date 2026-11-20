@@ -1,8 +1,8 @@
 {
- "all": "1caa54fdfccb6055",
+ "all": "b50ea8abff0b707f",
  "files": {
-  "src/firelane/cctv_review.py": "762f9203628b",
-  "src/firelane/seg/cctv.py": "d911c0cb5da8",
+  "src/firelane/cctv_review.py": "aed414430ce5",
+  "src/firelane/seg/cctv.py": "2afe0ca20bcc",
   "src/firelane/seg/centerline_addition.py": "7876be9189b0",
   "src/firelane/seg/centerline_correction.py": "a6793ccdfdbc",
   "src/firelane/seg/geom.py": "06ece8ca0a76",
@@ -13,6 +13,6 @@
   "src/firelane/seg/scope.py": "70e92f1f6c28",
   "src/firelane/seg/width.py": "744bbf710db3",
   "src/firelane/segkey.py": "8425922ed657",
-  "src/firelane/segments.py": "ecaa3f73d232"
+  "src/firelane/segments.py": "13aca4d705b9"
  }
 }
