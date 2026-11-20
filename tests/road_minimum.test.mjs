@@ -119,12 +119,21 @@ test("a wide enclosed road island cannot substitute for the connected narrow cor
   assert.ok(result.bottleneck.free_line[1].x<=200);
 });
 
-test("an ambiguous near entrance remains unavailable instead of choosing the widest seed",()=>{
+test("an obstacle on the near-row centre starts from both side gaps instead of stopping",()=>{
   const decoded=road(),y=middle(decoded);
   paint(decoded,30,y,50,74,13);
   const result=estimateRoadMinimum(decoded,6);
-  assert.equal(result.status,"unavailable");assert.equal(result.width_m,null);
-  assert.equal(result.bottleneck,null);assert.match(result.reason,/출발 통로가 불명확/);
+  estimated(result);near(result.width_m,2);
+  assert.equal(result.diagnostics.multiple_complete_paths,true);
+  assert.deepEqual(estimateRoadMinimum(decoded,6),result);
+});
+
+test("an off-centre near obstacle reports the wider side gap, never the summed gaps",()=>{
+  const decoded=road(),y=middle(decoded);
+  paint(decoded,20,y,40,74,13);
+  const result=estimateRoadMinimum(decoded,6);
+  estimated(result);near(result.width_m,3);
+  assert.ok(result.bottleneck.free_line[0].x>=400);
 });
 
 test("equal bottleneck paths are deterministic and disclose multiple complete paths",()=>{
