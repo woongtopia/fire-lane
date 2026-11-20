@@ -1,4 +1,4 @@
-"""팀 추가 CCTV 지점이 공공 CCTV와 같은 25m 판정에 들어가는지 확인한다(DECISIONS §454)."""
+"""팀 추가 CCTV 지점이 공공 CCTV와 같은 25m 판정에 들어가는지 확인한다(DECISIONS §455)."""
 import json
 
 import pytest
@@ -65,4 +65,4 @@ def test_judgment_input_matches_the_screen_and_api_file():
     from firelane.seg.cctv import WEB_TEAM_CCTV_SITES
 
     assert TEAM_CCTV_SITES.read_bytes() == WEB_TEAM_CCTV_SITES.read_bytes(), (
-        "data/field/team_cctv_sites.geojson 과 web/real-cctv-sites.geojson 을 함께 고쳐라(DECISIONS §454)")
+        "data/field/team_cctv_sites.geojson 과 web/real-cctv-sites.geojson 을 함께 고쳐라(DECISIONS §455)")

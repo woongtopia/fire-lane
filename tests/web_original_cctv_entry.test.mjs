@@ -883,7 +883,7 @@ for(const failures of [0,2])test(`공개 연결 ${failures ? "실패 후 재시�
 });
 
 for(const swapped of [true,false])test(swapped
-  ? "팀 추가 CCTV 지점을 바꿔 끼운 뒤 공용 사진 목록을 한 번 더 읽는다(DECISIONS §454)"
+  ? "팀 추가 CCTV 지점을 바꿔 끼운 뒤 공용 사진 목록을 한 번 더 읽는다(DECISIONS §455)"
   : "팀 추가 CCTV 지점이 그대로면 공용 사진 목록을 더 읽지 않는다",async()=>{
   const source=readFileSync(new URL("../web/js/main.js",import.meta.url),"utf8").replace(/^import .+;\r?$/gm,"");
   const capture=captureHarness(),ui=mainUiHarness(),refreshes=[],datasets=[];

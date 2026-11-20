@@ -488,7 +488,7 @@ def main():
 
     # CCTV 유효 범위. needs_cv 구간이 이 안에 없으면 영상판정 자체가 불가능하다.
     cctv = gpd.read_file(OUT/"cctv_5186.gpkg").to_crs(CRS_M)
-    # 팀 추가 지점도 공공 CCTV와 같은 25m 기준으로 센다(DECISIONS §454). 공공 대장 발행에는 넣지 않는다.
+    # 팀 추가 지점도 공공 CCTV와 같은 25m 기준으로 센다(DECISIONS §455). 공공 대장 발행에는 넣지 않는다.
     cctv_u = unary_union([*cctv.geometry, *team_cctv_points(crs=CRS_M)])
     cctv_assessor = CctvAssessor(cctv_u)
 

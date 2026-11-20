@@ -87,7 +87,7 @@ def test_context_includes_added_road_junctions_and_checks_walk_input(monkeypatch
 
 
 def test_context_counts_team_cctv_like_production(monkeypatch):
-    """폭 검토의 CCTV 상태도 생산 판정처럼 팀 추가 지점을 센다(DECISIONS §454, PR #502 리뷰).
+    """폭 검토의 CCTV 상태도 생산 판정처럼 팀 추가 지점을 센다(DECISIONS §455, PR #502 리뷰).
 
     팀 지점을 빼면 재계산한 CCTV 거리가 저장값과 달라 그 도로의 폭 검토가 불일치로 보류된다.
     """

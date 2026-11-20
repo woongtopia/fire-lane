@@ -138,7 +138,7 @@ def validate_snapshot():
     # 후보 계산에 사용하는 위치를 대조한다. 설치일의 드라이버별 날짜 타입은 쓰지 않는다.
     _require_same_frames(cameras[["geometry"]],
                          gpd.read_file(PROCESSED / "cctv.geojson")[["geometry"]])
-    # segments와 같은 카메라 목록(공공 대장 + 팀 추가 지점, DECISIONS §454)으로 거리를 다시 잰다.
+    # segments와 같은 카메라 목록(공공 대장 + 팀 추가 지점, DECISIONS §455)으로 거리를 다시 잰다.
     result, changed, reviewed = apply_approved_reviews(
         frame, unary_union([*cameras.geometry, *team_cctv_points(crs=cameras.crs)]))
     original = _read(PROCESSED / "segments.geojson")

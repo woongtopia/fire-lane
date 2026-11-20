@@ -57,6 +57,14 @@ FIELDS = (
     "display_ms",  # GIS가 잰 촬영 요청부터 결과·경로 표시까지의 ms(capture_display). 서버 시계가 아니다
     "results_ms",  # 같은 GIS 시계로 잰 촬영 요청부터 결과 반영까지의 ms
     "route_ms",  # 같은 GIS 시계로 잰 촬영 요청부터 경로 다시 그리기까지의 ms. 다시 그리지 않았으면 없다
+    "camera_id",  # capture_photo_timing: 같은 회차의 방향별 촬영 대상 식별자
+    "direction_id",
+    "client_run_id",
+    "photo_id",  # 사진 등록 전에 실패했으면 없다
+    "analysis_status",
+    "capture_ms",  # 3D 브라우저 시계로 잰 단계 시간. 서버 elapsed_ms·순수 추론 시간이 아니다
+    "registration_ms",
+    "analysis_ms",
 )
 
 # 값 하나의 최대 길이. 넘으면 잘라 끝에 ~ 를 붙인다.

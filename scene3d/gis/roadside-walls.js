@@ -3,10 +3,11 @@ import { groundToWorldXYZ } from "../view/ground-frame.js";
 import { createRoadsideFacadeMaterial, ROAD_SIDE_FACADE_SURFACE } from "./surface-materials.js";
 
 export const ROAD_SIDE_WALL_SPEC = Object.freeze({
-  revision: "roadside-walls-v6-window-facade",
+  revision: "roadside-walls-v8-5m-width-range-window-facade",
+  road_width_gte_m: 2.5,
   road_width_lt_m: 6,
   road_width_basis: "GIS_DERIVED_MIN_WIDTH",
-  height_m: 10,
+  height_m: 5,
   color: ROAD_SIDE_FACADE_SURFACE.color,
   surface: ROAD_SIDE_FACADE_SURFACE,
   thickness_m: 0,
@@ -21,9 +22,9 @@ export function createRoadsideWalls(THREE, group) {
   const positions = [], uvs = [];
   for (const boundary of boundaries) {
     if (!Array.isArray(boundary?.segments)) throw new Error("도로 옆 벽의 경계 구간이 올바르지 않습니다.");
-    // 전체 도로면으로 교차로를 먼저 열어 둔 뒤 벽만 거른다. 정확히 6m와 폭 미확정은 제외한다.
+    // 전체 도로면으로 교차로를 먼저 열어 둔 뒤 벽만 거른다. 2.5m 이상·6m 미만의 확정 폭만 포함한다.
     if (boundary.widthStatus !== ROAD_SIDE_WALL_SPEC.road_width_basis
-        || !Number.isFinite(boundary.widthM) || boundary.widthM <= 0
+        || !Number.isFinite(boundary.widthM) || boundary.widthM < ROAD_SIDE_WALL_SPEC.road_width_gte_m
         || boundary.widthM >= ROAD_SIDE_WALL_SPEC.road_width_lt_m) continue;
     for (const segment of boundary.segments) {
       if (!Array.isArray(segment) || segment.length !== 2 || segment.some(point =>
@@ -70,7 +71,7 @@ export function createRoadsideWalls(THREE, group) {
       materials = createRoadsideFacadeMaterial(THREE);
       const material = materials.material;
       mesh = new THREE.Mesh(geometry, material);
-      mesh.name = "도로 양옆 가상 창문 외벽 · 높이 10m";
+      mesh.name = `도로 양옆 가상 창문 외벽 · 높이 ${ROAD_SIDE_WALL_SPEC.height_m}m`;
       mesh.userData = { role: "gis_roadside_wall", fixed: true, editable: false,
         ...ROAD_SIDE_WALL_SPEC, segment_count: vertices.length / 18 };
       mesh.castShadow = true;

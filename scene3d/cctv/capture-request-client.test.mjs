@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import { createCaptureRequestClient, captureReportItems, validateCaptureRequest } from './capture-request-client.js';
 
 const ID=`capture-request-${'a'.repeat(32)}`, CAMERA=`CCTV-${'b'.repeat(32)}`, UUID='11111111-1111-4111-8111-111111111111';
@@ -12,6 +13,50 @@ const round=()=>({capture_request_id:ID,context_id:UUID,executor_tab_id:'tab-dem
   created_at:'2026-10-30T00:00:00Z',updated_at:'2026-10-30T00:00:00Z',expires_at:'2026-10-30T00:02:00Z'});
 const response=(value,status=200)=>new Response(JSON.stringify(value),{status,headers:{'Content-Type':'application/json'}});
 const options=()=>({apiBase:'https://firelane.example',token:'test-private-token',delay:async()=>{}});
+const unmeasured={capture_ms:null,registration_ms:null,analysis_ms:null};
+
+test('사진별 시간은 공유 계약의 정수 ms 범위만 받고 기존 생략은 미측정으로 읽는다',()=>{
+  const contract=JSON.parse(readFileSync(new URL('../../src/contracts/capture_timing.schema.json',import.meta.url),'utf8'));
+  assert.deepEqual(Object.keys(contract.properties).sort(),Object.keys(unmeasured).sort());
+  const {minimum,maximum,type}=contract.$defs.stage_ms;
+  assert.deepEqual(type,['integer','null']);
+  const legacy=validateCaptureRequest({...round(),status:'running',items:[item()]}).items[0];
+  for(const name of Object.keys(contract.properties)){
+    assert.equal(legacy[name],null);
+    for(const value of [null,minimum,maximum])assert.equal(captureReportItems([{...item(),[name]:value}])[0][name],value);
+    for(const value of [minimum-1,maximum+1,0.5,NaN,Infinity,'1',true]){
+      assert.throws(()=>captureReportItems([{...item(),[name]:value}]),{code:'invalid_response'});
+      assert.throws(()=>validateCaptureRequest({...round(),status:'running',items:[{...item(),[name]:value}]}),{code:'invalid_response'});
+    }
+  }
+  assert.equal(Object.hasOwn(item(),'capture_ms'),false,'원래 legacy 입력은 바꾸지 않는다');
+});
+
+test('실행기의 소수 ms만 전송 경계에서 반올림하고 실패·미측정을 0으로 채우지 않는다',()=>{
+  const source={...item(),capture_ms:0.49,registration_ms:12.5,analysis_ms:null};
+  const [reported]=captureReportItems([source],{roundTimings:true});
+  assert.deepEqual([reported.capture_ms,reported.registration_ms,reported.analysis_ms],[0,13,null]);
+  assert.equal(source.registration_ms,12.5);
+  for(const value of [-0.1,3600000.1,NaN,Infinity,'1',true])
+    assert.throws(()=>captureReportItems([{...item(),capture_ms:value}],{roundTimings:true}),{code:'invalid_response'});
+});
+
+test('측정값을 가진 완료 PUT은 응답 유실 뒤에도 같은 값·키로 재전송하고 legacy null 응답도 읽는다',async()=>{
+  const {success}=outcomeItems(),measured={...success,capture_ms:5,registration_ms:110,analysis_ms:11},calls=[];
+  const client=createCaptureRequestClient({...options(),fetcher:async(_url,init)=>{
+    calls.push(init);if(calls.length===1)throw new Error('response lost');
+    const body=JSON.parse(init.body);return response({...round(),status:body.status,version:2,items:body.items});
+  }});
+  const result=await client.update(ID,{expected_version:1,executor_tab_id:'tab-demo-1',status:'completed',items:[measured]},
+    {idempotencyKey:UUID});
+  assert.equal(calls[0].body,calls[1].body);assert.equal(calls[0].headers['Idempotency-Key'],calls[1].headers['Idempotency-Key']);
+  assert.deepEqual(result.items,[measured]);client.dispose();
+  const legacyCalls=[],legacy=createCaptureRequestClient({...options(),fetcher:async(_url,init)=>{
+    legacyCalls.push(JSON.parse(init.body));return response({...round(),status:'running',version:2,items:[item()]});
+  }});
+  await legacy.update(ID,{expected_version:1,executor_tab_id:'tab-demo-1',status:'running',items:[item()]},{idempotencyKey:UUID});
+  assert.deepEqual(legacyCalls[0].items[0],{...item(),...unmeasured});legacy.dispose();
+});
 
 test('공통 API 목록 조회는 simulation 헤더·지정 탭·페이지를 사용하고 URL 응답을 따라가지 않는다',async()=>{
   const calls=[];
@@ -229,7 +274,7 @@ function outcomeItems(status='succeeded') {
 for(const status of ['succeeded','reused'])test(`${status}와 요청 도로 건너뜀이 섞인 completed 응답을 보존한다`,()=>{
   const {success,skip,source}=outcomeItems(status);
   const result=validateCaptureRequest({...source,status:'completed',items:[success,skip]});
-  assert.deepEqual(result.items,[success,skip]);
+  assert.deepEqual(result.items,[{...success,...unmeasured},{...skip,...unmeasured}]);
   for(const wrong of ['partial','failed'])assert.throws(()=>validateCaptureRequest({...source,status:wrong,items:[success,skip]}),{code:'invalid_response'});
 });
 

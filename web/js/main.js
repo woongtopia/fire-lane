@@ -123,7 +123,7 @@ function syncRealCctvSites(){
     if(!changed)return;
     virtualCameras?.syncDisplay();
     // 공용 사진 목록이 팀 추가 지점 파일보다 먼저 오면 그 지점의 사진은 지점을 못 찾아 빠진다.
-    // 지점을 바꿔 끼운 뒤 한 번 더 읽어 공공 CCTV와 같은 시점에 보이게 한다(DECISIONS §454).
+    // 지점을 바꿔 끼운 뒤 한 번 더 읽어 공공 CCTV와 같은 시점에 보이게 한다(DECISIONS §455).
     if(!situationEnded())void photos.refreshSharedPhotos?.({reset:false});
   });
 }

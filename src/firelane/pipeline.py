@@ -83,7 +83,7 @@ EXTERNAL_INPUTS = (RAW, ROOT / "sources.yaml", FIELD / "apartment_candidate_cent
                    FIELD / "width_measurements.csv",
                    # 관리카드 차량별 등록 제원. 사람이 옮겨 적은 field 자료(DECISIONS §330)
                    FIELD / "fire_vehicle_cards_dongbu_20261006.csv",
-                   # 팀 추가 CCTV 지점의 판정 입력. 화면·API용 web/real-cctv-sites.geojson과 같은 내용이다(DECISIONS §454)
+                   # 팀 추가 CCTV 지점의 판정 입력. 화면·API용 web/real-cctv-sites.geojson과 같은 내용이다(DECISIONS §455)
                    FIELD / "team_cctv_sites.geojson")
 # ★ 2026-09-03. 선언을 실물에 맞췄다. 종전에는 STEPS 가 실제 산출물의
 #   부분집합이었고, 그래서 이 파일 머리말이 약속한 셋(writes 충돌 ·

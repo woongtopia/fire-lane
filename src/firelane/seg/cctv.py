@@ -17,7 +17,7 @@ from firelane.paths import FIELD, ROOT
 from firelane.seg.centerline_correction import geometry_sha256
 from firelane.seg.params import CCTV_RANGE
 
-# 공공 대장에 없는 팀 추가 CCTV 지점(DECISIONS §448)의 25m 판정 입력(§454). 수동 입력은 data/field 에 둔다.
+# 공공 대장에 없는 팀 추가 CCTV 지점(DECISIONS §448)의 25m 판정 입력(§455). 수동 입력은 data/field 에 둔다.
 # 화면·API는 같은 내용의 web/real-cctv-sites.geojson 을 읽는다. 두 파일이 다르면 tests/test_team_cctv_sites.py 가 막는다.
 TEAM_CCTV_SITES = FIELD / "team_cctv_sites.geojson"
 WEB_TEAM_CCTV_SITES = ROOT / "web" / "real-cctv-sites.geojson"

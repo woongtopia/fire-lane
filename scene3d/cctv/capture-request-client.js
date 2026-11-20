@@ -13,6 +13,9 @@ const nullable=(value,test)=>value===null || test(value);
 export const CAPTURE_ITEM_KEYS=Object.freeze(['camera_id','direction_id','road_segment_id','client_run_id',
   'analysis_status','photo_id','captured_at','scene_version','analysis_photo_id','job_id','analysis_result_id',
   'reason_code','reason_message']);
+export const CAPTURE_TIMING_KEYS=Object.freeze(['capture_ms','registration_ms','analysis_ms']);
+// src/contracts/capture_timing.schema.json. 브라우저 원시 측정은 실행기에서 보존한다.
+const MAX_STAGE_MS=3600000;
 
 export class CaptureRequestError extends Error {
   constructor(code,message,status=null) { super(message);this.name='CaptureRequestError';this.code=code;this.http_status=status; }
@@ -20,12 +23,19 @@ export class CaptureRequestError extends Error {
 const invalid=()=>new CaptureRequestError('invalid_response','촬영 요청의 식별자·방향·진행 상태가 올바르지 않습니다.');
 
 /** 실행기의 UI 필드는 빼고 서버가 받는 항목만 복사한다. 잘못된 값은 PUT 전에 막는다. */
-export function captureReportItems(values) {
+export function captureReportItems(values,{roundTimings=false}={}) {
   if(!Array.isArray(values) || values.length>500)throw invalid();
   const runs=new Set(),directions=new Set(),photos=new Set(),results=new Set();
   return values.map(value=>{
     if(!object(value) || CAPTURE_ITEM_KEYS.some(key=>!Object.hasOwn(value,key)))throw invalid();
     const item=Object.fromEntries(CAPTURE_ITEM_KEYS.map(key=>[key,value[key]]));
+    for(const name of CAPTURE_TIMING_KEYS){
+      const elapsed=value[name] ?? null;
+      if(elapsed!==null && (typeof elapsed!=='number' || !Number.isFinite(elapsed)
+        || elapsed<0 || elapsed>MAX_STAGE_MS || !roundTimings && !Number.isInteger(elapsed)))throw invalid();
+      // 생략된 과거 응답도 null로 읽어 PUT 응답 대조에서 의미가 달라지지 않게 한다.
+      item[name]=elapsed===null ? null : roundTimings ? Math.round(elapsed) : elapsed;
+    }
     const key=JSON.stringify([item.camera_id,item.direction_id]);
     if(!text(item.camera_id) || !nullable(item.direction_id,text) || !nullable(item.road_segment_id,text)
       || !uuid(item.client_run_id) || runs.has(item.client_run_id) || directions.has(key)
