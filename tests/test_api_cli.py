@@ -543,3 +543,54 @@ def test_bad_camera_catalog_stops_cleanly_without_exposing_path(tmp_path, monkey
     message = capsys.readouterr().err
     assert "stage=photo_camera_catalog" in message
     assert "PRIVATE_CAMERA_CATALOG" not in message
+
+
+def _camera_file(path, *ids):
+    path.write_text(json.dumps({"type": "FeatureCollection", "features": [
+        {"type": "Feature", "properties": {"cctv_site_id": item}} for item in ids
+    ]}), encoding="utf-8")
+    return path
+
+
+@pytest.mark.parametrize("source", ["argument", "environment"])
+def test_container_without_web_root_reads_the_selected_team_cctv_sites(tmp_path, monkeypatch, source):
+    # EC2 API 컨테이너는 웹 루트 없이 대장과 팀 추가 지점을 이미지 경로로 받는다(DECISIONS §453).
+    monkeypatch.setattr(cli, "__file__", str(tmp_path / "venv/lib/python3.12/site-packages/firelane_api/__main__.py"))
+    token_file = tmp_path / "tokens.json"
+    token_file.write_text('{"tokens": []}', encoding="utf-8")
+    catalog = _camera_file(tmp_path / "cctv.geojson", "public-camera")
+    sites = _camera_file(tmp_path / "real-cctv-sites.geojson", "team-camera")
+    apps = []
+    monkeypatch.setattr(cli, "serve", lambda app, *_: apps.append(app))
+    monkeypatch.setattr(cli, "local_connection_factory", lambda **_: lambda: None)
+    arguments = ["--token-file", str(token_file), "--idempotency-wait-ms", "1000",
+                 "--photo-camera-catalog", str(catalog)]
+    if source == "argument":
+        monkeypatch.setenv("FIRELANE_REAL_CAMERA_SITES", "invalid-ignored-default")
+        arguments += ["--real-camera-sites", str(sites)]
+    else:
+        monkeypatch.setenv("FIRELANE_REAL_CAMERA_SITES", str(sites))
+    assert cli.main(arguments) == 0
+    assert apps[0].state.photo_camera_ids == frozenset({"public-camera"})
+    assert apps[0].state.real_camera_ids == frozenset({"team-camera"})
+
+
+@pytest.mark.parametrize("problem", ["missing", "duplicate", "invalid"])
+def test_bad_team_cctv_sites_stop_cleanly_without_exposing_path(tmp_path, monkeypatch, capsys, problem):
+    # 직접 지정한 파일이 없거나 대장과 겹치면 빈 목록으로 조용히 시작하지 않는다.
+    token_file = tmp_path / "tokens.json"
+    token_file.write_text('{"tokens": []}', encoding="utf-8")
+    catalog = _camera_file(tmp_path / "cctv.geojson", "public-camera")
+    sites = tmp_path / "PRIVATE_TEAM_SITES.geojson"
+    if problem == "duplicate":
+        _camera_file(sites, "public-camera")
+    elif problem == "invalid":
+        sites.write_text('{"features":[{"properties":{}}]}', encoding="utf-8")
+    monkeypatch.setattr(cli, "serve", lambda *_: pytest.fail("Invalid team CCTV sites must not start the API"))
+    with pytest.raises(SystemExit) as caught:
+        cli.main(["--token-file", str(token_file), "--idempotency-wait-ms", "1000",
+                  "--photo-camera-catalog", str(catalog), "--real-camera-sites", str(sites)])
+    assert caught.value.code == 2
+    message = capsys.readouterr().err
+    assert "stage=photo_camera_catalog" in message
+    assert "PRIVATE_TEAM_SITES" not in message

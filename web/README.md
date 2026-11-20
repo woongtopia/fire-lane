@@ -297,7 +297,7 @@ Set-Location 'C:\dev\fire-lane'
 
 `data/cctv.geojson`의 각 설치 지점에는 `properties.cctv_site_id`가 있다. 현재 104지점 모두 중복 없는 `CCTV-` + 32자리 식별자를 사용하며 기본 GIS의 CCTV 정보창에는 ID를 표시하지 않는다. 사진을 연결할 때는 이 값을 그대로 전달한다. 한 지점에 여러 카메라가 있을 수 있으므로 개별 카메라 번호나 DB PK 생성 완료를 뜻하지 않는다.
 
-공공 대장에 없는 팀 추가 지점은 `real-cctv-sites.geojson`(웹 루트)에 따로 둔다(2026-11-19, DECISIONS §448). real 데이터셋과 로컬 사진 모드에서만 기존 CCTV와 같은 마커로 보이고 simulation에서는 보이지 않는다. 서버도 같은 파일의 ID를 real 사진 등록에만 받는다. 지점을 더할 때는 대장과 같은 형식의 Point feature를 추가하고 `cctv_site_id`는 `src/contracts/cctv.py`의 `cctv_site_id(경도, 위도)`로 만든다. 좌표를 옮기면 ID가 바뀐다. 현재 1지점(동명로14번길·동계천로 교차점, `CCTV-b2353ec753b15bbb98ab7609644b2641`)이며 등록 사진은 아직 없다. 이 지점은 도로의 CCTV 거리 판정과 3D 장면에는 들어가지 않는다.
+공공 대장에 없는 팀 추가 지점은 `real-cctv-sites.geojson`(웹 루트)에 따로 둔다(2026-11-19, DECISIONS §448). real 데이터셋과 로컬 사진 모드에서만 기존 CCTV와 같은 마커로 보이고 simulation에서는 보이지 않는다. 서버도 같은 파일의 ID를 real 사진 등록에만 받는다. 웹 루트 없이 실행하는 Compose·EC2 API는 이미지에 복사한 같은 파일을 `--real-camera-sites`로 읽으며, 파일을 바꾸면 EC2 배포가 API 이미지를 다시 만든다(DECISIONS §453). 지점을 더할 때는 대장과 같은 형식의 Point feature를 추가하고 `cctv_site_id`는 `src/contracts/cctv.py`의 `cctv_site_id(경도, 위도)`로 만든다. 좌표를 옮기면 ID가 바뀐다. 현재 1지점(동명로14번길·동계천로 교차점, `CCTV-b2353ec753b15bbb98ab7609644b2641`)이며 등록 사진은 아직 없다. 이 지점은 도로의 CCTV 거리 판정과 3D 장면에는 들어가지 않는다.
 
 일반 CCTV 시설 정보창은 카메라 대수·화소·촬영 방향·설치 기간·설치 이력·주소를 항목과 값으로 나눠 표시한다. 라이트에서도 도로폭 정보창처럼 글자와 배경을 구별할 수 있도록 테마 색을 사용한다. 결측은 `—`, 주소 결측은 `주소 미제공`으로 표시한다(DECISIONS §211).
 
