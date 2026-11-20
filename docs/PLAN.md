@@ -1,5 +1,7 @@
 # Fire-Lane — 실행 계획
 
+2026-11-20 PLAN #102·#98 / [#440](https://github.com/woongtopia/fire-lane/issues/440): 사용자 요청에 따라 창문 외벽 높이를 5m로 낮추고 생성 범위를 GIS 최소폭 2.5m 이상·6m 미만으로 제한한다(DECISIONS §454). 무작위 도로 비교의 평균 인식 개선을 적용한 후보이며 지정 GCTV3-1·4-4의 5m 정밀도·폭 조건, 담당자 대조, dev 반영·배포는 별도로 확인한다. 원본 도로·건물·판정 숫자는 유지한다.
+
 2026-11-10 · [#436](https://github.com/woongtopia/fire-lane/issues/436)에 따라 새 분석·촬영 요청과 설정 목록은 SegFormer B2만 사용한다. DaCUP 코드·설정 이력·저장 결과 조회는 보존하며, 서비스의 선택 차단을 [#438](https://github.com/woongtopia/fire-lane/pull/438)에 반영한다(DECISIONS §420). dev 병합·EC2 화면 확인은 별도다. 아래의 DaCUP 도입·전처리 기록은 과거 이력이며 발표 전 필수 작업으로 다시 늘리지 않는다. 대안·원근 보정 등은 [#437](https://github.com/woongtopia/fire-lane/issues/437)의 발표 뒤 과제다.
 
 2026-11-09 · [#416](https://github.com/woongtopia/fire-lane/issues/416)의 안전 경로별 촬영은 후속 작업이다. #430은 경로를 비추는 CCTV 방향만 목록에 표시하고, 다른 도로를 분석하는 다음 회차에도 앞서 확인한 차단 결과를 유지한다. 실제 요청 범위는 서버의 도로 목록 지원과 [3D 방향 필터](https://github.com/woongtopia/fire-lane/pull/432)를 연결한 뒤 검증한다. 10초 KPI는 별도로 측정한다.

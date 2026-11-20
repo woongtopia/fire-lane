@@ -11698,3 +11698,13 @@ PR #499(§448)를 병합한 뒤 EC2에서 팀 추가 지점의 사진을 등록�
 - real 전용·simulation 거절, 판정 숫자, 도로의 CCTV 거리 판정, 3D 자료는 바꾸지 않았다.
 
 강제자 — `tests/test_api_cli.py`의 `test_container_without_web_root_reads_the_selected_team_cctv_sites`(인자·환경변수)·`test_bad_team_cctv_sites_stop_cleanly_without_exposing_path`(없음·중복·형식)·`test_team_cctv_sites_are_checked_against_the_default_catalog`(대장 인자 생략), `tests/test_api_compose_ai.py`의 `test_compose_camera_lists_point_at_files_copied_into_the_api_image`·빌드 허용 목록 검사, `tests/test_deploy_ec2_release.py`의 `test_team_cctv_site_change_also_builds_new_image`·`test_all_docker_copied_web_modules_are_fingerprinted`. 처음 8개 검사는 수정 전 코드에서 실패한다. 대장 인자 생략 사례는 같은 중복 파일로 보완 전 시작 성공(0)·보완 후 시작 거절(2)을 확인했다. 로컬 Docker 이미지 빌드와 컨테이너 안 시작 코드에서 팀 CCTV ID를 읽는 것은 확인했고, EC2 배포, 실제 사진 등록과 경로 변경은 확인하지 않았다.
+
+## 454. 무작위 도로 비교의 5m 창문 외벽 후보를 적용한다
+
+> 2026-11-20 · 사용자 요청 · [#440](https://github.com/woongtopia/fire-lane/issues/440)
+
+§444의 10m 창문 외벽을 5m로 낮춘다. 11/19 사용자 요청의 GIS 최소폭 2.5m 이상·6m 미만 생성 범위도 함께 적용한다. 2.5m는 가상 벽의 표시 하한이며 통행 가능 판정 숫자가 아니다. 전체 도로로 경계를 계산한 뒤 벽만 걸러서 2.5m 미만 골목의 교차로 입구도 유지한다. 실제 건물·도로·차선·GIS 폭·배치 허용면과 통행 판정은 바꾸지 않는다.
+
+근거는 로컬 EXP-20261119-03~06 및 EXP-20261120-01~04의 고정 B2·빈 도로·낮·맑음 비교다. 서로 중복되지 않는 무작위 8도로씩에서 1/3/5/10m 중 5m 평균 IoU가 각각 87.10%·87.19%로 가장 높았다. 두 표본 모두 10m 대비 4곳 상승·4곳 하락이며 모든 도로의 최적 높이나 독립 물리 폭 정확도로 일반화하지 않는다. 결과·실패·원자료 위치는 [이슈 댓글](https://github.com/woongtopia/fire-lane/issues/440#issuecomment-7029905516)에 남겼다. 지정 GCTV3-1·4-4의 5m 비교는 미실행이고, 기존 10m의 GCTV4-4 폭 9.024m는 약 11.5m 유지 조건에 미달한다. 이번 적용만으로 #440을 종료하지 않는다.
+
+`roadside-walls-v8-5m-width-range-window-facade`와 높이·하한·상한 전체를 촬영 조건 및 시나리오 지문에 포함한다. 구형 시나리오 원본은 보존하며 현재 조건에서 새로 저장한다. `scene-version.json`은 같은 소스의 기존 준비·배포 도구로 다시 만든다. 강제자 — `scene3d/gis/roadside-walls.test.mjs`의 높이·UV·하한 포함/상한 제외·좁은 교차 통로 검사와 기존 자동 촬영 메타데이터·장면 버전 검사가 확인한다. dev 반영과 공용 서버 배포·현장 검증은 각각 별도다.
