@@ -1,4 +1,4 @@
-"""Prepare ignored 3D expansion files without rebuilding tracked reference data."""
+"""Prepare ignored 3D expansions and version without rebuilding tracked references."""
 
 from __future__ import annotations
 
@@ -6,6 +6,9 @@ import hashlib
 import importlib.util
 import json
 import os
+import re
+import shutil
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -13,6 +16,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 GIS_OUTPUT = "scene3d/gis/generated/expansion.json"
 CAMERA_OUTPUT = "scene3d/cctv/generated/camera-expansion.json"
+VERSION_OUTPUT = "scene3d/integrated/scene-version.json"
 
 
 def _builders():
@@ -164,13 +168,40 @@ def _temporary(path, data):
     return temporary
 
 
-def _replace_outputs(outputs, paths, hashes):
+def _scene_version(repo):
+    node = shutil.which("node")
+    if node is None:
+        raise RuntimeError("Node.js 22 is required to prepare the 3D scene version")
+    try:
+        result = subprocess.run(
+            [node, "tools/build_scene_version.mjs", "--stdout"], cwd=repo,
+            capture_output=True, check=False, timeout=70,
+        )
+    except subprocess.TimeoutExpired as error:
+        raise RuntimeError("3D scene version generation timed out") from error
+    if result.returncode:
+        raise RuntimeError("3D scene version generation failed; verify the scene inputs")
+    try:
+        document = json.loads(result.stdout)
+    except (UnicodeError, ValueError) as error:
+        raise ValueError("3D scene version generator returned invalid JSON") from error
+    if (not isinstance(document, dict)
+            or set(document) != {"format", "version", "scene_fingerprint"}
+            or document["format"] != "firelane.scene3d-version"
+            or type(document["version"]) is not int or document["version"] != 1
+            or not isinstance(document["scene_fingerprint"], str)
+            or not re.fullmatch(r"[0-9a-f]{64}", document["scene_fingerprint"])):
+        raise ValueError("3D scene version generator returned an invalid descriptor")
+    return document
+
+
+def _replace_outputs(outputs, paths, hashes, finish=None):
     previous = {path: path.read_bytes() if path.exists() else None for path in outputs}
     staged, backups, replaced, retained_backups = {}, {}, [], set()
     try:
         for path, data in outputs.items():
             staged[path] = _temporary(path, data)
-        # Reserve restoration bytes before changing either output. Recovery must
+        # Reserve restoration bytes before changing prepared outputs. Recovery must
         # not depend on another allocation succeeding after a disk/write error.
         for path, data in previous.items():
             if data is not None:
@@ -179,7 +210,20 @@ def _replace_outputs(outputs, paths, hashes):
         for path, temporary in staged.items():
             temporary.replace(path)
             replaced.append(path)
-    except OSError as replacement_error:
+        # The shared JavaScript loader reads the just-prepared expansions. Keep
+        # their backups until its descriptor has also been generated and saved.
+        if finish is not None:
+            additional = finish()
+            _verify_inputs(paths, hashes)
+            for path, data in additional.items():
+                previous[path] = path.read_bytes() if path.exists() else None
+                staged[path] = _temporary(path, data)
+                if previous[path] is not None:
+                    backups[path] = _temporary(path, previous[path])
+                staged[path].replace(path)
+                replaced.append(path)
+                outputs[path] = data
+    except BaseException as replacement_error:
         recovery_errors = []
         for path in reversed(replaced):
             if previous[path] is None:
@@ -208,7 +252,7 @@ def _replace_outputs(outputs, paths, hashes):
 
 
 def prepare_scene3d(repo: Path = REPO) -> tuple[str, ...]:
-    """Return regenerated paths. Never generate tracked scene/cameras/scope files."""
+    """Prepare expansions and their version without changing tracked references."""
     repo = Path(repo).resolve()
     gis, cameras = _builders()
     paths, hashes, parsed = _inputs(repo, gis, cameras)
@@ -231,8 +275,14 @@ def prepare_scene3d(repo: Path = REPO) -> tuple[str, ...]:
     if existing_camera != expected_camera:
         outputs[repo / CAMERA_OUTPUT] = _encode(expected_camera)
     _verify_inputs(paths, hashes)
-    if outputs:
-        _replace_outputs(outputs, paths, hashes)
+
+    def finish():
+        expected_version = _scene_version(repo)
+        _, existing_version = _read_output(repo / VERSION_OUTPUT)
+        return ({repo / VERSION_OUTPUT: _encode(expected_version)}
+                if existing_version != expected_version else {})
+
+    _replace_outputs(outputs, paths, hashes, finish)
     return tuple(path.relative_to(repo).as_posix() for path in outputs)
 
 
@@ -240,8 +290,8 @@ def main():
     try:
         changed = prepare_scene3d()
     except (OSError, ValueError, RuntimeError, ImportError, KeyError, TypeError) as error:
-        raise SystemExit(f"3D expansion preparation failed; server not started: {error}") from error
-    print("3D expansion: " + (", ".join(changed) if changed else "already current"))
+        raise SystemExit(f"3D preparation failed; server not started: {error}") from error
+    print("3D preparation: " + (", ".join(changed) if changed else "already current"))
 
 
 if __name__ == "__main__":

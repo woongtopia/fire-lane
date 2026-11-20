@@ -163,20 +163,20 @@ step "출발·도착 경로 및 패널 회귀" node --test tests/web_route.test.
 
 step "공통 API 호출 도우미 회귀" node --test tests/web_api_client.test.mjs
 
-step "도착지 촬영·예시 JSON·회차 근거 회귀" node --test tests/web_destination_capture.test.mjs tests/web_capture_results.test.mjs tests/web_capture_example.test.mjs tests/web_capture_panel.test.mjs tests/web_capture_executor.test.mjs tests/web_real_dispatch_analysis.test.mjs
+step "도착지 촬영·예시 JSON·회차 근거 회귀" node --test tests/web_destination_capture.test.mjs tests/web_capture_results.test.mjs tests/web_capture_example.test.mjs tests/web_capture_panel.test.mjs tests/web_scene_version.test.mjs tests/web_capture_executor.test.mjs tests/web_real_dispatch_analysis.test.mjs
 
 step "CCTV 사진 저장·로컬 분석 연결 회귀" node --test tests/web_cctv_photo_api.test.mjs tests/web_cctv_photo_local.test.mjs tests/web_cctv_photo_access.test.mjs tests/web_cctv_photo_editor.test.mjs tests/web_shared_photo_widths.test.mjs tests/web_original_cctv_entry.test.mjs tests/web_vehicle_assessment.test.mjs
 
 step "사진 통행 판단 임시 저장·경로 회귀" node --test tests/web_manual_judgments.test.mjs tests/web_photo_review.test.mjs tests/web_photo_judgment_ui.test.mjs tests/web_manual_review_routing.test.mjs tests/web_route_review.test.mjs
 
-step "신고 공유·CCTV 재검토·경로 비교 회귀" node --test tests/web_shared_incident.test.mjs tests/web_shared_manual_judgments.test.mjs tests/web_judgment_frame_policy.test.mjs tests/web_route_cctv_directions.test.mjs tests/web_virtual_cameras.test.mjs tests/web_jisan_comparison.test.mjs tests/web_map_assessment.test.mjs
+step "신고 공유·CCTV 재검토·경로 비교 회귀" node --test tests/web_shared_incident.test.mjs tests/web_real_cctv_sites.test.mjs tests/web_shared_manual_judgments.test.mjs tests/web_judgment_frame_policy.test.mjs tests/web_route_cctv_directions.test.mjs tests/web_virtual_cameras.test.mjs tests/web_jisan_comparison.test.mjs tests/web_map_assessment.test.mjs
 
 step "DaCUP 마스크·사진 분석 근거 회귀" node --test tests/dacup_mask.test.mjs tests/web_photo_evidence.test.mjs
 
 # CI와 같은 사진 AI·ROI·참고 폭 회귀를 실행한다.
 step "사진 AI·ROI·참고 폭 회귀" node --test tests/web_road_roi.test.mjs tests/web_road_roi_ui.test.mjs tests/web_roi_photo.test.mjs tests/web_segmentation_line.test.mjs tests/web_segmentation_line_ui.test.mjs tests/web_segmentation_preview.test.mjs tests/web_segmentation_preview_ui.test.mjs tests/web_vehicle_width.test.mjs tests/web_vehicle_width_ui.test.mjs tests/road_minimum.test.mjs tests/width_pipeline.test.mjs tests/web_road_widths.test.mjs
 step "현장 관측 입력·저장 회귀" node --test tests/parking_observation_view.test.mjs
-step "3D 촬영 탭 자동 연결·시나리오 복원·기대 결과 회귀" node --test scene3d/integrated/capture-executor.test.mjs scene3d/integrated/capture-connection.test.mjs scene3d/integrated/scenario-session.test.mjs scene3d/integrated/capture-request-worker.test.mjs scene3d/integrated/automatic-capture.test.mjs scene3d/cctv/analysis-input.test.mjs
+step "3D 촬영 탭 자동 연결·시나리오 복원·기대 결과 회귀" node --test scene3d/integrated/live-view.test.mjs scene3d/integrated/live-capture.test.mjs scene3d/integrated/capture-executor.test.mjs scene3d/integrated/capture-connection.test.mjs scene3d/integrated/scenario-session.test.mjs scene3d/integrated/capture-request-worker.test.mjs scene3d/integrated/automatic-capture.test.mjs scene3d/cctv/analysis-input.test.mjs tests/build_scene_version.test.mjs
 step "3D 도로·창문 외벽 재질과 자원 해제 회귀" node --test scene3d/gis/roadside-walls.test.mjs scene3d/gis/surface-materials.test.mjs scene3d/gis/appearance.test.mjs scene3d/gis/roadview-materials.test.mjs
 step "3D 입력 검증·차량 편집·화면 오류·수치 회귀" node --test tests/scene3d_scene_package.test.mjs tests/scene3d_placement.test.mjs tests/scene3d_view_fault.test.mjs tests/scene3d_numeric.test.mjs
 

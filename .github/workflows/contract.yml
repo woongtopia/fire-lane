@@ -194,7 +194,7 @@ jobs:
         run: node --test tests/web_api_client.test.mjs
 
       - name: 도착지 촬영·예시 JSON·회차 근거 회귀
-        run: node --test tests/web_destination_capture.test.mjs tests/web_capture_results.test.mjs tests/web_capture_example.test.mjs tests/web_capture_panel.test.mjs tests/web_capture_executor.test.mjs tests/web_real_dispatch_analysis.test.mjs
+        run: node --test tests/web_destination_capture.test.mjs tests/web_capture_results.test.mjs tests/web_capture_example.test.mjs tests/web_capture_panel.test.mjs tests/web_scene_version.test.mjs tests/web_capture_executor.test.mjs tests/web_real_dispatch_analysis.test.mjs
 
       - name: CCTV 사진 저장·로컬 분석 연결 회귀
         run: node --test tests/web_cctv_photo_api.test.mjs tests/web_cctv_photo_local.test.mjs tests/web_cctv_photo_access.test.mjs tests/web_cctv_photo_editor.test.mjs tests/web_shared_photo_widths.test.mjs tests/web_original_cctv_entry.test.mjs tests/web_vehicle_assessment.test.mjs
@@ -203,7 +203,7 @@ jobs:
         run: node --test tests/web_manual_judgments.test.mjs tests/web_photo_review.test.mjs tests/web_photo_judgment_ui.test.mjs tests/web_manual_review_routing.test.mjs tests/web_route_review.test.mjs
 
       - name: 신고 공유·CCTV 재검토·경로 비교 회귀
-        run: node --test tests/web_shared_incident.test.mjs tests/web_shared_manual_judgments.test.mjs tests/web_judgment_frame_policy.test.mjs tests/web_route_cctv_directions.test.mjs tests/web_virtual_cameras.test.mjs tests/web_jisan_comparison.test.mjs tests/web_map_assessment.test.mjs
+        run: node --test tests/web_shared_incident.test.mjs tests/web_real_cctv_sites.test.mjs tests/web_shared_manual_judgments.test.mjs tests/web_judgment_frame_policy.test.mjs tests/web_route_cctv_directions.test.mjs tests/web_virtual_cameras.test.mjs tests/web_jisan_comparison.test.mjs tests/web_map_assessment.test.mjs
 
       - name: DaCUP 마스크·사진 분석 근거 회귀
         run: node --test tests/dacup_mask.test.mjs tests/web_photo_evidence.test.mjs
@@ -223,7 +223,7 @@ jobs:
         run: node tools/js_graph_check.mjs scene3d
 
       - name: 3D 촬영 탭 자동 연결·시나리오 복원·기대 결과 회귀
-        run: node --test scene3d/integrated/capture-executor.test.mjs scene3d/integrated/capture-connection.test.mjs scene3d/integrated/scenario-session.test.mjs scene3d/integrated/capture-request-worker.test.mjs scene3d/integrated/automatic-capture.test.mjs scene3d/cctv/analysis-input.test.mjs
+        run: node --test scene3d/integrated/live-view.test.mjs scene3d/integrated/live-capture.test.mjs scene3d/integrated/capture-executor.test.mjs scene3d/integrated/capture-connection.test.mjs scene3d/integrated/scenario-session.test.mjs scene3d/integrated/capture-request-worker.test.mjs scene3d/integrated/automatic-capture.test.mjs scene3d/cctv/analysis-input.test.mjs tests/build_scene_version.test.mjs
 
       - name: 3D 도로·창문 외벽 재질과 자원 해제 회귀
         run: node --test scene3d/gis/roadside-walls.test.mjs scene3d/gis/surface-materials.test.mjs scene3d/gis/appearance.test.mjs scene3d/gis/roadview-materials.test.mjs

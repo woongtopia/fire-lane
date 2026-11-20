@@ -1,0 +1,12 @@
+........................................................................ [ 17%]
+........................................................................ [ 34%]
+........................................................................ [ 52%]
+.................................................................sssssss [ 69%]
+ssssssssssssssssssssssssss.sssssssssssssssssssss........................ [ 86%]
+.......................................................                  [100%]
+============================== warnings summary ===============================
+tests/test_guards.py::test_repo_files_are_written_with_an_explicit_newline
+  <unknown>:8: SyntaxWarning: invalid escape sequence '\g'
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+361 passed, 54 skipped, 1 warning in 109.13s (0:01:49)

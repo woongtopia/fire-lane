@@ -809,7 +809,7 @@ web/
   index.html              뼈대                      공동
   style.css               색·간격·타이포             @marscoolcat
   config.js               색상표·임계값·마커·카메라   공동
-  js/                     로직·레이어 96개 모듈      이가연 (경로·사람 검토 연계 우지혜)
+  js/                     로직·레이어 98개 모듈      이가연 (경로·사람 검토 연계 우지혜)
   data/                   생성물. 손으로 고치지 않는다
 ```
 
@@ -1304,7 +1304,7 @@ CORS 로 막힌다. 설치할 것은 없다. MapLibre 와 deck.gl 은 CDN 에서
 
 기존 1,260줄 지도 코드는 `web/js/`의 모듈로 분리됐다.
 `app.js`는 기본 진입점의 초기화 순서만 담당한다.
-현재 96개 모듈이며 수의 정본은 `node tools/js_graph_check.mjs` 출력이다.
+현재 98개 모듈이며 수의 정본은 `node tools/js_graph_check.mjs` 출력이다.
 모듈 구조는 `web/README.md` 가 정본이다.
 
 ### 11-3. `config.js` — UI 담당이 조정하는 값
@@ -3836,7 +3836,7 @@ CCTV 사진창은 관제실 사람이 장애물과 촬영 근거를 확인하는
 
 2026-11-06 [격자와 사진창의 표시 기준](DECISIONS.md#407-2-도착지-cctv-목록에는-추천-경로-구간을-비추는-방향만-표시한다)은 목적지 150m 안의 실제 경로 구간을 비추는 방향이다. 설치 지점과 해당 도로·방향을 확인하며 차량을 마주 보는 사진도 포함한다. 3D가 보고한 방향으로 사진 미수신 상태도 표시한다. 아래는 이전 목록 범위의 이력이다.
 
-2026-10-30 도입한 별도 CCTV 격자 창(DECISIONS §393)은 2026-11-04 이슈 #398에서 **도착지 주변 CCTV**로 대상을 정정한다(DECISIONS §405). `route-photos.js`의 `collectDestinationPhotos`가 출발·도착이 정해진 상황의 도착지 중심 직선 150m 안 CCTV를 가까운 순서로 구성한다. `destination-capture.js`의 `selectDestinationCameras`·`CAPTURE_RADIUS_M`과 촬영 패널의 거리 함수를 재사용하며 좌측 `collectRoutePhotos`의 경로 25m 안·출발→목적지 목록은 유지한다. `od.js`는 `setRoute`에 도착지 좌표와 출발·도착 키를 직접 넘기므로 경로 계산 실패에도 격자 대상이 남는다. real은 해당 CCTV의 등록 사진을, simulation은 사진 카탈로그의 현재 `captureScope`와 `captureContextId`·`captureRequestId`가 모두 일치하는 사진만 표시한다. 회차가 없거나 아직 사진을 받지 못하면 과거 사진으로 채우지 않는다. 도착지 변경은 대상을 갱신하고 상황 종료는 기존 촬영 중단·마지막 사진 보존을 따른다.
+2026-10-30 도입한 별도 CCTV 격자 창(DECISIONS §393)은 2026-11-04 이슈 #398에서 **도착지 주변 CCTV**로 대상을 정정한다(DECISIONS §405). `route-photos.js`의 `collectDestinationPhotos`가 출발·도착이 정해진 상황의 도착지 중심 직선 150m 안 CCTV를 가까운 순서로 구성한다. `destination-capture.js`의 `selectDestinationCameras`·`CAPTURE_RADIUS_M`과 촬영 패널의 거리 함수를 재사용한다. 좌측 `collectRoutePhotos`는 도착지 좌표와 거리 함수를 받으면 `collectDestinationPhotos`를 재사용해 도착지 150m 안에서 추천 경로 구간을 비추는 CCTV만 같은 사진·순서로 모은다. 방향을 확인할 수 없는 지점은 제외하며, 대표 도로·통행 판단도 선택된 방향에 연결된 경로 도로를 사용한다(DECISIONS §452의 PR #499 리뷰 반영). 도착지를 받지 않는 호출은 종전의 경로 25m 안·출발→목적지 목록이다. `od.js`는 `setRoute`에 도착지 좌표와 출발·도착 키를 직접 넘긴다. 경로 계산 실패 시 좌측·격자 항목은 비우고 기존 창과 다시 열기 버튼은 유지한다. real은 해당 CCTV의 등록 사진을, simulation은 사진 카탈로그의 현재 `captureScope`와 `captureContextId`·`captureRequestId`가 모두 일치하는 사진만 표시한다. 회차가 없거나 아직 사진을 받지 못하면 과거 사진으로 채우지 않는다. 도착지 변경은 대상을 갱신하고 상황 종료는 기존 촬영 중단·마지막 사진 보존을 따른다.
 
 `web/js/ui/route-cctv-grid.js`는 이 결과를 `window.open`(이름 `firelane-route-cctv`, 화면 가로 절반·오른쪽 자리)으로 연 별도 창에 두 칸씩 배치하며 본 화면의 스타일시트·테마를 쓴다. 칸 클릭은 `openSite`/`locateSite`로 기존 사진창에 이어지고 목록 창은 남아 선택된 칸을 표시한다. 사진창 왼쪽 위 ←는 `setBackAction`으로 목록 창에 돌아가며, `setCameraNavigation`으로 연결한 ←/→ 키는 도착지 대상의 이전·다음 CCTV로 양끝을 순환한다. 같은 CCTV의 사진은 화면의 ‹ › 버튼·선택 목록으로 넘기고, 출발·도착이 없으면 키보드도 같은 CCTV의 사진을 넘긴다. 사진창은 `web/js/ui/photo-window.js`가 별도 창(`firelane-cctv-photo`) 문서로 dialog를 옮기고 닫을 때 복원하며 팝업 차단 시 본 화면 안에 띄운다. 사용자가 닫은 목록 창은 같은 출발·도착에서 자동으로 다시 열지 않고 `한 화면` 버튼으로 연다. 입력 해제 시 열린 창은 빈 상태로 남고 본 화면 종료 시 함께 닫힌다. 공유 사진 blob 미리보기는 `web/js/ui/photo-thumbnails.js`를 재사용하며 창 열림·닫힘은 좌측 목록 DOM을 다시 만들지 않는다. 회귀 대상은 `tests/web_route_cctv_grid.test.mjs`·`tests/web_photo_window.test.mjs`이며 실제 브라우저·공통 API 전체 검수와 구분한다.
 

@@ -35,7 +35,12 @@ from firelane_api.analysis_runtime import (
 )
 from firelane_api.app import create_app
 from firelane_api.auth import FileTokenRegistry
-from firelane_api.features.photos import load_camera_ids
+from firelane_api.features.photos import (
+    DEVELOPMENT_CAMERA_CATALOG,
+    REAL_CAMERA_SITES_NAME,
+    load_camera_ids,
+    load_real_camera_ids,
+)
 from firelane_api.health import HealthService, postgres_probe
 from firelane_api.idempotency import PostgresIdempotencyExecutor
 from firelane_api.model_health import ModelReadinessProbe
@@ -62,7 +67,9 @@ STAGE_HINTS = {
                       "절대 경로 폴더이고 표시 파일 .firelane-local-objects가 있는지 확인하세요"
                       "(README의 로컬 시연용 사진 저장).",
     "photo_camera_catalog": "CCTV 대장(--photo-camera-catalog 또는 FIRELANE_PHOTO_CAMERA_CATALOG)의 "
-                            "파일 경로와 안정 ID 목록을 확인하세요.",
+                            "파일 경로와 안정 ID 목록을 확인하세요. 팀 추가 지점(--real-camera-sites 또는 "
+                            "FIRELANE_REAL_CAMERA_SITES, 생략하면 웹 루트의 real-cctv-sites.geojson)은 "
+                            "파일 존재·형식과 대장 ID 중복도 확인하세요.",
     "app": "공통 앱 구성이 잘못됐습니다. 최근 추가한 기능 라우터가 api_router() 규칙을 따르는지 확인하세요.",
 }
 
@@ -216,6 +223,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--photo-camera-catalog", type=Path,
                         default=os.environ.get("FIRELANE_PHOTO_CAMERA_CATALOG") or None,
                         help="등록 가능한 CCTV 대장 GeoJSON. 생략하면 web-root/data/cctv.geojson 또는 개발 저장소 대장")
+    parser.add_argument("--real-camera-sites", type=Path,
+                        default=os.environ.get("FIRELANE_REAL_CAMERA_SITES") or None,
+                        help="real에서만 받는 팀 추가 CCTV 지점 GeoJSON(web/real-cctv-sites.geojson). "
+                             "지정하면 파일이 있어야 한다. 생략하면 web-root의 같은 파일, 둘 다 없으면 빈 목록")
     parser.add_argument("--db-host", default="127.0.0.1", help="Compose에서는 db")
     parser.add_argument("--db-port", type=int, default=15432, help="Compose에서는 5432")
     parser.add_argument(
@@ -271,6 +282,26 @@ def main(argv: list[str] | None = None) -> int:
         if camera_catalog is None and args.web_root is not None:
             camera_catalog = args.web_root / "data/cctv.geojson"
         camera_ids = load_camera_ids(camera_catalog) if camera_catalog is not None else None
+        # 팀 추가 지점은 화면이 읽는 web/real-cctv-sites.geojson과 같은 파일을 쓴다. 웹 루트가 없는
+        # 컨테이너는 이미지에 복사한 파일을 직접 지정하며, 지정한 파일이 없으면 설정 오류로 멈춘다.
+        # 둘 다 없고 대장만 지정했으면 빈 목록이다(개발 저장소 파일로 대체하지 않는다).
+        real_sites = args.real_camera_sites
+        if real_sites is not None and not real_sites.is_file():
+            raise FileNotFoundError("real CCTV sites file is missing")
+        if real_sites is None and args.web_root is not None:
+            real_sites = args.web_root / REAL_CAMERA_SITES_NAME
+        real_camera_ids = None
+        if real_sites is not None:
+            real_camera_ids = load_real_camera_ids(real_sites)
+            catalog_ids = camera_ids
+            if catalog_ids is None and real_camera_ids and DEVELOPMENT_CAMERA_CATALOG.is_file():
+                # 대장을 지정하지 않으면 요청 검사가 개발 저장소 대장을 읽으므로 시작 때도 그 대장과 겹침을 본다.
+                # 그 대장이 없는 설치본은 요청 때 dependency_unavailable로 거절되어 겹칠 목록이 없다.
+                catalog_ids = load_camera_ids(DEVELOPMENT_CAMERA_CATALOG)
+            if catalog_ids is not None and real_camera_ids & catalog_ids:
+                raise ValueError("real CCTV sites must not repeat catalog IDs")
+        elif camera_ids is not None:
+            real_camera_ids = frozenset()
         stage = "app"
         probes["db"] = postgres_probe(factory)
         navigation = recovery = photo_analysis = None
@@ -303,6 +334,7 @@ def main(argv: list[str] | None = None) -> int:
             photo_analysis_service=photo_analysis,
             photo_max_pixels=args.photo_max_pixels,
             photo_camera_ids=camera_ids,
+            real_camera_ids=real_camera_ids,
         )
         app.state.route_recovery = recovery
         if args.web_root is not None:

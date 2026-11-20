@@ -77,6 +77,11 @@ def project(tmp_path, monkeypatch):
         make_payload=Mock(side_effect=camera_payload),
     )
     monkeypatch.setattr(prepare, "_builders", lambda: (gis, cameras))
+    monkeypatch.setattr(prepare, "_scene_version", lambda repo: {
+        "format": "firelane.scene3d-version", "version": 1,
+        "scene_fingerprint": prepare._digest(
+            (repo / prepare.GIS_OUTPUT).read_bytes() + (repo / prepare.CAMERA_OUTPUT).read_bytes()),
+    })
     return SimpleNamespace(repo=tmp_path, write=write, gis=gis, cameras=cameras, expansion=expansion)
 
 
@@ -86,7 +91,8 @@ def files(repo):
 
 def test_missing_outputs_are_generated_in_order_and_references_preserved(project):
     before = files(project.repo)
-    assert prepare.prepare_scene3d(project.repo) == (prepare.GIS_OUTPUT, prepare.CAMERA_OUTPUT)
+    assert prepare.prepare_scene3d(project.repo) == (
+        prepare.GIS_OUTPUT, prepare.CAMERA_OUTPUT, prepare.VERSION_OUTPUT)
     after = files(project.repo)
     assert all(after[path] == data for path, data in before.items())
     expansion = (project.repo / prepare.GIS_OUTPUT).read_bytes()
@@ -129,6 +135,71 @@ def test_missing_camera_only_does_not_rebuild_gis(project):
     project.gis.build_expansion.reset_mock()
     assert prepare.prepare_scene3d(project.repo) == (prepare.CAMERA_OUTPUT,)
     project.gis.build_expansion.assert_not_called()
+
+
+def test_missing_or_stale_version_only_preserves_expansions(project):
+    prepare.prepare_scene3d(project.repo)
+    expansions = {name: (project.repo / name).read_bytes()
+                  for name in (prepare.GIS_OUTPUT, prepare.CAMERA_OUTPUT)}
+    project.write(prepare.VERSION_OUTPUT, {"scene_fingerprint": "stale"})
+    assert prepare.prepare_scene3d(project.repo) == (prepare.VERSION_OUTPUT,)
+    assert all((project.repo / name).read_bytes() == data for name, data in expansions.items())
+    assert json.loads((project.repo / prepare.VERSION_OUTPUT).read_bytes())["version"] == 1
+
+
+def test_version_generation_failure_rolls_back_both_expansions(project, monkeypatch):
+    prepare.prepare_scene3d(project.repo)
+    project.write(prepare.GIS_OUTPUT, {"old_gis": True})
+    project.write(prepare.CAMERA_OUTPUT, {"old_camera": True})
+    before = files(project.repo)
+    monkeypatch.setattr(prepare, "_scene_version", Mock(side_effect=RuntimeError("invalid profile")))
+    with pytest.raises(RuntimeError, match="invalid profile"):
+        prepare.prepare_scene3d(project.repo)
+    assert files(project.repo) == before
+
+
+def test_interrupted_version_generation_preserves_all_previous_outputs(project, monkeypatch):
+    prepare.prepare_scene3d(project.repo)
+    project.write(prepare.GIS_OUTPUT, {"old_gis": True})
+    project.write(prepare.CAMERA_OUTPUT, {"old_camera": True})
+    before = files(project.repo)
+    monkeypatch.setattr(prepare, "_scene_version", Mock(side_effect=KeyboardInterrupt))
+    with pytest.raises(KeyboardInterrupt):
+        prepare.prepare_scene3d(project.repo)
+    assert files(project.repo) == before
+
+
+def test_descriptor_replace_failure_rolls_back_all_outputs(project, monkeypatch):
+    prepare.prepare_scene3d(project.repo)
+    project.write(prepare.GIS_OUTPUT, {"old_gis": True})
+    project.write(prepare.CAMERA_OUTPUT, {"old_camera": True})
+    project.write(prepare.VERSION_OUTPUT, {"old_version": True})
+    before = files(project.repo)
+    actual_replace = prepare.os.replace
+    calls = 0
+
+    def fail_third(source, destination):
+        nonlocal calls
+        calls += 1
+        if calls == 3:
+            raise OSError("synthetic descriptor write failure")
+        return actual_replace(source, destination)
+
+    monkeypatch.setattr(prepare.os, "replace", fail_third)
+    with pytest.raises(OSError, match="descriptor write failure"):
+        prepare.prepare_scene3d(project.repo)
+    assert files(project.repo) == before
+
+
+@pytest.mark.parametrize("payload", [b"invalid", b'{}', json.dumps({
+    "format": "firelane.scene3d-version", "version": True, "scene_fingerprint": "a" * 64,
+}).encode()])
+def test_version_generator_rejects_invalid_result(tmp_path, monkeypatch, payload):
+    monkeypatch.setattr(prepare.shutil, "which", lambda name: "node")
+    monkeypatch.setattr(prepare.subprocess, "run", Mock(return_value=SimpleNamespace(
+        returncode=0, stdout=payload)))
+    with pytest.raises(ValueError):
+        prepare._scene_version(tmp_path)
 
 
 @pytest.mark.parametrize("failure", ["gis", "camera", "source", "scope", "tracked_camera"])

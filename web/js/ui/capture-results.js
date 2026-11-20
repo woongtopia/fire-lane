@@ -50,7 +50,7 @@ export function captureTrafficValue(result){
 }
 
 export function createCaptureResults({photos,roadWidths,request,catalog,onItems=()=>{},onJudgmentRound,allowSavedPhotos=true}){
-  let context=null,requestId=null,generation=0,version=0,roundIndex=0,lastEntries=[];
+  let context=null,requestId=null,generation=0,version=0,roundIndex=0,lastEntries=[],displayedEntries=[],displayedRequestId=null;
   const scope=()=>context && {contextId:context.contextId,requestId,...(context.config.scenarioId ? {scenarioId:context.config.scenarioId} : {}),
     vehicleProfileId:context.config.vehicleProfileId,configId:context.config.configId,dataset:"simulation",request,catalog};
   function beginRound(nextId){
@@ -59,12 +59,12 @@ export function createCaptureResults({photos,roadWidths,request,catalog,onItems=
     if(nextId!==null)roundIndex++;
     photos.setCaptureScope({contextId:context.contextId,requestId,scenarioId:context.config.scenarioId ?? null});
     roadWidths.setCaptureScope(scope());
-    onItems([]);
+    onItems(displayedEntries.map(entry=>({...entry,previousRound:true})));
   }
   function begin(next){
-    generation++;context=next;requestId=null;version=0;roundIndex=0;lastEntries=[];
+    generation++;context=next;requestId=null;version=0;roundIndex=0;lastEntries=[];displayedEntries=[];displayedRequestId=null;
     // scenarioId는 경로 밖 CCTV의 최신 사진을 같은 시나리오 안에서만 찾는 데 쓴다(#345).
-    photos.setCaptureScope(next ? {contextId:next.contextId,requestId:null,scenarioId:next.config.scenarioId ?? null} : null);
+    photos.setCaptureScope(next ? {contextId:next.contextId,requestId:null,scenarioId:next.config.scenarioId ?? null} : null,{reset:true});
     roadWidths.setCaptureScope(scope());
     onItems([]);
   }
@@ -126,7 +126,13 @@ export function createCaptureResults({photos,roadWidths,request,catalog,onItems=
       if(!photos.replaceCapturePhotos({...packet,photos:records,directions,missingCameras,status:round.status}))throw cancelled();
       photosSent=true;
     }
-    function showEvidence(){roadWidths.setCaptureEvidence({...packet,status:round.status,entries});onItems(entries);}
+    function showEvidence(){
+      // 대기 중 남겨 둔 사진은 표시 전용이다. 새 회차의 도로 근거에는 넣지 않는다.
+      roadWidths.setCaptureEvidence({...packet,status:round.status,entries});
+      if(entries.some(entry=>entry.photo)){displayedEntries=entries;displayedRequestId=requestId;}
+      onItems(displayedRequestId===requestId || !displayedEntries.length ? entries
+        : displayedEntries.map(entry=>({...entry,previousRound:true})));
+    }
     const checks=entries.map(async entry=>{
       const item=entry.item;
       if(!item.photo_id){entry.checking=false;return;}

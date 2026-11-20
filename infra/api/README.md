@@ -315,7 +315,7 @@ uv run --no-sync python tools/storage_reconcile.py --dataset simulation --older-
 
 Docker는 API와 라이브러리를 같은 실행 환경으로 묶고, Compose는 API와 DB를 함께 실행한다. `infra/api/Dockerfile`은 API용이고 기존 루트 `Dockerfile`은 GIS 데이터 생성용이다. 이 단계는 #256의 로컬 실행 기반이며 AWS 배포·사진 분석 통합 완료가 아니다.
 
-먼저 위의 DB 계정·마이그레이션과 `.secrets/api_tokens.json`을 준비한다. 기본 구성의 API에는 이 토큰 설정과 `postgres_api_password.txt` 두 파일만 읽기 전용으로 제공한다. S3를 선택하면 아래 절의 두 파일을 추가한다. 관리자·마이그레이션 계정 비밀번호는 API에 제공하지 않는다. 비밀 파일과 Terraform state는 API 빌드 입력에서 제외한다. 개발용 검사 도구 없이 기존 잠금 파일의 `api`·`db` 의존성을 설치하며, 현재 프로젝트 공통 GIS 의존성도 함께 설치된다.
+먼저 위의 DB 계정·마이그레이션과 `.secrets/api_tokens.json`을 준비한다. 기본 구성의 API에는 이 토큰 설정과 `postgres_api_password.txt` 두 파일만 읽기 전용으로 제공한다. S3를 선택하면 아래 절의 두 파일을 추가한다. 관리자·마이그레이션 계정 비밀번호는 API에 제공하지 않는다. 비밀 파일과 Terraform state는 API 빌드 입력에서 제외한다. 사진·촬영 요청의 `camera_id` 검사용 CCTV 대장(`web/data/cctv.geojson`)과 real 전용 팀 추가 지점(`web/real-cctv-sites.geojson`)은 이미지에 복사하고 `docker-compose.yml`이 `--photo-camera-catalog`·`--real-camera-sites`로 그 경로를 넘긴다(DECISIONS §347·§453). 개발용 검사 도구 없이 기존 잠금 파일의 `api`·`db` 의존성을 설치하며, 현재 프로젝트 공통 GIS 의존성도 함께 설치된다.
 
 ```powershell
 $env:FIRELANE_API_IDEMPOTENCY_WAIT_MS = "1000" # 로컬 시험값. 운영값은 #243에서 결정

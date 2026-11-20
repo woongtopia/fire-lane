@@ -1,6 +1,7 @@
 // DOM/storage and file transport regression checks. Real WebGL reconstruction is checked separately.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { createLiveViewSender } from './live-view.js';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { bindScenarioSession, readScenario, scenarioDocument, scenarioSceneContent, SCENARIO_FORMAT,
@@ -47,13 +48,14 @@ test('서버 JSONB의 중첩 객체 키 순서만 달라지면 같은 촬영 조
 
 function fixture(t, { initial = null, storageGetError = false, storageSetError = false,
   restoreError = false, baseState = makeState(), confirmReset = true, libraryClient = null,
-  url = 'https://firelane.example/scene3d/integrated/', browserStorage = false, sharedStorage = new Map() } = {}) {
+  url = 'https://firelane.example/scene3d/integrated/', browserStorage = false, sharedStorage = new Map(),
+  onSceneChange = () => {} } = {}) {
   const dom = new JSDOM(HTML, { url });
   const win = dom.window, doc = win.document;
   let state = structuredClone(baseState), allowed = true, readError = storageGetError, writeError = storageSetError;
   let rejectRestore = restoreError, hidden = false, timerId = 0, time = 0, inputClicks = 0;
   let confirmation = confirmReset;
-  const timers = new Map(), storage = sharedStorage, writes = [], restores = [], messages = [], downloads = [], blobs = new Map(), revoked = [], confirmations = [], busy = [], identities = [], identityDocuments = [], identityRegistrations = [];
+  const timers = new Map(), storage = sharedStorage, writes = [], restores = [], messages = [], downloads = [], blobs = new Map(), revoked = [], confirmations = [], busy = [], identities = [], identityDocuments = [], identityRegistrations = [], sceneChanges = [];
   if (initial !== null) storage.set(SCENARIO_STORAGE_KEY, initial);
   const getStorage = () => {
     if (readError) throw new Error('저장소 접근 차단');
@@ -88,6 +90,7 @@ function fixture(t, { initial = null, storageGetError = false, storageSetError =
     canUse: () => allowed, libraryClient,
     getThumbnail: () => Promise.resolve(new Blob(['synthetic PNG'], { type: 'image/png' })),
     onBusy: value => busy.push(value),
+    onSceneChange: () => { sceneChanges.push(structuredClone(state)); onSceneChange(); },
     onSceneIdentity(value, document, registration) { identities.push(value); identityDocuments.push(document); identityRegistrations.push(registration); },
     getStorage: browserStorage ? undefined : getStorage,
     onStatus(message, kind) { messages.push({ message, kind }); },
@@ -104,7 +107,7 @@ function fixture(t, { initial = null, storageGetError = false, storageSetError =
     input.dispatchEvent(new win.Event('change', { bubbles: true }));
     await new Promise(resolve => setImmediate(resolve));
   };
-  return { ui, win, doc, input, storage, writes, restores, messages, downloads, blobs, revoked, timers, confirmations, busy, identities, identityDocuments, identityRegistrations,
+  return { ui, win, doc, input, storage, writes, restores, messages, downloads, blobs, revoked, timers, confirmations, busy, identities, identityDocuments, identityRegistrations, sceneChanges,
     click, emit, advance, chooseFile,
     textFile: (text, size = new TextEncoder().encode(text).length) => ({ size, text: async () => text }),
     get state() { return structuredClone(state); }, setState(value) { state = structuredClone(value); },
@@ -724,4 +727,102 @@ test('canvas 우클릭 회전이 포인터 전파를 중단해도 확정된 방�
   canvas.dispatchEvent(new f.win.Event('pointerup', { bubbles: true }));
   f.advance(350);
   assert.equal(f.writes.length, 1, 'dispose 시 capture 단계 구독도 해제한다');
+});
+
+// #459: 실제 장면 변경만 GIS 현재 화면을 갱신하며 저장 실패와 별개로 알린다.
+test('배치·회전·삭제·환경 변경은 알리고 화면 이동·패널·날씨 시간 변화는 제외한다', async t => {
+  const f=fixture(t);
+  const display=f.state;display.view.position[0]++;display.panels.sidebar_collapsed=false;
+  display.environment.weather.weather.phase_s++;
+  f.setState(display);f.emit('pointerup');await flushLive();f.advance(350);
+  assert.equal(f.sceneChanges.length,0);
+  for(const change of [
+    state=>state.placements.push({...state.placements[0],id:'trial-obstacle-2'}),
+    state=>state.placements[0].center_m[0]++,
+    state=>state.placements[0].heading_deg+=90,
+    state=>state.placements.pop(),
+    state=>state.environment.period='day',
+  ]) {
+    const state=f.state;change(state);f.setState(state);f.emit('pointerup');await flushLive();f.advance(350);
+  }
+  assert.equal(f.sceneChanges.length,5);
+  f.emit('click');await flushLive();f.advance(350);assert.equal(f.sceneChanges.length,5);
+});
+
+test('자동 저장 실패·손상본 보존 중에도 실제 편집 변경을 한 번씩 알린다', async t => {
+  for(const options of [{storageSetError:true},{storageGetError:true},{initial:'{broken'}]) {
+    const f=fixture(t,options), previous=f.storage.get(SCENARIO_STORAGE_KEY);
+    for(let i=0;i<2;i++) {
+      const state=f.state;state.placements[0].heading_deg+=10;f.setState(state);
+      f.emit('pointerup');await flushLive();f.advance(350);
+    }
+    assert.equal(f.sceneChanges.length,2);assert.equal(f.writes.length,0);
+    assert.equal(f.storage.get(SCENARIO_STORAGE_KEY),previous);
+  }
+});
+
+async function liveFixture(t) {
+  let sender, receive;
+  const sent=[], captures=[];
+  const f=fixture(t,{onSceneChange:()=>sender.sceneChanged()});
+  sender=createLiveViewSender({
+    getContext:()=>({scenarioId:'scenario-one',version:scenarioSceneContent(f.state)}),canCapture:()=>true,
+    capture:async()=>{
+      captures.push(f.state);
+      return [{direction_id:'direction-one',captured_at:'2026-11-18T00:00:00Z',image:new Blob(['frame'],{type:'image/png'})}];
+    },
+    createChannel:()=>({addEventListener:(_type,fn)=>{receive=fn;},removeEventListener(){},close(){},postMessage:value=>sent.push(value)}),
+    setTimer:(fn,ms)=>f.win.setTimeout(fn,ms),clearTimer:id=>f.win.clearTimeout(id),
+  });
+  t.after(()=>sender.dispose());
+  receive({data:{type:'watch',scenario_id:'scenario-one',camera_id:'camera-one'}});
+  await new Promise(resolve=>setImmediate(resolve));assert.equal(sent.length,1);
+  return {f,sent,captures};
+}
+const flushLive=()=>new Promise(resolve=>setImmediate(resolve));
+
+test('실제 장면 알림과 송신 연결은 편집 확정 후 500ms에 한 번 보내며 저장은 350ms에 유지한다', async t => {
+  const {f,sent}=await liveFixture(t);
+  const state=f.state;state.placements[0].center_m[0]++;f.setState(state);f.emit('pointerup');
+  await flushLive();
+  assert.equal(f.sceneChanges.length,1,'편집 이벤트가 끝나면 저장을 기다리지 않고 장면 변경을 알린다');
+  f.advance(349);assert.equal(f.writes.length,0);
+  f.advance(1);assert.equal(f.writes.length,1);
+  assert.equal(f.sceneChanges.length,1,'350ms 저장은 같은 장면을 다시 알리지 않는다');
+  f.advance(149);await flushLive();assert.equal(sent.length,1);
+  f.advance(1);await flushLive();assert.equal(sent.length,2);
+  f.advance(500);await flushLive();assert.equal(sent.length,2,'저장 때문에 같은 그림을 두 번 보내지 않는다');
+});
+
+test('0ms·400ms 연속 편집은 899ms까지 보내지 않고 마지막 편집 뒤 500ms에 한 번만 보낸다', async t => {
+  const {f,sent,captures}=await liveFixture(t);
+  const edit=()=>{const state=f.state;state.placements[0].center_m[0]++;f.setState(state);f.emit('pointerup');};
+  edit();await flushLive();
+  f.advance(350);f.advance(50);
+  edit();await flushLive();
+  assert.equal(f.sceneChanges.length,2,'첫 저장 뒤의 새 편집도 송신 타이머를 다시 시작한다');
+  f.advance(100);await flushLive();assert.equal(sent.length,1,'첫 편집의 500ms 예약은 취소된다');
+  f.advance(250);assert.equal(f.writes.length,2);
+  f.advance(149);await flushLive();assert.equal(sent.length,1,'마지막 편집에서 499ms까진 추가 촬영하지 않는다');
+  f.advance(1);await flushLive();assert.equal(sent.length,2);
+  assert.equal(captures.length,2,'최초 watch와 마지막 편집만 촬영한다');
+  assert.equal(captures[1].placements[0].center_m[0],makeState().placements[0].center_m[0]+2);
+  f.advance(500);await flushLive();assert.equal(sent.length,2);
+});
+
+test('root capture 이후 canvas에서 확정된 회전도 이벤트 종료부터 500ms에 보낸다', async t => {
+  const {f,sent,captures}=await liveFixture(t);
+  const canvas=f.doc.createElement('canvas');f.doc.querySelector('#viewport').append(canvas);
+  canvas.addEventListener('pointerup',event=>{
+    event.stopImmediatePropagation();
+    const state=f.state;state.placements[0].heading_deg=90;f.setState(state);
+  },{capture:true});
+  canvas.dispatchEvent(new f.win.Event('pointerup',{bubbles:true}));
+  assert.equal(f.writes.length,0,'root capture 단계에서는 아직 확정되지 않은 상태를 저장하지 않는다');
+  await flushLive();assert.equal(f.sceneChanges.length,1,'canvas의 확정 결과를 이벤트 종료 뒤 확인한다');
+  f.advance(350);assert.equal(f.writes.length,1);
+  f.advance(149);await flushLive();assert.equal(sent.length,1);
+  f.advance(1);await flushLive();assert.equal(sent.length,2);
+  assert.equal(captures[1].placements[0].heading_deg,90);
+  assert.equal(f.sceneChanges.length,1,'저장 이후에 회전 완료를 중복 통지하지 않는다');
 });

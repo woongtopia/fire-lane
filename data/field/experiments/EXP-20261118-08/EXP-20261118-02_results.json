@@ -1,0 +1,205 @@
+{
+  "started_at": "2026-11-18T04:24:16.582Z",
+  "url": "http://127.0.0.1:8011/scene3d/integrated/",
+  "status": "passed",
+  "checks": [
+    {
+      "name": "실제 저장 버튼과 API 클라이언트로 합성 시나리오 ID 연결",
+      "status": "pass"
+    },
+    {
+      "name": "같은 출처 watch에 실제 CCTV 모든 방향 Blob·1920×1080 PNG 응답",
+      "status": "pass"
+    },
+    {
+      "name": "기존 차량 추가·북쪽 12m 이동 후 추가 watch 없이 새 PNG·해시 변화",
+      "status": "pass"
+    },
+    {
+      "name": "다른 시나리오는 그림 없이 안내",
+      "status": "pass",
+      "message": "3D 탭에서 같은 시나리오를 불러온 뒤 CCTV를 다시 확인해 주세요."
+    },
+    {
+      "name": "없는 CCTV는 그림 없이 안내",
+      "status": "pass",
+      "message": "요청한 CCTV를 현재 3D 장면에서 확인할 수 없습니다."
+    },
+    {
+      "name": "사진 업로드·AI 요청 0건 및 예상 밖 콘솔·네트워크 오류 없음",
+      "status": "pass"
+    }
+  ],
+  "scope": "실제 로컬 3D 렌더·PNG·BroadcastChannel + 합성 시나리오 API. HAR도 합성 API 응답 기록이다.",
+  "synthetic_configuration": {
+    "capture_mode": "common-api",
+    "local_capture_available": false
+  },
+  "limitations": [
+    "실제 GIS 수신 UI·EC2·DB·사진 업로드·AI 통합 미검증",
+    "자동 회차 running/paused 보류는 Node 회귀 범위"
+  ],
+  "api_requests": [
+    {
+      "method": "POST",
+      "origin": "http://127.0.0.1:8011",
+      "path": "/api/v1/scenarios",
+      "synthetic": true
+    }
+  ],
+  "blocked_requests": [],
+  "page_errors": [],
+  "console_errors": [],
+  "http_failures": [],
+  "network_failures": [],
+  "screenshots": [
+    "01-live-before.png",
+    "02-live-after.png"
+  ],
+  "commit": "c3d9ef1eb6ac116b94bc19b98de8a1551739f14c",
+  "source_sha256": {
+    "integrated/live-view.js": "a5c9281b1f6d53667e4a61039c65444e144ba49f26e97fce0ced59a71250e96f",
+    "integrated/live-capture.js": "13ae232ff0245180a46e670eec3c6a4b0082420a46e38e44572e1aa1fe8a643e",
+    "integrated/scenario-session.js": "c2f51e1071090d0bc38a772993bac0ddf11371ba7971fb17c690187b449164bb",
+    "vehicles/playground/main.js": "6c25a982c6dde6dd538dab52ee9c0b230b25354261951e8b1bf0e72a238d7fc4"
+  },
+  "browser": "157.0.8103.79",
+  "target": {
+    "camera_id": "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8",
+    "directions": [
+      "gis-cctv-site-54:DM-193322-283550-1GLE:north",
+      "gis-cctv-site-54:DM-193327-283490-U9HZ:east",
+      "gis-cctv-site-54:DM-193315-283468-1GLE:south"
+    ]
+  },
+  "before": [
+    {
+      "direction_id": "gis-cctv-site-54:DM-193322-283550-1GLE:north",
+      "captured_at": "2026-11-18T04:24:27.064Z",
+      "type": "image/png",
+      "size": 1311087,
+      "width": 1920,
+      "height": 1080,
+      "file": "before-1.png",
+      "sha256": "2eb4aca35097dbef705abc609be8e6f5925d1da72d29b106901c2cebe2062b2e"
+    },
+    {
+      "direction_id": "gis-cctv-site-54:DM-193327-283490-U9HZ:east",
+      "captured_at": "2026-11-18T04:24:27.433Z",
+      "type": "image/png",
+      "size": 1114677,
+      "width": 1920,
+      "height": 1080,
+      "file": "before-2.png",
+      "sha256": "1ca915fbcfcbec4b28aac841e7e5b2727d6b9028dd55378f784b37d385b62c0f"
+    },
+    {
+      "direction_id": "gis-cctv-site-54:DM-193315-283468-1GLE:south",
+      "captured_at": "2026-11-18T04:24:27.552Z",
+      "type": "image/png",
+      "size": 1289716,
+      "width": 1920,
+      "height": 1080,
+      "file": "before-3.png",
+      "sha256": "4cdf4d6d5770810a66b20d4eba76c87915283d2fdecfa0b16c0b1a0ba7ef2b35"
+    }
+  ],
+  "edit": {
+    "method": "기존 quick-add + 북쪽 1m 이동 버튼 12회",
+    "added": {
+      "id": "trial-vehicle-1",
+      "label": "2020 스포티지 더 볼드 QL · 기본형 1",
+      "model_id": "sportage-2020-simplified-v1",
+      "center_m": [
+        -0.046999999999999986,
+        -1.3335
+      ],
+      "heading_deg": 2.0185882115502523,
+      "dimensions_m": {
+        "length": 4.485,
+        "width": 2.1,
+        "height": 1.635
+      },
+      "source_kind": "VEHICLE_TRIAL",
+      "size_basis": "WITH_MIRRORS",
+      "value_status": "TEST",
+      "object_role": "obstruction",
+      "model_source": {
+        "kind": "USER_DOCUMENT",
+        "file_name": "2020년_스포티지_기본형_차량크기_제원표.docx",
+        "sha256": "d0dc166629f9f77cfdfee61f5e7962b83b2a158884a766212be40b9e1396936e",
+        "document_date": "2026-09-18",
+        "claimed_reference": "기아 스포티지 카탈로그 2020년 7월판 제원표, PDF 12쪽",
+        "external_catalog_verified": false,
+        "dimension_status": "USER_DOCUMENT_VALUES",
+        "height_basis": "루프랙 제외",
+        "body_width_basis": "사이드미러 제외"
+      }
+    },
+    "moved": {
+      "id": "trial-vehicle-1",
+      "label": "2020 스포티지 더 볼드 QL · 기본형 1",
+      "model_id": "sportage-2020-simplified-v1",
+      "center_m": [
+        -0.046999999999999986,
+        10.6665
+      ],
+      "heading_deg": 2.0185882115502523,
+      "dimensions_m": {
+        "length": 4.485,
+        "width": 2.1,
+        "height": 1.635
+      },
+      "source_kind": "VEHICLE_TRIAL",
+      "size_basis": "WITH_MIRRORS",
+      "value_status": "TEST",
+      "object_role": "obstruction",
+      "model_source": {
+        "kind": "USER_DOCUMENT",
+        "file_name": "2020년_스포티지_기본형_차량크기_제원표.docx",
+        "sha256": "d0dc166629f9f77cfdfee61f5e7962b83b2a158884a766212be40b9e1396936e",
+        "document_date": "2026-09-18",
+        "claimed_reference": "기아 스포티지 카탈로그 2020년 7월판 제원표, PDF 12쪽",
+        "external_catalog_verified": false,
+        "dimension_status": "USER_DOCUMENT_VALUES",
+        "height_basis": "루프랙 제외",
+        "body_width_basis": "사이드미러 제외"
+      }
+    }
+  },
+  "after": [
+    {
+      "direction_id": "gis-cctv-site-54:DM-193322-283550-1GLE:north",
+      "captured_at": "2026-11-18T04:24:31.176Z",
+      "type": "image/png",
+      "size": 1220169,
+      "width": 1920,
+      "height": 1080,
+      "file": "after-1.png",
+      "sha256": "43dcc4d4dad4e4e3977e0fd1025b8ff54d626f8bda590fdbb97d6f171031cdb9"
+    },
+    {
+      "direction_id": "gis-cctv-site-54:DM-193327-283490-U9HZ:east",
+      "captured_at": "2026-11-18T04:24:31.416Z",
+      "type": "image/png",
+      "size": 1114677,
+      "width": 1920,
+      "height": 1080,
+      "file": "after-2.png",
+      "sha256": "1ca915fbcfcbec4b28aac841e7e5b2727d6b9028dd55378f784b37d385b62c0f"
+    },
+    {
+      "direction_id": "gis-cctv-site-54:DM-193315-283468-1GLE:south",
+      "captured_at": "2026-11-18T04:24:31.524Z",
+      "type": "image/png",
+      "size": 1289716,
+      "width": 1920,
+      "height": 1080,
+      "file": "after-3.png",
+      "sha256": "4cdf4d6d5770810a66b20d4eba76c87915283d2fdecfa0b16c0b1a0ba7ef2b35"
+    }
+  ],
+  "photo_or_ai_requests": [],
+  "expected_http_failures": [],
+  "finished_at": "2026-11-18T04:24:33.914Z"
+}

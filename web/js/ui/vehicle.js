@@ -45,6 +45,7 @@
    ════════════════════════════════════════════════════════════ */
 import { CONFIG } from "../config-access.js";
 import { S } from "../state.js";
+import { ANALYSIS_DEFAULTS } from "../api-client.js";
 
 /* profiles.json 은 mm 단위다(파일 머리의 "units":"mm"). 화면은 m 로 쓴다. */
 const mm2m = v => (v == null ? null : v / 1000);
@@ -151,7 +152,7 @@ function grouped(list){
   return out;
 }
 
-let serverProfiles=[],registeredProfiles=[];
+let serverProfiles=[],registeredProfiles=[],explicitSelection=false;
 export function registeredVehicleId(vehicle){
   const found=registeredProfiles.find(p=>p.id===vehicle?.id && p.input_width_m===vehicle.width);
   return found?.id ?? null;
@@ -162,7 +163,7 @@ export function setServerVehicleProfiles(profiles){
     && Number.isFinite(p.input_width_m) && p.input_width_m>0);
   const next=registeredProfiles.filter(p=>!fleetIds.has(p.id));
   const select=HOST?.querySelector("select");
-  if(!select)return;
+  if(!select){serverProfiles=next;return;}
   const existing=select.querySelector("[data-server-vehicles]");
   if(JSON.stringify(next)===JSON.stringify(serverProfiles) && Boolean(existing)===Boolean(next.length))return;
   serverProfiles=next;
@@ -177,10 +178,19 @@ export function setServerVehicleProfiles(profiles){
     }
     select.append(group);
   }
-  if(S.vehicle?.widthSource==="catalog")setVehicle(S.vehicle.id);
+  // 최초 자동 선택만 공통 연결 기본값을 따른다. 보유 차량의 전폭을 팀 차량에
+  // 대응시키지 않으며, 사용자 선택과 공용 신고에서 복원한 차량은 유지한다.
+  const defaultId=ANALYSIS_DEFAULTS.vehicleProfileId;
+  if(!explicitSelection && serverProfiles.some(profile=>profile.id===defaultId))applyVehicle(defaultId);
+  else if(S.vehicle?.widthSource==="catalog")applyVehicle(S.vehicle.id);
 }
 
 export function setVehicle(id){
+  explicitSelection=true;
+  applyVehicle(id);
+}
+
+function applyVehicle(id){
   const list = CONFIG.fleet || [];
   const profile=serverProfiles.find(row=>row.id===id);
   const e = profile ? {id:profile.id,label:profile.name} : list.find(x => x.id === id) || list[0];
@@ -236,7 +246,7 @@ export async function initVehicleSelect(){
   if(registeredProfiles.length)setServerVehicleProfiles(registeredProfiles);
 
   /* 먼저 대수·배치로 한 번 그린다. 제원표가 늦거나 실패해도 화면은 선다. */
-  setVehicle(CONFIG.fleetDefault || list[0].id);
+  applyVehicle(S.vehicle?.id || CONFIG.fleetDefault || list[0].id);
 
   /* ★ 둘을 나란히 받는다. 하나가 실패해도 나머지는 붙는다 —
      제원표가 없으면 치수가 비고, 대장이 없으면 회전반경이 빈다.
@@ -284,5 +294,5 @@ export async function initVehicleSelect(){
   }
 
   /* 제원·대장이 붙었으니 현재 선택을 다시 그린다. */
-  setVehicle(S.vehicle ? S.vehicle.id : (CONFIG.fleetDefault || list[0].id));
+  applyVehicle(S.vehicle ? S.vehicle.id : (CONFIG.fleetDefault || list[0].id));
 }

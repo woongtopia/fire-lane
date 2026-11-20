@@ -36,6 +36,7 @@ PHOTO_ASSETS = {
     "demo-photo-sites.json": ("js/ui/cctv-photo-support.js",),
     "demo-road-photos.json": ("js/demo/road-widths.js", "js/ui/cctv-photo-support.js"),
     "demo-road-widths.json": ("js/demo/road-widths.js",),
+    "real-cctv-sites.geojson": ("js/layers/real-cctv-sites.js",),
 }
 # Relative specifiers of static import/export and string-literal import().
 IMPORT_SPECIFIER = re.compile(

@@ -142,6 +142,7 @@ def create_app(
     photo_analysis_service=None,
     photo_max_pixels: int = 20_000_000,
     photo_camera_ids: frozenset[str] | None = None,
+    real_camera_ids: frozenset[str] | None = None,
     feature_routers: Sequence[APIRouter] = FEATURE_ROUTERS,
     login_sessions: LoginSessions | None = None,
 ) -> FastAPI:
@@ -179,6 +180,7 @@ def create_app(
     app.state.photo_analysis_service = photo_analysis_service
     app.state.photo_max_pixels = photo_max_pixels
     app.state.photo_camera_ids = photo_camera_ids
+    app.state.real_camera_ids = real_camera_ids
     app.state.login_sessions = login_sessions or LoginSessions()
     app.add_middleware(RequestContextMiddleware)
     app.include_router(health_router())

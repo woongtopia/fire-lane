@@ -1,0 +1,194 @@
+TAP version 13
+# (node:21912) ExperimentalWarning: The MockTimers API is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# event=capture_round_display capture_request_id=example-capreq-1 outcome=displayed gis_displayed_at=2026-10-29T00:00:02.000Z elapsed_ms=19 results_ms=19
+# event=capture_display_report capture_request_id=example-capreq-1 result=failed attempt=1 status=404 code=Error
+# Subtest: 호환되지 않는 시나리오 선택은 이전 사진 문맥을 비우고 새 촬영을 보류한다
+not ok 1 - 호환되지 않는 시나리오 선택은 이전 사진 문맥을 비우고 새 촬영을 보류한다
+  ---
+  duration_ms: 145.0738
+  type: 'test'
+  location: 'C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-494-459-20261119\\tests\\web_capture_panel.test.mjs:360:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    다른 시나리오에 이전 촬영 문맥을 남기지 않는다
+    + actual - expected
+
+    + '5bebb7b3-c55c-42cc-9598-e83fe07a1010'
+    - null
+
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: ~
+  actual: '5bebb7b3-c55c-42cc-9598-e83fe07a1010'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///C:/Users/aica_/AppData/Local/Temp/firelane-494-459-20261119/tests/web_capture_panel.test.mjs:369:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+  ...
+# event=capture_round_display capture_request_id=example-capreq-1 outcome=displayed gis_displayed_at=2026-10-29T00:00:02.000Z elapsed_ms=13 results_ms=13
+# event=capture_display_report capture_request_id=example-capreq-1 result=failed attempt=1 status=404 code=Error
+# Subtest: 버전 확인 보류 중 신고 변경은 이전 사진 문맥을 비우고 촬영하지 않는다
+not ok 2 - 버전 확인 보류 중 신고 변경은 이전 사진 문맥을 비우고 촬영하지 않는다
+  ---
+  duration_ms: 46.4455
+  type: 'test'
+  location: 'C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-494-459-20261119\\tests\\web_capture_panel.test.mjs:379:3'
+  failureType: 'testCodeFailure'
+  error: |-
+    보류 중에도 변경된 입력의 이전 촬영 문맥을 해제한다
+    + actual - expected
+
+    + '00000000-0000-4000-8000-000000000459'
+    - null
+
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: ~
+  actual: '00000000-0000-4000-8000-000000000459'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///C:/Users/aica_/AppData/Local/Temp/firelane-494-459-20261119/tests/web_capture_panel.test.mjs:398:12)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# event=capture_round_display capture_request_id=example-capreq-1 outcome=displayed gis_displayed_at=2026-10-29T00:00:02.000Z elapsed_ms=16 results_ms=16
+# event=capture_display_report capture_request_id=example-capreq-1 result=failed attempt=1 status=404 code=Error
+# Subtest: 버전 확인 보류 중 도착지 변경은 이전 사진 문맥을 비우고 촬영하지 않는다
+not ok 3 - 버전 확인 보류 중 도착지 변경은 이전 사진 문맥을 비우고 촬영하지 않는다
+  ---
+  duration_ms: 41.0174
+  type: 'test'
+  location: 'C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-494-459-20261119\\tests\\web_capture_panel.test.mjs:379:3'
+  failureType: 'testCodeFailure'
+  error: |-
+    보류 중에도 변경된 입력의 이전 촬영 문맥을 해제한다
+    + actual - expected
+
+    + '00000000-0000-4000-8000-000000000459'
+    - null
+
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: ~
+  actual: '00000000-0000-4000-8000-000000000459'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///C:/Users/aica_/AppData/Local/Temp/firelane-494-459-20261119/tests/web_capture_panel.test.mjs:398:12)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# event=capture_round_display capture_request_id=example-capreq-1 outcome=displayed gis_displayed_at=2026-10-29T00:00:02.000Z elapsed_ms=8 results_ms=8
+# event=capture_display_report capture_request_id=example-capreq-1 result=failed attempt=1 status=404 code=Error
+# Subtest: 버전 확인 보류 중 상황 변경은 이전 사진 문맥을 비우고 촬영하지 않는다
+not ok 4 - 버전 확인 보류 중 상황 변경은 이전 사진 문맥을 비우고 촬영하지 않는다
+  ---
+  duration_ms: 26.62
+  type: 'test'
+  location: 'C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-494-459-20261119\\tests\\web_capture_panel.test.mjs:379:3'
+  failureType: 'testCodeFailure'
+  error: |-
+    보류 중에도 변경된 입력의 이전 촬영 문맥을 해제한다
+    + actual - expected
+
+    + '00000000-0000-4000-8000-000000000459'
+    - null
+
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: ~
+  actual: '00000000-0000-4000-8000-000000000459'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///C:/Users/aica_/AppData/Local/Temp/firelane-494-459-20261119/tests/web_capture_panel.test.mjs:398:12)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# event=capture_round_display capture_request_id=example-capreq-1 outcome=displayed gis_displayed_at=2026-10-29T00:00:02.000Z elapsed_ms=11 results_ms=11
+# event=capture_display_report capture_request_id=example-capreq-1 result=failed attempt=1 status=404 code=Error
+# Subtest: 버전 확인 보류 중 차량 변경은 이전 사진 문맥을 비우고 촬영하지 않는다
+not ok 5 - 버전 확인 보류 중 차량 변경은 이전 사진 문맥을 비우고 촬영하지 않는다
+  ---
+  duration_ms: 37.3169
+  type: 'test'
+  location: 'C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-494-459-20261119\\tests\\web_capture_panel.test.mjs:379:3'
+  failureType: 'testCodeFailure'
+  error: |-
+    보류 중에도 변경된 입력의 이전 촬영 문맥을 해제한다
+    + actual - expected
+
+    + '00000000-0000-4000-8000-000000000459'
+    - null
+
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: ~
+  actual: '00000000-0000-4000-8000-000000000459'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///C:/Users/aica_/AppData/Local/Temp/firelane-494-459-20261119/tests/web_capture_panel.test.mjs:398:12)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# event=capture_round_display capture_request_id=example-capreq-1 outcome=displayed gis_displayed_at=2026-10-29T00:00:02.000Z elapsed_ms=13 results_ms=13
+# event=capture_display_report capture_request_id=example-capreq-1 result=failed attempt=1 status=404 code=Error
+# Subtest: 버전 확인 보류 중 분석 설정 변경은 이전 사진 문맥을 비우고 촬영하지 않는다
+not ok 6 - 버전 확인 보류 중 분석 설정 변경은 이전 사진 문맥을 비우고 촬영하지 않는다
+  ---
+  duration_ms: 33.9008
+  type: 'test'
+  location: 'C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-494-459-20261119\\tests\\web_capture_panel.test.mjs:379:3'
+  failureType: 'testCodeFailure'
+  error: |-
+    보류 중에도 변경된 입력의 이전 촬영 문맥을 해제한다
+    + actual - expected
+
+    + '00000000-0000-4000-8000-000000000459'
+    - null
+
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: ~
+  actual: '00000000-0000-4000-8000-000000000459'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///C:/Users/aica_/AppData/Local/Temp/firelane-494-459-20261119/tests/web_capture_panel.test.mjs:398:12)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# event=capture_round_display capture_request_id=example-capreq-1 outcome=displayed gis_displayed_at=2026-10-29T00:00:02.000Z elapsed_ms=17 results_ms=17
+# event=capture_display_report capture_request_id=example-capreq-1 result=failed attempt=1 status=404 code=Error
+# Subtest: 버전 확인 보류 중 촬영 탭 변경은 이전 사진 문맥을 비우고 촬영하지 않는다
+not ok 7 - 버전 확인 보류 중 촬영 탭 변경은 이전 사진 문맥을 비우고 촬영하지 않는다
+  ---
+  duration_ms: 34.325
+  type: 'test'
+  location: 'C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-494-459-20261119\\tests\\web_capture_panel.test.mjs:379:3'
+  failureType: 'testCodeFailure'
+  error: |-
+    보류 중에도 변경된 입력의 이전 촬영 문맥을 해제한다
+    + actual - expected
+
+    + '00000000-0000-4000-8000-000000000459'
+    - null
+
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: ~
+  actual: '00000000-0000-4000-8000-000000000459'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///C:/Users/aica_/AppData/Local/Temp/firelane-494-459-20261119/tests/web_capture_panel.test.mjs:398:12)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+1..7
+# tests 7
+# suites 0
+# pass 0
+# fail 7
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1576.7192

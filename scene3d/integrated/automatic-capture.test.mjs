@@ -421,39 +421,70 @@ for(const session of [false,true]) test(`분석 모드는 ${session?'로그인 �
   }
 });
 
-test('사진 보고 실패는 선행 촬영한 PNG를 보존하고 재시도는 같은 사진·UUID로 이어진다',async()=>{
-  const transport=analysisTransport(),photosByKey=new Map(),bodiesByKey=new Map(),pngs=[];let failures=1;
-  // 병렬 등록 중 응답을 놓친 사진도 같은 멱등 키·multipart 바이트로 재시도한다.
+for(const firstRoad of ['road-a','road-b']) test(`사진 보고 실패는 선행 촬영한 PNG를 보존하고 재시도는 같은 사진·UUID로 이어진다 (${firstRoad} 먼저)`,{timeout:10000},async t=>{
+  const transport=analysisTransport(),photosByKey=new Map(),bodiesByKey=new Map(),attemptsByKey=new Map(),keysByRoad=new Map(),pngs=[];
+  const responseGates=new Map(['road-a','road-b'].map(road=>[road,deferred()])),bothUploaded=deferred(),lateReturned=deferred();
+  const otherRoad=firstRoad==='road-a'?'road-b':'road-a';let uploaded=0,failedPhoto=null;
+  // 두 방향을 모두 업로드한 뒤 응답 순서만 제어한다. digest·multipart 준비 순서는 가정하지 않는다.
   const fetcher=async request=>{
     if(new URL(request.url).pathname!=='/api/v1/photos')return transport.fetcher(request);
     const key=request.headers.get('Idempotency-Key'),body=new Uint8Array(await request.clone().arrayBuffer());
+    attemptsByKey.set(key,(attemptsByKey.get(key)??0)+1);
     if(photosByKey.has(key)){
       assert.deepEqual(body,bodiesByKey.get(key));return (await photosByKey.get(key)).clone();
     }
-    bodiesByKey.set(key,body);
+    const metadata=JSON.parse((await request.clone().formData()).get('metadata')),road=metadata.road_segment_id;
+    keysByRoad.set(road,key);bodiesByKey.set(key,body);
     const pending=transport.fetcher(request);photosByKey.set(key,pending);
-    return (await pending).clone();
+    const response=await pending;
+    if(++uploaded===2)bothUploaded.resolve();
+    await responseGates.get(road).promise;
+    if(road===otherRoad)lateReturned.resolve();
+    return response.clone();
   };
   const f=fixture({renderFrame:(_options,number)=>{
     const blob=new Blob([`synthetic PNG ${number}`],{type:'image/png'});pngs.push(blob);return {blob};
   },createAnalysis:options=>createAnalysisRun({...options,fetcher,pollIntervalMs:0})});
+  t.after(()=>{for(const gate of responseGates.values())gate.resolve();f.controller.dispose();});
   const hooks={onProgress:async snapshot=>{
-    if(snapshot.items[0].photo_id && snapshot.items[0].analysis_status==='pending' && failures-->0)throw new Error('private-test-token');
+    const received=snapshot.items.filter(item=>item.photo_id && item.analysis_status==='pending');
+    if(!failedPhoto && received.length){
+      assert.equal(received.length,1,'다른 방향의 응답은 아직 보내지 않았다');
+      failedPhoto=received[0].photo_id;
+      assert.equal(transport.photos.get(failedPhoto).road_segment_id,firstRoad);
+      throw new Error('private-test-token');
+    }
   }};
-  const paused=await f.controller.start(request(),{...settings(),analyze:true},hooks);
+  const started=f.controller.start(request(),{...settings(),analyze:true},hooks);
+  await bothUploaded.promise;
+  assert.equal(f.frames.length,2);assert.equal(pngs.length,2);
+  assert.equal(f.analyses.length,2,'두 방향 실행기가 모두 등록 응답을 기다린다');
+  assert.equal(transport.photos.size,2);assert.equal(transport.jobs.size,0);
+  responseGates.get(firstRoad).resolve();
+  const paused=await started;
   assert.equal(paused.status,'paused');assert.equal(paused.hook_error.code,'request_hook_failed');
-  assert.equal(transport.jobs.size,0);assert.equal(f.frames.length,2);
-  assert.equal(pngs.length,2);assert.equal(f.analyses.length,1,'pause prevents construction after the second render');
-  assert.ok(f.analyses.every((analysis,index)=>analysis.input.blob===pngs[index]));
+  assert.equal(transport.jobs.size,0,'첫 사진 보고 실패 뒤에는 어느 방향도 분석을 접수하지 않는다');
+  assert.equal(paused.items.filter(item=>item.photo_id).length,1);
+  assert.equal(paused.items.find(item=>item.photo_id)?.photo_id,failedPhoto);
   const ids=paused.items.map(item=>item.client_run_id),runs=[...f.analyses];
+  const pngByRoad=new Map([['road-a',pngs[0]],['road-b',pngs[1]]]);
+  assert.ok(runs.every(analysis=>analysis.input.blob===pngByRoad.get(analysis.input.metadata.road_segment_id)));
   assert.equal(JSON.stringify(paused).includes('private-test-token'),false);
+
+  // 서버에서는 저장했지만 pause 뒤 늦게 도착한 응답은 현재 회차에 반영하지 않는다.
+  responseGates.get(otherRoad).resolve();await lateReturned.promise;await tick();
+  assert.equal(f.controller.snapshot().status,'paused');assert.equal(transport.jobs.size,0);
+  assert.deepEqual(f.controller.snapshot().items.map(item=>item.photo_id),paused.items.map(item=>item.photo_id));
+  assert.equal(f.analyses.length,2,'pause 중에는 새 실행기를 만들지 않는다');
   const completed=await f.controller.retry();
   assert.equal(completed.status,'completed');assert.equal(transport.photos.size,2);assert.equal(transport.jobs.size,2);
   assert.deepEqual(completed.items.map(item=>item.client_run_id),ids);
-  assert.equal(completed.items[0].photo_id,paused.items[0].photo_id);
+  assert.equal(completed.items.find(item=>item.road_segment_id===firstRoad).photo_id,failedPhoto);
   assert.equal(f.analyses.length,2);assert.ok(runs.every((analysis,index)=>analysis===f.analyses[index]));
-  assert.ok(f.analyses.every((analysis,index)=>analysis.input.blob===pngs[index]));
+  assert.ok(f.analyses.every(analysis=>analysis.input.blob===pngByRoad.get(analysis.input.metadata.road_segment_id)));
   assert.equal(photosByKey.size,2);assert.equal(bodiesByKey.size,2);
+  assert.equal(attemptsByKey.get(keysByRoad.get(firstRoad)),1,'보고 실패한 사진은 재등록하지 않는다');
+  assert.equal(attemptsByKey.get(keysByRoad.get(otherRoad)),2,'응답을 놓친 사진은 같은 키·multipart 바이트로 한 번 재전송한다');
   for(const item of completed.items)assert.equal(transport.jobs.get(item.job_id).client_run_id,item.client_run_id);
   assert.equal(f.frames.length,2);assert.deepEqual(f.busy,[true,false]);
 });
@@ -485,17 +516,25 @@ test('수령 거절·수령 대기 중 중단은 사진을 생성하지 않고 �
   assert.deepEqual(g.busy,[true,false]);
 });
 
-test('분석 완료 보고 재시도는 서버 재사용 사유를 보존하고 다음 방향은 새 사진·작업으로 연결한다',async()=>{
+test('분석 완료 보고 재시도는 서버 재사용 사유를 보존하고 다음 방향은 새 사진·작업으로 연결한다',{timeout:10000},async t=>{
   const reasons=['same_frame','frame_unchanged'];
   const transport=analysisTransport({publicationReasonFor:job=>reasons[Number(job.job_id.split('-')[1])-1]});let failures=1;
-  const f=fixture({createAnalysis:options=>createAnalysisRun({...options,fetcher:transport.fetcher,pollIntervalMs:0})});
+  // 첫 분석 완료의 보고 실패를 먼저 확정한다. 다음 방향은 같은 렌더 Promise로 재개한다.
+  const secondFrame=deferred(),secondPng={blob:new Blob(['second PNG'],{type:'image/png'})};
+  const f=fixture({renderFrame:(_options,index)=>index===2?secondFrame.promise:
+    {blob:new Blob(['first PNG'],{type:'image/png'})},
+    createAnalysis:options=>createAnalysisRun({...options,fetcher:transport.fetcher,pollIntervalMs:0})});
+  t.after(()=>{secondFrame.resolve(secondPng);f.controller.dispose();});
   const paused=await f.controller.start(request(),{...settings(),analyze:true},{onProgress:snapshot=>{
     if(snapshot.items[0].analysis_status==='succeeded' && snapshot.items[1].photo_id===null && failures-->0)throw new Error('보고 응답 유실');
   }});
   assert.equal(paused.status,'paused');assert.equal(transport.photos.size,1);assert.equal(transport.jobs.size,1);
+  assert.equal(f.frames.length,2);assert.equal(f.analyses.length,1,'다음 방향은 렌더 중이며 아직 등록·분석을 시작하지 않았다');
   assert.equal(paused.items[0].publication_reason_code,'same_frame');
+  secondFrame.resolve(secondPng);
   const completed=await f.controller.retry();
   assert.equal(completed.status,'completed');assert.equal(f.frames.length,2);assert.equal(f.analyses.length,2);
+  assert.equal(f.analyses.find(run=>run.input.metadata.road_segment_id==='road-b').input.blob,secondPng.blob);
   assert.equal(transport.photos.size,2);assert.equal(transport.jobs.size,2);
   assert.notEqual(completed.items[0].photo_id,completed.items[1].photo_id);
   assert.notEqual(completed.items[0].job_id,completed.items[1].job_id);

@@ -29,6 +29,7 @@ import { createVirtualCameras } from "./ui/virtual-cameras.js";
 import { CAPTURE_INTERVAL_MS } from "./ui/destination-capture.js";
 import { setDispatchMode, setDispatchHandler, setDispatchSituation } from "./ui/toggles.js";
 import { setDispatchScope } from "./layers/dispatch-scope.js";
+import { createRealCctvSites } from "./layers/real-cctv-sites.js";
 import { createPhotoWindow } from "./ui/photo-window.js";
 
 // 저장소 루트에서 서비스하는 로컬 GIS에서만 별도 실험 경로를 표시한다.
@@ -113,6 +114,13 @@ function syncIncident(user=false){
   return job;
 }
 const situationEnded=()=>situation.state==="ended";
+// 팀이 추가한 CCTV 지점은 real(현장 사진)에서만 지도에 보인다. 로컬 사진 모드는 현장 사진이므로 real로 본다(DECISIONS §448).
+const realCctvSites=createRealCctvSites();
+function syncRealCctvSites(){
+  if(!sharedSettings)return; // 다시 연결하는 동안에는 직전 표시를 유지한다.
+  const dataset=sharedSettings.mode==="shared" ? sharedSettings.dataset : "real";
+  void realCctvSites.setDataset(dataset).then(changed=>{if(changed)virtualCameras?.syncDisplay();});
+}
 function syncVirtualScope(){
   const scope=sharedSettings?.mode==="shared" && sharedSettings.dataset==="simulation" && !capture?.usesExample()
     ? {dataset:"simulation",scenarioId:capture?.scenarioId()} : null;
@@ -313,7 +321,7 @@ function mountPhotoConnection(settings){
     else if(settings.account?.datasets?.includes(wanted))settings.dataset=useLoginAccount(settings.account,undefined,wanted);
   }
   sharedSettings=settings;
-  syncVirtualScope();
+  syncVirtualScope();syncRealCctvSites();
   manualReview.setConnection(settings);
   if(settings.mode!=="local")localIncidentKey=null;
   void syncIncident();
@@ -328,8 +336,8 @@ function mountPhotoConnection(settings){
     sharedSettings=null;syncVirtualScope();manualReview.setConnection(null);void syncIncident();setServerVehicleProfiles([]);
     sharedPhotoApi.reset();void photos.refreshSharedPhotos();void roadWidths.refreshShared({reset:true});
     await capture?.refreshConnection();
-    // real로 돌아오면 조회를 재개하되, 연결을 기다리는 동안 누른 촬영 끝내기는 유지한다.
-    if(revision===connectionRevision && !connectionClosed && !situationEnded() && !capture?.isStopped?.()
+    // real로 돌아오면 조회를 재개한다. 종료한 상황에서는 다시 켜지 않는다.
+    if(revision===connectionRevision && !connectionClosed && !situationEnded()
       && pollingAllowed && !captureOwnsPolling())
       void roadWidths.resumeShared?.();
   }});

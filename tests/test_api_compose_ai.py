@@ -134,6 +134,16 @@ def test_model_is_an_existing_read_only_runtime_mount():
     assert model.get("bind", {}).get("create_host_path", False) is False, "오타 경로를 빈 모델 폴더로 만들지 않는다"
 
 
+def test_compose_camera_lists_point_at_files_copied_into_the_api_image():
+    # 웹 루트가 없는 컨테이너도 대장과 real 전용 팀 추가 지점을 같은 이미지에서 읽는다(DECISIONS §347·§453).
+    command = yaml.safe_load(_read("docker-compose.yml"))["services"]["api"]["command"]
+    copied = _context_sources()
+    for flag, source in (("--photo-camera-catalog", "web/data/cctv.geojson"),
+                         ("--real-camera-sites", "web/real-cctv-sites.geojson")):
+        assert command[command.index(flag) + 1] == "/app/" + source
+        assert source in copied and (ROOT / source).is_file(), source
+
+
 def test_build_allowlist_excludes_credentials_models_and_photo_data():
     rules = [line.strip() for line in _read("infra/api/Dockerfile.dockerignore").splitlines()
              if line.strip() and not line.lstrip().startswith("#")]
@@ -147,7 +157,8 @@ def test_build_allowlist_excludes_credentials_models_and_photo_data():
         assert ((path.startswith("tools/") and Path(path).suffix in {".py", ".mjs"})
                 or (path.startswith("web/js/") and Path(path).suffix == ".js")
                 or path in {"web/js/package.json", "infra/api/requirements-ai.txt",
-                            "web/data/cctv.geojson"}), path  # CCTV 위치 대장(DECISIONS §347)
+                            # CCTV 위치 대장(DECISIONS §347)과 real 전용 팀 추가 지점(§448·§453)
+                            "web/data/cctv.geojson", "web/real-cctv-sites.geojson"}), path
     for source in _context_sources():
         assert (source in allowed | {"src"}
                 or (source.startswith("src/") and "src/**" in allowed)), source
