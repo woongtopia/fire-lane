@@ -141,7 +141,8 @@ for(const dataset of ["real","simulation"])test(dataset==="real"
     paths.push([method,path]);
     if(path==="/catalog")return {dataset_id:dataset,vehicle_profiles:[vehicle],analysis_configs:[{id:"config-1"}]};
     if(path===`/incidents/${id}`)return dataset==="simulation" ? delayedIncident : snapshot;
-    if(path==="/scenarios")return {items:[{scenario_id:"newest-scene",name:"최신"},{scenario_id:"saved-scene",name:"원래 신고"}],next_cursor:null};
+    if(path==="/scenarios")return {items:[{scenario_id:"newest-scene",name:"최신",scene_fingerprint:SCENE_FINGERPRINT},
+      {scenario_id:"saved-scene",name:"원래 신고",scene_fingerprint:SCENE_FINGERPRINT}],next_cursor:null};
     if(path==="/scenarios/saved-scene/virtual-cameras")return {items:[],next_cursor:null};
     throw Error(`예상하지 않은 요청 ${path}`);
   };
@@ -162,7 +163,8 @@ for(const dataset of ["real","simulation"])test(dataset==="real"
     startMap:async options=>options.initOD(),initOD:options=>{od=options;
       return {restoreEndpoints(from,to){points.push([from,to]);options.onEndpointsChange({from,to});}};},
     initPanelResize(){},initPanelCollapse(){},createCapturePanel:options=>{
-      captureOptions=options;return panel=createCapturePanel({...options,request:readWidths});
+      captureOptions=options;panel=createCapturePanel({...options,request:readWidths,fetchImpl:fixtureSceneVersion});
+      return panel;
     },
   });
   await new Promise(resolve=>setImmediate(resolve));

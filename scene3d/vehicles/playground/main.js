@@ -14,7 +14,7 @@ import { bindCctvFaultControls } from "../../integrated/cctv-fault-controls.js";
 import { bindWeatherControls, validateWeatherSessionState } from "../../integrated/weather-controls.js";
 import { bindTimeOfDayControls, validateTimePeriod } from "../../integrated/time-controls.js";
 import { bindAnalysisPanel } from "../../integrated/analysis-panel.js";
-import { bindScenarioSession } from "../../integrated/scenario-session.js";
+import { bindScenarioSession, scenarioSceneContent } from "../../integrated/scenario-session.js";
 import { sceneFingerprint } from "../../integrated/scene-fingerprint.js";
 import { createScenarioClient } from "../../integrated/scenario-api.js";
 import { createVirtualCameraSession } from "../../integrated/virtual-camera-session.js";
@@ -26,6 +26,8 @@ import { createCaptureRequestWorker } from "../../integrated/capture-request-wor
 import { isSkippedCaptureItem } from "../../cctv/capture-outcome.js";
 import { bindCaptureConnection } from "../../integrated/capture-connection.js";
 import { createCaptureExecutor } from "../../integrated/capture-executor.js";
+import { createLiveViewSender } from "../../integrated/live-view.js";
+import { createLiveCameraCapture } from "../../integrated/live-capture.js";
 const $ = (id) => document.getElementById(id);
 const integrated = document.body.dataset.screen === 'integrated';
 // 진입 HTML이 달라도 동일한 원본 자산을 읽는다.
@@ -34,6 +36,7 @@ let view, layer, state, display;
 let virtualCameraEditor = null, virtualCameraState = null;
 let analysisPanel = null;
 let scenarioSession = null, scenarioBusy = false;
+let liveView = null, liveScenarioId = null;
 let virtualCameraSession = null;
 let buildToolbar = null;
 let automaticCapture = null, sceneCaptureBusy = false;
@@ -1349,7 +1352,10 @@ async function initialize() {
         getVirtualCameras:document=>document.virtual_cameras.map(record=>virtualCameraRegistration(record,site))});
       scenarioSession=bindScenarioSession({root:document.body,fingerprint,getState:getSceneState,restoreState:restoreSceneState,
         libraryClient,getThumbnail:()=>view.captureThumbnail(),
+        onSceneChange:()=>liveView?.sceneChanged(),
         onSceneIdentity:(id,document,registration)=>{
+          liveScenarioId=id;
+          liveView?.contextChanged();
           virtualCameraSession.setScenario(id,document,registration);
           captureConnection?.setScenarioId(id || '');
         },
@@ -1357,6 +1363,7 @@ async function initialize() {
           && !captureUi.busy && !captureUi.folderBusy,
         onBusy(busy) {
           scenarioBusy=busy;
+          liveView?.availabilityChanged();
           for(const input of connectionInputs) {
             if(busy){previousDisabled.set(input,input.disabled);input.disabled=true;}
             else input.disabled=previousDisabled.get(input) ?? false;
@@ -1379,6 +1386,7 @@ async function initialize() {
         && !virtualCameraEditor.isBusy() && !captureUi.busy && !captureUi.folderBusy,
       onBusy(busy) {
         sceneCaptureBusy=busy;captureUi.busy=busy;
+        liveView?.availabilityChanged();
         cameraPicker.setDirectionShortcutsEnabled(!busy && cameraOptions.get(captureUi.directionId)?.camera.position_status!=='USER_PLACED_VIRTUAL');
         if (busy) {
           previousControls=view.controls.enabled;view.controls.enabled=false;
@@ -1414,6 +1422,19 @@ async function initialize() {
         $('automatic-capture-close').hidden=['running','paused'].includes(next.status);
       }});
     cleanups.push(()=>automaticCapture?.dispose());
+    try {
+      liveView=createLiveViewSender({
+        getContext:()=>({scenarioId:liveScenarioId,version:scenarioSceneContent(getSceneState())}),
+        canCapture:()=>!failed && !disposed && !sceneCaptureBusy && !scenarioBusy
+          && !scenarioSession?.isBusy() && mode==='idle' && !drag && rotatePointerId===null
+          && !virtualCameraEditor.isBusy() && !captureUi.busy && !captureUi.folderBusy,
+        capture:createLiveCameraCapture({THREE,view,display,cameraData,cameraOptions,faultSimulation,
+          getWeather:()=>weatherControls.getSnapshot()}),
+      });
+      cleanups.push(()=>liveView.dispose());
+    } catch {
+      say('이 브라우저에서는 GIS에 3D 지금 화면을 전달할 수 없습니다.','error');
+    }
     captureWorker=createCaptureRequestWorker({executor:automaticCapture,
       getContext:()=>({scenarioId:captureConnection?.getScenarioId() || '',
         ready:!failed && !disposed && !scenarioBusy && !$('analysis-dialog').open && mode==='idle' && !drag

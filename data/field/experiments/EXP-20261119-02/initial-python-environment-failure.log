@@ -1,0 +1,59 @@
+........................................................................ [ 25%]
+...........F............................................................ [ 50%]
+.......sssssssssssssssssssssssssssssssss.sssssssssssssssssssss.......... [ 75%]
+.....................................................................    [100%]
+================================== FAILURES ===================================
+_____________________ test_golden_refuses_stale_artifacts _____________________
+
+    def test_golden_refuses_stale_artifacts():
+        """`golden check` 가 낡은 산출물로 통과하지 않는가.
+
+        ★ 2026-08-23. `fire-lane` 이 PATH 에 없어 파이프라인이 안 돈 채로
+          `golden.py check` 를 돌렸고 **L1·L2·L3 전부 통과했다.**
+          옛 산출물을 옛 지문과 비교했으니 당연하다 — 아무것도 증명하지 않는데
+          *"리팩 전후 동일. 다음 덩어리로 넘어가도 된다"* 가 찍힌다.
+
+          R11 은 "증명 전에 커밋하지 마라" 인데, 증명한 것처럼 보이게 만들면
+          규칙이 무력해진다. **거짓 초록불은 빨간불보다 나쁘다.**
+        """
+        import subprocess
+        import sys
+
+        src = (ROOT / "tools/golden.py").read_text(encoding="utf-8")
+        assert "_staleness" in src, "golden 에 낡음 검사가 없다"
+        assert "allow_stale" in src, "낡음을 알고 넘길 탈출구(--allow-stale)가 없다"
+
+        seg = ROOT / "data/processed/segments.geojson"
+        fp = ROOT / "data/golden/.code_fingerprint"
+        if not seg.exists():
+            pytest.skip("산출물이 없다")
+
+        # ★ 2026-08-23. 처음엔 `os.utime` 으로 mtime 을 조작해 검증했다.
+        #   지금은 **판정 로직의 내용 해시**를 보므로 mtime 은 무관하다.
+        #   지문을 다른 값으로 바꿔 "코드가 바뀐 상태" 를 만든다.
+        keep = fp.read_text(encoding="utf-8") if fp.exists() else None
+        try:
+            fp.write_text("0000000000000000\n", encoding="utf-8", newline="")
+            r = subprocess.run([sys.executable, str(ROOT / "tools/golden.py"), "check"],
+                               capture_output=True, text=True, cwd=ROOT)
+>           assert r.returncode != 0, (
+                "판정 로직이 바뀌었는데 통과했다:\n" + r.stdout[-500:])
+E               AssertionError: 판정 로직이 바뀌었는데 통과했다:
+E                 L1 OK  구간 1290 · blocked 129 · clear 459 · needs_cv 235 · unknown 467
+E                 L2 OK  1290구간 전부 동일
+E                 L3 OK  기하 동일
+E
+E                 리팩 전후 동일. 다음 덩어리로 넘어가도 된다.
+E
+E               assert 0 != 0
+E                +  where 0 = CompletedProcess(args=['C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-477-20261118\\.venv\\Scripts\\python.exe', 'C... clear 459 · needs_cv 235 · unknown 467\nL2 OK  1290구간 전부 동일\nL3 OK  기하 동일\n\n리팩 전후 동일. 다음 덩어리로 넘어가도 된다.\n', stderr='').returncode
+
+tests\test_guards.py:1153: AssertionError
+============================== warnings summary ===============================
+tests/test_guards.py::test_repo_files_are_written_with_an_explicit_newline
+  <unknown>:8: SyntaxWarning: invalid escape sequence '\g'
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/test_guards.py::test_golden_refuses_stale_artifacts - AssertionE...
+1 failed, 230 passed, 54 skipped, 1 warning in 38.09s

@@ -1,0 +1,28 @@
+{
+  "node_tests": {
+    "passed": 412,
+    "failed": 0,
+    "skipped": 0
+  },
+  "doc_tests": {
+    "passed": 5
+  },
+  "scene3d_graph": {
+    "modules": 110,
+    "imports": 230,
+    "cycles": 0,
+    "unresolved": 0
+  },
+  "doc_fsck": {
+    "status": "failed",
+    "unrelated_findings": [
+      "proposal.docx 표지 최종 수정일 불일치",
+      "web/README.md 기존 publish_web --apartments-only 직접 호출 안내"
+    ]
+  },
+  "browser_checks": 6,
+  "notes": [
+    "브라우저 실행 뒤 main.js의 추가 2줄 CRLF를 기존 LF로 정리했다. 테스트 당시 바이트 재구성 SHA-256 일치; 논리 변경 없음."
+  ],
+  "test_tool_sha256": "2c7cfecdd6e9a0c8f406dee4eba6522016cecffa69708cbe7b70a9bf24b180da"
+}

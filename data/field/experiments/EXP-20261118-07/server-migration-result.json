@@ -1,0 +1,18 @@
+{
+  "new_scenario_id": "scenario-5d36fdc54e164c359f7983d4274e3675",
+  "original_scenario_id": "scenario-34407464fad74aed8f0acd523fe34f53",
+  "new_fingerprint": "643f76be2697ebdf2835415ba5962cb4262799f153585444014b9c749557d3ab",
+  "original_unchanged": true,
+  "placements_count": 891,
+  "placements_exactly_equal": true,
+  "preserved_fields": {
+    "virtual_cameras": true,
+    "environment": true,
+    "view": true,
+    "faults": true,
+    "selection": true,
+    "panels": true
+  },
+  "new_saved_at": "2026-11-19T00:22:18.606Z",
+  "thumbnail_sha256": "77be7bd4fa7dff486054513cd072aa23f87070a3b0b9caa124f8be283fe2fb28"
+}

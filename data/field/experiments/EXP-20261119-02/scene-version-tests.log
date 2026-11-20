@@ -1,0 +1,17 @@
+✔ shared fingerprint preserves the pre-change JSON order and values (8.6992ms)
+✔ descriptor contains only the three contract fields and rejects missing fingerprint inputs (3.3945ms)
+✔ generator reuses the runtime expansion loader and catalog ordering for synthetic transport inputs (81.2561ms)
+✔ missing expansion and changed provenance never publish a fallback scene (11.1158ms)
+✔ profile mismatch, invalid JSON and unsafe source URLs fail without writing (8.155ms)
+✔ cancelled reads do not return a fingerprint (4.7624ms)
+✔ writer creates the descriptor with UTF-8/LF and replaces its prior generated value (22.25ms)
+✔ CLI rejects mixing this source revision with another release root before creating output (227.8111ms)
+✔ available actual input files keep the existing runtime fingerprint (1851.5397ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2539.392
