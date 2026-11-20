@@ -93,6 +93,34 @@ async function setup(t,{dataset="real",read,connect,session,exampleData=data,int
     advance:async ms=>{t.mock.timers.tick(ms);await settle();}};
 }
 
+test("사진별 시간이 붙은 서버 회차도 사진·분석·도로·다음 촬영 탭을 연결한다",async t=>{
+  const api=createCaptureExample(structuredClone(data));
+  const timings={capture_ms:0,registration_ms:20,analysis_ms:null};
+  const f=await setup(t,{dataset:"simulation",read:async(path,options={})=>{
+    const response=await api.request(path,options);
+    return path.startsWith("/capture-requests/") && !options.method
+      ? {...response,items:response.items.map(item=>({...item,...timings}))} : response;
+  }});
+  await f.change("scenario",data.scenario_id);
+  await f.panel.updateDestination({c:[data.destination.lon,data.destination.lat]});await settle();
+  assert.equal(f.panel.getState().status,"running");
+  const firstId=f.panel.getState().requestId;
+  const checkTimes=()=>{
+    const photos=f.photoPackets.at(-1).photos;assert.ok(photos.length>0);
+    for(const photo of photos)for(const [key,value] of Object.entries(timings))assert.equal(photo.captureItem[key],value);
+  };
+  checkTimes();await f.advance(2000);
+  assert.equal(f.panel.getState().status,"completed");checkTimes();
+  assert.match(f.find("items").textContent,/분석 완료/);
+  const roadId=data.directions.find(item=>item.obstacle_target).road_segment_id;
+  assert.equal(f.store.get(roadId).road.road_status.ai_color,"green");
+  f.find("items").querySelector("button").click();assert.equal(f.opens.length,1);
+  await f.advance(13000);
+  assert.notEqual(f.panel.getState().requestId,firstId);
+  assert.equal(f.panel.getState().status,"running");
+  assert.deepEqual(f.executorCalls.ensure.at(-1),{scenarioId:data.scenario_id,executorTabId:data.executor_tab_id});
+});
+
 test("새 문서는 복사된 촬영 탭 대신 새 UUID를 쓰고 HTTP 환경·수동 설정을 구분한다",async t=>{
   const fixture=structuredClone(data),api=createCaptureExample(fixture);
   const f=await setup(t,{dataset:"simulation",read:api.request,executorId:null,prepareWindow:win=>{

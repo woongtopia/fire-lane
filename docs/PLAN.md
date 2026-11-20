@@ -14,6 +14,8 @@
 
 ## 0. 서술 규약과 상태
 
+2026-11-20 PLAN #107·[#462](https://github.com/woongtopia/fire-lane/issues/462) D1·S4: 사진별 촬영·등록·분석 시간을 3D 회차 보고와 서버 items·감사 로그로 연결하고, 09·03·07의 계측 설명을 회차 기준으로 정리하는 로컬 변경을 준비했다. 기존 서버 10초 KPI와 GIS 표시 참고 시간은 유지한다. dev 반영·서버 선배포·공용 촬영의 사진별 시간 대조, 실제 GIS 표시 시각과 보고값의 브라우저 대조는 남아 있다. 앞선 날짜의 G1·S2·S3 미구현 기록은 당시 상태이며 최신 완료 근거는 #462를 따른다.
+
 ### 0-1. 실행 항목의 정본
 
 2026-10-12 `part/infra`와 최신 dev의 기능·문서·협업 정책 통합은 [GitHub 이슈 #272](https://github.com/woongtopia/fire-lane/issues/272)에서 진행 중이다. 충돌 정리·통합 검사·dev 반영이 남아 있으며, 지정 승인 필수 설정의 별도 완료는 [이슈 #266](https://github.com/woongtopia/fire-lane/issues/266)과 구분한다.

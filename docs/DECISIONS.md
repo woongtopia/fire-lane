@@ -11264,6 +11264,10 @@ API 연결 점검과 3D 합성 시험은 개발·문제 확인용 보조 화면�
 
 강제자 — `tests/test_api_capture_requests.py`의 회차 시간 계산과 실제 PostgreSQL에서의 종료·취소·재전송·요청 로그 검사. GIS 계측은 `tests/web_destination_capture.test.mjs`의 회차 시간 계산, 표시·미표시 사유(만료·취소·밀림·표시 실패), 보고 본문·키·재전송, 시작·접수·종료·재연결 호출 검사(합성 시계·합성 API). 경로·신고 갱신은 `tests/web_od_state.test.mjs`·`tests/web_shared_incident.test.mjs`, GIS 연결은 `tests/web_capture_panel.test.mjs`·`tests/web_original_cctv_entry.test.mjs`, 로컬 HTTP 전달은 `tests/test_photo_api_proxy.py`로 확인한다.
 
+2026-11-20 #462 D1·S4 후속: 사진별 기존 측정값을 회차 보고와 서버 기록으로 연결한다. 새 필드는 `capture_ms`·`registration_ms`·`analysis_ms`의 선택 정수 ms(0~3,600,000)이며 미측정은 null이다. 3D 원시 측정은 유지하고 전송 경계에서만 반올림한다. 과거 항목 생략·멱등 요청을 보존하기 위해 미측정 null과 생략은 동일하게 비교한다. 기존 `capture_request.items` JSONB를 재사용하고 종료·취소 저장 뒤 `capture_photo_timing` 감사 사건을 남기므로 새 테이블·권한·판정 변경은 없다. 취소·만료의 마지막 진행값은 완료값으로 해석하지 않는다. 09 §2.2·§7, 03의 추적 설명, 07 §1.3은 회차 번호와 서버 KPI·클라이언트 참고 시간의 구분에 맞춘다. 서버 수신부를 먼저 반영한 뒤 새 3D 송신자를 사용한다. 계약은 `src/contracts/capture_timing.schema.json`, 검사는 기존 batch·client·worker·API 회귀이며 dev 반영·공용 회차 실측은 별도다. 이 기록은 새 연결 구현의 근거이며 과거 측정 결과를 바꾸지 않는다.
+
+2026-11-20 #462 추가 검증: 시간값만 보강해도 GIS의 항목 전체 비교가 달라져 완료 사진을 재조회하는 동안 검증 상태가 잠깐 대기로 돌아가는 회귀를 재현했다. 같은 사진·분석의 세 시간 항목은 근거 동일성 비교에서 제외하고 최신 시간은 보존한다. 다른 근거 필드가 바뀌거나 실제 재조회가 실패·불일치하면 기존 검증을 취소한다. 이 동작은 `tests/web_capture_results.test.mjs`로 확인하며 시간 계측이 사진 판정 표시를 바꾸지 않게 한다.
+
 ## 429. EC2 API 로그를 CloudWatch 로그 그룹 하나에 쌓는다
 
 > 2026-11-12 · 사용자 결정 · [#462](https://github.com/woongtopia/fire-lane/issues/462)의 S5 · §428 후속

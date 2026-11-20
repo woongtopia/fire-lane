@@ -73,6 +73,7 @@ uv run --no-sync python -m firelane_api --token-file .secrets/api_tokens.json --
 
 | 사건(`event`) | 읽을 내용 |
 | --- | --- |
+| `capture_photo_timing` | #462 D1. 회차 종료·취소 저장 뒤 촬영 대상마다 한 줄. `capture_request_id`·`camera_id`·`direction_id`·`client_run_id`·`photo_id`로 연결하며 `analysis_status`·실패 사유와 `capture_ms`·`registration_ms`·`analysis_ms`를 기록한다. 미측정 값과 등록 전 사진 ID는 생략한다. 값은 브라우저의 단계 경과 ms이며 대기·재시도를 포함한다. 취소 때는 마지막 진행값이므로 단계 완료로 보지 않는다. 공식 KPI와 합산하지 않는다. 같은 멱등 키 재전송은 중복 기록하지 않으며 원래 값은 회차 GET의 items에도 있다. |
 | `api_request` | `status`는 HTTP 상태, 오류 때 `reason`은 공통 오류 코드다. 같은 409도 `policy_unresolved`와 `storage_unavailable`을 구별한다. |
 | `analysis_job` | 개별 작업의 성공·재사용·실패·늦은 결과 무시는 서버 발급 `job_id`로 연결한다. 별도 스레드의 임대 갱신 실패도 같은 번호를 남긴다. 조회로 재실행하면 `request_id`는 달라질 수 있으므로 분석 접수 응답의 `job_id`를 함께 찾는다. 여러 구형 작업을 한꺼번에 정리한 사건은 기존 `count` 집계를 유지한다. |
 | `capture_round` | 촬영 회차 하나가 끝날 때(3D의 종료 보고, GIS의 취소) 한 줄이다. `capture_request_id`는 회차 번호, `outcome`은 completed·partial·failed·cancelled다. 회차 결과에서는 failed + no_requested_road + null 방향인 건너뜀을 제외하되 성공이 없으면 failed로 남긴다(09 §2.2, #477). `count`는 방향 수다(방향을 찾지 못한 CCTV의 실패 항목은 세지 않고, 방향이 정해진 뒤 실패한 항목은 센다). `claim_ms`는 접수부터 3D가 받아 가기까지, `elapsed_ms`는 접수부터 종료까지의 서버 기준 시간(ms)이다. GIS가 완료를 확인하고 화면에 그리는 시간은 들어 있지 않다. 촬영 회차 주소의 `api_request` 줄에도 같은 `capture_request_id`가 붙는다(DECISIONS §428, #462). |
@@ -646,6 +647,16 @@ filter @message like /event=(api_request|capture_display)\s/
 성공한 접수는 같은 회차 번호로 한 번만 센다. 표시 결과와 시간은 같은 최신 `capture_display` 줄에서 읽는다. `not_displayed`는 취소·만료·다음 회차로 대체·실패를 보고한 회차다. `unconfirmed`(미확인)는 선택한 기간의 로그에 표시 보고가 없는 회차다. 두 경우 모두 `rounds`에 포함하고, 화면 표시 기준의 10초 이내 비율(참고 지표)은 `within_10s / rounds`로 구한다. 표시 시간의 평균·최대·10초 초과 횟수는 `displayed`의 `display_ms`만 쓴다. 표시 시간 표본이 없으면 평균과 최대는 비어 있다.
 
 첫 촬영 요청부터 늦게 도착한 표시 보고까지 포함하는 기간을 고른다. 같은 키로 접수 요청을 다시 보내도 201과 같은 회차 번호를 돌려주므로, 원래 접수가 기간 밖이고 재전송만 기간 안이면 그 회차도 전체 건수에 잡힌다. 보고가 기간 밖에 있거나 로그 전송 중 유실되면 미확인에 포함될 수 있다. 실제 CloudWatch 로그로 실행하는 검증은 GIS가 보고를 보내는 #462의 G1 연결 뒤에 한다.
+
+**사진별 시간 조회(#462 D1).** 서버 수신부를 먼저 배포한 뒤 3D 송신자를 반영한다. 아래 검색문은 종료·취소 보고의 마지막 사진별 기록을 회차 번호로 모은다. `analysis_status=reused`는 이번 결과 확인 시간이며 새 추론 성능 표본으로 세지 않는다. 미측정 키는 빈칸으로 남기고 0으로 채우지 않는다. 기록이 없는 만료·미보고 회차는 회차 GET과 대조한다. 이 검색문과 공용 촬영의 값 대조는 배포 후 검증 대상이다.
+
+```text
+filter @message like /event=capture_photo_timing\s/
+| parse @message /\scapture_request_id=(?<round_id>\S+)/
+| parse @message /\sclient_run_id=(?<run_id>\S+)/
+| stats latest(@message) as item_report by round_id, run_id
+| sort round_id asc
+```
 
 ## 팀원 HTTPS API 주소(EC2)
 

@@ -31,6 +31,9 @@ Text = Annotated[StrictStr, Field(min_length=1, max_length=200, pattern=r"^[^\x0
 UuidId = Annotated[StrictStr, Field(pattern=r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-"
                                                r"[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")]
 Status = Literal["pending", "running", "completed", "partial", "failed", "cancelled", "expired"]
+# 브라우저가 잰 단계별 ms. 미측정은 null이며 서버 회차의 KPI 시간과 구분한다.
+StageMs = Annotated[StrictInt, Field(ge=0, le=3_600_000)]
+_ITEM_TIMING_FIELDS = ("capture_ms", "registration_ms", "analysis_ms")
 
 
 class DestinationIn(RequestModel):
@@ -68,7 +71,7 @@ class CreateCaptureRequestIn(RequestModel):
 
 
 class CaptureItemIn(RequestModel):
-    """한 촬영 대상(방향). 모든 키가 필요하며 표에서 허용한 값만 null이다(09 §1·§2.2)."""
+    """한 촬영 대상(방향). 단계 시간만 생략 가능하며 기존 키는 모두 필요하다(09 §1·§2.2)."""
 
     camera_id: Text
     direction_id: Text | None
@@ -83,6 +86,9 @@ class CaptureItemIn(RequestModel):
     analysis_result_id: Text | None
     reason_code: Text | None
     reason_message: Annotated[StrictStr, Field(max_length=500, pattern=r"^[^\x00]*$")] | None
+    capture_ms: StageMs | None = None
+    registration_ms: StageMs | None = None
+    analysis_ms: StageMs | None = None
 
     @model_validator(mode="after")
     def consistent(self) -> Self:
@@ -122,6 +128,18 @@ class UpdateCaptureRequestIn(RequestModel):
         elif self.executor_tab_id is None or self.items is None:
             raise ValueError("3D 보고에는 executor_tab_id와 items가 필요합니다.")
         return self
+
+
+def _update_values(body: UpdateCaptureRequestIn, *, mode: Literal["python", "json"] = "python",
+                   for_idempotency: bool = False) -> dict:
+    """옛 항목의 생략은 보존하고, 재전송 비교에서만 새 시간의 null과 생략을 같은 값으로 본다."""
+    values = body.model_dump(mode=mode)
+    for value, item in zip(values["items"] or [], body.items or [], strict=True):
+        for name in _ITEM_TIMING_FIELDS:
+            if name not in item.model_fields_set or (for_idempotency and value[name] is None):
+                value.pop(name)
+    # 기존 nullable 필드까지 제외하면 이미 저장된 요청의 지문이 달라지므로 그대로 둔다.
+    return values
 
 
 # GIS가 잰 경과 ms. 한 회차는 만료 시간 안에 끝나므로 한 시간을 넘는 값은 잘못 잰 것으로 본다.
@@ -227,7 +245,7 @@ def update_capture_request(request: Request, capture_request_id: str,
     _simulation_only(request)
     _known_round(capture_request_id)
     _trace(request, capture_request_id)
-    change = body.model_dump(mode="python")
+    change = _update_values(body)
 
     def save(tx: ScopedTransaction) -> StoredResponse:
         result = capture_requests.update(tx, capture_request_id, change)
@@ -243,9 +261,19 @@ def update_capture_request(request: Request, capture_request_id: str,
                                   capture_request_id=capture_request_id, outcome=result["status"],
                                   count=sum(1 for item in result["items"] if item.get("direction_id")),
                                   **capture_requests.timing(tx, capture_request_id))
+            for item in result["items"]:
+                # 실패해 사진이 없거나 측정하지 않은 단계는 null(로그에서는 생략)로 보존한다.
+                # 재전송은 이 action을 실행하지 않으며 트랜잭션 성공 뒤에만 사건을 남긴다.
+                tx.audit_after_commit("capture_photo_timing", dataset=tx.context.dataset_id,
+                                      capture_request_id=capture_request_id, outcome=result["status"],
+                                      camera_id=item["camera_id"], direction_id=item["direction_id"],
+                                      client_run_id=item["client_run_id"], photo_id=item["photo_id"],
+                                      analysis_status=item["analysis_status"], reason_code=item["reason_code"],
+                                      **{name: item.get(name) for name in _ITEM_TIMING_FIELDS})
         return StoredResponse(200, result, resource_id=capture_request_id)
 
-    result = execute_idempotent(request, payload=body.model_dump(mode="json"), action=save)
+    result = execute_idempotent(request, payload=_update_values(body, mode="json", for_idempotency=True),
+                                action=save)
     return JSONResponse(result.body, status_code=result.status_code)
 
 

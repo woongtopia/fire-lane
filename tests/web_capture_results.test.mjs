@@ -38,6 +38,33 @@ function fixture(read=async path=>path.startsWith("/photos/") ? photo() : analys
     apply:(value=round(),options={})=>results.apply(value,{contextId:"context-1",signal:new AbortController().signal,...options})};
 }
 
+test("시간과 함께 사진·결과·상태·사유가 바뀌면 이전 검증을 재사용하지 않는다",async()=>{
+  for(const change of [{photo_id:"photo-next"},{analysis_result_id:"result-next"},{job_id:"job-next"},
+    {analysis_status:"reused",analysis_photo_id:"photo-original"},{reason_code:"updated_reason",reason_message:"확인 필요"}]){
+    let job=analysis();const f=fixture(async path=>path.startsWith("/photos/") ? photo({photo_id:path.split("/").at(-1)}) : job);
+    await f.apply(round({status:"running",items:[item({analysis_ms:null})]}));
+    const slow=deferred();job=slow.promise;
+    const loading=f.apply(round({version:2,items:[item({analysis_ms:30,...change})]}));await tick();
+    const during=f.evidencePackets.at(-1).entries[0];
+    slow.resolve(analysis({client_run_id:"wrong-run"}));await loading;
+    assert.equal(during.verified,false,JSON.stringify(change));
+    assert.equal(f.evidencePackets.at(-1).entries[0].verified,false);
+  }
+});
+
+test("시간 보강 뒤 분석 재조회가 실패해도 기존 성공을 계속 공개하지 않는다",async()=>{
+  let failRead=false;const f=fixture(async path=>{
+    if(path.startsWith("/photos/"))return photo();
+    if(failRead)throw new Error("분석 조회 실패");
+    return analysis();
+  });
+  await f.apply(round({status:"running",items:[item({analysis_ms:null})]}));failRead=true;
+  await f.apply(round({version:2,items:[item({analysis_ms:30})]}));
+  assert.equal(f.evidencePackets.at(-1).entries[0].verified,false);
+  assert.match(f.evidencePackets.at(-1).entries[0].error,/분석 조회 실패/);
+  assert.equal(f.photoPackets.at(-1).photos[0].captureItem.analysis_status,"failed");
+});
+
 test("실제 촬영 수신 경로에서 첫 변화는 유지하고 같은 변화가 지속된 두 번째 빨강에서만 수동 판단을 푼다",async()=>{
   const frames=createIncidentFrameReview(), comparisons=[];
   const context={contextId:"context-1",config:{...config,scenarioId:"scenario-1"}};
@@ -285,4 +312,20 @@ test("같은 방향의 완료 결과를 다시 조회하는 동안 이전 검증
   slow.resolve(analysis({client_run_id:"wrong-run"}));await loading;
   assert.equal(f.evidencePackets.at(-1).entries[0].verified,false);
   assert.ok(f.evidencePackets.at(-1).entries[0].error);
+});
+
+test("사진별 시간만 보강한 회차는 재조회 중에도 같은 사진의 검증 근거를 보존한다",async()=>{
+  for(const previous of [{},{capture_ms:0,registration_ms:20,analysis_ms:null}]){
+    const timings={capture_ms:0,registration_ms:20,analysis_ms:30};
+    let job=analysis();const f=fixture(async path=>path.startsWith("/photos/") ? photo() : job);
+    await f.apply(round({status:"running",items:[item(previous)]}));
+    const slow=deferred();job=slow.promise;
+    const loading=f.apply(round({version:2,items:[item(timings)]}));await tick();
+    const during=f.evidencePackets.at(-1).entries[0],displayed=f.photoPackets.at(-1).photos[0];
+    slow.resolve(analysis({client_run_id:"wrong-run"}));await loading;
+    assert.equal(during.verified,true,"시간 보강은 기존 사진·분석 근거를 바꾸지 않는다");
+    for(const [key,value] of Object.entries(timings))assert.equal(during.item[key],value);
+    assert.equal(displayed.captureItem.analysis_status,"succeeded");
+    assert.equal(f.evidencePackets.at(-1).entries[0].verified,false,"재조회한 실제 분석 불일치는 거절한다");
+  }
 });

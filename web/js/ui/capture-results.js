@@ -3,6 +3,9 @@ import {acceptsCaptureResult} from "../demo/capture-road-evidence.js";
 import {hasCorrectedWidth} from "../road-assessment/measured-width.js";
 const id=value=>typeof value==="string" && /^[A-Za-z0-9_-]{1,128}$/.test(value);
 const cancelled=()=>new DOMException("이전 촬영 요청입니다.","AbortError");
+// 사진별 경과 시간은 분석 근거를 바꾸지 않는다. 나머지 항목 변화는 계속 재검증한다.
+const itemEvidenceKey=item=>JSON.stringify(Object.fromEntries(Object.entries(item)
+  .filter(([key])=>!["capture_ms","registration_ms","analysis_ms"].includes(key))));
 
 export function capturePhoto(record,item,round){
   if(record?.photo_id!==item.photo_id || record.camera_id!==item.camera_id
@@ -83,7 +86,8 @@ export function createCaptureResults({photos,roadWidths,request,catalog,onItems=
     const previous=new Map(lastEntries.map(entry=>[entry.item.client_run_id,entry]));
     const entries=round.items.map(item=>{
       const known=previous.get(item.client_run_id);
-      if(known?.verified && JSON.stringify(known.item)===JSON.stringify(item))return {...known,checking:true};
+      if(known?.verified && itemEvidenceKey(known.item)===itemEvidenceKey(item))
+        return {...known,item:structuredClone(item),checking:true};
       return {item:structuredClone(item),photo:null,analysis:null,verified:false,error:null,checking:true};
     });
     lastEntries=entries;

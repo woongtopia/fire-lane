@@ -59,6 +59,24 @@ function fixture(t,options={}){
   };
 }
 
+test("사진별 선택 시간 필드는 기존 회차 조회·완료·다음 촬영 요청을 바꾸지 않는다",async t=>{
+  for(const timings of [{},{capture_ms:null,registration_ms:null,analysis_ms:null},
+    {capture_ms:0,registration_ms:3600000,analysis_ms:30}]){
+    const rig=fixture(t);await rig.api.update(config());
+    Object.assign(rig.latest(),{status:"running",version:2,items:[item(timings)]});
+    await rig.advance(2000);
+    assert.equal(rig.api.getState().status,"running");
+    assert.deepEqual(rig.rounds.at(-1).value.items,[item(timings)]);
+    Object.assign(rig.latest(),{status:"completed",version:3,items:[success(timings)]});
+    await rig.advance(2000);
+    assert.equal(rig.api.getState().status,"completed");
+    assert.deepEqual(rig.rounds.at(-1).value.items,[success(timings)]);
+    await rig.advance(11000);
+    assert.equal(rig.calls.filter(call=>call.method==="POST").length,2);
+    assert.equal(rig.api.getState().requestId,"request-2");
+  }
+});
+
 test("150m 경계·좌표·Point·지점 ID를 검증하고 같은 CCTV는 한 번만 고른다",()=>{
   const features=[camera("inside",[149.999,0]),camera("edge",[150,0]),camera("outside",[150.001,0]),
     camera("edge",[150,0]),camera("invalid",[NaN,0]),camera("range",[181,0]),camera("badlat",[0,91]),
