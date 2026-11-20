@@ -1,5 +1,5 @@
 /* 지정 3D 탭의 공통 촬영 회차 수신·수령·진행 보고. 촬영 자체는 기존 실행기에 위임한다. */
-import { createCaptureRequestClient, CaptureRequestError, captureReportItems } from '../cctv/capture-request-client.js';
+import { createCaptureRequestClient, CaptureRequestError, captureReportItems, CAPTURE_TIMING_KEYS } from '../cctv/capture-request-client.js';
 import { readRequestedRoadIds } from '../cctv/capture-road-filter.js';
 import { captureAnalysisOutcome } from '../cctv/capture-outcome.js';
 import { captureExpectation } from '../cctv/analysis-input.js';
@@ -27,7 +27,12 @@ function mergeItems(previous,items) {
   return items.map(item=>{
     const before=saved.get(itemKey(item));
     if(!before)return item;
-    if(before.analysis_status!=='pending')return before;
+    if(before.analysis_status!=='pending'){
+      const sameResult=['analysis_status','photo_id','scene_version','job_id','analysis_photo_id','analysis_result_id']
+        .every(key=>before[key]===item[key]);
+      // 완료 결과와 이미 기록한 시간은 고정한다. 같은 결과의 뒤늦은 측정값만 보강한다.
+      return {...before,...Object.fromEntries(CAPTURE_TIMING_KEYS.map(key=>[key,before[key] ?? (sameResult ? item[key] : null) ?? null]))};
+    }
     return {...item,...Object.fromEntries(['photo_id','captured_at','scene_version','job_id']
       .map(key=>[key,item[key] ?? before[key]]))};
   });
@@ -103,7 +108,7 @@ export function createCaptureRequestWorker({executor,getContext,onChange=()=>{},
   function localItems(active,value) {
     if(value?.capture_request_id!==active.original.capture_request_id || value.context_id!==active.original.context_id
       || value.scenario_id!==active.original.scenario_id)throw problem('invalid_execution','촬영 실행기의 회차 정보가 다릅니다.');
-    const items=captureReportItems(value.items);
+    const items=captureReportItems(value.items,{roundTimings:true});
     if(new Set(items.map(item=>item.camera_id)).size!==active.original.camera_ids.length
       || active.original.camera_ids.some(id=>!items.some(item=>item.camera_id===id)))throw problem('invalid_execution','요청한 CCTV의 촬영 방향이 빠졌습니다.');
     const roadIds=requestedRoadIds(active.original);

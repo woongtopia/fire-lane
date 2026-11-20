@@ -82,7 +82,9 @@ P = PROCESSED
 EXTERNAL_INPUTS = (RAW, ROOT / "sources.yaml", FIELD / "apartment_candidate_centerlines.json",
                    FIELD / "width_measurements.csv",
                    # 관리카드 차량별 등록 제원. 사람이 옮겨 적은 field 자료(DECISIONS §330)
-                   FIELD / "fire_vehicle_cards_dongbu_20261006.csv")
+                   FIELD / "fire_vehicle_cards_dongbu_20261006.csv",
+                   # 팀 추가 CCTV 지점의 판정 입력. 화면·API용 web/real-cctv-sites.geojson과 같은 내용이다(DECISIONS §455)
+                   FIELD / "team_cctv_sites.geojson")
 # ★ 2026-09-03. 선언을 실물에 맞췄다. 종전에는 STEPS 가 실제 산출물의
 #   부분집합이었고, 그래서 이 파일 머리말이 약속한 셋(writes 충돌 ·
 #   하류 무효화 · 후진 의존)이 **볼 것이 없어 전부 조용했다.**
@@ -112,7 +114,9 @@ STEPS = [
                 P / "fire_station.geojson",
                 P / "_manifest.json",
                 # 현장 실측 폭. 바뀌면 segments 부터 다시 돈다(field_width.py).
-                FIELD / "width_measurements.csv"),
+                FIELD / "width_measurements.csv",
+                # 팀 추가 CCTV 지점. 바뀌면 25m 판정이 달라지므로 segments 부터 다시 돈다.
+                FIELD / "team_cctv_sites.geojson"),
          # ★ route_vehicle.csv 가 여기 없어서 publish 가 stale 로 안 잡혔고,
          #   커밋된 web/data/route_vehicle.json 이 이틀 낡은 채 전 게이트를
          #   통과했다(PLAN #70 · DECISIONS §39).

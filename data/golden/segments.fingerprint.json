@@ -4,11 +4,11 @@
   "verdict": {
    "blocked": 129,
    "clear": 459,
-   "needs_cv": 235,
-   "unknown": 467
+   "needs_cv": 239,
+   "unknown": 463
   },
   "unknown_reason": {
-   "no_cctv_band": 183,
+   "no_cctv_band": 179,
    "no_cctv_narrow": 118,
    "no_cctv_side_road": 1,
    "no_cctv_single": 12,
@@ -4867,11 +4867,11 @@
    "route_usage": 2
   },
   "DM-193150-283690-JFYG": {
-   "verdict": "unknown",
+   "verdict": "needs_cv",
    "width_min_m": 5.51,
    "width_max_m": 8.13,
    "width_src": "ngii1k",
-   "unknown_reason": "no_cctv_band",
+   "unknown_reason": null,
    "length_m": 91.7,
    "route_usage": 0
   },
@@ -4912,11 +4912,11 @@
    "route_usage": 2
   },
   "DM-193158-283742-367J": {
-   "verdict": "unknown",
+   "verdict": "needs_cv",
    "width_min_m": 4.26,
    "width_max_m": 6.72,
    "width_src": "field",
-   "unknown_reason": "no_cctv_band",
+   "unknown_reason": null,
    "length_m": 71.5,
    "route_usage": 76
   },
@@ -5038,11 +5038,11 @@
    "route_usage": 0
   },
   "DM-193192-283724-JFYG": {
-   "verdict": "unknown",
+   "verdict": "needs_cv",
    "width_min_m": 4.03,
    "width_max_m": 9.78,
    "width_src": "field",
-   "unknown_reason": "no_cctv_band",
+   "unknown_reason": null,
    "length_m": 23.4,
    "route_usage": 5
   },
@@ -5065,11 +5065,11 @@
    "route_usage": 6
   },
   "DM-193199-283765-367J": {
-   "verdict": "unknown",
+   "verdict": "needs_cv",
    "width_min_m": 5.02,
    "width_max_m": 8.67,
    "width_src": "field",
-   "unknown_reason": "no_cctv_band",
+   "unknown_reason": null,
    "length_m": 59.2,
    "route_usage": 0
   },

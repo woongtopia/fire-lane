@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://firelane.local/contracts/capture_timing.schema.json",
+  "title": "Capture item client stage durations",
+  "description": "Optional timing fields of a capture-request item (API 2.2, issue 462). Validate this subset, not the whole item. A missing or null field means unmeasured, never zero. Values are rounded browser monotonic-clock milliseconds including stage retries and waiting; they are not server KPI or pure inference times. Overlapping stages must not be summed. Legacy items may omit all fields.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "capture_ms": {
+      "$ref": "#/$defs/stage_ms",
+      "description": "Capture start through frame production (or observed failure); ongoing reports contain elapsed time so far."
+    },
+    "registration_ms": {
+      "$ref": "#/$defs/stage_ms",
+      "description": "Registration start through the awaited photo-first progress report, including retries and waiting."
+    },
+    "analysis_ms": {
+      "$ref": "#/$defs/stage_ms",
+      "description": "After photo-first reporting through analysis result and road publication confirmation, including queueing, polling and retries. Reuse measures this round's result confirmation, not the original inference."
+    }
+  },
+  "$defs": {
+    "stage_ms": {
+      "type": ["integer", "null"],
+      "minimum": 0,
+      "maximum": 3600000
+    }
+  }
+}

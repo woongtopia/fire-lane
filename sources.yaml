@@ -2734,7 +2734,7 @@ outputs:
   segments:
     produced_by: src/firelane/segments.py
     path: data/processed/segments.geojson
-    inputs: [ngii1k, ngii1k_center, ngii1k_walk, ngii_road, road_rw, road_link, building, building_entrance, boundary_emd, cctv, fire_station, node_link, turn_restriction, field_width_measurements]
+    inputs: [ngii1k, ngii1k_center, ngii1k_walk, ngii_road, road_rw, road_link, building, building_entrance, boundary_emd, cctv, fire_station, node_link, turn_restriction, field_width_measurements, team_cctv_sites]
     stable_key: seg_uid
     consumers:
     - src/firelane/apartments.py
@@ -2760,6 +2760,8 @@ outputs:
     - 실질 잔여 3건은 본선+측도 병합. 도로대장 정보공개청구(17337943)는
       2026-08-24 부존재 종결 — "취합·가공" 사유. 재청구 중이나 전건이
       아니다. 분리는 ngii1k_center 중심선으로 한다(PLAN §1-26 · §4-7)
+    - ★ 2026-11-20 CCTV 25m 판정(cctv_dist_m·cv_feasible)은 공공 CCTV(cctv)에 팀 추가 지점
+      (team_cctv_sites)을 더해 잰다(DECISIONS §455). 공공 대장 발행·3D 카메라에는 넣지 않는다
 
     derives:
       - path: data/processed/segments_5186.gpkg
@@ -2838,6 +2840,22 @@ outputs:
     - 열 seg_uid · road_name · measured_width_m · reported_on · measured_on · method · reported_by · note.
       reported_on · reported_by 가 비면 segments 가 멈춘다. 키가 산출 구간에 없어도 멈춘다
     - 폭만 바꾼다. 판정은 같은 verdict 규칙이 바뀐 폭으로 다시 돈다(DECISIONS §329)
+
+  team_cctv_sites:
+    produced_by: 팀 지정 (사람)
+    path: data/field/team_cctv_sites.geojson
+    inputs: []                    # 대장 안 원천이 없다. 아래 external_source 가 그 자리다
+    external_source: 팀이 정한 CCTV 설치 지점(2026-11-19 사용자 요청, DECISIONS §448). 공공 CCTV 원천에 없는 사람 입력이며 파이프라인이 재생성하지 못한다
+    stable_key: cctv_site_id
+    consumers: [src/firelane/seg/cctv.py, src/firelane/segments.py, src/firelane/cctv_review.py, src/firelane/pipeline.py, tests/test_team_cctv_sites.py]
+    what: 공공 CCTV 대장에 없는 팀 추가 지점. segments 가 공공 CCTV와 같은 25m 기준으로 거리·영상판정 후보(cv_feasible)에 넣는다
+    verified: false
+    known_issues:
+    - ★ 2026-11-20 등재(DECISIONS §455). 첫 지점은 동명로14번길·동계천로 교차점 CCTV-b2353ec753b15bbb98ab7609644b2641 한 곳이다
+    - 화면·API는 같은 내용의 web/real-cctv-sites.geojson 을 읽는다(real 에서만 표시·등록). 지점을 고칠 때는 두 파일을 함께 고치며
+      다르면 tests/test_team_cctv_sites.py 가 실패한다
+    - 공공 대장 web/data/cctv.geojson 과 3D 카메라 자료에는 넣지 않는다. 25m 판정은 real·simulation 이 같은 segments 를 쓰므로
+      두 데이터셋에 함께 반영된다. 촬영 방향은 비어 있고 ID 는 contracts.cctv 좌표 규칙이다
 
   fire_vehicle_cards:
     produced_by: 수동 전사 (동부소방서 소방자동차 관리카드 PDF 7대, 2026-10-06 정리)

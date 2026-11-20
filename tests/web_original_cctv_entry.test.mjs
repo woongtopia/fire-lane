@@ -881,3 +881,37 @@ for(const failures of [0,2])test(`공개 연결 ${failures ? "실패 후 재시�
   assert.equal(dom.window.document.querySelectorAll('.api-public-dataset').length,1);
   const finalCount=requests.length;await settle();assert.equal(requests.length,finalCount,"연결 알림이 재조회 반복을 만들지 않는다");
 });
+
+for(const swapped of [true,false])test(swapped
+  ? "팀 추가 CCTV 지점을 바꿔 끼운 뒤 공용 사진 목록을 한 번 더 읽는다(DECISIONS §455)"
+  : "팀 추가 CCTV 지점이 그대로면 공용 사진 목록을 더 읽지 않는다",async()=>{
+  const source=readFileSync(new URL("../web/js/main.js",import.meta.url),"utf8").replace(/^import .+;\r?$/gm,"");
+  const capture=captureHarness(),ui=mainUiHarness(),refreshes=[],datasets=[];
+  let finishSwap;
+  const swap=new Promise(resolve=>{finishSwap=resolve;});
+  const photos={ready:Promise.resolve(),onMarkerClick(){},attachToMap(){},getCatalog:()=>({groups:[]}),
+    subscribeCatalog:()=>()=>{},refreshSharedPhotos(options){refreshes.push(options);},
+    holdShared(){},releaseShared(){},syncReviewSigns(){}};
+  const settle=()=>new Promise(resolve=>setImmediate(resolve));
+  await vm.runInNewContext(`(async()=>{\n${source}\n})()`,{
+    ...ui.globals,
+    // 공용 사진 목록이 지점 파일보다 먼저 도착하는 순서를 만든다.
+    createRealCctvSites:()=>({setDataset(dataset){datasets.push(dataset);return swap;}}),
+    S:{DATA:{},map:{on(){}}},CONFIG:{markers:[]},getCctvIconUrl:()=>"",
+    window:{addEventListener(){},removeEventListener(){}},
+    document:{getElementById:id=>id==="veh" ? Object.assign(new EventTarget(),{after(){}}) : null,
+      createElement:()=>({setAttribute(){}})},
+    cctvPhotoAccess:{connection:async()=>({mode:"shared",dataset:"real",serverSession:false}),reset(){},cancelAnalyses(){}},
+    roadWidths:{start(){},stop(){},getVehicleSelection:()=>({id:"fallback-vehicle"}),subscribe:()=>()=>{},
+      pauseShared(){},resumeShared(){},refreshShared(){}},
+    stopRoadWidthsOnPageHide(){},createPhotoReview:reviewStub,createCctvPhotoSupport:()=>photos,
+    startMap:async options=>options.initOD(),initOD:()=>({}),initPanelResize(){},initPanelCollapse(){},
+    createCapturePanel:capture.create,mountTokenForm(){},
+  });
+  await settle();
+  assert.deepEqual(datasets,["real"]);
+  assert.equal(refreshes.length,1,"연결 직후의 첫 조회는 지점 파일을 기다리지 않는다");
+  finishSwap(swapped);await settle();
+  assert.equal(refreshes.length,swapped ? 2 : 1);
+  if(swapped)assert.equal(refreshes.at(-1)?.reset,false,"이미 받은 사진은 비우지 않고 다시 묶는다");
+});

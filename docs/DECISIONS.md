@@ -11266,6 +11266,10 @@ API 연결 점검과 3D 합성 시험은 개발·문제 확인용 보조 화면�
 
 강제자 — `tests/test_api_capture_requests.py`의 회차 시간 계산과 실제 PostgreSQL에서의 종료·취소·재전송·요청 로그 검사. GIS 계측은 `tests/web_destination_capture.test.mjs`의 회차 시간 계산, 표시·미표시 사유(만료·취소·밀림·표시 실패), 보고 본문·키·재전송, 시작·접수·종료·재연결 호출 검사(합성 시계·합성 API). 경로·신고 갱신은 `tests/web_od_state.test.mjs`·`tests/web_shared_incident.test.mjs`, GIS 연결은 `tests/web_capture_panel.test.mjs`·`tests/web_original_cctv_entry.test.mjs`, 로컬 HTTP 전달은 `tests/test_photo_api_proxy.py`로 확인한다.
 
+2026-11-20 #462 D1·S4 후속: 사진별 기존 측정값을 회차 보고와 서버 기록으로 연결한다. 새 필드는 `capture_ms`·`registration_ms`·`analysis_ms`의 선택 정수 ms(0~3,600,000)이며 미측정은 null이다. 3D 원시 측정은 유지하고 전송 경계에서만 반올림한다. 과거 항목 생략·멱등 요청을 보존하기 위해 미측정 null과 생략은 동일하게 비교한다. 기존 `capture_request.items` JSONB를 재사용하고 종료·취소 저장 뒤 `capture_photo_timing` 감사 사건을 남기므로 새 테이블·권한·판정 변경은 없다. 취소·만료의 마지막 진행값은 완료값으로 해석하지 않는다. 09 §2.2·§7, 03의 추적 설명, 07 §1.3은 회차 번호와 서버 KPI·클라이언트 참고 시간의 구분에 맞춘다. 서버 수신부를 먼저 반영한 뒤 새 3D 송신자를 사용한다. 계약은 `src/contracts/capture_timing.schema.json`, 검사는 기존 batch·client·worker·API 회귀이며 dev 반영·공용 회차 실측은 별도다. 이 기록은 새 연결 구현의 근거이며 과거 측정 결과를 바꾸지 않는다.
+
+2026-11-20 #462 추가 검증: 시간값만 보강해도 GIS의 항목 전체 비교가 달라져 완료 사진을 재조회하는 동안 검증 상태가 잠깐 대기로 돌아가는 회귀를 재현했다. 같은 사진·분석의 세 시간 항목은 근거 동일성 비교에서 제외하고 최신 시간은 보존한다. 다른 근거 필드가 바뀌거나 실제 재조회가 실패·불일치하면 기존 검증을 취소한다. 이 동작은 `tests/web_capture_results.test.mjs`로 확인하며 시간 계측이 사진 판정 표시를 바꾸지 않게 한다.
+
 ## 429. EC2 API 로그를 CloudWatch 로그 그룹 하나에 쌓는다
 
 > 2026-11-12 · 사용자 결정 · [#462](https://github.com/woongtopia/fire-lane/issues/462)의 S5 · §428 후속
@@ -11618,6 +11622,8 @@ GCTV3-1 정밀도 95.87%·차감 전 폭 4.842m는 해당 목표를 충족했지
 
 2026-11-20 후속 — 웹 루트 없이 실행하는 Compose·EC2 API는 이 파일을 읽지 못해 팀 추가 지점의 사진 등록을 거절했다. 연결 방법은 §453을 따른다.
 
+2026-11-20 후속 — 이 지점도 도로의 CCTV 25m 판정에 넣기로 했다. 방법은 §455를 따른다.
+
 ## 449. CCTV 목록과 한 화면 창은 통행 판단을 색으로 보이고 순번 옆 요약 배지를 뺀다
 
 > 2026-11-19 · 사용자 요청
@@ -11695,7 +11701,36 @@ PR #499(§448)를 병합한 뒤 EC2에서 팀 추가 지점의 사진을 등록�
 
 강제자 — `tests/test_api_cli.py`의 `test_container_without_web_root_reads_the_selected_team_cctv_sites`(인자·환경변수)·`test_bad_team_cctv_sites_stop_cleanly_without_exposing_path`(없음·중복·형식)·`test_team_cctv_sites_are_checked_against_the_default_catalog`(대장 인자 생략), `tests/test_api_compose_ai.py`의 `test_compose_camera_lists_point_at_files_copied_into_the_api_image`·빌드 허용 목록 검사, `tests/test_deploy_ec2_release.py`의 `test_team_cctv_site_change_also_builds_new_image`·`test_all_docker_copied_web_modules_are_fingerprinted`. 처음 8개 검사는 수정 전 코드에서 실패한다. 대장 인자 생략 사례는 같은 중복 파일로 보완 전 시작 성공(0)·보완 후 시작 거절(2)을 확인했다. 로컬 Docker 이미지 빌드와 컨테이너 안 시작 코드에서 팀 CCTV ID를 읽는 것은 확인했고, EC2 배포, 실제 사진 등록과 경로 변경은 확인하지 않았다.
 
-## 454. 동명로14번길·동계천로 네 구간의 도면 폭을 실측값으로 바꾼다
+## 454. 무작위 도로 비교의 5m 창문 외벽 후보를 적용한다
+
+> 2026-11-20 · 사용자 요청 · [#440](https://github.com/woongtopia/fire-lane/issues/440)
+
+§444의 10m 창문 외벽을 5m로 낮춘다. 11/19 사용자 요청의 GIS 최소폭 2.5m 이상·6m 미만 생성 범위도 함께 적용한다. 2.5m는 가상 벽의 표시 하한이며 통행 가능 판정 숫자가 아니다. 전체 도로로 경계를 계산한 뒤 벽만 걸러서 2.5m 미만 골목의 교차로 입구도 유지한다. 실제 건물·도로·차선·GIS 폭·배치 허용면과 통행 판정은 바꾸지 않는다.
+
+근거는 로컬 EXP-20261119-03~06 및 EXP-20261120-01~04의 고정 B2·빈 도로·낮·맑음 비교다. 서로 중복되지 않는 무작위 8도로씩에서 1/3/5/10m 중 5m 평균 IoU가 각각 87.10%·87.19%로 가장 높았다. 두 표본 모두 10m 대비 4곳 상승·4곳 하락이며 모든 도로의 최적 높이나 독립 물리 폭 정확도로 일반화하지 않는다. 결과·실패·원자료 위치는 [이슈 댓글](https://github.com/woongtopia/fire-lane/issues/440#issuecomment-7029905516)에 남겼다. 지정 GCTV3-1·4-4의 5m 비교는 미실행이고, 기존 10m의 GCTV4-4 폭 9.024m는 약 11.5m 유지 조건에 미달한다. 이번 적용만으로 #440을 종료하지 않는다.
+
+`roadside-walls-v8-5m-width-range-window-facade`와 높이·하한·상한 전체를 촬영 조건 및 시나리오 지문에 포함한다. 구형 시나리오 원본은 보존하며 현재 조건에서 새로 저장한다. `scene-version.json`은 같은 소스의 기존 준비·배포 도구로 다시 만든다. 강제자 — `scene3d/gis/roadside-walls.test.mjs`의 높이·UV·하한 포함/상한 제외·좁은 교차 통로 검사와 기존 자동 촬영 메타데이터·장면 버전 검사가 확인한다. dev 반영과 공용 서버 배포·현장 검증은 각각 별도다.
+
+## 455. 팀 추가 CCTV 지점도 공공 CCTV와 같은 25m 도로 판정에 넣는다
+
+> 2026-11-20 · 사용자 요청
+
+§448의 팀 추가 지점(`web/real-cctv-sites.geojson`)은 지도·사진창·사진 등록에는 공공 CCTV처럼 쓰이지만, 도로 판정은 공공 대장(`cctv_5186.gpkg`)만으로 25m 안 CCTV 여부를 정했다. 그래서 이 지점 바로 옆 도로도 "CCTV 없음"으로 남았다. 2026-11-20 발행 자료 기준으로 동명로14번길 2구간과 동계천로 2구간(`DM-193158-283742-367J`·`DM-193192-283724-JFYG`·`DM-193199-283765-367J`·`DM-193150-283690-JFYG`)이 지점에서 25m 안이지만 `unknown`·`no_cctv_band`다. 사용자는 이 지점을 공공 CCTV와 똑같이 판정에 쓰기를 원했다. 공공 대장 파일은 파이프라인이 공공 원천으로 다시 만드는 발행물이라 손으로 고치지 않는다.
+
+- 판정 입력은 같은 내용의 수동 입력 사본 `data/field/team_cctv_sites.geojson`이다. 수동 입력은 `data/field`에 두고 대장에 등록한다는 규칙(`tests/test_apartment_candidates.py`·`tests/test_guards.py`) 때문이며, 화면·API는 그대로 `web/real-cctv-sites.geojson`을 읽는다. 지점을 고칠 때는 두 파일을 함께 고치고, 내용이 다르면 `tests/test_team_cctv_sites.py`가 실패한다.
+- `src/firelane/seg/cctv.py`의 `team_cctv_points`가 판정 입력을 판정 좌표계의 점으로 읽는다. 지점이 없으면 빈 목록이고, Point가 아니거나 ID가 좌표 규칙(`contracts.cctv`)과 다르면 멈춘다.
+- `segments.py`의 CCTV 거리·영상판정 후보(`cctv_dist_m`·`cv_feasible`)와 `cctv_review.py`의 재검토, 폭 검토 도구 `tools/width_surface_review.py`가 공공 대장에 이 점들을 더한 같은 목록을 쓴다. 폭 검토 도구는 재계산한 CCTV 상태가 저장값과 다르면 폭 변경을 미리보기에 반영하지 않으므로, 빠뜨리면 바뀐 4구간의 검토가 불일치로 보류된다(PR #502 리뷰). 25m 기준(`CCTV_RANGE`)과 판정 규칙은 그대로다.
+- 판정 입력은 `sources.yaml`의 `team_cctv_sites`로 등록하고 `pipeline.EXTERNAL_INPUTS`·segments 단계 reads로 선언했다. 바뀌면 segments부터 다시 돈다.
+- 공공 대장 발행(`web/data/cctv.geojson`)과 3D 카메라 자료에는 넣지 않는다. 25m 판정은 real·simulation이 같은 도로 자료를 쓰므로 두 데이터셋에 함께 반영된다. 3D 장면에는 이 지점의 카메라가 없다.
+- GIS는 공용 사진 목록이 이 파일보다 먼저 도착하면 지점을 못 찾아 사진을 빠뜨렸다. 지점을 바꿔 끼운 뒤 목록을 한 번 더 읽는다(`web/js/main.js`).
+
+2026-11-20 재생성 결과 — 팀이 전달한 원천 자료 사본(`data.zip`, 56종)과 사용자가 따로 준 동구 원룸·오피스텔 현황(675행, 2026-09-25판)을 `FIRE_LANE_DATA`로 지정해 `fire-lane` 전체를 실행했다(583초). 원천 계약 검사는 실패 0이다. 판정이 바뀐 것은 위 4구간의 `unknown`(`no_cctv_band`)→`needs_cv`뿐이고 기하는 같다. 분포는 `needs_cv` 235→239, `unknown` 467→463, `no_cctv_band` 183→179다. 따라오는 값으로 CCTV 거리 11구간, 영상판정 후보 5구간(폭 미산출이라 `unknown`에 남는 `DM-193189-283705-JFYG` 포함), 새 노랑 4구간(245.8m)이 기존 노랑 연속 구간 369.6m·505.6m를 이어 18구간의 연속 구간장이 1,121.0m가 됐다. golden을 다시 잠그고 MASTER의 현재 판정 수를 고쳤다. 지형·항공 타일, 건물 상세, 차량 제원, 구간 키 대응표는 내용이 같아 바꾸지 않았다. processed `_manifest.json`은 이번 실행의 원천 목록(9/9 기록에 없던 119 출동·화재 자료, 원룸 현황 포함)으로 갱신됐다.
+
+3D는 §334 순서로 `expansion-scope.json`의 도로 지문을 맞추고 기준 장면·장소·가로등·카메라를 다시 만들었다. 차량 모델은 다시 만들지 않았다. 기준 장면의 도로 24·건물 78·CCTV 4·장소 2,079·가로등 1,143은 같고, `site.json`은 도로 출처의 지문·바이트·실행 시간과 건축물대장 출처 경로(이번 실행 폴더) 기록만 달라졌다. 보존 지문을 갱신했다. 장면 지문은 이 PR의 도로 지문 변경만으로 `013b906e…`→`22560f24…`가 되고, 같은 날 dev에 먼저 들어온 §454(5m 창문 외벽)와 합친 결과는 `320336fe…`다. 이전 지문으로 저장한 시뮬레이션 시나리오는 배포 뒤 새 장면에서 다시 저장해야 GIS의 호환 대상이 된다. 이 재생성은 11/20 정적 폭 일괄 반영보다 먼저 했으므로, 폭 반영 때 같은 재생성을 한 번 더 한다.
+
+강제자 — `tests/test_team_cctv_sites.py`(저장소 파일 읽기, 팀 지점 5m 옆 도로의 후보 전환, 빈 파일, 좌표·형식 오류 거절), `tests/test_width_surface_review.py`의 `test_context_counts_team_cctv_like_production`(폭 검토 도구의 팀 지점 포함·입력 목록, 수정 전 45m로 실패), `tests/web_original_cctv_entry.test.mjs`의 §455 검사(지점을 바꿔 끼운 뒤 공용 사진 목록 재조회, 바뀌지 않으면 재조회 없음). 사진 목록 재조회 검사는 수정 전 `main.js`에서 실패한다. 재생성 결과는 `tools/golden.py check`·`tools/docnum_check.py`·`tools/encoding_check.py`·`build_scene_version.mjs --check`로 확인했다. 실제 화면과 EC2는 확인하지 않았다.
+
+## 456. 동명로14번길·동계천로 네 구간의 도면 폭을 실측값으로 바꾼다
 
 > 2026-11-20 · 사용자 요청 · §451의 11/20 일괄 실측 반영
 
@@ -11715,9 +11750,11 @@ PR #499(§448)를 병합한 뒤 EC2에서 팀 추가 지점의 사진을 등록�
 - 판정 숫자(폭 경계·차감·가중치·색)는 바꾸지 않았다.
 - 3D 기준 자료는 §334 순서로 다시 만들었다. `expansion-scope.json`의 도로 지문을 `c40ce823…`로 맞추고 site·places·lightpoles·cameras를 재생성했다. 전후 비교에서 출처 지문·바이트 수·실행 시간 기록만 달랐다. 로컬·공용 DB의 도로 속성 갱신과 배포는 하지 않았다.
 
+2026-11-20 dev 반영 병합 — dev에 먼저 들어온 §455(팀 추가 CCTV 25m 판정)와 합치려고 `fire-lane`을 ingest부터 다시 실행했다. dev의 발행 자료와 견준 `tools/golden.py check` 차이는 위 네 구간의 `width_min_m`·`width_src` 8건뿐이고 기하는 같다. 합친 판정 분포는 clear 459 · needs_cv 239 · blocked 129 · unknown 463으로 §455와 같다(위 항목의 235·467은 병합 전 값이다). golden을 다시 잠갔다. 3D 기준 자료도 §334 순서로 다시 만들어 도로 지문이 `c40ce823…`에서 `7717a5e4…`로 바뀌었고, dev의 기준 자료와 견준 차이는 도로 출처 지문·바이트 수·실행 시간·건축물대장 출처 경로 기록뿐이다. 결정 번호는 dev를 우선해 이 절과 뒤의 두 절을 454~456에서 456~458로 옮겼다. 로컬·공용 DB의 도로 속성 갱신과 배포는 하지 않았다.
+
 강제자 — `tests/test_field_width.py`의 `test_repository_ledger_is_loadable_and_published`가 대장의 다섯 행과 발행 산출물의 폭·출처·확인 표시가 같은지 검사하고, `tests/test_scene3d_preserved_bytes.py`·`tests/test_prepare_scene3d.py`가 3D 기준 자료의 지문 대응을 검사한다. 현장 재측정·배포 화면은 확인하지 않았다.
 
-## 455. 11월 20일 빈 도로 사진 5장을 기존 CCTV 두 지점의 등록 사진에 더한다
+## 457. 11월 20일 빈 도로 사진 5장을 기존 CCTV 두 지점의 등록 사진에 더한다
 
 > 2026-11-20 · 사용자 요청
 
@@ -11738,7 +11775,7 @@ PR #499(§448)를 병합한 뒤 EC2에서 팀 추가 지점의 사진을 등록�
 
 강제자 — `tests/test_demo_photos.py`(파일·해시·EXIF 없음·지점 좌표·개수), `tests/web_marker_photos.test.mjs`·`tests/web_cctv_photo_support.test.mjs`·`tests/web_cctv_photos.test.mjs`·`tests/web_route_photos.test.mjs`(목록·도로 연결 개수), `tests/web_route_cctv_directions.test.mjs`(12장 모두 연결 도로를 비추는 방향으로 인정). 브라우저 화면·사진 AI 분석 결과·배포는 확인하지 않았다.
 
-## 456. 시나리오 영상의 빈 도로 프레임 6장을 1~6번 위치의 등록 사진에 더한다
+## 458. 시나리오 영상의 빈 도로 프레임 6장을 1~6번 위치의 등록 사진에 더한다
 
 > 2026-11-20 · 사용자 요청
 

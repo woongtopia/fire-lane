@@ -84,7 +84,7 @@ test("실제 18장·15도로의 경로 사진 범위는 같은 CCTV의 다른 �
   assert.equal(roadIds.length,15);
   assert.equal(demoLinks.length,18);
   const displayed=[];
-  // 같은 도로를 양 끝의 두 CCTV가 비출 수 있어(§456) 경로 목록처럼 지점별로 그 지점의 사진만 넘긴다.
+  // 같은 도로를 양 끝의 두 CCTV가 비출 수 있어(§458) 경로 목록처럼 지점별로 그 지점의 사진만 넘긴다.
   const scopes=roadIds.flatMap(roadId=>{
     const roadUrls=demoLinks.filter(link=>link.road_id===roadId).map(link=>link.photo_url);
     return demoGroups.filter(item=>item.photos.some(photo=>roadUrls.includes(photo.url)))

@@ -32,7 +32,7 @@ from firelane.publish_web import (
     refresh_web_build,
 )
 from firelane.seg import report
-from firelane.seg.cctv import SIDE_ROAD_REASON, CctvAssessor
+from firelane.seg.cctv import SIDE_ROAD_REASON, TEAM_CCTV_SITES, CctvAssessor, team_cctv_points
 from firelane.seg.params import NODE_TOL
 from firelane.segments import _write_route
 
@@ -138,7 +138,9 @@ def validate_snapshot():
     # 후보 계산에 사용하는 위치를 대조한다. 설치일의 드라이버별 날짜 타입은 쓰지 않는다.
     _require_same_frames(cameras[["geometry"]],
                          gpd.read_file(PROCESSED / "cctv.geojson")[["geometry"]])
-    result, changed, reviewed = apply_approved_reviews(frame, unary_union(cameras.geometry))
+    # segments와 같은 카메라 목록(공공 대장 + 팀 추가 지점, DECISIONS §455)으로 거리를 다시 잰다.
+    result, changed, reviewed = apply_approved_reviews(
+        frame, unary_union([*cameras.geometry, *team_cctv_points(crs=cameras.crs)]))
     original = _read(PROCESSED / "segments.geojson")
     baseline = _read(GOLDEN / "segments.fingerprint.json")["L2"]
     actual = {f["properties"]["seg_uid"]: f["properties"] for f in original["features"]}
@@ -203,7 +205,7 @@ def main(argv=None):
         proc_names = ("segments.geojson", "segments_5186.gpkg", "segments.schema.json", "route_vehicle.csv")
         web_names = ("segments.geojson", "segments.schema.json", "route_vehicle.json")
         review_step = Step("cctv-review", "cctv_review", "승인된 고립 골목 CCTV 검토", PROCESSED / proc_names[0],
-                           reads=(PROCESSED / "cctv.geojson", PROCESSED / "cctv_5186.gpkg",
+                           reads=(PROCESSED / "cctv.geojson", PROCESSED / "cctv_5186.gpkg", TEAM_CCTV_SITES,
                                   PROCESSED / "road_link_5186.gpkg", PROCESSED / "nfa_compare.json",
                                   GOLDEN / "segments.fingerprint.json", ROOT / "sources.yaml"),
                            mutates=tuple(PROCESSED / name for name in proc_names))

@@ -29,7 +29,7 @@ from shapely.ops import unary_union
 
 from firelane.paths import DATA, PROCESSED, ROOT, WEB
 from firelane.seg import graph as seg_graph
-from firelane.seg.cctv import CctvAssessor
+from firelane.seg.cctv import TEAM_CCTV_SITES, CctvAssessor, team_cctv_points
 from firelane.seg.centerline_addition import apply_approved_centerline_additions
 from firelane.seg.centerline_correction import apply_approved_centerline_corrections
 from firelane.seg.geom import _seal
@@ -114,7 +114,9 @@ def prepare_output_dir(path, *, inputs=(), protected_roots=None):
 
 def _source_paths():
     return ([PROCESSED / f"{key}_5186.gpkg" for key in INPUT_KEYS]
-            + [PROCESSED / "fire_station.geojson", ROOT / "sources.yaml", Path(__file__).resolve()]
+            + [PROCESSED / "fire_station.geojson", ROOT / "sources.yaml", Path(__file__).resolve(),
+               # 팀 추가 CCTV도 생산 판정과 같은 25m 입력이다(DECISIONS §455).
+               TEAM_CCTV_SITES]
             + [ROOT / "src/firelane" / name for name in
                ("segments.py", "seg/width.py", "seg/params.py", "seg/geom.py",
                 "seg/graph.py", "seg/scope.py", "seg/cctv.py", "seg/vehicle.py",
@@ -149,7 +151,8 @@ def load_review_context():
     before = WidthEngine(*args, excluded_surface=None, reject_crossing_spans=False)
     after = WidthEngine(*args, excluded_surface=None, reject_crossing_spans=True,
                         supplemental_sidewalks=sidewalks)
-    assessor = CctvAssessor(unary_union(frames["cctv"].geometry))
+    # 생산 segments와 같은 카메라 목록(공공 대장 + 팀 추가 지점, DECISIONS §455)으로 저장값과 대조한다.
+    assessor = CctvAssessor(unary_union([*frames["cctv"].geometry, *team_cctv_points(crs=frames["cctv"].crs)]))
     return frames["segments"], before, after, assessor, sidewalks
 
 

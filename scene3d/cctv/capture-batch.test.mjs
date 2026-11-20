@@ -624,6 +624,28 @@ test('local monotonic timing includes registration retry wait and freezes the co
   time+=1000;assert.equal(f.batch.snapshot().elapsed_ms,164);
 });
 
+test('failed capture keeps measured fractional time while unstarted stages stay null',async()=>{
+  let time=10;
+  const f=pipelineFixture({count:1,monotonicNow:()=>time,capture:()=>{time+=4.25;throw new Error('capture failed');}});
+  const result=await f.batch.start(f.input,f.options),value=result.items[0];
+  assert.equal(result.status,'failed');assert.equal(value.analysis_status,'failed');
+  assert.deepEqual([value.capture_ms,value.registration_ms,value.analysis_ms],[4.25,null,null]);
+  time+=100;assert.deepEqual(f.batch.snapshot().items[0],value);
+});
+
+test('stop freezes elapsed stages without marking unfinished analysis successful or changing late results',async()=>{
+  let time=0;
+  const f=pipelineFixture({count:1,monotonicNow:()=>time,capture:target=>{time+=5.25;return frame(target);},
+    upload:()=>{time+=3.5;}});
+  const running=f.batch.start(f.input,f.options);await tick();
+  time+=11.75;
+  const result=f.batch.stop(),value=result.items[0];
+  assert.equal(result.status,'cancelled');assert.equal(value.analysis_status,'failed');
+  assert.deepEqual([value.capture_ms,value.registration_ms,value.analysis_ms],[5.25,3.5,11.75]);
+  time+=100;f.runs[0].completion.resolve(analyzed(1));await running;
+  assert.deepEqual(f.batch.snapshot().items[0],value);assert.equal(value.analysis_result_id,null);
+});
+
 test('pause and immediate retry share an unfinished render before continuing sequential capture',async()=>{
   const rendering=deferred(),firstResult=deferred(),resumedResult=deferred();let firstStarts=0;
   const f=fixture({capture:async target=>{

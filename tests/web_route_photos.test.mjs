@@ -11,7 +11,7 @@ const read = path => readFileSync(new URL(`../web/${path}`,import.meta.url),"utf
 const {groups} = JSON.parse(read("demo-photo-sites.json"));
 const {associations} = JSON.parse(read("demo-road-photos.json"));
 const segments = JSON.parse(read("data/segments.geojson")).features;
-// 팀 추가 지점(§448)에도 등록 사진이 있어 real·로컬 사진 모드처럼 대장과 합쳐 쓴다(§456).
+// 팀 추가 지점(§448)에도 등록 사진이 있어 real·로컬 사진 모드처럼 대장과 합쳐 쓴다(§458).
 const cameras = [...JSON.parse(read("data/cctv.geojson")).features,...JSON.parse(read("real-cctv-sites.geojson")).features];
 const actualInstallations=()=>({cctvFeatures:cameras,radiusM:25});
 const roadLinks = new Map(associations.map(link => [link.photo_url,link.road_id]));
