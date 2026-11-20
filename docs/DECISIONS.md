@@ -11266,6 +11266,10 @@ API 연결 점검과 3D 합성 시험은 개발·문제 확인용 보조 화면�
 
 강제자 — `tests/test_api_capture_requests.py`의 회차 시간 계산과 실제 PostgreSQL에서의 종료·취소·재전송·요청 로그 검사. GIS 계측은 `tests/web_destination_capture.test.mjs`의 회차 시간 계산, 표시·미표시 사유(만료·취소·밀림·표시 실패), 보고 본문·키·재전송, 시작·접수·종료·재연결 호출 검사(합성 시계·합성 API). 경로·신고 갱신은 `tests/web_od_state.test.mjs`·`tests/web_shared_incident.test.mjs`, GIS 연결은 `tests/web_capture_panel.test.mjs`·`tests/web_original_cctv_entry.test.mjs`, 로컬 HTTP 전달은 `tests/test_photo_api_proxy.py`로 확인한다.
 
+2026-11-20 #462 D1·S4 후속: 사진별 기존 측정값을 회차 보고와 서버 기록으로 연결한다. 새 필드는 `capture_ms`·`registration_ms`·`analysis_ms`의 선택 정수 ms(0~3,600,000)이며 미측정은 null이다. 3D 원시 측정은 유지하고 전송 경계에서만 반올림한다. 과거 항목 생략·멱등 요청을 보존하기 위해 미측정 null과 생략은 동일하게 비교한다. 기존 `capture_request.items` JSONB를 재사용하고 종료·취소 저장 뒤 `capture_photo_timing` 감사 사건을 남기므로 새 테이블·권한·판정 변경은 없다. 취소·만료의 마지막 진행값은 완료값으로 해석하지 않는다. 09 §2.2·§7, 03의 추적 설명, 07 §1.3은 회차 번호와 서버 KPI·클라이언트 참고 시간의 구분에 맞춘다. 서버 수신부를 먼저 반영한 뒤 새 3D 송신자를 사용한다. 계약은 `src/contracts/capture_timing.schema.json`, 검사는 기존 batch·client·worker·API 회귀이며 dev 반영·공용 회차 실측은 별도다. 이 기록은 새 연결 구현의 근거이며 과거 측정 결과를 바꾸지 않는다.
+
+2026-11-20 #462 추가 검증: 시간값만 보강해도 GIS의 항목 전체 비교가 달라져 완료 사진을 재조회하는 동안 검증 상태가 잠깐 대기로 돌아가는 회귀를 재현했다. 같은 사진·분석의 세 시간 항목은 근거 동일성 비교에서 제외하고 최신 시간은 보존한다. 다른 근거 필드가 바뀌거나 실제 재조회가 실패·불일치하면 기존 검증을 취소한다. 이 동작은 `tests/web_capture_results.test.mjs`로 확인하며 시간 계측이 사진 판정 표시를 바꾸지 않게 한다.
+
 ## 429. EC2 API 로그를 CloudWatch 로그 그룹 하나에 쌓는다
 
 > 2026-11-12 · 사용자 결정 · [#462](https://github.com/woongtopia/fire-lane/issues/462)의 S5 · §428 후속
@@ -11694,3 +11698,13 @@ PR #499(§448)를 병합한 뒤 EC2에서 팀 추가 지점의 사진을 등록�
 - real 전용·simulation 거절, 판정 숫자, 도로의 CCTV 거리 판정, 3D 자료는 바꾸지 않았다.
 
 강제자 — `tests/test_api_cli.py`의 `test_container_without_web_root_reads_the_selected_team_cctv_sites`(인자·환경변수)·`test_bad_team_cctv_sites_stop_cleanly_without_exposing_path`(없음·중복·형식)·`test_team_cctv_sites_are_checked_against_the_default_catalog`(대장 인자 생략), `tests/test_api_compose_ai.py`의 `test_compose_camera_lists_point_at_files_copied_into_the_api_image`·빌드 허용 목록 검사, `tests/test_deploy_ec2_release.py`의 `test_team_cctv_site_change_also_builds_new_image`·`test_all_docker_copied_web_modules_are_fingerprinted`. 처음 8개 검사는 수정 전 코드에서 실패한다. 대장 인자 생략 사례는 같은 중복 파일로 보완 전 시작 성공(0)·보완 후 시작 거절(2)을 확인했다. 로컬 Docker 이미지 빌드와 컨테이너 안 시작 코드에서 팀 CCTV ID를 읽는 것은 확인했고, EC2 배포, 실제 사진 등록과 경로 변경은 확인하지 않았다.
+
+## 454. 무작위 도로 비교의 5m 창문 외벽 후보를 적용한다
+
+> 2026-11-20 · 사용자 요청 · [#440](https://github.com/woongtopia/fire-lane/issues/440)
+
+§444의 10m 창문 외벽을 5m로 낮춘다. 11/19 사용자 요청의 GIS 최소폭 2.5m 이상·6m 미만 생성 범위도 함께 적용한다. 2.5m는 가상 벽의 표시 하한이며 통행 가능 판정 숫자가 아니다. 전체 도로로 경계를 계산한 뒤 벽만 걸러서 2.5m 미만 골목의 교차로 입구도 유지한다. 실제 건물·도로·차선·GIS 폭·배치 허용면과 통행 판정은 바꾸지 않는다.
+
+근거는 로컬 EXP-20261119-03~06 및 EXP-20261120-01~04의 고정 B2·빈 도로·낮·맑음 비교다. 서로 중복되지 않는 무작위 8도로씩에서 1/3/5/10m 중 5m 평균 IoU가 각각 87.10%·87.19%로 가장 높았다. 두 표본 모두 10m 대비 4곳 상승·4곳 하락이며 모든 도로의 최적 높이나 독립 물리 폭 정확도로 일반화하지 않는다. 결과·실패·원자료 위치는 [이슈 댓글](https://github.com/woongtopia/fire-lane/issues/440#issuecomment-7029905516)에 남겼다. 지정 GCTV3-1·4-4의 5m 비교는 미실행이고, 기존 10m의 GCTV4-4 폭 9.024m는 약 11.5m 유지 조건에 미달한다. 이번 적용만으로 #440을 종료하지 않는다.
+
+`roadside-walls-v8-5m-width-range-window-facade`와 높이·하한·상한 전체를 촬영 조건 및 시나리오 지문에 포함한다. 구형 시나리오 원본은 보존하며 현재 조건에서 새로 저장한다. `scene-version.json`은 같은 소스의 기존 준비·배포 도구로 다시 만든다. 강제자 — `scene3d/gis/roadside-walls.test.mjs`의 높이·UV·하한 포함/상한 제외·좁은 교차 통로 검사와 기존 자동 촬영 메타데이터·장면 버전 검사가 확인한다. dev 반영과 공용 서버 배포·현장 검증은 각각 별도다.

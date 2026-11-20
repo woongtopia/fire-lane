@@ -98,6 +98,31 @@ test('수령 PUT 뒤 각 방향 사진 보고→분석→완료 보고하며 GIS
   f.worker.dispose();
 });
 
+test('진행 경과와 성공·재사용·실패의 최종 시간을 보내고 완료 항목의 누락 시간만 보강한다',async()=>{
+  const f=fixture({plannedItems:[item(1),item(2),item(3)],runSteps:async(state,hooks)=>{
+    state.items.forEach(registered);
+    Object.assign(state.items[0],{capture_ms:5.2,registration_ms:110.4,analysis_ms:2.2});
+    await hooks.onProgress(structuredClone(state));
+    succeeded(state.items[0]);state.items[0].analysis_ms=null;
+    Object.assign(state.items[1],{analysis_status:'reused',job_id:'prior-job',analysis_photo_id:'prior-photo',
+      analysis_result_id:'prior-result',capture_ms:6.3,registration_ms:9.7,analysis_ms:4.8});
+    Object.assign(state.items[2],{analysis_status:'failed',reason_code:'width_unavailable',reason_message:'미산출',
+      capture_ms:7.4,registration_ms:8.1,analysis_ms:15.6});
+    await hooks.onProgress(structuredClone(state));
+    const wrong=structuredClone(state);wrong.items[0].analysis_result_id='other-result';wrong.items[0].analysis_ms=999;
+    await hooks.onProgress(wrong);
+    Object.assign(state.items[0],{capture_ms:99,analysis_ms:11.8});
+  }});
+  await f.worker.start(settings());
+  const reports=f.calls.filter(call=>call.method==='update');
+  assert.ok(reports[0].body.items.every(value=>value.capture_ms===null && value.registration_ms===null && value.analysis_ms===null));
+  assert.ok(reports.some(call=>call.body.status==='running' && call.body.items[0].analysis_ms===2));
+  assert.equal(reports.at(-1).body.status,'partial');
+  assert.deepEqual(reports.at(-1).body.items.map(value=>[value.capture_ms,value.registration_ms,value.analysis_ms]),
+    [[5,110,12],[6,10,5],[7,8,16]]);
+  assert.equal(f.server().items[1].analysis_photo_id,'prior-photo');f.worker.dispose();
+});
+
 test('멱등 응답의 JSONB 키 순서가 달라도 같은 도착지로 수령·촬영을 계속한다',async()=>{
   const f=fixture({onUpdate:server=>{server.destination={lat:server.destination.lat,lon:server.destination.lon};}});
   await f.worker.start(settings());

@@ -9,6 +9,7 @@ import sqlite3
 import uuid
 from contextlib import closing
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
@@ -30,6 +31,7 @@ from firelane_api.features.capture_requests import (
     CaptureItemIn,
     DisplayReportIn,
     UpdateCaptureRequestIn,
+    _update_values,
 )
 from firelane_api.idempotency import PostgresIdempotencyExecutor
 from firelane_api.navigation_db import PostgresNavigationRepository, PostgresNavigationSource
@@ -85,6 +87,68 @@ def test_item_requires_every_key_even_when_null():
     report.pop("reason_message")
     with pytest.raises(ValidationError):
         CaptureItemIn.model_validate(report)
+
+
+TIMING_FIELDS = ("capture_ms", "registration_ms", "analysis_ms")
+
+
+@pytest.mark.parametrize("field", TIMING_FIELDS)
+@pytest.mark.parametrize("value", [None, 0, 1, 3_600_000])
+def test_item_stage_timings_accept_nullable_integer_milliseconds(field, value):
+    parsed = CaptureItemIn.model_validate(item(**{field: value}))
+    assert parsed.model_dump()[field] == value
+
+
+@pytest.mark.parametrize("field", TIMING_FIELDS)
+@pytest.mark.parametrize("value", [-1, 3_600_001, 1.0, "1", True, False])
+def test_item_stage_timings_reject_invalid_milliseconds(field, value):
+    with pytest.raises(ValidationError):
+        CaptureItemIn.model_validate(item(**{field: value}))
+
+
+def test_item_stage_timing_model_matches_the_shared_contract():
+    contract = json.loads((Path(__file__).resolve().parents[1]
+                           / "src/contracts/capture_timing.schema.json").read_text(encoding="utf-8"))
+    assert set(contract["properties"]) == set(TIMING_FIELDS)
+    assert not contract.get("required")
+    stage = contract["$defs"]["stage_ms"]
+    schema = CaptureItemIn.model_json_schema()
+    for field in TIMING_FIELDS:
+        assert field not in schema["required"]
+        alternatives = schema["properties"][field]["anyOf"]
+        assert {entry["type"] for entry in alternatives} == set(stage["type"])
+        integer = next(entry for entry in alternatives if entry["type"] == "integer")
+        assert (integer["minimum"], integer["maximum"]) == (stage["minimum"], stage["maximum"])
+    assert not set(TIMING_FIELDS) & CaptureItemIn.model_validate(item()).model_fields_set
+
+
+def test_photo_timing_audit_preserves_zero_and_omits_unmeasured_values():
+    values = {"capture_request_id": "capture-request-" + "0" * 32,
+              "camera_id": CAMERA_ID, "direction_id": item()["direction_id"],
+              "client_run_id": item()["client_run_id"], "photo_id": "photo-1",
+              "analysis_status": "failed", "capture_ms": 0,
+              "registration_ms": 51, "analysis_ms": None}
+    line = audit.format_event("capture_photo_timing", values)
+    fields = dict(part.split("=", 1) for part in line.split())
+    assert fields == {"event": "capture_photo_timing", **{
+        name: str(value) for name, value in values.items() if value is not None}}
+
+
+def test_stage_timing_normalization_preserves_the_legacy_idempotency_body():
+    legacy = report(1, [item()])
+    old_model_body = legacy | {}  # 기존 PUT은 required null 키를 모두 재전송 지문에 포함했다.
+    assert _update_values(UpdateCaptureRequestIn.model_validate(legacy), mode="json",
+                          for_idempotency=True) == old_model_body
+    explicit = report(1, [item(**dict.fromkeys(TIMING_FIELDS))])
+    model = UpdateCaptureRequestIn.model_validate(explicit)
+    assert _update_values(model, mode="json") == explicit  # 저장/조회에서는 명시한 null을 보존한다.
+    assert _update_values(model, mode="json", for_idempotency=True) == old_model_body
+    measured = report(1, [item(capture_ms=0, registration_ms=None)])
+    assert _update_values(UpdateCaptureRequestIn.model_validate(measured), mode="json",
+                          for_idempotency=True) == report(1, [item(capture_ms=0)])
+    cancel = UpdateCaptureRequestIn.model_validate({"expected_version": 1, "status": "cancelled"})
+    assert _update_values(cancel, mode="json", for_idempotency=True) == {
+        "expected_version": 1, "status": "cancelled", "executor_tab_id": None, "items": None}
 
 
 @pytest.mark.parametrize("body", [
@@ -918,6 +982,117 @@ def test_round_timing_is_server_elapsed_ms_and_fits_the_audit_line():
                                                 **capture_requests.round_timing(row)})
     assert line.endswith("capture_request_id=capture-request-" + "0" * 32 + " claim_ms=1500 elapsed_ms=14900")
     assert "dropped=" not in line
+
+
+@pytest.mark.parametrize("analysis_status", ["succeeded", "reused", "failed"])
+def test_photo_stage_timings_survive_progress_storage_reads_and_terminal_replay(pg, caplog, analysis_status):
+    caplog.set_level(logging.INFO, logger=audit.AUDIT_LOGGER)
+    lines = lambda: [line for line in caplog.messages if line.startswith("event=capture_photo_timing ")]  # noqa: E731
+    with api(pg) as client:
+        if analysis_status == "reused":
+            source_photo = register_photo(client)
+            source_job = analyze(client, source_photo["photo_id"], str(uuid.uuid4()))
+        request_id = create(client).json()["capture_request_id"]
+        unknown = dict.fromkeys(TIMING_FIELDS)
+        claim = put(client, request_id, report(1, [item(**unknown)]))
+        assert claim.status_code == 200, claim.text
+        assert claim.json()["items"] == [item(**unknown)]
+        photo = register_photo(client)
+        measured = {"capture_ms": 0, "registration_ms": 51, "analysis_ms": None}
+        pending = photographed(photo, **measured)
+        progress = put(client, request_id, report(2, [pending]))
+        assert progress.status_code == 200, progress.text
+        assert progress.json()["items"] == [pending]
+        assert not lines()  # 단계 진행 중에는 종료 시간을 기록하지 않는다.
+        if analysis_status == "reused":
+            done = photographed(photo, analysis_status="reused", analysis_photo_id=source_photo["photo_id"],
+                                job_id=source_job["job_id"],
+                                analysis_result_id=source_job["result"]["analysis_result_id"])
+        elif analysis_status == "failed":
+            done = photographed(photo, analysis_status="failed", reason_code="analysis_failed")
+        else:
+            done = analysed(photo, analyze(client, photo["photo_id"], item()["client_run_id"]))
+        done |= measured | {"analysis_ms": 136}
+        outcome = "failed" if analysis_status == "failed" else "completed"
+        finish = report(3, [done], outcome)
+        finished = put(client, request_id, finish, key="timed-finish")
+        assert finished.status_code == 200, finished.text
+        assert finished.json()["items"] == [done]
+        assert put(client, request_id, finish, key="timed-finish").json() == finished.json()
+        changed = report(3, [done | {"analysis_ms": 137}], outcome)
+        conflict = put(client, request_id, changed, key="timed-finish")
+        assert (conflict.status_code, conflict.json()["error"]["code"]) == (409, "idempotency_conflict")
+        assert client.get(f"/api/v1/capture-requests/{request_id}",
+                          headers=headers(VIEWER)).json() == finished.json()
+        listed = client.get("/api/v1/capture-requests", headers=headers(SCENE3D),
+                            params={"executor_tab_id": TAB, "status": outcome}).json()
+        assert listed["items"] == [finished.json()]
+        with psycopg.connect(pg.readonly_dsn) as connection:
+            assert connection.execute("SELECT items FROM simulation.capture_request WHERE id = %s",
+                                      (request_id,)).fetchone()[0] == [done]
+    assert len(lines()) == 1, lines()
+    event = dict(part.split("=", 1) for part in lines()[0].split())
+    assert event == {"event": "capture_photo_timing", "request_id": event["request_id"],
+                     "dataset": "simulation", "capture_request_id": request_id, "outcome": outcome,
+                     **{name: str(done[name]) for name in (*TIMING_FIELDS, "camera_id", "direction_id",
+                                                          "client_run_id", "photo_id", "analysis_status")},
+                     **({"reason_code": "analysis_failed"} if analysis_status == "failed" else {})}
+    assert not {"elapsed_ms", "claim_ms", "display_ms"} & event.keys()
+
+
+def test_legacy_stage_timing_omission_and_null_replay_keep_the_first_response(pg):
+    with api(pg) as client:
+        request_id = create(client).json()["capture_request_id"]
+        legacy = report(1, [item()])
+        claimed = put(client, request_id, legacy, key="legacy-claim")
+        assert claimed.status_code == 200 and claimed.json()["items"] == [item()]
+        explicit = report(1, [item(**dict.fromkeys(TIMING_FIELDS))])
+        assert put(client, request_id, explicit, key="legacy-claim").json() == claimed.json()
+        with psycopg.connect(pg.readonly_dsn) as connection:
+            # 업데이트 전 서버의 model_dump와 같은 본문이므로 이미 저장된 옛 지문과도 일치한다.
+            fingerprint = connection.execute("""SELECT request_fingerprint FROM simulation.api_request
+                WHERE actor_id = %s AND request_key = %s""", (SCENE3D, "legacy-claim")).fetchone()[0]
+            from firelane_api.idempotency import canonical_json
+            assert fingerprint == hashlib.sha256(canonical_json(legacy).encode()).hexdigest()
+        changed = put(client, request_id, report(1, [item(capture_ms=0)]), key="legacy-claim")
+        assert (changed.status_code, changed.json()["error"]["code"]) == (409, "idempotency_conflict")
+
+
+@pytest.mark.parametrize("outcome", ["failed", "cancelled"])
+def test_unregistered_photo_stage_timings_are_not_replaced_by_zero(pg, caplog, outcome):
+    caplog.set_level(logging.INFO, logger=audit.AUDIT_LOGGER)
+    with api(pg) as client:
+        request_id = create(client).json()["capture_request_id"]
+        assert put(client, request_id, report(1, [item()])).status_code == 200
+        failed = item(analysis_status="failed", reason_code="capture_failed",
+                      capture_ms=13, registration_ms=None, analysis_ms=None)
+        progress = put(client, request_id, report(2, [failed]))
+        assert progress.status_code == 200
+        body = {"expected_version": 3, "status": "cancelled"} if outcome == "cancelled" else report(3, [failed], outcome)
+        token = GIS if outcome == "cancelled" else SCENE3D
+        response = put(client, request_id, body, token=token, key="unregistered-finish")
+        assert response.status_code == 200 and response.json()["items"] == [failed]
+        assert put(client, request_id, body, token=token, key="unregistered-finish").json() == response.json()
+    lines = [line for line in caplog.messages if line.startswith("event=capture_photo_timing ")]
+    assert len(lines) == 1
+    event = dict(part.split("=", 1) for part in lines[0].split())
+    assert event["capture_ms"] == "13" and event["reason_code"] == "capture_failed"
+    assert event["outcome"] == outcome
+    assert not {"photo_id", "registration_ms", "analysis_ms", "dropped"} & event.keys()
+
+
+def test_photo_timing_log_failure_does_not_block_committed_round(pg, monkeypatch):
+    with api(pg) as client:
+        request_id = create(client).json()["capture_request_id"]
+        assert put(client, request_id, report(1, [item()])).status_code == 200
+        def failed_log(*_args, **_kwargs):
+            raise OSError("synthetic log sink unavailable")
+        monkeypatch.setattr(audit._logger, "info", failed_log)
+        failed = item(analysis_status="failed", reason_code="capture_failed", capture_ms=13)
+        response = put(client, request_id, report(2, [failed], "failed"))
+        assert response.status_code == 200, response.text
+        assert client.get(f"/api/v1/capture-requests/{request_id}",
+                          headers=headers(VIEWER)).json() == response.json()
 
 
 def test_ended_round_logs_its_server_times_once_and_requests_carry_the_round_id(pg, caplog):
