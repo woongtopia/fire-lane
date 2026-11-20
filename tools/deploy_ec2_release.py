@@ -29,6 +29,8 @@ AI_SHARED_JS = (
     "web/js/package.json", "web/js/segmentation-preview.js", "web/js/segmentation-line.js",
     "web/js/road-roi.js", "web/js/road-minimum.js",
 )
+# web/data 밖에서 API 이미지에 복사하는 자료. 바뀌면 이미지를 다시 만든다(DECISIONS §453).
+API_WEB_FILES = ("web/real-cctv-sites.geojson",)
 LOCAL_TOOL_URLS = ("/api-check.html", "/scene3d/?mode=fixture", "/scene3d/index.html")
 DEFAULT_MIN_FREE_BYTES = 6 * 1024 ** 3
 # Fit transfer, worst-case build, verification, and rollback inside SSM's
@@ -174,7 +176,7 @@ def image_fingerprint(release):
     # Match API Dockerfile COPY sources. Deliberately rebuild on API tooling/data
     # changes, while plain GIS/3D HTML/JS updates reuse the existing AI image.
     files = [release / "pyproject.toml", release / "uv.lock", release / ".dockerignore"]
-    files.extend(release / name for name in AI_SHARED_JS)
+    files.extend(release / name for name in (*AI_SHARED_JS, *API_WEB_FILES))
     for prefix in ("src", "tools", "infra/api", "web/data"):
         files.extend(sorted((release / prefix).rglob("*")))
     return {path.relative_to(release).as_posix(): sha(path.read_bytes()) for path in files if path.is_file()}

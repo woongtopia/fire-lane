@@ -226,10 +226,27 @@ def test_shared_ai_js_change_also_builds_new_image(installation):
     assert any("build" in args for args, _, _ in runner.calls)
 
 
+def test_team_cctv_site_change_also_builds_new_image(installation):
+    # API 이미지에 복사한 팀 추가 지점이 바뀌면 옛 이미지를 재사용하지 않는다(DECISIONS §453).
+    installed = installation
+    package = write_package(installed.tmp / "package", {
+        **sources(), "web/real-cctv-sites.geojson": b'{"type":"FeatureCollection","features":[]}\n',
+    })
+    runner = Runner()
+    result = deployer.deploy(package, NEW, installed.config, runner=runner, checker=lambda _: None)
+    assert result["image"] == "firelane-api-ai:" + NEW
+    assert any("build" in args for args, _, _ in runner.calls)
+
+
 def test_all_docker_copied_web_modules_are_fingerprinted():
     dockerfile = Path(__file__).resolve().parents[1] / "infra/api/Dockerfile"
-    web_js = {name for name in _copy_sources(dockerfile.read_bytes()) if name.startswith("web/js/")}
+    copied = _copy_sources(dockerfile.read_bytes())
+    web_js = {name for name in copied if name.startswith("web/js/")}
     assert web_js == set(deployer.AI_SHARED_JS)
+    # web/data는 폴더째 지문에 들어간다. 그 밖의 web 자료는 API_WEB_FILES로 지문에 넣는다.
+    web_files = {name for name in copied if name.startswith("web/")
+                 and not name.startswith(("web/js/", "web/data/"))}
+    assert web_files == set(deployer.API_WEB_FILES)
 
 
 def test_low_build_disk_space_refuses_before_build_or_switch(installation, monkeypatch):
