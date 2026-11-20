@@ -1,0 +1,59 @@
+{
+  "saved_at": "2026-11-13T00:49:17.359Z",
+  "old_wall_commit": "fc6b4a3b",
+  "old_wall_revision": "roadside-walls-v4",
+  "current_wall_revision": "roadside-walls-v6-window-facade",
+  "stored_fingerprint": "4e518ae786bf886d796a2c7432690c6d2af883011ff381d04cf5f910742ec74c",
+  "reconstructed_old_fingerprint": "4e518ae786bf886d796a2c7432690c6d2af883011ff381d04cf5f910742ec74c",
+  "current_fingerprint": "643f76be2697ebdf2835415ba5962cb4262799f153585444014b9c749557d3ab",
+  "old_fingerprint_exact_match": true,
+  "input_files": [
+    {
+      "path": "scene3d/gis/generated/site.json",
+      "sha256": "5895d4ed9ebb672b59b5daf830bae13025daf9cfeb572620bcde99dde371202b"
+    },
+    {
+      "path": "scene3d/cctv/generated/cameras.json",
+      "sha256": "0c868343a64c6079ea42b54d365167d9881ebc7a105bb253cad1979c8e1a9512"
+    },
+    {
+      "path": "scene3d/gis/generated/expansion.json",
+      "sha256": "1b062845b1c6cc47fd32ec5f25ef1f3504089b013f0840291d0315480becfb5f"
+    },
+    {
+      "path": "scene3d/cctv/generated/camera-expansion.json",
+      "sha256": "943ba23e92081da7eee4a92529f75ce000ecf1f4c01d6255c8199bd535948afc"
+    },
+    {
+      "path": "scene3d/vehicles/generated/model-info.json",
+      "sha256": "b0ec79e41a29c86825e95a3cc3f82052461e106edee8efab5222b053e1d185dc"
+    },
+    {
+      "path": "scene3d/vehicles/generated/fire-engine-info.json",
+      "sha256": "64229686a63727a9fb812d398a10061c8c40f45ced58862243ff6064cde748ef"
+    },
+    {
+      "path": "scene3d/vehicles/generated/fire-engine-light-pump-info.json",
+      "sha256": "cb8d833072f7f0840686dd0bb42e528114966ab4602956c4449c6d1d73cb5d0f"
+    },
+    {
+      "path": "scene3d/vehicles/generated/fire-engine-small-ladder-info.json",
+      "sha256": "9aef490a3bc345da311aa2380f80ea236db16e0328ec6550e4c1daa9fd419036"
+    }
+  ],
+  "original_document_sha256": "f307110021870a93dac86e53df0e036eee182fea6bfd2ce21e47e2e7c2af4990",
+  "placements": 891,
+  "restore": {
+    "ok": true,
+    "count": 891,
+    "significant_fields_identical": false,
+    "significant_sha256": "31c3b9e253976fa70fdc26c2a12ca377cb5aa0e724a3a1801704cbeabb369774"
+  },
+  "virtual_cameras": {
+    "count": 0,
+    "ok": true
+  },
+  "weather_time_view_valid": true,
+  "faults": 0,
+  "selected_direction_valid": true
+}

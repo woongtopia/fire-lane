@@ -1,0 +1,34 @@
+{
+  "merge_commit": "092986bbd22de604c2369c3a4eb3978928e91b53",
+  "origin_dev": "4b4b126a10cf07da4f50bdb1ef60abdf9bf46ead",
+  "node_tests": {
+    "files": 109,
+    "passed": 1773,
+    "failed": 0,
+    "skipped": 0
+  },
+  "doc_tests": {
+    "passed": 13
+  },
+  "browser_checks": 6,
+  "scene3d_graph": {
+    "modules": 110,
+    "imports": 232,
+    "cycles": 0,
+    "unresolved": 0
+  },
+  "doc_fsck": {
+    "status": "failed",
+    "unrelated_findings": [
+      "proposal.docx 표지 최종 수정일 불일치",
+      "web/README.md 기존 publish_web --apartments-only 직접 호출 안내"
+    ]
+  },
+  "limitations": [
+    "로컬 3D 실제 렌더·BroadcastChannel과 합성 API·검사 수신 탭",
+    "실제 GIS 사진창·EC2·DB·AI 통합 미검증",
+    "3D 송신 탭 하나 전제"
+  ],
+  "untracked_paths_preserved": 12030,
+  "prior_experiment_rows_preserved": 125
+}

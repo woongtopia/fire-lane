@@ -51,7 +51,7 @@ export function readScenario(text, fingerprint) {
 
 export function bindScenarioSession({ root, fingerprint, getState, restoreState, canUse = () => true,
   getStorage = null, onStatus = () => {},
-  libraryClient = null, getThumbnail, onBusy = () => {}, onSceneIdentity = () => {} }) {
+  libraryClient = null, getThumbnail, onBusy = () => {}, onSceneIdentity = () => {}, onSceneChange = () => {} }) {
   const doc = root.ownerDocument, win = doc.defaultView;
   if (!getStorage) {
     let automatic = true;
@@ -66,6 +66,7 @@ export function bindScenarioSession({ root, fingerprint, getState, restoreState,
   const input = root.querySelector('#scenario-file'), status = root.querySelector('#scenario-status');
   // 자동 복원 전에 완성된 GCTV3 기본 장면을 보관한다. 현재 복원본을 초기값으로 삼지 않는다.
   const initialState = structuredClone(getState());
+  let lastSceneContent = scenarioSceneContent(initialState);
   let disposed = false, loading = false, restoring = false, timer = null, storageBlocked = false;
   let lastContent = null, currentScenarioId = null;
   let serverLoad = null;
@@ -104,10 +105,19 @@ export function bindScenarioSession({ root, fingerprint, getState, restoreState,
     if (error) onStatus(message, 'error');
   }
   const current = () => scenarioDocument(getState(), fingerprint);
+  function notifySceneChange(value) {
+    const sceneContent = scenarioSceneContent(value);
+    if (sceneContent === lastSceneContent) return;
+    lastSceneContent = sceneContent;
+    // 현재 장면 알림은 브라우저 저장 지연·성공 여부와 독립적이다(#459).
+    onSceneChange();
+  }
   function persist(force = false) {
-    if (disposed || restoring || loading || (storageBlocked && !force)) return false;
+    if (disposed || restoring || loading) return false;
     try {
       const value = current();
+      notifySceneChange(value);
+      if (storageBlocked && !force) return false;
       const content = JSON.stringify({ ...value, saved_at: null });
       if (!force && content === lastContent) return true;
       const text = JSON.stringify(value);
@@ -124,7 +134,13 @@ export function bindScenarioSession({ root, fingerprint, getState, restoreState,
   function flush() { win.clearTimeout(timer); timer = null; return persist(); }
   function schedule(event) {
     if (event?.target?.closest?.('#scenario-reset')) return;
-    if (disposed || restoring || loading || storageBlocked) return;
+    if (disposed || restoring || loading) return;
+    // pointerup의 capture 단계 뒤에 실행되는 편집 확정까지 반영한다.
+    win.queueMicrotask(() => {
+      if (disposed || restoring || loading) return;
+      try { notifySceneChange(current()); }
+      catch { report('장면 변경을 확인할 수 없습니다. 서버 또는 파일로 장면을 보관하세요.', true); }
+    });
     win.clearTimeout(timer); timer = win.setTimeout(flush, 350);
   }
   function restoreText(text) {
