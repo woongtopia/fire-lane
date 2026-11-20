@@ -22,7 +22,12 @@ const decode=(bytes,label)=>{
  * tool's source revision. Pass the old catalog/wall object explicitly for comparisons.
  * baseUrl is a repository-style root containing scene3d/, not the integrated page URL.
  */
-export async function loadSceneFingerprintInputs({root=SOURCE_ROOT,baseUrl,
+export async function loadSceneFingerprintInputs(options={}) {
+  return (await loadSceneReview(options)).inputs;
+}
+
+/** Same loader, plus the expanded CCTV list and road directions that 3D restore checks use. */
+export async function loadSceneReview({root=SOURCE_ROOT,baseUrl,
   fetchImpl=(...args)=>globalThis.fetch(...args),signal,catalog=VEHICLE_CATALOG,
   roadsideWalls=ROAD_SIDE_WALL_SPEC}={}) {
   signal?.throwIfAborted();
@@ -69,7 +74,8 @@ export async function loadSceneFingerprintInputs({root=SOURCE_ROOT,baseUrl,
     fetcher:async path=>new Response(await read(path)),
   });
   signal?.throwIfAborted();
-  return {site:expanded.site,cameraData:expanded.data,profiles,roadsideWalls};
+  return {inputs:{site:expanded.site,cameraData:expanded.data,profiles,roadsideWalls},
+    cameras:expanded.cameras,roadSites:expanded.roadSites};
 }
 
 export async function buildSceneVersion(options={}) {
