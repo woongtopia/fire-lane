@@ -1,0 +1,207 @@
+{
+ "experiment": "EXP-20261120-05",
+ "obstacle": "car only: sportage-2020-simplified-v1 (4.485 x 2.1 m incl. mirrors)",
+ "frame": "scene3d/gis/generated/expansion.json local metres (east, north), heading deg clockwise from north (0~360)",
+ "placements": {
+  "I1": {
+   "expected_route_type": "normal",
+   "description": "장애물 없음",
+   "cameras": "—",
+   "cars": []
+  },
+  "I2": {
+   "expected_route_type": "normal",
+   "description": "동계천로 JFYG(원래 경로 밖) 가운데 차량",
+   "cameras": "GCTV4 4-4",
+   "cars": [
+    {
+     "center_m": [
+      -8.19,
+      153.403
+     ],
+     "heading_deg": 69.73,
+     "camera_distance_m": {
+      "GCTV4": 15.9
+     }
+    }
+   ]
+  },
+  "I3": {
+   "expected_route_type": "detour",
+   "description": "193315 가운데 차량 5° + 우회로 193325 가장자리 주차(남은 폭 4.53m)",
+   "cameras": "GCTV3 3-3, GCTV4 4-3",
+   "cars": [
+    {
+     "center_m": [
+      -1.74,
+      -12.286
+     ],
+     "heading_deg": 17.59,
+     "camera_distance_m": {
+      "GCTV3": 10.6
+     }
+    },
+    {
+     "center_m": [
+      7.05,
+      133.227
+     ],
+     "heading_deg": 1.32,
+     "camera_distance_m": {
+      "GCTV4": 18.6
+     }
+    }
+   ]
+  },
+  "I4": {
+   "expected_route_type": "detour",
+   "description": "193315 가운데 차량 -8°",
+   "cameras": "GCTV3 3-3",
+   "cars": [
+    {
+     "center_m": [
+      -1.438,
+      -10.934
+     ],
+     "heading_deg": 4.59,
+     "camera_distance_m": {
+      "GCTV3": 9.2
+     }
+    }
+   ]
+  },
+  "I5": {
+   "expected_route_type": "detour",
+   "description": "193315 가운데 차량 5°",
+   "cameras": "GCTV2 2-1",
+   "cars": [
+    {
+     "center_m": [
+      -10.071,
+      -30.883
+     ],
+     "heading_deg": 30.93,
+     "camera_distance_m": {
+      "GCTV2": 15.9
+     }
+    }
+   ]
+  },
+  "I6": {
+   "expected_route_type": "detour",
+   "description": "193315 양쪽(3-3 쪽 5°·2-1 쪽) 차량 두 대",
+   "cameras": "GCTV3 3-3, GCTV2 2-1",
+   "cars": [
+    {
+     "center_m": [
+      -2.021,
+      -13.542
+     ],
+     "heading_deg": 17.59,
+     "camera_distance_m": {
+      "GCTV3": 11.9
+     }
+    },
+    {
+     "center_m": [
+      -10.467,
+      -31.698
+     ],
+     "heading_deg": 25.93,
+     "camera_distance_m": {
+      "GCTV2": 15.0
+     }
+    }
+   ]
+  },
+  "I7": {
+   "expected_route_type": "blocked",
+   "description": "U9HZ 가운데 차량 -10°",
+   "cameras": "GCTV3 3-2",
+   "cars": [
+    {
+     "center_m": [
+      8.317,
+      1.934
+     ],
+     "heading_deg": 66.91,
+     "camera_distance_m": {
+      "GCTV3": 9.0
+     }
+    }
+   ]
+  },
+  "I8": {
+   "expected_route_type": "blocked",
+   "description": "U9HZ 가장자리 주차(0.8m 치우침, 남은 폭 1.89m)",
+   "cameras": "GCTV3 3-2",
+   "cars": [
+    {
+     "center_m": [
+      10.707,
+      3.311
+     ],
+     "heading_deg": 76.91,
+     "camera_distance_m": {
+      "GCTV3": 11.8
+     }
+    }
+   ]
+  },
+  "I9": {
+   "expected_route_type": "blocked",
+   "description": "193315 가운데 차량 + 우회로 193325 가운데 차량 10°",
+   "cameras": "GCTV2 2-1, GCTV4 4-3",
+   "cars": [
+    {
+     "center_m": [
+      -9.575,
+      -29.864
+     ],
+     "heading_deg": 25.93,
+     "camera_distance_m": {
+      "GCTV2": 17.0,
+      "GCTV3": 29.7
+     }
+    },
+    {
+     "center_m": [
+      5.038,
+      141.456
+     ],
+     "heading_deg": 11.32,
+     "camera_distance_m": {
+      "GCTV4": 10.7
+     }
+    }
+   ]
+  },
+  "I10": {
+   "expected_route_type": "blocked",
+   "description": "193315 가운데 차량 20° + 우회로 193322 가운데 차량 10°",
+   "cameras": "GCTV3 3-3, GCTV3 3-1",
+   "cars": [
+    {
+     "center_m": [
+      -1.805,
+      -12.576
+     ],
+     "heading_deg": 32.59,
+     "camera_distance_m": {
+      "GCTV3": 10.9
+     }
+    },
+    {
+     "center_m": [
+      0.361,
+      10.208
+     ],
+     "heading_deg": 12.02,
+     "camera_distance_m": {
+      "GCTV3": 12.0
+     }
+    }
+   ]
+  }
+ }
+}

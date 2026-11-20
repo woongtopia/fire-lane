@@ -1,0 +1,228 @@
+{
+ "experiment": "EXP-20261120-03",
+ "obstacle": "car only: sportage-2020-simplified-v1 (4.485 x 2.1 m incl. mirrors)",
+ "frame": "scene3d/gis/generated/expansion.json local metres (east, north), heading deg clockwise from north",
+ "placements": {
+  "G1": {
+   "expected_route_type": "normal",
+   "roads": "DM-193315-283468-1GLE",
+   "description": "193315 가장자리 주차, 남은 폭 3.00m(노랑 범위)",
+   "cameras": "GCTV3 3-3",
+   "cars": [
+    {
+     "center_m": [
+      -0.498,
+      -13.375
+     ],
+     "heading_deg": 12.59,
+     "camera_distance_m": {
+      "GCTV3": 11.6
+     }
+    }
+   ]
+  },
+  "G2": {
+   "expected_route_type": "normal",
+   "roads": "DM-193296-283454-GO22",
+   "description": "193296 한쪽으로 1.0m 치우친 차량, 남은 폭 3.59m",
+   "cameras": "GCTV2 2-4",
+   "cars": [
+    {
+     "center_m": [
+      -29.373,
+      -31.907
+     ],
+     "heading_deg": 116.99,
+     "camera_distance_m": {
+      "GCTV2": 13.1
+     }
+    }
+   ]
+  },
+  "G3": {
+   "expected_route_type": "normal",
+   "roads": "DM-193296-283454-GO22",
+   "description": "193296 양쪽 가장자리에 엇갈려 주차한 두 대, 각 단면 남은 폭 5.18m",
+   "cameras": "GCTV2 2-4",
+   "cars": [
+    {
+     "center_m": [
+      -30.866,
+      -32.829
+     ],
+     "heading_deg": 116.99,
+     "camera_distance_m": {
+      "GCTV2": 13.4
+     }
+    },
+    {
+     "center_m": [
+      -25.346,
+      -30.03
+     ],
+     "heading_deg": 116.99,
+     "camera_distance_m": {
+      "GCTV2": 12.8
+     }
+    }
+   ]
+  },
+  "G4": {
+   "expected_route_type": "detour",
+   "roads": "DM-193315-283468-1GLE",
+   "description": "193315를 가로로 막은 차량, 남은 폭 0.36m",
+   "cameras": "GCTV3 3-3",
+   "cars": [
+    {
+     "center_m": [
+      -1.913,
+      -13.059
+     ],
+     "heading_deg": 102.59,
+     "camera_distance_m": {
+      "GCTV3": 11.4
+     }
+    }
+   ]
+  },
+  "G5": {
+   "expected_route_type": "detour",
+   "roads": "DM-193315-283468-1GLE",
+   "description": "193315 가운데 차량(카메라에서 먼 곳), 남은 폭 1.55m",
+   "cameras": "GCTV2 2-1",
+   "cars": [
+    {
+     "center_m": [
+      -9.278,
+      -29.253
+     ],
+     "heading_deg": 25.93,
+     "camera_distance_m": {
+      "GCTV2": 17.6,
+      "GCTV3": 29.0
+     }
+    }
+   ]
+  },
+  "G6": {
+   "expected_route_type": "detour",
+   "roads": "DM-193296-283454-GO22",
+   "description": "193296에 나란히 선 두 대, 남은 폭 최대 1.1m",
+   "cameras": "GCTV2 2-4",
+   "cars": [
+    {
+     "center_m": [
+      -29.645,
+      -32.441
+     ],
+     "heading_deg": 116.99,
+     "camera_distance_m": {
+      "GCTV2": 12.9
+     }
+    },
+    {
+     "center_m": [
+      -28.193,
+      -29.59
+     ],
+     "heading_deg": 116.99,
+     "camera_distance_m": {
+      "GCTV2": 14.4
+     }
+    }
+   ]
+  },
+  "G7": {
+   "expected_route_type": "detour",
+   "roads": "DM-193296-283454-GO22",
+   "description": "193296에 40° 비스듬한 차량, 남은 폭 약 1.4m",
+   "cameras": "GCTV2 2-4",
+   "cars": [
+    {
+     "center_m": [
+      -27.294,
+      -31.843
+     ],
+     "heading_deg": 156.99,
+     "camera_distance_m": {
+      "GCTV2": 12.0
+     }
+    }
+   ]
+  },
+  "G8": {
+   "expected_route_type": "blocked",
+   "roads": "DM-193327-283490-U9HZ",
+   "description": "도착 골목 U9HZ 반대쪽 가장자리 주차, 남은 폭 2.09m",
+   "cameras": "GCTV3 3-2",
+   "cars": [
+    {
+     "center_m": [
+      11.871,
+      3.787
+     ],
+     "heading_deg": 76.91,
+     "camera_distance_m": {
+      "GCTV3": 13.0
+     }
+    }
+   ]
+  },
+  "G9": {
+   "expected_route_type": "detour2",
+   "roads": "DM-193296-283454-GO22+DM-193322-283550-1GLE",
+   "description": "193296 가로 차량 + 우회로 193322 가운데 차량",
+   "cameras": "GCTV2 2-4, GCTV3 3-1",
+   "cars": [
+    {
+     "center_m": [
+      -26.481,
+      -32.257
+     ],
+     "heading_deg": 206.99,
+     "camera_distance_m": {
+      "GCTV2": 11.2
+     }
+    },
+    {
+     "center_m": [
+      0.464,
+      13.125
+     ],
+     "heading_deg": 2.02,
+     "camera_distance_m": {
+      "GCTV3": 15.0
+     }
+    }
+   ]
+  },
+  "G10": {
+   "expected_route_type": "detour",
+   "roads": "DM-193315-283468-1GLE",
+   "description": "193315 가운데 차량 + 우회로 193325 가장자리 주차(남은 폭 4.53m)",
+   "cameras": "GCTV2 2-1, GCTV4 4-3",
+   "cars": [
+    {
+     "center_m": [
+      -10.269,
+      -31.29
+     ],
+     "heading_deg": 5.93,
+     "camera_distance_m": {
+      "GCTV2": 15.5
+     }
+    },
+    {
+     "center_m": [
+      7.2,
+      139.77
+     ],
+     "heading_deg": 1.32,
+     "camera_distance_m": {
+      "GCTV4": 12.1
+     }
+    }
+   ]
+  }
+ }
+}

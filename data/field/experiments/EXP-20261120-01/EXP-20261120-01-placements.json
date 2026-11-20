@@ -1,0 +1,161 @@
+{
+ "frame": "scene3d/gis/generated/expansion.json local metres (east, north); heading_deg clockwise from north",
+ "vehicle_template": "sportage-2020-simplified-v1 (length 4.485, width 2.1 with mirrors, height 1.635)",
+ "cube": "OBSTACLE_TRIAL cube, heading 0",
+ "placement_rule": "about 12-14 m from the observing camera; checked in the 3D preview that the object is near the image centre before the run",
+ "cases": {
+  "A1": [],
+  "B1": [
+   {
+    "kind": "car",
+    "center": [
+     -26.999,
+     -29.255
+    ],
+    "heading": 116.99,
+    "dist": {
+     "GCTV2": 14.2,
+     "GCTV3": 38.6
+    }
+   }
+  ],
+  "B2": [
+   {
+    "kind": "cube",
+    "center": [
+     -0.507,
+     -14.792
+    ],
+    "side": 1.0,
+    "dist": {
+     "GCTV2": 34.4,
+     "GCTV3": 13.0
+    }
+   }
+  ],
+  "C1": [
+   {
+    "kind": "car",
+    "center": [
+     -2.215,
+     -14.411
+    ],
+    "heading": 12.59,
+    "dist": {
+     "GCTV2": 33.7,
+     "GCTV3": 12.8
+    }
+   }
+  ],
+  "C2": [
+   {
+    "kind": "car",
+    "center": [
+     -11.259,
+     -33.328
+    ],
+    "heading": 25.93,
+    "dist": {
+     "GCTV2": 13.3,
+     "GCTV3": 33.5
+    }
+   }
+  ],
+  "C3": [
+   {
+    "kind": "cube",
+    "center": [
+     -2.215,
+     -14.411
+    ],
+    "side": 2.5,
+    "dist": {
+     "GCTV2": 33.7,
+     "GCTV3": 12.8
+    }
+   }
+  ],
+  "C4": [
+   {
+    "kind": "car",
+    "center": [
+     -28.106,
+     -31.429
+    ],
+    "heading": 116.99,
+    "dist": {
+     "GCTV2": 12.8,
+     "GCTV3": 40.9
+    }
+   }
+  ],
+  "C5": [
+   {
+    "kind": "cube",
+    "center": [
+     -11.259,
+     -33.328
+    ],
+    "side": 2.5,
+    "dist": {
+     "GCTV2": 13.3,
+     "GCTV3": 33.5
+    }
+   }
+  ],
+  "D1": [
+   {
+    "kind": "car",
+    "center": [
+     11.341,
+     2.637
+    ],
+    "heading": 76.91,
+    "dist": {
+     "GCTV2": 55.4,
+     "GCTV3": 12.1
+    }
+   }
+  ],
+  "D2": [
+   {
+    "kind": "cube",
+    "center": [
+     12.098,
+     2.813
+    ],
+    "side": 2.0,
+    "dist": {
+     "GCTV2": 56.0,
+     "GCTV3": 12.8
+    }
+   }
+  ],
+  "D3": [
+   {
+    "kind": "car",
+    "center": [
+     -2.215,
+     -14.411
+    ],
+    "heading": 12.59,
+    "dist": {
+     "GCTV2": 33.7,
+     "GCTV3": 12.8
+    }
+   },
+   {
+    "kind": "car",
+    "center": [
+     0.396,
+     11.2
+    ],
+    "heading": 2.02,
+    "dist": {
+     "GCTV2": 57.6,
+     "GCTV3": 13.0
+    }
+   }
+  ]
+ }
+}
