@@ -11,7 +11,8 @@ const read = path => readFileSync(new URL(`../web/${path}`,import.meta.url),"utf
 const {groups} = JSON.parse(read("demo-photo-sites.json"));
 const {associations} = JSON.parse(read("demo-road-photos.json"));
 const segments = JSON.parse(read("data/segments.geojson")).features;
-const cameras = JSON.parse(read("data/cctv.geojson")).features;
+// 팀 추가 지점(§448)에도 등록 사진이 있어 real·로컬 사진 모드처럼 대장과 합쳐 쓴다(§455).
+const cameras = [...JSON.parse(read("data/cctv.geojson")).features,...JSON.parse(read("real-cctv-sites.geojson")).features];
 const actualInstallations=()=>({cctvFeatures:cameras,radiusM:25});
 const roadLinks = new Map(associations.map(link => [link.photo_url,link.road_id]));
 const catalog = {status:"ready",groups,roadLinks};
@@ -217,8 +218,8 @@ test("사진 없는 CCTV를 선택해도 현재 경로의 25m 이내 조각만 �
   for(const point of coords) assert.ok(Math.abs(point[0]-.0025)*111320<=25+1e-8);
   assert.equal(changes,0,"CCTV 선택으로 경로를 다시 계산하거나 목록을 다시 만들지 않는다");
   assert.equal(selections,1);
-  assert.match(fragment(view.summaryHTML()).textContent,/보라색.*25m 이내의 경로 구간/);
-  assert.match(fragment(view.summaryHTML()).textContent,/실제 촬영 범위는 미확인/);
+  assert.equal(fragment(view.summaryHTML()).querySelector(".route-photo-note"),null,
+    "목록 아래 설명 문단은 표시하지 않는다(2026-11-20 사용자 요청)");
   photos.publish(localCatalog);
   assert.equal(photos.nearbyCoverage,coverage,"사진 목록이 늦게 도착해도 설치 좌표 근접 구간은 유지한다");
   photos.select("first");
@@ -275,12 +276,9 @@ test("자동 이동을 끈 목록은 위치 이동 대신 CCTV와 도로 영역 
   const original=fragment(routePhotosHTML(evidence,{moveOnSelect:false}));
   for(const button of original.querySelectorAll('[data-act^="route-photo:"]'))
     assert.equal(button.title,"도로 영역 표시","사진 유무와 무관하게 같은 선택 동작을 안내한다");
-  const note=original.querySelector(".route-photo-note").textContent;
-  assert.ok(note.includes("항목을 누르면 CCTV와 해당 도로 영역을 표시합니다."));
-  assert.doesNotMatch(note,/위치로 이동/);
+  assert.equal(original.querySelector(".route-photo-note"),null);
   const demo=fragment(routePhotosHTML(evidence));
   for(const button of demo.querySelectorAll('[data-act^="route-photo:"]')) assert.match(button.title,/위치로 이동/);
-  assert.match(demo.querySelector(".route-photo-note").textContent,/실제 CCTV 설치 위치로 이동/);
 });
 
 test("공통 목록은 사진 지원의 자동 이동 설정을 안내에 전달하고 기존 선택 처리를 유지한다",()=>{
@@ -291,10 +289,8 @@ test("공통 목록은 사진 지원의 자동 이동 설정을 안내에 전달
     const view=createRoutePhotos({photos,getNearbyCctvs:()=>({cctvFeatures,radiusM:25})});
     view.setRoute(input);
     const doc=fragment(view.summaryHTML()),button=doc.querySelector('[data-cctv-site-id="without-photo"]');
-    if(movesMapOnSelection === false){
-      assert.equal(button.title,"도로 영역 표시");
-      assert.match(doc.querySelector(".route-photo-note").textContent,/CCTV와 해당 도로 영역을 표시합니다/);
-    } else assert.match(button.title,/위치로 이동/);
+    if(movesMapOnSelection === false) assert.equal(button.title,"도로 영역 표시");
+    else assert.match(button.title,/위치로 이동/);
     assert.equal(view.handleAction(button.dataset.act),true);
     assert.equal(photos.getSelectedSiteId(),"without-photo");
     assert.ok(photos.nearbyCoverage.collection.features.length>0,"안내 변경과 별개로 선택 도로 영역을 갱신한다");
@@ -416,7 +412,7 @@ test("사진 없는 CCTV 액션은 현재 경로의 설치 지점만 찾고 다�
 test("실제 제봉로222번길의 사진 없는 CCTV를 설치 자료에서 찾아 도로명과 함께 표시한다",()=>{
   const id="DM-192146-284307-5ICV",siteId="CCTV-071cd2486fa650c8906bee23d1c6d11a";
   const evidence=collectRoutePhotos(route(id),catalog,{cctvFeatures:cameras,radiusM:25});
-  assert.equal(cameras.length,104);
+  assert.equal(cameras.length,105);
   assert.deepEqual(evidence.sites.map(site=>site.siteId),[siteId]);
   assert.deepEqual(evidence.sites[0].photoUrls,[]);
   assert.deepEqual(evidence.sites[0].roads.map(road=>road.id),[id]);
@@ -534,10 +530,10 @@ test("여러 도로와 가까운 같은 CCTV는 한 번 표시하고 사진 연�
   assert.deepEqual(evidence.roads.map(road=>road.photos),[[],[]]);
   const linkedCameras=cameras.filter(feature=>groups.some(group=>group.siteId===feature.properties.cctv_site_id));
   const linked=collectRoutePhotos(route(...roadIds),catalog,{cctvFeatures:linkedCameras,radiusM:25});
-  assert.equal(linked.sites.length,3);
-  assert.equal(new Set(linked.sites.map(site=>site.siteId)).size,3);
+  assert.equal(linked.sites.length,6);
+  assert.equal(new Set(linked.sites.map(site=>site.siteId)).size,6);
   assert.deepEqual(urls(linked),expectedUrls(roadIds));
-  assert.equal(linked.roads.reduce((sum,road)=>sum+road.photos.length,0),7);
+  assert.equal(linked.roads.reduce((sum,road)=>sum+road.photos.length,0),18);
 });
 
 test("사진이 등록된 CCTV도 현재 경로에 연결된 사진이 없으면 설치 위치를 선택한다",()=>{
@@ -577,7 +573,7 @@ test("경로 실패·해제는 앞선 목록과 사진을 비우고 오래된 CC
   for(const next of [{ok:false,features:route(...roadIds).features},null]){
     view.setRoute(route(...roadIds));
     const oldActions=photoButtons(view.summaryHTML()),before=photos.closes;
-    assert.equal(oldActions.length,4,"사진 있는 3대와 사진 없는 설치 CCTV 1대가 포함된다");
+    assert.equal(oldActions.length,7,"사진 있는 6대와 사진 없는 설치 CCTV 1대가 포함된다");
     view.setRoute(next);
     assert.equal(view.summaryHTML(),"");
     assert.deepEqual(collectRoutePhotos(next,catalog),{status:"empty",roads:[],sites:[]});

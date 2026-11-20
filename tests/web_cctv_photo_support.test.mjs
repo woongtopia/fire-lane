@@ -12,6 +12,8 @@ const gallery = manifest.groups.flatMap(group=>group.photos.map(photo=>({group,p
 const roadManifest = JSON.parse(read("demo-road-photos.json"));
 const segments = JSON.parse(read("data/segments.geojson")).features;
 const cctvs = JSON.parse(read("data/cctv.geojson"));
+// 팀 추가 지점(§448)에도 등록 사진이 있어 real·로컬 사진 모드처럼 대장과 합쳐 쓴다(§455).
+cctvs.features.push(...JSON.parse(read("real-cctv-sites.geojson")).features);
 const siteWithoutPhotos = cctvs.features.find(feature =>
   !manifest.groups.some(group => group.siteId === feature.properties.cctv_site_id));
 const roadByPhoto = new Map(roadManifest.associations.map(link=>[link.photo_url,link.road_id]));
@@ -262,7 +264,7 @@ function assertGalleryPhoto(ui,{group,photo}){
   assert.equal(ui.find(".cctv-photo-site").textContent,group.label);
   assert.equal(ui.find(".cctv-photo-direction").textContent,photo.label);
   assert.equal(ui.find(".cctv-photo-captured").textContent,photo.capturedAt);
-  assert.equal(ui.find(".cctv-photo-site-address").textContent,group.address);
+  assert.equal(ui.find(".cctv-photo-site-address").textContent,group.address || "주소 미제공");
   assert.equal(ui.find(".cctv-photo-site-location").textContent,coordinates(group.coordinates));
   assert.equal(ui.find(".cctv-photo-capture-location").textContent,coordinates(photo.captureCoordinates));
   assert.equal(ui.find(".cctv-photo-count").textContent,`사진 ${index+1} / ${group.photos.length}`);
@@ -752,7 +754,7 @@ test("정합 검증에서 근접 부분선의 자료만 갱신하고 숨긴 레�
   assert.equal(ui.stops.length,0);
 });
 
-test("사진 연결 카탈로그는 실제 7장·5도로·3지점을 추가 요청 없이 제공한다",async t=>{
+test("사진 연결 카탈로그는 실제 18장·15도로·6지점을 추가 요청 없이 제공한다",async t=>{
   const ui=setup(t);
   assert.equal(ui.photos.getCatalog().status,"loading");
   assert.equal(ui.photos.openSite(manifest.groups[0].siteId),false,"사진 목록 도착 전에는 다른 사진으로 대신하지 않는다");
@@ -760,10 +762,10 @@ test("사진 연결 카탈로그는 실제 7장·5도로·3지점을 추가 요�
   const catalog=ui.photos.getCatalog();
   assert.equal(catalog.status,"ready");
   assert.deepEqual(catalog.groups,manifest.groups);
-  assert.equal(catalog.groups.length,3);
-  assert.equal(catalog.groups.flatMap(group=>group.photos).length,7);
+  assert.equal(catalog.groups.length,6);
+  assert.equal(catalog.groups.flatMap(group=>group.photos).length,18);
   assert.deepEqual(catalog.roadLinks,roadByPhoto);
-  assert.equal(new Set(catalog.roadLinks.values()).size,5);
+  assert.equal(new Set(catalog.roadLinks.values()).size,15);
   assert.equal(ui.requests.length,2,"기존 사진·도로 목록을 재사용한다");
 });
 
@@ -1455,7 +1457,7 @@ for(const entry of ["index","demo"]){
   test(`${entry}: 사진창을 연 채 세 CCTV를 차례로 선택하면 이동 좌표와 강조 ID가 새 지점을 따른다`,async t=>{
     const ui=setup(t,{entry});
     await Promise.all([ui.photos.ready,ui.photos.roadReady]);
-    const cameras=JSON.parse(read("data/cctv.geojson")).features;
+    const cameras=cctvs.features;
     const selected=[...manifest.groups,manifest.groups[0]];
     for(const [index,group] of selected.entries()){
       const source=cameras.find(feature=>feature.properties.cctv_site_id===group.siteId);

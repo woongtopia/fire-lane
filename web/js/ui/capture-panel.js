@@ -282,8 +282,9 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,getCa
     find("status").textContent="촬영 연결을 확인하고 있습니다.";
     find("example-actions").hidden=mode.value!=="example";
     const isExample=mode.value==="example";
-    find("notice").textContent=isExample ? "예시 JSON 모드 · 실제 촬영·AI 분석·통행 판정이 아닙니다. 상황을 종료하면 반복을 멈춥니다."
-      : "촬영은 simulation 전용 · 같은 시나리오의 3D 촬영 탭을 자동으로 연결합니다. real은 출동 시 등록된 현장 사진을 분석합니다.";
+    // 일반 연결의 안내 문구는 2026-11-20 사용자 요청으로 뺐다. 예시 모드의 "실제 판정이 아님" 안내는 남긴다.
+    find("notice").textContent=isExample ? "예시 JSON 모드 · 실제 촬영·AI 분석·통행 판정이 아닙니다. 상황을 종료하면 반복을 멈춥니다." : "";
+    find("notice").hidden=!isExample;
     try {
       let read;
       if(isExample){

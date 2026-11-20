@@ -78,15 +78,19 @@ test("사진창은 닫기를 왼쪽에, 정보를 현재 골목 설명 바로 �
   assert.equal(ui.find("dialog").open,false,"왼쪽으로 옮긴 닫기 버튼으로 사진창을 닫는다");
 });
 
-test("실제 7장·5도로의 경로 사진 범위는 같은 CCTV의 다른 도로 사진을 섞지 않는다",t=>{
+test("실제 18장·15도로의 경로 사진 범위는 같은 CCTV의 다른 도로 사진을 섞지 않는다",t=>{
   const ui=setup(t,{records:demoGroups});
   const roadIds=[...new Set(demoLinks.map(link=>link.road_id))];
-  assert.equal(roadIds.length,5);
-  assert.equal(demoLinks.length,7);
+  assert.equal(roadIds.length,15);
+  assert.equal(demoLinks.length,18);
   const displayed=[];
-  for(const roadId of roadIds){
-    const photoUrls=demoLinks.filter(link=>link.road_id===roadId).map(link=>link.photo_url);
-    const group=demoGroups.find(item=>item.photos.some(photo=>photoUrls.includes(photo.url)));
+  // 같은 도로를 양 끝의 두 CCTV가 비출 수 있어(§455) 경로 목록처럼 지점별로 그 지점의 사진만 넘긴다.
+  const scopes=roadIds.flatMap(roadId=>{
+    const roadUrls=demoLinks.filter(link=>link.road_id===roadId).map(link=>link.photo_url);
+    return demoGroups.filter(item=>item.photos.some(photo=>roadUrls.includes(photo.url)))
+      .map(group=>({group,photoUrls:group.photos.filter(photo=>roadUrls.includes(photo.url)).map(photo=>photo.url)}));
+  });
+  for(const {group,photoUrls} of scopes){
     const ordered=group.photos.filter(photo=>photoUrls.includes(photo.url));
     const context={spec:{id:"m-cctv"},properties:{cctv_site_id:group.siteId}};
     assert.equal(ui.viewer.open(context,{photoUrls,scopeLabel:"추천 경로 · 이 CCTV의 연결 사진만"}),true);
@@ -105,7 +109,7 @@ test("실제 7장·5도로의 경로 사진 범위는 같은 CCTV의 다른 도�
       assert.equal(ui.find(".cctv-photo-count").textContent,`사진 ${index+1} / ${ordered.length}`);
       displayed.push(selected());
     }
-    // 마지막 사진에서 처음으로 돌아갈 때도 전체 7장 갤러리로 빠져나가지 않는다.
+    // 마지막 사진에서 처음으로 돌아갈 때도 전체 갤러리로 빠져나가지 않는다.
     ui.find(".cctv-photo-info-toggle").dispatchEvent(new ui.w.KeyboardEvent("keydown",{
       key:"ArrowRight",bubbles:true,cancelable:true,
     }));
@@ -124,7 +128,7 @@ test("실제 7장·5도로의 경로 사진 범위는 같은 CCTV의 다른 도�
     for(const photo of group.photos.filter(photo=>!photoUrls.includes(photo.url)))
       assert.ok(!select.textContent.includes(photo.label),"같은 지점의 다른 도로 사진은 선택 목록에서 제외한다");
   }
-  assert.equal(new Set(displayed).size,7,"실제 7장 모두 각 연결 도로의 범위에서 확인한다");
+  assert.equal(new Set(displayed).size,18,"실제 18장 모두 각 연결 도로의 범위에서 확인한다");
 });
 
 test("경로 사진을 바꾼 뒤 기본 마커를 열면 그 CCTV의 전체 사진을 복원하고 범위 안내를 지운다",t=>{

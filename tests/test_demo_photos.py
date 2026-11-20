@@ -12,9 +12,11 @@ WEB = Path(__file__).resolve().parents[1] / "web"
 def test_public_photo_assets_and_locations():
     manifest = json.loads((WEB / "demo-photo-sites.json").read_text(encoding="utf-8"))
     cctv = json.loads((WEB / "data/cctv.geojson").read_text(encoding="utf-8"))
-    sites = {f["properties"]["cctv_site_id"]: f for f in cctv["features"]}
+    # 팀 추가 지점(DECISIONS §448)에도 등록 사진을 둘 수 있다(§455).
+    added = json.loads((WEB / "real-cctv-sites.geojson").read_text(encoding="utf-8"))
+    sites = {f["properties"]["cctv_site_id"]: f for f in cctv["features"] + added["features"]}
     assets = []
-    assert [len(group["photos"]) for group in manifest["groups"]] == [2, 4, 1]
+    assert [len(group["photos"]) for group in manifest["groups"]] == [2, 4, 3, 3, 2, 4]
     for group in manifest["groups"]:
         site = sites[group["siteId"]]
         assert group["coordinates"] == site["geometry"]["coordinates"]
@@ -37,7 +39,7 @@ def test_public_photo_assets_and_locations():
                 assert max(image.size) <= 1600
                 assert not image.getexif(), "위치는 목록에 보존하고 원본 EXIF/축소판은 배포하지 않는다"
                 assert not image.info.get("xmp")
-    assert len(assets) == len(set(assets)) == 7
+    assert len(assets) == len(set(assets)) == 18
     assert set(assets) == {path.resolve() for path in (WEB / "assets/demo/cctv").iterdir()}, (
         "배포 폴더에는 목록에 연결된 대표 사진만 남겨야 한다"
     )

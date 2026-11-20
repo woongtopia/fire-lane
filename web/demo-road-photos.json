@@ -1,6 +1,6 @@
 {
   "schema": "firelane.demo-road-photos.v1",
-  "note": "2026-10-08 사용자가 팀원과 확인한 결과, 지도에 보라색으로 표시한 사진 7장과 도로 5구간의 연결이 모두 맞다고 확인했다. 이는 사진과 도로의 연결 검토이며 정밀 촬영 범위나 실측 검증을 뜻하지 않는다. mapping_status는 기존 AI 시연 API 계약의 candidate 값을 유지한다. 사진은 촬영 방향의 부분 구간만 보여주며 GIS 최소 폭 표본과 사진 측정 단면의 일치는 확인되지 않았다. 같은 도로의 여러 사진도 전체 구간 최소 통행 폭을 뜻하지 않는다.",
+  "note": "2026-10-08 사용자가 팀원과 확인한 결과, 지도에 보라색으로 표시한 사진 7장과 도로 5구간의 연결이 모두 맞다고 확인했다. 이는 사진과 도로의 연결 검토이며 정밀 촬영 범위나 실측 검증을 뜻하지 않는다. mapping_status는 기존 AI 시연 API 계약의 candidate 값을 유지한다. 사진은 촬영 방향의 부분 구간만 보여주며 GIS 최소 폭 표본과 사진 측정 단면의 일치는 확인되지 않았다. 같은 도로의 여러 사진도 전체 구간 최소 통행 폭을 뜻하지 않는다. 2026-11-20에 더한 빈 도로 사진 5장·도로 5구간은 사진의 촬영 위치·방위로 대조한 후보이며 위 2026-10-08 확인에 포함되지 않는다. 같은 날 더한 시나리오 영상 프레임 6장·도로 5구간도 번호 대응에 따른 후보이며 위 확인에 포함되지 않는다.",
   "associations": [
     {
       "photo_url": "./assets/demo/cctv/photo-4754.jpg",
@@ -43,6 +43,72 @@
       "road_id": "DM-193292-283547-YR44",
       "mapping_status": "candidate",
       "evidence": "사용자가 06번과 같은 장동로43번길 촬영 위치에서 반대 방향으로 설명한 07번 사진. 사용자 도로명·촬영 방향·GIS 구간 형상에 근거하며 GPS 최근접만으로 정하지 않은 후보."
+    },
+    {
+      "photo_url": "./assets/demo/cctv/photo-1120-07.jpg",
+      "road_id": "DM-193176-283632-JFYG",
+      "mapping_status": "candidate",
+      "evidence": "2026-11-20 사용자가 지도 캡처에 적은 7번 위치의 빈 도로 사진. 사진 EXIF의 촬영 위치(오차 약 14m)·방위 약 9도와 GIS 구간 방향을 대조한 후보이며 팀 확인 전이다."
+    },
+    {
+      "photo_url": "./assets/demo/cctv/photo-1120-08.jpg",
+      "road_id": "DM-193141-283638-JFYG",
+      "mapping_status": "candidate",
+      "evidence": "2026-11-20 사용자가 지도 캡처에 적은 8번 위치의 빈 도로 사진. 사진 EXIF의 촬영 위치(오차 약 12m)·방위 약 307도와 GIS 구간 방향을 대조한 후보이며 팀 확인 전이다."
+    },
+    {
+      "photo_url": "./assets/demo/cctv/photo-1120-09.jpg",
+      "road_id": "DM-193208-283602-JFYG",
+      "mapping_status": "candidate",
+      "evidence": "2026-11-20 사용자가 지도 캡처에 적은 9번 위치의 빈 도로 사진. 사진 EXIF의 촬영 위치(오차 약 14m)·방위 약 109도와 GIS 구간 방향을 대조한 후보이며 팀 확인 전이다."
+    },
+    {
+      "photo_url": "./assets/demo/cctv/photo-1120-10.jpg",
+      "road_id": "DM-193304-283639-JFYG",
+      "mapping_status": "candidate",
+      "evidence": "2026-11-20 사용자가 지도 캡처에 적은 10번 위치의 빈 도로 사진. 사진 EXIF의 촬영 위치(오차 약 14m)·방위 약 266도와 GIS 구간 방향을 대조한 후보이며 팀 확인 전이다."
+    },
+    {
+      "photo_url": "./assets/demo/cctv/photo-1120-11.jpg",
+      "road_id": "DM-193314-283654-JFYG",
+      "mapping_status": "candidate",
+      "evidence": "2026-11-20 사용자가 지도 캡처에 적은 11번 위치의 빈 도로 사진. 사진 EXIF의 촬영 위치(오차 약 14m)·방위 약 343도와 GIS 구간 방향을 대조한 후보이며 팀 확인 전이다."
+    },
+    {
+      "photo_url": "./assets/demo/cctv/photo-frame-01.jpg",
+      "road_id": "DM-193243-283727-367J",
+      "mapping_status": "candidate",
+      "evidence": "사용자가 지도 캡처에 적은 1번 위치의 시나리오 영상 빈 도로 프레임. 번호와 2026-11-20 실측 폭 반영 때 정한 구간 대응(DECISIONS §453)을 따른 후보이며, 프레임에 위치·방위 기록이 없어 팀 확인 전이다."
+    },
+    {
+      "photo_url": "./assets/demo/cctv/photo-frame-02.jpg",
+      "road_id": "DM-193299-283699-JFYG",
+      "mapping_status": "candidate",
+      "evidence": "사용자가 지도 캡처에 적은 2번 위치의 시나리오 영상 빈 도로 프레임. 번호와 2026-11-20 실측 폭 반영 때 정한 구간 대응(DECISIONS §453)을 따른 후보이며, 프레임에 위치·방위 기록이 없어 팀 확인 전이다."
+    },
+    {
+      "photo_url": "./assets/demo/cctv/photo-frame-03.jpg",
+      "road_id": "DM-193243-283727-367J",
+      "mapping_status": "candidate",
+      "evidence": "사용자가 지도 캡처에 적은 3번 위치의 시나리오 영상 빈 도로 프레임. 번호와 2026-11-20 실측 폭 반영 때 정한 구간 대응(DECISIONS §453)을 따른 후보이며, 프레임에 위치·방위 기록이 없어 팀 확인 전이다."
+    },
+    {
+      "photo_url": "./assets/demo/cctv/photo-frame-04.jpg",
+      "road_id": "DM-193199-283765-367J",
+      "mapping_status": "candidate",
+      "evidence": "사용자가 지도 캡처에 적은 4번 위치의 시나리오 영상 빈 도로 프레임. 번호와 2026-11-20 실측 폭 반영 때 정한 구간 대응(DECISIONS §453)을 따른 후보이며, 프레임에 위치·방위 기록이 없어 팀 확인 전이다."
+    },
+    {
+      "photo_url": "./assets/demo/cctv/photo-frame-05.jpg",
+      "road_id": "DM-193158-283742-367J",
+      "mapping_status": "candidate",
+      "evidence": "사용자가 지도 캡처에 적은 5번 위치의 시나리오 영상 빈 도로 프레임. 번호와 2026-11-20 실측 폭 반영 때 정한 구간 대응(DECISIONS §453)을 따른 후보이며, 프레임에 위치·방위 기록이 없어 팀 확인 전이다."
+    },
+    {
+      "photo_url": "./assets/demo/cctv/photo-frame-06.jpg",
+      "road_id": "DM-193192-283724-JFYG",
+      "mapping_status": "candidate",
+      "evidence": "사용자가 지도 캡처에 적은 6번 위치의 시나리오 영상 빈 도로 프레임. 번호와 2026-11-20 실측 폭 반영 때 정한 구간 대응(DECISIONS §453)을 따른 후보이며, 프레임에 위치·방위 기록이 없어 팀 확인 전이다."
     }
   ]
 }

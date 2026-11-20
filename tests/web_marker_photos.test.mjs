@@ -16,10 +16,10 @@ const {CCTV_SELECTED_COLOR,makeCctvImage,makeCctvSelectedImage,getCctvIconUrl} =
 const manifest = JSON.parse(read("demo-photo-sites.json"));
 
 test("실제 사진 목록은 고유한 CCTV 설치 지점과 파일명에 연결된다",() => {
-  const ids = new Set(JSON.parse(read("data/cctv.geojson")).features.map(f => f.properties.cctv_site_id));
+  const ids = new Set([...JSON.parse(read("data/cctv.geojson")).features,...JSON.parse(read("real-cctv-sites.geojson")).features].map(f => f.properties.cctv_site_id));
   const names = new Set();
-  assert.equal(manifest.groups.length,3);
-  assert.deepEqual(manifest.groups.map(group => group.photos.length),[2,4,1]);
+  assert.equal(manifest.groups.length,6);
+  assert.deepEqual(manifest.groups.map(group => group.photos.length),[2,4,3,3,2,4]);
   for(const group of manifest.groups){
     assert.ok(ids.has(group.siteId),group.label);
     assert.equal(new Set(group.photos.map(photo => photo.label)).size,group.photos.length,
@@ -31,7 +31,7 @@ test("실제 사진 목록은 고유한 CCTV 설치 지점과 파일명에 연�
       assert.match(photo.capturedAt,/^\d{4}-\d{2}-\d{2}$/);
     }
   }
-  assert.equal(names.size,7);
+  assert.equal(names.size,18);
 });
 
 test("사진 확장은 CCTV 표지판·3D 마커 모두 받고 기본/미등록 팝업을 보존한다",() => {

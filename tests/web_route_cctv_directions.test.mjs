@@ -67,7 +67,7 @@ test("3D 사진이 오기 전에도 같은 GIS 지점·원천 순번·도로로 
   assert.equal(check("gis-cctv-site-4:road:east", {camera_id:"other"}), false);
 });
 
-test("현장 검수 7장과 실제 GCTV 4지점 13방향을 GIS 도로 자료에 연결한다", () => {
+test("현장 사진 18장과 실제 GCTV 4지점 13방향을 GIS 도로 자료에 연결한다", () => {
   const roadMap = new Map(actual("../web/data/segments.geojson").features.map(r => [r.properties.seg_uid, r]));
   const groups = actual("../web/demo-photo-sites.json").groups;
   const links = new Map(actual("../web/demo-road-photos.json").associations.map(a => [a.photo_url, a.road_id]));
@@ -80,7 +80,7 @@ test("현장 검수 7장과 실제 GCTV 4지점 13방향을 GIS 도로 자료에
       photos++;
     }
   }
-  assert.equal(photos, 7);
+  assert.equal(photos, 18);
 
   const cameras = actual("../scene3d/cctv/generated/cameras.json").cameras;
   const directions = deriveRoadDirections(cameras, actual("../scene3d/gis/generated/site.json"));
