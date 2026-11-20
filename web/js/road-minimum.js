@@ -57,13 +57,9 @@ export function estimateRoadMinimum(decoded,referenceWidth=null){
   };
   const near=rows[0],centre=(near.left+near.right)/2;
   const central=near.runs.filter(run=>run.start<=centre&&centre<run.end);
-  // When an obstacle covers the near-row centre, every near run is a
-  // candidate start; the usual widest complete corridor rule then decides.
-  const seeds=central.length===1?central:near.runs;
-  if(!seeds.length) return {...result,reason:"가까운 쪽 끝에 도로 구간이 없어 전체 영역의 최소 폭을 산출하지 않았습니다."};
-  for(const seed of seeds){
-    seed.paths=1;seed.cost=seed.ratio;seed.bottleneck=bottleneck(near,seed.start,seed.end);
-  }
+  const seed=central.length===1?central[0]:near.runs.length===1?near.runs[0]:null;
+  if(!seed) return {...result,reason:"가까운 쪽 출발 통로가 불명확해 전체 영역의 최소 폭을 산출하지 않았습니다."};
+  seed.paths=1;seed.cost=seed.ratio;seed.bottleneck=bottleneck(near,seed.start,seed.end);
   for(let index=1;index<rows.length;index++){
     const previous=rows[index-1].runs,current=rows[index].runs;
     let p=0;
