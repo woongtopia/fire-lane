@@ -945,7 +945,7 @@ lightpoles   1,143점             실제 폴 위치. 구분만 있고 등 수는
 
 ### 7-2. 아직 검증되지 않은 것
 
-- **야장(`obs_points.csv`) 기준 실측 입력은 0건이다.** 2026-09-08 확인에서 `data/field/obs_points.csv`는 후보 25구간에 연결된 75행이며 `measured_m` 입력 행은 0개다. 사용자 보고 실측을 `data/field/width_measurements.csv`로 반영한 구간은 두 곳이며 `width_src=field` · `width_verified=true`다: 2026-10-22 장동로43번길 `DM-193292-283547-YR44` 4.47m(DECISIONS §329), 2026-11-19 동명로14번길 `DM-193243-283727-367J` 4.5m(DECISIONS §451). 둘 다 측정 위치·방법이 없어 독립 검증으로 세지 않으며, 나머지 구간의 `width_verified`는 `false`다. 다른 기계의 수집 완료 여부까지 단정하지 않는다.
+- **야장(`obs_points.csv`) 기준 실측 입력은 0건이다.** 2026-09-08 확인에서 `data/field/obs_points.csv`는 후보 25구간에 연결된 75행이며 `measured_m` 입력 행은 0개다. 2026-10-22 장동로43번길 `DM-193292-283547-YR44` 한 구간만 사용자 보고 실측 4.47m를 `data/field/width_measurements.csv`로 반영해 `width_src=field` · `width_verified=true`다(DECISIONS §329). 측정 위치·방법이 없어 독립 검증으로 세지 않으며, 나머지 구간의 `width_verified`는 `false`다. 다른 기계의 수집 완료 여부까지 단정하지 않는다.
 - 2026-08-06 답사는 GPS 미기록으로 재현 가능한 실측에 포함하지 않는다.
 - 후보 CSV와 현재 웹 GIS는 같은 구간 키라도 폭·소스가 다를 수 있다. `DM-194338-283699-6CJO`의 후보값 6.01m/ngii와 웹값 2.72m/ngii1k는 서로 다른 스냅샷이다. 이를 실측 오차나 전후 개선량으로 계산하지 않는다(PLAN #4).
 - **`CCTV_RANGE` 25m 는 미확인 값이다.** 위치 후보 밖 판정은 이 값에 의존하며, 별도 검토로 제외한 옆길 1구간과 구분한다.
@@ -1375,7 +1375,7 @@ CCTV  cover 실선    "이 범위를 본다"           radius 25m
 
 현재 GIS 기반·분석 연결 인수는 이가연, 경로·사람 검토 기능과 관련 GIS 화면은 우지혜가 맡는다. 아래 필드·색 규칙은 기존 정적 GIS의 실행 계약이다. 새로운 ROI 상태와 차량별 판정을 같은 verdict로 임의 치환하지 않고 별도 매핑을 합의한다.
 
-폭 값은 실측 반영 구간(`width_src: field` · `width_verified: true`, 2026-11-19 현재 2건)을 빼면
+폭 값은 실측 반영 구간(`width_src: field` · `width_verified: true`, 2026-10-22 현재 1건)을 빼면
 **미검증** 상태이고(`width_verified: false`) 실측 후 일부 구간의 `verdict` 가 바뀐다. 그때 UI 를 다시 만들지 않으려면 셋만 지키면 된다.
 
 **1. 숫자가 아니라 `verdict` 문자열로 분기한다**
@@ -1424,7 +1424,7 @@ if (p.width_max_m < 3.0)  …        // 이러면 안 된다
 | `width_cov` | 채택 소스의 커버율. 낮을수록 실측 우선순위가 높다 |
 | `n_sample` | **정규표본 수**(값이 나온 표본). 1이면 `verdict()` 가 통과 확정을 보류한다 |
 | `n_try` | 시도한 표본 수. `n_sample / n_try` 가 곧 커버율이다 |
-| `width_verified` | 현장 실측 폭으로 대체된 구간. `width_src=field` 와 동치. 입력은 `data/field/width_measurements.csv`(DECISIONS §329·§451), 2026-11-19 현재 2건 |
+| `width_verified` | 현장 실측 폭으로 대체된 구간. `width_src=field` 와 동치. 입력은 `data/field/width_measurements.csv`(DECISIONS §329), 2026-10-22 현재 1건 |
 | `midpoint_fallback` | 정규표본이 없어 중점 하나로 잰 구간 |
 | `inherited` | 인접 구간 상속 여부. 폐기됐고 항상 `false` |
 | `road_name` | 겹침 길이 최대 매칭 |
@@ -3878,7 +3878,6 @@ CCTV 사진창은 관제실 사람이 장애물과 촬영 근거를 확인하는
 
 2026-10-22 실행 점검에서는 최신 dev `18250c4`의 도로 입력 SHA-256 `8af69c13874f241a5799b13e84672431e5b61b972671702269c472ca1368ca1e`로 파생 자료를 갱신했다.
 실제 원본 변경은 `DM-193292-283547-YR44` 한 곳의 최소폭 3.56→4.47m·출처 ngii1k→field·확인 false→true·width_cov→null이며 도로 1,290개의 ID·순서·중심선은 같다. 생성기와 브라우저가 `field`를 거부하던 누락을 수정하고 기준 장면·카메라·확장 scope·검색·가로등의 지문을 맞췄다. 폭 결측 22곳과 표시 전용 연결부 16곳, 건물·CCTV·장소·가로등의 위치·조건은 보존했다. GIS의 발행값을 표시하는 것이며 연석 경계나 통행 가능 판정을 새로 확정하지 않는다(DECISIONS §334).
-2026-11-19에는 동명로14번길 `DM-193243-283727-367J`의 실측 폭 4.5m 반영(DECISIONS §451)에 맞춰 도로 입력 SHA-256 `6e71b65a0d4fd3e2c71d109dbd89b0f576c5722814105de40a46b168981ff797`로 같은 파생 자료를 다시 만들었다. 기준 장면의 도로·건물·CCTV·장소·가로등 내용은 같고 출처 지문만 바뀌었다. 장면 지문이 바뀌므로 이전 지문의 저장 시나리오는 새 장면에서 다시 저장해야 호환 대상이 된다.
 
 확장은 기준 `site.json`과 GCTV 생성물에 별도 `build_expansion.py` → `generated/expansion.json`으로 연결한다. 과거 2026-09-30의 수동 지도 Polygon(도로 220개·건물 957동)은 이전 범위다. 현재 `expansion-scope.json`의 `selection_mode:all_available_gis`는 원본 도로·건물의 전체 범위를 검증하고 모든 객체를 선택하며 임의 Polygon으로 잘라 누락시키지 않는다. 전체란 현재 저장소에 존재하는 GIS 입력 전체로, 도시 전체·행정경계·실측 연석·편집 허용 범위를 뜻하지 않는다. 병합기는 원본 SHA·좌표 frame·공통 원천 해시를 검사한 뒤 같은 도로 source_id의 짧은 문맥 조각을 전체 구간으로 대체하고 기존 선택 3구간·78개 건물을 보존한다. 신규 건물에는 기존 건물대장 높이 연결과 유효 층수×3.3m 규칙만 적용하며 조사하지 않은 펜스·담장·개별 외관·지붕 장식을 만들지 않는다. 두 건물의 사용자 지정 층수 보정은 §21-3으로 구분한다. 개별 GIS·GCTV·독립 차량 시험은 확장 파일을 읽지 않는다. 전체 범위 재생성 절차는 [3D 실행 안내](../scene3d/README.md#자료-재생성), GCTV 임시 배치·N방향 정책은 §21-4를 따른다(DECISIONS §252).
 

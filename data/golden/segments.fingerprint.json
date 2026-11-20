@@ -16,9 +16,9 @@
    "width": 20
   },
   "width_src": {
-   "field": 2,
+   "field": 1,
    "ngii": 1,
-   "ngii1k": 1154,
+   "ngii1k": 1155,
    "silpok": 111
   },
   "length_total_m": 58470.3
@@ -5264,9 +5264,9 @@
   },
   "DM-193243-283727-367J": {
    "verdict": "needs_cv",
-   "width_min_m": 4.5,
+   "width_min_m": 3.7,
    "width_max_m": 7.59,
-   "width_src": "field",
+   "width_src": "ngii1k",
    "unknown_reason": null,
    "length_m": 100.8,
    "route_usage": 73

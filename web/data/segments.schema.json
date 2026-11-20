@@ -1,9 +1,9 @@
 {
   "crs": "EPSG:4326",
-  "sha256": "6e71b65a0d4fd3e2c71d109dbd89b0f576c5722814105de40a46b168981ff797",
+  "sha256": "b50bc8b89de681e50459ba0d49e6d851bfa3276697f0e74c2b47850d6658bfc1",
   "count": 1290,
   "width_verified": false,
-  "width_verified_count": 2,
+  "width_verified_count": 1,
   "centerline_additions": [
     {
       "addition_id": "dongmyeong-park-northwest-connection",
