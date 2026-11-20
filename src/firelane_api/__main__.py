@@ -36,6 +36,7 @@ from firelane_api.analysis_runtime import (
 from firelane_api.app import create_app
 from firelane_api.auth import FileTokenRegistry
 from firelane_api.features.photos import (
+    DEVELOPMENT_CAMERA_CATALOG,
     REAL_CAMERA_SITES_NAME,
     load_camera_ids,
     load_real_camera_ids,
@@ -292,7 +293,12 @@ def main(argv: list[str] | None = None) -> int:
         real_camera_ids = None
         if real_sites is not None:
             real_camera_ids = load_real_camera_ids(real_sites)
-            if camera_ids is not None and real_camera_ids & camera_ids:
+            catalog_ids = camera_ids
+            if catalog_ids is None and real_camera_ids and DEVELOPMENT_CAMERA_CATALOG.is_file():
+                # 대장을 지정하지 않으면 요청 검사가 개발 저장소 대장을 읽으므로 시작 때도 그 대장과 겹침을 본다.
+                # 그 대장이 없는 설치본은 요청 때 dependency_unavailable로 거절되어 겹칠 목록이 없다.
+                catalog_ids = load_camera_ids(DEVELOPMENT_CAMERA_CATALOG)
+            if catalog_ids is not None and real_camera_ids & catalog_ids:
                 raise ValueError("real CCTV sites must not repeat catalog IDs")
         elif camera_ids is not None:
             real_camera_ids = frozenset()

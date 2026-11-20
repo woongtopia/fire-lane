@@ -594,3 +594,29 @@ def test_bad_team_cctv_sites_stop_cleanly_without_exposing_path(tmp_path, monkey
     message = capsys.readouterr().err
     assert "stage=photo_camera_catalog" in message
     assert "PRIVATE_TEAM_SITES" not in message
+
+
+def test_team_cctv_sites_are_checked_against_the_default_catalog(tmp_path, monkeypatch, capsys):
+    # 대장 인자를 생략하면 요청 검사가 개발 저장소 대장을 읽으므로 시작 때도 그 대장과 겹침을 본다(PR #501 리뷰).
+    from firelane_api.features.photos import DEVELOPMENT_CAMERA_CATALOG
+
+    token_file = tmp_path / "tokens.json"
+    token_file.write_text('{"tokens": []}', encoding="utf-8")
+    public_id = json.loads(DEVELOPMENT_CAMERA_CATALOG.read_text(encoding="utf-8"))["features"][0]["properties"]["cctv_site_id"]
+    arguments = ["--token-file", str(token_file), "--idempotency-wait-ms", "1000", "--real-camera-sites"]
+    apps = []
+    monkeypatch.setattr(cli, "serve", lambda app, *_: apps.append(app))
+    monkeypatch.setattr(cli, "local_connection_factory", lambda **_: lambda: None)
+    distinct = _camera_file(tmp_path / "team.geojson", "team-camera")
+    assert cli.main([*arguments, str(distinct)]) == 0
+    assert apps[0].state.photo_camera_ids is None
+    assert apps[0].state.real_camera_ids == frozenset({"team-camera"})
+
+    duplicate = _camera_file(tmp_path / "PRIVATE_DUPLICATE.geojson", public_id)
+    monkeypatch.setattr(cli, "serve", lambda *_: pytest.fail("A repeated public ID must not start the API"))
+    with pytest.raises(SystemExit) as caught:
+        cli.main([*arguments, str(duplicate)])
+    assert caught.value.code == 2
+    message = capsys.readouterr().err
+    assert "stage=photo_camera_catalog" in message
+    assert "PRIVATE_DUPLICATE" not in message
