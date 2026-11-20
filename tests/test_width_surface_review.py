@@ -23,8 +23,8 @@ from firelane.seg.width import WidthEngine
 from firelane.segments import classify_width_result
 
 
-def test_context_includes_added_road_junctions_and_checks_walk_input(monkeypatch):
-    """검토 엔진도 승인 편입 후 생긴 교차점을 사용하며 비차량 면을 무시하지 않는다."""
+def _review_frames(monkeypatch):
+    """load_review_context 를 합성 입력으로 돌리기 위한 공통 준비. 측정값은 합성이다."""
     import firelane.seg.centerline_addition as addition
 
     road = gpd.GeoDataFrame(
@@ -66,7 +66,12 @@ def test_context_includes_added_road_junctions_and_checks_walk_input(monkeypatch
     monkeypatch.setattr(review.gpd, "read_file", lambda _: frames["cctv"])
     monkeypatch.setattr(review, "apply_approved_centerline_corrections", lambda r, _: (r, ()))
     monkeypatch.setattr(addition, "APPROVED_ADDITIONS", (spec,))
+    return frames, road
 
+
+def test_context_includes_added_road_junctions_and_checks_walk_input(monkeypatch):
+    """검토 엔진도 승인 편입 후 생긴 교차점을 사용하며 비차량 면을 무시하지 않는다."""
+    frames, road = _review_frames(monkeypatch)
     segments, before, after, _, _ = review.load_review_context()
     assert segments is frames["segments"]
     assert before.xn.equals(MultiPoint([(0, 0), (0, 10)]))
@@ -79,6 +84,20 @@ def test_context_includes_added_road_junctions_and_checks_walk_input(monkeypatch
     frames["ngii1k_walk"] = gpd.GeoDataFrame(geometry=[box(-1, 6, 1, 7)], crs=5186)
     with pytest.raises(ValueError, match="비차량 면"):
         review.load_review_context()
+
+
+def test_context_counts_team_cctv_like_production(monkeypatch):
+    """폭 검토의 CCTV 상태도 생산 판정처럼 팀 추가 지점을 센다(DECISIONS §454, PR #502 리뷰).
+
+    팀 지점을 빼면 재계산한 CCTV 거리가 저장값과 달라 그 도로의 폭 검토가 불일치로 보류된다.
+    """
+    _review_frames(monkeypatch)
+    monkeypatch.setattr(review, "team_cctv_points", lambda **_: [Point(0, 40)], raising=False)
+    _, _, _, assessor, _ = review.load_review_context()
+    # 공공 지점(0, 0)에서는 45m, 팀 지점(0, 40)에서는 5m 떨어진 합성 도로.
+    result = assessor.assess(LineString([(-5, 45), (5, 45)]), "합성도로")
+    assert result.distance_m == 5.0 and result.feasible is True
+    assert review.TEAM_CCTV_SITES in review._source_paths()
 
 
 def _fixture(*, crossing=False, width=10.0, walls=False, nominal=4.0):

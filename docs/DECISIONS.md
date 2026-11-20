@@ -11705,7 +11705,7 @@ PR #499(§448)를 병합한 뒤 EC2에서 팀 추가 지점의 사진을 등록�
 
 - 판정 입력은 같은 내용의 수동 입력 사본 `data/field/team_cctv_sites.geojson`이다. 수동 입력은 `data/field`에 두고 대장에 등록한다는 규칙(`tests/test_apartment_candidates.py`·`tests/test_guards.py`) 때문이며, 화면·API는 그대로 `web/real-cctv-sites.geojson`을 읽는다. 지점을 고칠 때는 두 파일을 함께 고치고, 내용이 다르면 `tests/test_team_cctv_sites.py`가 실패한다.
 - `src/firelane/seg/cctv.py`의 `team_cctv_points`가 판정 입력을 판정 좌표계의 점으로 읽는다. 지점이 없으면 빈 목록이고, Point가 아니거나 ID가 좌표 규칙(`contracts.cctv`)과 다르면 멈춘다.
-- `segments.py`의 CCTV 거리·영상판정 후보(`cctv_dist_m`·`cv_feasible`)와 `cctv_review.py`의 재검토가 공공 대장에 이 점들을 더한 같은 목록을 쓴다. 25m 기준(`CCTV_RANGE`)과 판정 규칙은 그대로다.
+- `segments.py`의 CCTV 거리·영상판정 후보(`cctv_dist_m`·`cv_feasible`)와 `cctv_review.py`의 재검토, 폭 검토 도구 `tools/width_surface_review.py`가 공공 대장에 이 점들을 더한 같은 목록을 쓴다. 폭 검토 도구는 재계산한 CCTV 상태가 저장값과 다르면 폭 변경을 미리보기에 반영하지 않으므로, 빠뜨리면 바뀐 4구간의 검토가 불일치로 보류된다(PR #502 리뷰). 25m 기준(`CCTV_RANGE`)과 판정 규칙은 그대로다.
 - 판정 입력은 `sources.yaml`의 `team_cctv_sites`로 등록하고 `pipeline.EXTERNAL_INPUTS`·segments 단계 reads로 선언했다. 바뀌면 segments부터 다시 돈다.
 - 공공 대장 발행(`web/data/cctv.geojson`)과 3D 카메라 자료에는 넣지 않는다. 25m 판정은 real·simulation이 같은 도로 자료를 쓰므로 두 데이터셋에 함께 반영된다. 3D 장면에는 이 지점의 카메라가 없다.
 - GIS는 공용 사진 목록이 이 파일보다 먼저 도착하면 지점을 못 찾아 사진을 빠뜨렸다. 지점을 바꿔 끼운 뒤 목록을 한 번 더 읽는다(`web/js/main.js`).
@@ -11714,7 +11714,7 @@ PR #499(§448)를 병합한 뒤 EC2에서 팀 추가 지점의 사진을 등록�
 
 3D는 §334 순서로 `expansion-scope.json`의 도로 지문을 맞추고 기준 장면·장소·가로등·카메라를 다시 만들었다. 차량 모델은 다시 만들지 않았다. 기준 장면의 도로 24·건물 78·CCTV 4·장소 2,079·가로등 1,143은 같고, `site.json`은 도로 출처의 지문·바이트·실행 시간과 건축물대장 출처 경로(이번 실행 폴더) 기록만 달라졌다. 보존 지문을 갱신했고 장면 지문은 `013b906e…`에서 `22560f24…`로 바뀐다. 이전 지문으로 저장한 시뮬레이션 시나리오는 배포 뒤 새 장면에서 다시 저장해야 GIS의 호환 대상이 된다. 이 재생성은 11/20 정적 폭 일괄 반영보다 먼저 했으므로, 폭 반영 때 같은 재생성을 한 번 더 한다.
 
-강제자 — `tests/test_team_cctv_sites.py`(저장소 파일 읽기, 팀 지점 5m 옆 도로의 후보 전환, 빈 파일, 좌표·형식 오류 거절), `tests/web_original_cctv_entry.test.mjs`의 §454 검사(지점을 바꿔 끼운 뒤 공용 사진 목록 재조회, 바뀌지 않으면 재조회 없음). 사진 목록 재조회 검사는 수정 전 `main.js`에서 실패한다. 재생성 결과는 `tools/golden.py check`·`tools/docnum_check.py`·`tools/encoding_check.py`·`build_scene_version.mjs --check`로 확인했다. 실제 화면과 EC2는 확인하지 않았다.
+강제자 — `tests/test_team_cctv_sites.py`(저장소 파일 읽기, 팀 지점 5m 옆 도로의 후보 전환, 빈 파일, 좌표·형식 오류 거절), `tests/test_width_surface_review.py`의 `test_context_counts_team_cctv_like_production`(폭 검토 도구의 팀 지점 포함·입력 목록, 수정 전 45m로 실패), `tests/web_original_cctv_entry.test.mjs`의 §454 검사(지점을 바꿔 끼운 뒤 공용 사진 목록 재조회, 바뀌지 않으면 재조회 없음). 사진 목록 재조회 검사는 수정 전 `main.js`에서 실패한다. 재생성 결과는 `tools/golden.py check`·`tools/docnum_check.py`·`tools/encoding_check.py`·`build_scene_version.mjs --check`로 확인했다. 실제 화면과 EC2는 확인하지 않았다.
 
 ## 455. 사진 폭 측정에서 가까운 줄 가운데가 장애물 위에 있으면 양옆 통로를 모두 출발점으로 잰다
 
