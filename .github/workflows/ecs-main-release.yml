@@ -29,11 +29,15 @@ jobs:
           ref: refs/heads/main
           fetch-depth: 0
           persist-credentials: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+        with:
+          version: '0.12.10'
+          enable-cache: false
       - id: verify
         name: 태그가 가리키는 main 커밋 확인
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 infra/ecs/release/deploy.py verify
+        run: uv run --no-project --python 3.12 python infra/ecs/release/deploy.py verify
 
   prepare-web:
     needs: verify
@@ -67,7 +71,7 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $true
           uv sync --frozen --no-dev --python 3.12.7
           $context = Join-Path $env:RUNNER_TEMP ecs-web-context
-          .venv/Scripts/python.exe infra/ecs/build/prepare.py --component web --commit $env:RELEASE_COMMIT --output $context
+          uv run --no-sync python infra/ecs/build/prepare.py --component web --commit $env:RELEASE_COMMIT --output $context
           $scene = Get-Content -Raw (Join-Path $context 'rootfs/usr/share/firelane/scene3d/integrated/scene-version.json') | ConvertFrom-Json
           if ($scene.scene_fingerprint -cnotmatch '^[a-f0-9]{64}$') { throw 'Invalid release scene fingerprint' }
           $approved = (Get-Content -Raw infra/ecs/release/scene-fingerprint.txt).Trim()
@@ -105,6 +109,10 @@ jobs:
         with:
           ref: ${{ needs.verify.outputs.commit }}
           persist-credentials: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+        with:
+          version: '0.12.10'
+          enable-cache: false
       - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6
         with:
           aws-region: ap-northeast-2
@@ -115,7 +123,7 @@ jobs:
         run: aws ecr get-login-password | docker login --username AWS --password-stdin "$REGISTRY"
       - id: image
         name: 같은 태그의 기존 이미지 출처 확인
-        run: python3 infra/ecs/release/deploy.py existing
+        run: uv run --no-project --python 3.12 python infra/ecs/release/deploy.py existing
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         if: steps.image.outputs.present == 'false' && matrix.component == 'web'
         with:
@@ -135,7 +143,7 @@ jobs:
             mkdir "$context"
             tar -xzf "$bundle" --no-same-owner -C "$context"
           else
-            python3 infra/ecs/build/prepare.py --component api --commit "$RELEASE_COMMIT" --output "$context"
+            uv run --no-project --python 3.12 python infra/ecs/build/prepare.py --component api --commit "$RELEASE_COMMIT" --output "$context"
             target=(--target ecs-api)
           fi
           docker build --platform linux/amd64 --provenance=false "${target[@]}" \
@@ -157,11 +165,15 @@ jobs:
           ref: refs/heads/main
           fetch-depth: 0
           persist-credentials: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+        with:
+          version: '0.12.10'
+          enable-cache: false
       - name: 두 이미지 게시 후 태그와 main 이력 재확인
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_COMMIT: ${{ needs.verify.outputs.commit }}
-        run: python3 infra/ecs/release/deploy.py verify
+        run: uv run --no-project --python 3.12 python infra/ecs/release/deploy.py verify
       - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6
         with:
           aws-region: ap-northeast-2
@@ -171,4 +183,4 @@ jobs:
       - name: 운영 태스크 갱신 및 실제 버전과 공개 HTTPS 확인
         env:
           EXPECTED_SCENE: ${{ needs.prepare-web.outputs.scene }}
-        run: python3 infra/ecs/release/deploy.py deploy
+        run: uv run --no-project --python 3.12 python infra/ecs/release/deploy.py deploy
