@@ -1,0 +1,174 @@
+name: ECS 운영 릴리스
+on:
+  workflow_call:
+permissions: {}
+concurrency:
+  group: ecs-main-release
+  cancel-in-progress: false
+  # Preserve pending tag deployments when multiple releases arrive during a build.
+  queue: max
+env:
+  AWS_REGION: ap-northeast-2
+  AWS_DEFAULT_REGION: ap-northeast-2
+  AWS_PAGER: ''
+  REGISTRY: ${{ vars.AWS_DEPLOY_ACCOUNT_ID }}.dkr.ecr.ap-northeast-2.amazonaws.com
+
+jobs:
+  verify:
+    if: >-
+      github.repository == 'woongtopia/fire-lane' && github.event_name == 'push' &&
+      github.ref_type == 'tag' && github.event.created && !github.event.deleted && !github.event.forced
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      commit: ${{ steps.verify.outputs.commit }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: refs/heads/main
+          fetch-depth: 0
+          persist-credentials: false
+      - id: verify
+        name: 태그가 가리키는 main 커밋 확인
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 infra/ecs/release/deploy.py verify
+
+  prepare-web:
+    needs: verify
+    runs-on: windows-2025
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    outputs:
+      sha256: ${{ steps.package.outputs.sha256 }}
+      scene: ${{ steps.package.outputs.scene }}
+      artifact: ${{ steps.package.outputs.artifact }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ needs.verify.outputs.commit }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+        with:
+          version: '0.12.10'
+          enable-cache: false
+      - name: 운영 3D 자료를 기존 Windows 기준으로 생성
+        id: package
+        shell: pwsh
+        env:
+          RELEASE_COMMIT: ${{ needs.verify.outputs.commit }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          uv sync --frozen --no-dev --python 3.12.7
+          $context = Join-Path $env:RUNNER_TEMP ecs-web-context
+          .venv/Scripts/python.exe infra/ecs/build/prepare.py --component web --commit $env:RELEASE_COMMIT --output $context
+          $scene = Get-Content -Raw (Join-Path $context 'rootfs/usr/share/firelane/scene3d/integrated/scene-version.json') | ConvertFrom-Json
+          if ($scene.scene_fingerprint -cnotmatch '^[a-f0-9]{64}$') { throw 'Invalid release scene fingerprint' }
+          $approved = (Get-Content -Raw infra/ecs/release/scene-fingerprint.txt).Trim()
+          if ($scene.scene_fingerprint -cne $approved) { throw 'Generated 3D scene differs from the reviewed production scene' }
+          $bundle = Join-Path $env:RUNNER_TEMP ecs-web.tgz
+          tar -czf $bundle -C $context .
+          "scene=$($scene.scene_fingerprint)" >> $env:GITHUB_OUTPUT
+          "sha256=$((Get-FileHash $bundle -Algorithm SHA256).Hash.ToLowerInvariant())" >> $env:GITHUB_OUTPUT
+          "artifact=ecs-web-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT" >> $env:GITHUB_OUTPUT
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ${{ steps.package.outputs.artifact }}
+          path: ${{ runner.temp }}/ecs-web.tgz
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+  publish:
+    needs: [verify, prepare-web]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    permissions:
+      contents: read
+      id-token: write
+    strategy:
+      fail-fast: false
+      matrix:
+        component: [web, api]
+    env:
+      WEB_SHA256: ${{ needs.prepare-web.outputs.sha256 }}
+      COMPONENT: ${{ matrix.component }}
+      RELEASE_COMMIT: ${{ needs.verify.outputs.commit }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ needs.verify.outputs.commit }}
+          persist-credentials: false
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6
+        with:
+          aws-region: ap-northeast-2
+          allowed-account-ids: ${{ vars.AWS_DEPLOY_ACCOUNT_ID }}
+          role-to-assume: arn:aws:iam::${{ vars.AWS_DEPLOY_ACCOUNT_ID }}:role/firelane-github-main-release
+          role-session-name: main-${{ matrix.component }}-${{ github.run_id }}
+      - name: 운영 ECR 로그인
+        run: aws ecr get-login-password | docker login --username AWS --password-stdin "$REGISTRY"
+      - id: image
+        name: 같은 태그의 기존 이미지 출처 확인
+        run: python3 infra/ecs/release/deploy.py existing
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        if: steps.image.outputs.present == 'false' && matrix.component == 'web'
+        with:
+          name: ${{ needs.prepare-web.outputs.artifact }}
+          path: ${{ runner.temp }}/web-input
+      - name: 태그 커밋에서 이미지 준비·빌드·게시
+        if: steps.image.outputs.present == 'false'
+        shell: bash
+        run: |
+          set -euo pipefail
+          context="$RUNNER_TEMP/ecs-context"
+          image="$REGISTRY/firelane/main-$COMPONENT:$GITHUB_REF_NAME"
+          target=()
+          if [[ "$COMPONENT" == web ]]; then
+            bundle="$RUNNER_TEMP/web-input/ecs-web.tgz"
+            echo "$WEB_SHA256  $bundle" | sha256sum --check --status
+            mkdir "$context"
+            tar -xzf "$bundle" --no-same-owner -C "$context"
+          else
+            python3 infra/ecs/build/prepare.py --component api --commit "$RELEASE_COMMIT" --output "$context"
+            target=(--target ecs-api)
+          fi
+          docker build --platform linux/amd64 --provenance=false "${target[@]}" \
+            --build-arg "RELEASE_COMMIT=$RELEASE_COMMIT" \
+            --label "org.opencontainers.image.revision=$RELEASE_COMMIT" \
+            --label "org.opencontainers.image.version=$GITHUB_REF_NAME" -t "$image" "$context"
+          docker push "$image"
+
+  deploy:
+    needs: [verify, prepare-web, publish]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: refs/heads/main
+          fetch-depth: 0
+          persist-credentials: false
+      - name: 두 이미지 게시 후 태그와 main 이력 재확인
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_COMMIT: ${{ needs.verify.outputs.commit }}
+        run: python3 infra/ecs/release/deploy.py verify
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6
+        with:
+          aws-region: ap-northeast-2
+          allowed-account-ids: ${{ vars.AWS_DEPLOY_ACCOUNT_ID }}
+          role-to-assume: arn:aws:iam::${{ vars.AWS_DEPLOY_ACCOUNT_ID }}:role/firelane-github-main-release
+          role-session-name: main-ecs-${{ github.run_id }}
+      - name: 운영 태스크 갱신 및 실제 버전과 공개 HTTPS 확인
+        env:
+          EXPECTED_SCENE: ${{ needs.prepare-web.outputs.scene }}
+        run: python3 infra/ecs/release/deploy.py deploy
