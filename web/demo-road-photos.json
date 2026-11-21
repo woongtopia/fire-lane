@@ -84,7 +84,7 @@
       "photo_url": "./assets/demo/cctv/photo-frame-02.jpg",
       "road_id": "DM-193299-283699-JFYG",
       "mapping_status": "candidate",
-      "evidence": "사용자가 지도 캡처에 적은 2번 위치의 시나리오 영상 빈 도로 프레임. 번호와 2026-11-20 실측 폭 반영 때 정한 구간 대응(DECISIONS §456)을 따른 후보이며, 프레임에 위치·방위 기록이 없어 팀 확인 전이다."
+      "evidence": "사용자가 지도 캡처에 적은 2번 위치의 시나리오 영상 프레임으로, 양쪽 주차 차량이 보인다. 번호와 2026-11-20 실측 폭 반영 때 정한 구간 대응(DECISIONS §456)을 따른 후보이며, 프레임에 위치·방위 기록이 없어 팀 확인 전이다."
     },
     {
       "photo_url": "./assets/demo/cctv/photo-frame-03.jpg",
