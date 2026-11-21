@@ -1,0 +1,155 @@
+{
+  "kit_id": "dongmyeong-presence-pilot-17c54b7a4a8b",
+  "input_sha256": {
+    "C:\\Users\\aica_\\fire-lane\\data\\processed\\segments.geojson": "e7b5535aa35a5e8ffa25502a90d2aae6c71f4e4d4e0bbbeb5420c14ddc0f0c5b",
+    "C:\\Users\\aica_\\fire-lane\\data\\interim\\parking_presence_20261013\\model_metadata.json": "9746f936790e01b1ad61877f6a83ae3fac241e1426657626739e1f36d4257323",
+    "C:\\Users\\aica_\\fire-lane\\data\\interim\\parking_presence_20261013\\positive_events.csv.gz": "aefe1fd753c4a053090e853d84189f3f3bc00eb3b1ca77715ed7af92cd7eb233"
+  },
+  "selection": {
+    "seed": 20261013,
+    "cohort_segments": 372,
+    "eligible_segments": 256,
+    "length_filter_m": [
+      20,
+      80
+    ],
+    "stratification": "unique historical positive timestamps per road; not vehicle prevalence",
+    "road_event_counts": {
+      "중앙로": 75,
+      "동명로14번길": 446,
+      "동계로": 426,
+      "동명로70번길": 619,
+      "동명로20번길": 627,
+      "백서로": 359,
+      "장동로": 498,
+      "동계천로": 1581,
+      "장동로43번길": 15,
+      "동계로15번길": 7,
+      "동명로26번길": 319,
+      "필문대로": 160,
+      "동명로": 477,
+      "동명로67번길": 17,
+      "계림로": 6,
+      "동계로13번길": 23,
+      "동계천로85번길": 14,
+      "동계로1번길": 6,
+      "동명로25번길": 22,
+      "지호로": 20,
+      "동계천로95번길": 16,
+      "경양로": 3,
+      "동명로82번길": 15,
+      "동계로12번길": 11,
+      "필문대로253번길": 11,
+      "동계로10번길": 46,
+      "중앙로252번길": 5,
+      "제봉로138번길": 2,
+      "동계로9번길": 3,
+      "백서로224번길": 6,
+      "필문대로273번길": 2,
+      "중앙로246번길": 25
+    },
+    "strata": [
+      {
+        "stratum": 1,
+        "all_roads": [
+          "제봉로138번길",
+          "필문대로273번길",
+          "경양로",
+          "동계로9번길",
+          "중앙로252번길",
+          "계림로",
+          "동계로1번길",
+          "백서로224번길",
+          "동계로15번길",
+          "동계로12번길",
+          "필문대로253번길"
+        ],
+        "eligible_roads": [
+          "제봉로138번길",
+          "필문대로273번길",
+          "경양로",
+          "동계로9번길",
+          "중앙로252번길",
+          "계림로",
+          "동계로1번길",
+          "백서로224번길",
+          "동계로15번길",
+          "동계로12번길",
+          "필문대로253번길"
+        ],
+        "selected_roads": [
+          "동계로12번길",
+          "백서로224번길"
+        ]
+      },
+      {
+        "stratum": 2,
+        "all_roads": [
+          "동계천로85번길",
+          "동명로82번길",
+          "장동로43번길",
+          "동계천로95번길",
+          "동명로67번길",
+          "지호로",
+          "동명로25번길",
+          "동계로13번길",
+          "중앙로246번길",
+          "동계로10번길",
+          "중앙로"
+        ],
+        "eligible_roads": [
+          "동계천로85번길",
+          "동명로82번길",
+          "동계천로95번길",
+          "지호로",
+          "동명로25번길",
+          "동계로13번길",
+          "중앙로246번길",
+          "동계로10번길",
+          "중앙로"
+        ],
+        "selected_roads": [
+          "동계로13번길",
+          "동계로10번길"
+        ]
+      },
+      {
+        "stratum": 3,
+        "all_roads": [
+          "필문대로",
+          "동명로26번길",
+          "백서로",
+          "동계로",
+          "동명로14번길",
+          "동명로",
+          "장동로",
+          "동명로70번길",
+          "동명로20번길",
+          "동계천로"
+        ],
+        "eligible_roads": [
+          "필문대로",
+          "동명로26번길",
+          "백서로",
+          "동계로",
+          "동명로14번길",
+          "동명로",
+          "장동로",
+          "동명로70번길",
+          "동명로20번길",
+          "동계천로"
+        ],
+        "selected_roads": [
+          "동계천로",
+          "필문대로"
+        ]
+      }
+    ],
+    "limitation": "Length-filtered six-road convenience pilot; not representative of all roads, CCTV coverage or independent observations."
+  },
+  "actual_observation_count": 0,
+  "field_access_verified": false,
+  "source_crs": "EPSG:4326 / CRS84 longitude,latitude",
+  "collection_view_excludes_model_scores_and_strata": true,
+  "publication": "local_only_not_registered_as_observed_source"
+}

@@ -32,8 +32,10 @@
 import { S } from "../state.js";
 import { $ } from "../dom.js";
 import { searchPlaces } from "./places.js";
-import { computeRoute, clearRoute } from "./route.js";
+import { computeRouteChoices, showRoute, clearRoute, projectRoadPoint } from "./route.js";
 import { makeOdPinImage, OD_PIN_W, OD_PIN_H } from "../icons/odpin.js";
+import { apartmentPlaces, evidenceRoadId } from "../apartment-candidates.js";
+import { refreshClock } from "./clock.js";
 
 /* 색. 출발은 **흰 면에 파란 글자**, 도착은 **파란 면에 흰 글자**다.
    ★ 2026-09-15 ①. 빨강을 버렸다. 붉은 핀은 소화전 마커(빨강 104개)
@@ -55,17 +57,36 @@ const ROLE = {
 };
 const EMPTY = { type:"FeatureCollection", features:[] };
 
-/* 지정 상태의 정본. picking 은 '지도 클릭을 기다리는 역할' 이다. */
-const OD = { from:null, to:null, picking:null };
+/* c는 원래 장소, roadC는 사용자가 별도로 지정한 도로 지점이다.
+   picking의 역할은 기존 지도 이벤트에서도 읽으므로 문자열로 유지한다. */
+const OD = { from:null, to:null, picking:null, pickMode:null,
+  /* 도착(신고 지점)을 입력한 시각(ms). 지도 우상단 시계(ui/clock.js)가 「발생 시간」으로
+     보여 준다. 실제 신고 접수 기관 연동이 아니라 이 화면에 도착지를 넣은 시각이다.
+     incidentManual 은 시계에서 직접 고친 시각이라는 표시다 — 도착지를 바꿔도 덮지 않는다. */
+  incidentAt:null, incidentManual:false };
 S.od = OD;
 
 let HOST = null;        // #od. 안쪽 요소는 전부 여기서 찾는다
+let INITIALIZED = false; // 기본 출발지는 첫 진입에만 넣고 사용자 변경·비우기를 보존한다.
 let STATIONS = [];      // stations.geojson 에서 뽑은 소방서·안전센터
 let ROWS = [];          // 지금 펼친 목록의 내용
 let MODE = null;        // "search" | "sta"
 let SEL = -1;           // 목록에서 키보드로 고른 줄
 let OPEN = null;        // 목록을 펼친 칸
 let ROUTE = null;       // ui/route.js 가 낸 마지막 요약
+let ROUTE_CHOICES = null; // 일반 GIS의 빠른·안전 후보. 판정·계산은 route.js가 담당한다.
+const ROUTE_POLICY = "safe";
+let ROUTE_REVIEW = null; // 현재 선택 경로의 노랑 구간 CCTV 사진 모아보기·판단 창. 경로 계산과 분리한다.
+let ROUTE_PHOTOS = null; // 기본 GIS의 현재 선택 경로 CCTV 조회. 경로 계산과 분리한다.
+let ROUTE_OPTIONS = () => ({}); // 현재 차량·사진·유효 판단의 평가 함수.
+let ON_ENDPOINTS_CHANGE = () => {}; // 사용자 입력 변경만 전달한다. 분석 뒤 경로 재계산과 구분한다.
+let ON_ROUTE_SHOWN = () => {}; // 경로를 다시 그릴 때마다 전달한다(#462 G1 응답시간 계측).
+let ENDPOINTS_KEY = "";
+let reviewTimer=null, routeGeneration=0, historyContext=null;
+let renderedEvidence=null; // 마지막 경로 계산에 사용한 공용 신고 응답.
+let lastJudgments=null, heldGuide=null;
+const priorRoadRoutes=new Map();
+let PICK_ERROR = "";    // 도로 지정 중 자료가 없으면 이전 지점을 보존한다
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g,
   c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", "\"":"&quot;" }[c]));
@@ -74,7 +95,7 @@ const esc = s => String(s ?? "").replace(/[&<>"]/g,
 const coordText = c => `${c[0].toFixed(5)}, ${c[1].toFixed(5)}`;
 
 /* 직선거리. 거리 공식을 또 구현하지 않고 maplibre 의 LngLat.distanceTo 를
-   쓴다(ui/minimap.js 가 쓰는 것과 같다). */
+   쓴다. */
 function straightMeters(){
   if(!(OD.from && OD.to)) return null;
   const L = ([lng, lat]) => new maplibregl.LngLat(lng, lat);
@@ -83,24 +104,9 @@ function straightMeters(){
 const metersText = m => m == null ? "—"
   : m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(2)} km`;
 
-/* ── 예상 시간 ───────────────────────────────────────────────
-   ★ 이 값은 **가정**이다. 저장소에 소방차 주행 속도의 근거가 없다.
-     소방청 「2025 골든타임 확보 종합대책」은 폭·구간장 기준이고 속도를
-     정하지 않는다(seg/params.py 주석). 그래서 화면에도 '가정' 이라고
-     적는다 — 근거 없는 숫자를 근거 있는 숫자처럼 보이게 하지 않는다.
-   ★ 대조할 자료는 있다. `nfa_dispatch_119` 의 출동지령(DSPT_DRTV_DT)과
-     현장도착(GRNDS_ARVL_DT) 차이가 실제 도달 소요다(PLAN #77). 아직
-     파이프라인에 들어오지 않았고, 들어오면 이 상수를 그 분포로 바꾼다.
-   ★ 경로 비용(cost)으로 환산하지 않고 **거리**로 환산한다. cost 의
-     ×2.5(폭 모름)는 "느리다" 가 아니라 "모르는 길은 피한다" 는 선호라서
-     시간으로 읽으면 뜻이 달라진다. 좁은 구간의 서행은 화면의 판정 구성
-     (판정 보류 · 영상판정 불가 개수)이 대신 말한다. */
-const ASSUMED_KMH = 30;
-const minutesText = m => {
-  if(m == null) return "—";
-  const min = m / (ASSUMED_KMH * 1000 / 60);
-  return min < 1 ? "1분 미만" : `약 ${Math.round(min)}분`;
-};
+/* 예상 시간(가정 30 km/h 환산)은 2026-10-28 화면에서 뺐다(DECISIONS §365). 근거 없는 속도
+   가정을 화면에 두지 않는다. 실제 도달 소요는 nfa_dispatch_119 의 출동지령·현장도착 차이가
+   들어오면 그때 다시 정한다(PLAN #77). */
 
 /* ── 지도 표시 ───────────────────────────────────────────────
    말풍선(icons/odpin.js) + 꼭지 아래의 작은 점. 점은 정확한 자리를 남긴다 —
@@ -158,8 +164,19 @@ const MAP_SVG = `
    ★ 119 버튼은 소방서 표시색(#e2221c · 「시설」 범례와 같은 값)을 글자에만
      쓴다. 출동 모드는 면을 붉게 채운 넓은 행이라 형태가 달라 안 겹친다. */
 function fieldHTML(key){
-  const r = ROLE[key], p = OD[key], picking = OD.picking === key;
+  const r = ROLE[key], p = OD[key];
+  const picking = OD.picking === key && OD.pickMode === "place";
+  const roadPicking = OD.picking === key && OD.pickMode === "road";
+  const access = ROUTE?.access?.find(a => a.role === key);
   const staOn = OPEN === key && MODE === "sta";
+  /* 도로 지점 상태(자동 후보·직접 지정·골목 입구·동 접근점). 버튼 아래 설명 줄은
+     2026-10-28 사용자 요청으로 뺐고 도로 수정 버튼의 title 로만 남긴다(DECISIONS §365). */
+  const roadState = !p ? ""
+    : `${p.roadSelection === "apartment" ? "동 접근 지점 후보 · 폭·차량 통행 미확인"
+        : p.roadSelection === "station" ? "소방서 앞 도로 · 지정한 진출 지점"
+        : p.roadC ? "직접 지정한 도로"
+        : access?.selection === "entrance" ? "연결된 골목 입구 · 자동" : "도로 연결 후보 · 자동"}${
+        access?.roadName ? " · " + access.roadName : ""}`;
   return `
     <div class="od-field ${key}${picking ? " picking" : ""}" data-role="${key}">
       <div class="od-box">
@@ -176,48 +193,69 @@ function fieldHTML(key){
                  title="${r.title} 지우기">×</button>` : ""}
       </div>
       <div class="od-drop" data-role="${key}"></div>
-      ${p ? `<div class="od-sub">${esc(p.sub)}</div>` : ""}
+      ${p && key === "to" ? `<div class="od-road-choice${roadPicking ? " picking" : ""}">
+        <div class="od-road-actions">
+          <button type="button" data-act="pick-road" data-role="${key}"
+                  aria-pressed="${roadPicking}" title="${esc(roadState)}">${roadPicking ? "도로 지정 취소" : r.tag + " 도로 수정"}</button>
+          ${p.roadC && p.roadSelection !== "apartment" ? `<button type="button" data-act="reset-road" data-role="${key}">${p.complexId ? "동 접근점으로" : "자동 후보로"}</button>` : ""}
+        </div>
+        ${roadPicking ? `<div class="od-road-note">${esc(PICK_ERROR || "차량 출입구와 연결되는 도로를 지도에서 클릭하세요. Esc로 취소합니다.")}</div>` : ""}
+      </div>` : ""}
     </div>`;
 }
 
 /* ── 경로 요약 ───────────────────────────────────────────────
-   ★ 무엇을 기준으로 낸 값인지 같이 적는다. 기준을 안 밝힌 수치는 뜻을
-     잃는다(설계 원칙 5). 특히 이 경로는 **중형펌프차 고정**이고 패널의
-     기준 차량 선택과 무관하다 — 그 사실을 화면이 말해야 한다. */
+   ★ 2026-11-16 사용자 요청으로 카드에는 거리만 남긴다(DECISIONS §438). 「N구간」 버튼과 판정 색별 펼침,
+     관제 판단을 반영한 뒤의 「확인한 구간을 경유합니다」 문구를 뺐다. 재계산 중·실패·재확인 대기 안내는 남긴다.
+   ★ 2026-10-28 사용자 요청으로 카드에는 제목 줄(경로 종류·거리·구간 수)만 남겼다
+     (DECISIONS §365). 예상 시간·판정별 구간 수·아파트 통로 경고·선택 차량 줄과
+     「시설 접근 미확인」 블록(출발·도착과 도로 지점 거리, 골목 진입 제한 설명)은
+     화면에서 뺐다. 접근선·제외 거리의 계산(ROUTE.access)과 지도 표시는 그대로이며
+     설명 본문은 web/README.md 의 경로 절을 본다. */
+
+const routeColorStyle = policy => {
+  const { color, ink } = CONFIG.routeChoice[policy];
+  return `--route-accent:${color};--route-ink:${ink}`;
+};
+
 function routeHTML(){
   if(!(OD.from && OD.to)) return "";
   if(!ROUTE) return "";
   if(!ROUTE.ok)
     return `<div class="od-route bad">
-        <b>${ROUTE.code === "access_unverified" ? "도달 미확인" : "경로 없음"}</b><span>${esc(ROUTE.reason)}</span></div>`;
+        <b>도로상 경로 없음</b><span>${esc(ROUTE.reason)}</span></div>`;
 
-  const v = ROUTE.verdicts;
-  const chip = (cls, label, n) => n
-    ? `<em class="${cls}">${label} ${n}</em>` : "";
-  const snap = ROUTE.snap
-    ? `도로 접합 — 출발 ${Math.round(ROUTE.snap[0])} m · 도착 ${Math.round(ROUTE.snap[1])} m`
-    : "";
+  const entrances = ROUTE.access?.filter(a => a.selection === "entrance") || [];
+  const title = ROUTE_CHOICES?.reviewStatus==="awaiting" ? "이전 안내 · 관제 재확인 대기"
+    : entrances.some(a => a.role === "to") ? "골목 입구까지"
+    : entrances.length ? "골목 입구부터" : ""; // 「안전 경로」 문구는 2026-11-10 사용자 요청으로 뺐다. 거리만 남긴다.
+  const reviewMessage={pending:"관제 허용 구간 이후를 재계산 중입니다. 현재 가능한 경로를 안내합니다.",
+    awaiting:"재확인이 필요한 도로는 지도에서 현재 AI 색으로 표시합니다.",
+    holdUnavailable:"이전 안내 경로를 현재 도로 상태에서 확인할 수 없어 가능한 경로를 다시 표시합니다.",
+    error:"관제 허용 구간 이후 경로를 계산하지 못해 현재 가능한 경로를 안내합니다.",
+    unreachable:"관제 허용 구간에서 목적지까지 이어지는 경로가 없어 현재 가능한 경로를 안내합니다."}[ROUTE_CHOICES?.reviewStatus];
   return `
-    <div class="od-route">
-      <div class="od-rt-top"><b>경로 ${metersText(ROUTE.meters)}</b>
-        <span>${ROUTE.segCount}구간 · 직선 ${metersText(straightMeters())}</span></div>
-      <div class="od-rt-eta">${minutesText(ROUTE.meters)}</div>
-      <div class="od-rt-vd">
-        ${chip("v-clear","통행 가능",v.clear)}
-        ${chip("v-needs","판정 보류",v.needs_cv)}
-        ${chip("v-unknown","영상판정 불가",v.unknown)}
-      </div>
-      <div class="od-rt-basis">${ROUTE.costFromLedger
-          ? "중형펌프차(통과선 3.0 m) 비용 기준 · 통행 불가 제외"
-          : "차량 비용 미적용 — 거리 기준 · 통행 불가 제외"}<br>
-        일방통행 · 회전제한 · 실시간 통제는 반영되지 않습니다(PLAN #1 · #2).<br>
-        시간은 <b>가정 평균 ${ASSUMED_KMH} km/h</b> 환산값입니다 — 실측 대조 전.<br>
-        ${snap}</div>
+    <div class="od-route${ROUTE_CHOICES ? " od-route-choice-summary" : ""}"${ROUTE_CHOICES ? ` style="${routeColorStyle(ROUTE_POLICY)}"` : ""}>
+      <div class="od-rt-top"><b>${title ? `${title} · ` : ""}<strong class="od-rt-km">${metersText(ROUTE.meters)}</strong></b></div>${reviewMessage ? `<p role="status">${reviewMessage}</p>` : ""}
     </div>`;
+}
+
+const ROUTE_CCTV_BUTTON = ".route-photo-sites button[data-cctv-site-id]";
+
+function focusedRouteCctv(root){
+  const active = document.activeElement;
+  return root?.contains(active) && active?.matches(ROUTE_CCTV_BUTTON) ? active.dataset.cctvSiteId : null;
+}
+
+function restoreRouteCctvFocus(root,siteId){
+  if(!siteId) return;
+  const button = [...root.querySelectorAll(ROUTE_CCTV_BUTTON)].find(button => button.dataset.cctvSiteId === siteId);
+  button?.focus({preventScroll:true});
 }
 
 function render(){
   if(!HOST || !HOST.addEventListener) return;
+  const focusedCctv = focusedRouteCctv(HOST);
   const any = Boolean(OD.from || OD.to);
   const openKey = OPEN, openMode = MODE;
   HOST.innerHTML = `
@@ -228,7 +266,9 @@ function render(){
               aria-label="출발지와 도착지 맞바꾸기"${any ? "" : " disabled"}>${SWAP_SVG}</button>
     </div>
     ${fieldHTML("to")}
-    ${routeHTML()}
+    <div data-route-summary>${routeHTML()}</div>
+    ${ROUTE_REVIEW ? `<div data-route-review>${ROUTE_REVIEW.buttonHTML()}</div>` : ""}
+    ${ROUTE_PHOTOS ? `<div data-route-cctvs>${ROUTE_PHOTOS.summaryHTML()}</div>` : ""}
     <div class="od-foot">
       <span class="od-dist" title="두 지점 사이의 직선거리입니다. 도로를 따라간 거리가 아닙니다">직선 <b>${metersText(straightMeters())}</b></span>
       <button type="button" data-act="reset"${any ? "" : " disabled"}>비우기</button>
@@ -236,6 +276,7 @@ function render(){
   /* 목록이 열려 있었으면 다시 채운다 — 119 목록은 innerHTML 을 새로 쓴 뒤에도
      떠 있어야 한다(버튼을 누르면 render 가 도는 구조라서). */
   if(openKey && openMode === "sta") fillDrop(openKey, stationRows(), "sta");
+  restoreRouteCctvFocus(HOST,focusedCctv);
 }
 
 /* ── 목록 ────────────────────────────────────────────────────
@@ -245,6 +286,16 @@ function dropOf(key){ return HOST.querySelector(`.od-field.${key} .od-drop`); }
 
 const stationRows = () => STATIONS.map((s, i) => ({
   kind:"119", name:s.name, addr:s.addr, c:s.c, sta:i }));
+
+function placeNameHTML(it){
+  // 동 번호는 남기고 단지명만 말줄임한다. 선택에는 전체 이름을 그대로 쓴다.
+  const dong = it.kind === "아파트" ? it.dong : null;
+  if(dong && it.name.endsWith(dong)){
+    const name = it.name.slice(0, -dong.length).trimEnd();
+    return `<span class="nm apt-nm" title="${esc(it.name)}"><span class="apt-name">${esc(name)}</span> <span class="apt-dong">${esc(dong)}</span></span>`;
+  }
+  return `<span class="nm">${esc(it.name)}</span>`;
+}
 
 function fillDrop(key, rows, mode, empty){
   const box = dropOf(key);
@@ -257,8 +308,8 @@ function fillDrop(key, rows, mode, empty){
     ? rows.map((it, i) => `
         <div class="od-row${mode === "sta" ? " sta" : ""}" data-i="${i}">
           <span class="k">${esc(it.kind)}</span>
-          <span class="nm">${esc(it.name)}</span>
-          <span class="ad">${esc(it.addr)}</span>
+          ${placeNameHTML(it)}
+          <span class="ad">${esc(it.detail || it.addr)}</span>
         </div>`).join("")
     : (empty ? `<div class="od-none">${esc(empty)}</div>` : "");
   box.classList.toggle("show", Boolean(rows.length || empty));
@@ -297,12 +348,41 @@ function toggleStations(key){
 /* ── 지정 ────────────────────────────────────────────────────
    지정·해제·맞바꾸기가 전부 이 함수를 지난다. 지도·경로·패널을 각각
    갱신하는 경로를 여러 개 두면 한쪽만 갱신된 상태가 생긴다. */
+/* 같은 장소를 다시 고르거나 도로 지점만 정정하면 입력 시각을 유지한다.
+   다른 장소로 바꾸면 새 사건으로 본다. 비우면 시각도 비운다.
+   시계에서 직접 넣은 시각(manual)은 도착지가 있는 한 그대로 둔다. */
+function incidentAtFor(prev, next, current, manual = false){
+  if(!next) return null;
+  if(manual && current != null) return current;
+  const same = prev && prev.name === next.name &&
+    prev.c?.[0] === next.c?.[0] && prev.c?.[1] === next.c?.[1];
+  return same && current != null ? current : Date.now();
+}
+function noteIncident(prev, next){
+  OD.incidentAt = incidentAtFor(prev, next, OD.incidentAt, OD.incidentManual);
+  if(OD.incidentAt == null) OD.incidentManual = false;
+}
+
+function notifyEndpoints(){
+  const copy = point => point ? {...point,c:[...point.c],
+    ...(point.roadC ? {roadC:[...point.roadC]} : {})} : null;
+  const from=copy(OD.from),to=copy(OD.to);
+  const key=JSON.stringify([from?.c,from?.roadC,to?.c,to?.roadC]);
+  if(key===ENDPOINTS_KEY)return;
+  ENDPOINTS_KEY=key;
+  ON_ENDPOINTS_CHANGE({from,to});
+}
+
 function setPoint(key, pt){
+  if(key === "to") noteIncident(OD.to, pt);
   OD[key] = pt;
-  /* 검색·119 선택도 이 칸의 지정 완료다. 이후 지도 클릭이 덮지 않는다. */
-  if(OD.picking === key) endPick();
+  refreshClock();
+  /* 선택이 바뀌면 어느 칸이든 대기를 끝내 이전 모드의 클릭을 남기지 않는다. */
+  if(OD.picking) endPick();
   closeDrop();
   redraw();
+  // 새 신고의 첫 경로를 계산하기 전에 앞 신고의 촬영 근거를 해제한다.
+  notifyEndpoints();
   recompute();
   render();
 }
@@ -310,23 +390,111 @@ function setPoint(key, pt){
 /* 두 지점이 다 있으면 경로를 다시 찾는다. 하나라도 없으면 선을 지운다 —
    옛 경로가 남으면 "지금 이 두 점의 경로" 로 읽힌다. */
 function recompute(){
-  if(OD.from && OD.to){ ROUTE = computeRoute(OD.from, OD.to); return; }
-  ROUTE = null; clearRoute();
+  const revision=++routeGeneration;
+  clearTimeout(reviewTimer);reviewTimer=null;
+  if(OD.from && OD.to){
+    const options = ROUTE_OPTIONS();
+    const context=JSON.stringify([ENDPOINTS_KEY,OD.from.complexId,OD.to.complexId,options.vehicle,
+      options.incidentId ?? null]);
+    const previous=historyContext===context ? ROUTE : null;
+    if(historyContext!==context){priorRoadRoutes.clear();lastJudgments=null;heldGuide=null;historyContext=context;}
+    const judgments=JSON.stringify(options.judgmentIds ?? []);
+    const saveRoute=choices=>{
+      ROUTE_CHOICES={...choices,vehicle:options.vehicle ? {...options.vehicle} : null};
+      ROUTE=choices[ROUTE_POLICY];showRoute(ROUTE);
+      renderedEvidence=options.incidentEvidence ?? null;
+    };
+    const normal=()=>computeRouteChoices(OD.from,OD.to,{...options,previousRoute:previous,
+      preferredRoute:priorRoadRoutes.get(options.reviewedRoad?.roadId),deferReview:true});
+    let result;
+    if(options.previousGuidancePolicy){
+      // 같은 판단들이 반영된 화면이면 실제 안내선을 유지한다. 다른 PC에서 처음 열면
+      // 서버의 같은 신고·차량 판단으로 안내선을 복원한다. 다른 도로가 막히면 이전 선을 쓰지 않는다.
+      if(heldGuide?.judgments!==judgments)heldGuide={judgments,route:lastJudgments===judgments ? previous : null};
+      result=computeRouteChoices(OD.from,OD.to,{edgePolicy:options.previousGuidancePolicy,
+        reviewedRoad:options.previousReviewedRoad, previousRoute:heldGuide.route, holdGuidance:true});
+      if(result.reviewStatus==="awaiting")heldGuide.route=result.safe;
+      // 이전 선의 다른 구간이 막혀도 재판단 중인 도로에는 기존 관제 결정을 계속 적용한다.
+      else result={...result,reviewStatus:"holdUnavailable"};
+    }else{heldGuide=null;result=normal();}
+    lastJudgments=judgments;
+    const {finishReview,...choices}=result;
+    saveRoute(choices);
+    // 같은 신고·차량에서 실제 검토할 수 있었던 후보의 진입로를 보존한다.
+    const remember=candidate=>{
+      if(candidate?.ok)for(const feature of candidate.features){
+        priorRoadRoutes.set(evidenceRoadId(candidate,feature.properties),candidate);
+      }
+    };
+    if(choices.reviewStatus!=="awaiting")remember(choices.fast);
+    remember(choices.safe);
+    if(finishReview){
+      reviewTimer=setTimeout(()=>{
+        reviewTimer=null;
+        if(routeGeneration!==revision)return;
+        const current=ROUTE_OPTIONS().reviewedRoad;
+        if(current?.judgmentId!==options.reviewedRoad.judgmentId || current?.roadId!==options.reviewedRoad.roadId){
+          recompute();render();return;
+        }
+        try { saveRoute(finishReview()); }
+        catch { saveRoute({...choices,reviewStatus:"error"}); }
+        remember(ROUTE);
+        syncRoutePhotos();
+        const summary=HOST?.querySelector("[data-route-summary]");
+        if(summary)summary.innerHTML=routeHTML();
+        routeShown();
+      },0);
+    }
+  } else { ROUTE = null; ROUTE_CHOICES=null; renderedEvidence=null;priorRoadRoutes.clear();historyContext=null;lastJudgments=null;heldGuide=null;clearRoute(); }
+  syncRoutePhotos();
+  routeShown();
 }
+
+/* 경로를 다시 그렸다고 알린다(#462 G1 응답시간 계측). 알림 오류는 경로 표시를 막지 않는다.
+   미룬 검토(reviewTimer)가 남아 있으면 그 검토가 끝날 때 한 번 더 알린다. */
+function routeShown(){ try { ON_ROUTE_SHOWN(); } catch { /* 계측만 건너뛴다. */ } }
+
+function syncRoutePhotos(){
+  // 출발·도착이 바뀌면 새 목록을 만들고, 선택한 도착지 좌표를 전달한다.
+  ROUTE_PHOTOS?.setRoute(
+    ROUTE,
+    JSON.stringify([OD.from,OD.to,ROUTE_POLICY]),
+    {
+      endpointsKey:JSON.stringify([OD.from,OD.to]),
+      destination:OD.from && OD.to ? OD.to.c : null,
+    }
+  );
+
+  // 빠른·안전 전환은 같은 출발·도착이므로 판단한 구간 카드를 유지한다.
+  ROUTE_REVIEW?.setRoute(
+    ROUTE,
+    JSON.stringify([OD.from,OD.to])
+  );
+}
+
 
 function endPick(){
   OD.picking = null;
+  OD.pickMode = null;
+  PICK_ERROR = "";
   document.body.classList.remove("od-picking");
 }
 
-function togglePick(key){
-  if(OD.picking === key){ endPick(); render(); return; }
+function togglePick(key, mode = "place"){
+  if(mode === "road" && !OD[key]) return;
+  if(OD.picking === key && OD.pickMode === mode){ endPick(); render(); return; }
   OD.picking = key;
+  OD.pickMode = mode;
+  PICK_ERROR = "";
   closeDrop();
   /* 커서는 CSS 가 준다. 마커 레이어의 mouseenter 가 캔버스 커서를
      pointer 로 덮으므로, 여기서 style 을 직접 잡으면 곧 지워진다. */
   document.body.classList.add("od-picking");
   render();
+  if(mode === "road"){
+    const access = ROUTE?.access?.find(a => a.role === key);
+    flyTo({ c:OD[key].roadC || access?.roadCoordinate || OD[key].c });
+  }
 }
 
 function flyTo(pt){
@@ -336,35 +504,73 @@ function flyTo(pt){
 
 /* 두 지점을 다 찍었으면 둘 다 보이게 맞춘다. 한쪽으로 날아가면 경로가
    화면 밖으로 나가 "그려졌는데 안 보이는" 상태가 된다. */
-function frameBoth(){
+function frameBoth({overview=false}={}){
   if(!(OD.from && OD.to && S.map)) return;
-  S.map.fitBounds([OD.from.c, OD.to.c],
-    { padding:{top:70, bottom:70, left:330, right:70}, maxZoom:17.6, duration:800 });
+  const coordinates = [OD.from.c, OD.to.c,
+    ...(ROUTE?.access || []).map(a => a.roadCoordinate),
+    ...(ROUTE?.features || []).flatMap(f => f.geometry.coordinates)];
+  const bounds = [
+    [Math.min(...coordinates.map(c => c[0])), Math.min(...coordinates.map(c => c[1]))],
+    [Math.max(...coordinates.map(c => c[0])), Math.max(...coordinates.map(c => c[1]))],
+  ];
+  const mapBox = S.map.getContainer?.().getBoundingClientRect();
+  const panelBox = document.querySelector("#panel")?.getBoundingClientRect();
+  let padding = {top:70, bottom:70, left:330, right:70};
+  const topPanel = mapBox?.width && panelBox?.width >= mapBox.width-1;
+  if(mapBox?.width && panelBox?.width){
+    // CSS가 좁은 창에서 패널을 위로 옮기므로 실제 가린 면적을 따른다.
+    padding = {top:24, bottom:24, left:24, right:24};
+    if(topPanel) padding.top += Math.max(0, panelBox.bottom-mapBox.top);
+    else padding.left += Math.max(0, panelBox.right-mapBox.left);
+  }
+  if(overview){
+    // 지형 위 출발·도착 핀 전체가 화면 안에 들어오게 아이콘 높이만큼 여유를 둔다.
+    const markerMargin = OD_PIN_H / 2;
+    padding = Object.fromEntries(Object.entries(padding).map(([side,value]) => [side,value+markerMargin]));
+  }
+  // 명시적인 전체 보기는 기울기와 회전을 초기화한다.
+  S.map.fitBounds(bounds, { padding, maxZoom:17.6, duration:800,
+    ...(overview ? {pitch:0,bearing:0} : topPanel ? {pitch:0} : {}) });
 }
 
 function swap(){
   const from = OD.to, to = OD.from;
+  noteIncident(OD.to, to);
   OD.from = from; OD.to = to;
-  redraw(); recompute(); render();
+  refreshClock();
+  endPick(); closeDrop();
+  redraw(); notifyEndpoints(); recompute(); render();
 }
 
 function reset(){
-  OD.from = OD.to = null; ROUTE = null;
-  endPick(); closeDrop(); redraw(); clearRoute(); render();
+  ++routeGeneration;clearTimeout(reviewTimer);reviewTimer=null;priorRoadRoutes.clear();historyContext=null;
+  OD.from = OD.to = null; OD.incidentAt = null; OD.incidentManual = false; ROUTE = null; ROUTE_CHOICES = null;renderedEvidence=null;
+  refreshClock();
+  endPick(); closeDrop(); redraw(); clearRoute(); syncRoutePhotos(); render();
+  notifyEndpoints();
 }
 
 function pickRow(key, it){
   if(!it) return;
   setPoint(key, { name:it.name,
-    sub:it.addr || `${it.kind} · ${coordText(it.c)}`, c:it.c,
-    src:it.sta != null ? "station" : "search", sta:it.sta });
-  /* 둘 다 있으면 경로 전체가 보이게 맞추고, 하나뿐이면 그 지점으로 간다. */
-  if(OD.from && OD.to) frameBoth(); else flyTo(OD[key]);
+    sub:it.detail || it.addr || `${it.kind} · ${coordText(it.c)}`, c:it.c,
+    src:it.sta != null ? "station" : "search", sta:it.sta,
+    ...(it.sta != null ? stationRoad(STATIONS[it.sta]) : {}),
+    ...(it.complexId ? {roadC:it.roadC, complexId:it.complexId,
+      apartmentId:it.apartmentId, roadSelection:it.roadSelection} : {}) });
+  // 1층 외 업체는 검색으로 위치를 보여준다. 나머지 선택은 시야를 유지한다.
+  if(it.locateOnSelect) flyTo(it);
 }
 
 /* 클릭 지점에 상가 점이 실제로 걸렸을 때만 상호를 가져온다. */
 function poiAt(e){
   const map = S.map;
+  if(map.getLayer?.("apartment-dong-label") && map.queryRenderedFeatures){
+    const hit = map.queryRenderedFeatures(e.point, {layers:["apartment-dong-label"]})[0];
+    const place = hit && apartmentPlaces(S.DATA.apartments).find(p => String(p.apartmentId) === hit.properties.id
+      && p.complexId === hit.properties.complex_id);
+    if(place) return {...place, sub:place.addr, src:"apartment"};
+  }
   if(!map.getLayer || !map.getLayer("poi-dot") || !map.queryRenderedFeatures) return null;
   const box = [[e.point.x - 5, e.point.y - 5], [e.point.x + 5, e.point.y + 5]];
   const f = map.queryRenderedFeatures(box, { layers:["poi-dot"] })[0];
@@ -377,6 +583,16 @@ function onMapClick(e){
   if(!OD.picking) return;
   const key = OD.picking;
   const c = [e.lngLat.lng, e.lngLat.lat];
+  if(OD.pickMode === "road"){
+    const roadC = projectRoadPoint(c);
+    if(!roadC){
+      PICK_ERROR = "선택할 도로 자료가 없습니다. 도로 지정을 취소한 뒤 자료를 확인하세요.";
+      render();
+      return;
+    }
+    setPoint(key, { ...OD[key], roadC, roadSelection:"manual" });
+    return;
+  }
   endPick();
   setPoint(key, poiAt(e) || { name:"지도에서 찍은 지점", sub:coordText(c), c, src:"map" });
 }
@@ -392,12 +608,27 @@ function bindPanel(){
     const el = e.target.closest("[data-act]");
     if(!el || el.disabled) return;
     const key = el.dataset.role;
+    if(ROUTE_PHOTOS?.handleAction(el.dataset.act) || ROUTE_REVIEW?.handleAction(el.dataset.act)){
+      // 사진창이 열려도 목록에서 시작한 연속 탐색의 초점은 선택한 CCTV에 둔다.
+      if(el.isConnected && el.matches(ROUTE_CCTV_BUTTON)) el.focus({preventScroll:true});
+      return;
+    }
     switch(el.dataset.act){
       case "sta"  : return toggleStations(key);
       case "pick" : return togglePick(key);
+      case "pick-road": return togglePick(key, "road");
+      case "reset-road": {
+        if(!OD[key]) return;
+        const apartment = apartmentPlaces(S.DATA.apartments).find(p => p.complexId === OD[key].complexId
+          && p.apartmentId === OD[key].apartmentId);
+        if(apartment) return setPoint(key, {...OD[key], roadC:apartment.roadC, roadSelection:"apartment"});
+        const { roadC, roadSelection, ...place } = OD[key];
+        return setPoint(key, place);
+      }
       case "clear": return setPoint(key, null);
       case "swap" : return swap();
       case "reset": return reset();
+      case "route-frame": return frameBoth({overview:true});
     }
   });
   /* 줄을 누를 때 입력칸이 먼저 blur 되면 목록이 닫혀 클릭이 허공을 친다.
@@ -417,6 +648,23 @@ function bindPanel(){
   });
 
   HOST.addEventListener("keydown", e => {
+    const cctv = e.target.closest(ROUTE_CCTV_BUTTON);
+    const step = {ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key];
+    if(cctv && step && !e.defaultPrevented && !e.isComposing &&
+      !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey &&
+      !e.target.closest("input,textarea,select,[contenteditable]:not([contenteditable=false])")){
+      const buttons = [...cctv.closest(".route-photo-sites").querySelectorAll("button[data-cctv-site-id]:not(:disabled)")];
+      const index = buttons.indexOf(cctv);
+      if(index < 0) return;
+      e.preventDefault(); e.stopPropagation();
+      if(buttons.length > 1){
+        const next = buttons[(index+step+buttons.length)%buttons.length];
+        next.focus({preventScroll:true});
+        next.click();
+        next.scrollIntoView?.({block:"nearest",inline:"nearest"});
+      }
+      return;
+    }
     const inp = e.target.closest(".od-in");
     if(!inp) return;
     const key = inp.dataset.role;
@@ -452,6 +700,22 @@ function bindPanel(){
   });
 }
 
+/* 소방서가 실제로 나가는 도로 지점(주소 기준). 본서와 대인119안전센터(제봉로 210)는 제봉로에
+   면하지만 대장 좌표에서 가장 가까운 도로 선은 뒤편 골목(제봉로212·222번길)이라, 자동 후보로
+   두면 큰길과 이어지지 않는 골목에서 출발한다(2026-11-19 사용자 확인: 실제 출동은 제봉로 쪽).
+   좌표는 대장 좌표를 제봉로 중심선(제봉로 205-213)에 내린 지점이며 차고 출입구 실측이 아니다.
+   도로 자료가 바뀌어 이 지점이 도로 선에서 STATION_EXIT_TOL_M 넘게 벗어나면 자동 후보로 돌아간다. */
+const STATION_ROAD_EXITS = { "광주광역시 동구 제봉로 210(대인동)":[126.914545, 35.154345] };
+const STATION_EXIT_TOL_M = 5; // 좌표 반올림·도로 선 재발행 허용 오차. 통행 판정 숫자가 아니다.
+
+function stationRoad(station){
+  const exit = STATION_ROAD_EXITS[station?.addr];
+  const roadC = exit ? projectRoadPoint(exit) : null;
+  if(!roadC) return {};
+  const meters = Math.hypot((roadC[0]-exit[0])*111320*Math.cos(exit[1]*Math.PI/180), (roadC[1]-exit[1])*111320);
+  return meters <= STATION_EXIT_TOL_M ? { roadC, roadSelection:"station" } : {};
+}
+
 function readStations(){
   const fc = S.DATA && S.DATA.sta;
   STATIONS = ((fc && fc.features) || []).map(f => {
@@ -459,20 +723,127 @@ function readStations(){
     /* 대장 이름은 "동부소방서_광주-지산-119 안전센터" 처럼 본서를 앞에
        달고 온다. 288px 패널에서는 뒷부분만으로 구분된다. */
     const full = p["소방서 및 안전센터명"] || "119안전센터";
-    return { name:full.split("_").pop(), addr:p["주소"] || "",
+    return { name:full.split("_").pop(), fullName:full, kind:p.kind, addr:p["주소"] || "",
              c:f.geometry.coordinates };
   });
 }
 
-export function initOD(){
+export function initOD({routePhotos=null,routeReview=null,routeOptions=() => ({}),onEndpointsChange=() => {},
+  onRouteShown=() => {}}={}){
   HOST = $("#od");
+  ROUTE_OPTIONS = routeOptions;
+  ON_ROUTE_SHOWN = onRouteShown;
+  ON_ENDPOINTS_CHANGE = onEndpointsChange;
+  const refresh = ({frame=false}={}) => {
+    // 사진 조회·만료 갱신은 사용자가 입력 중인 검색어와 초점을 지우지 않는다.
+    const input = HOST?.contains(document.activeElement) && document.activeElement.matches?.(".od-in")
+      ? document.activeElement : null;
+    const editing = input ? {role:input.dataset.role,value:input.value,
+      start:input.selectionStart,end:input.selectionEnd,mode:MODE} : null;
+    recompute(); render();
+    if(editing){
+      const next = HOST.querySelector(`.od-in[data-role="${editing.role}"]`);
+      if(next){
+        next.value = editing.value; next.focus();
+        next.setSelectionRange(editing.start,editing.end);
+        if(editing.mode === "search") fillDrop(editing.role,searchPlaces(editing.value,8),"search","일치하는 곳이 없습니다");
+      }
+    }
+    if(frame) frameBoth();
+  };
+  // setData는 비동기다. 현재 회차의 확정색으로 계산한 경로가 지도 프레임에 반영될 때 끝낸다.
+  async function waitForRoundRender(snapshot,signal){
+    signal.throwIfAborted();
+    if(renderedEvidence!==snapshot)refresh();
+    signal.throwIfAborted();
+    const map=S.map;
+    const ref=snapshot.latest_capture;
+    const sources=["od-route","od-route-arrows","od-access","od-road-points"];
+    await new Promise((resolve,reject)=>{
+      function end(error){
+        map.off("render",onRender);map.off("remove",onRemove);map.off("error",onError);
+        signal.removeEventListener("abort",onAbort);
+        if(error)reject(error);else resolve();
+      }
+      function onRender(){
+        const current=renderedEvidence?.latest_capture;
+        if(renderedEvidence?.incident_id!==snapshot.incident_id || current?.capture_request_id!==ref.capture_request_id
+          || current.context_id!==ref.context_id || current.version<ref.version){
+          end(new Error("지도 경로가 다른 촬영 회차로 바뀌었습니다."));return;
+        }
+        if(reviewTimer===null && sources.every(id=>map.isSourceLoaded(id)))end();
+      }
+      function onAbort(){end(signal.reason);}
+      function onRemove(){end(new Error("촬영 경로를 표시하기 전에 지도가 닫혔습니다."));}
+      function onError(event){if(sources.includes(event.sourceId))end(event.error || new Error("지도에 촬영 경로를 그리지 못했습니다."));}
+      map.on("render",onRender);map.on("remove",onRemove);map.on("error",onError);
+      signal.addEventListener("abort",onAbort,{once:true});
+      try {map.triggerRepaint();} catch(error){end(error);}
+    });
+  }
   readStations();
+  if(!INITIALIZED && !OD.from){
+    const index=STATIONS.findIndex(station=>station.kind==="station" && station.fullName==="동부소방서");
+    if(index>=0){
+      const station=STATIONS[index];
+      OD.from={name:station.name,sub:station.addr,c:station.c,src:"station",sta:index,...stationRoad(station)};
+    }
+  }
+  INITIALIZED=true;
+  ENDPOINTS_KEY=JSON.stringify([OD.from?.c,OD.from?.roadC,OD.to?.c,OD.to?.roadC]);
   addLayers();
+  redraw();
+  ROUTE_REVIEW = routeReview?.({
+    // 노랑 구간 수가 바뀌면 패널 버튼만 갱신한다. 입력 중인 검색어·경로 계산은 건드리지 않는다.
+    onChange(){
+      const host = HOST?.querySelector("[data-route-review]");
+      if(host) host.innerHTML = ROUTE_REVIEW?.buttonHTML() || "";
+    },
+  }) || null;
+  ROUTE_PHOTOS = routePhotos?.({
+    // 사진 자료의 지연 도착은 입력 중인 장소 검색과 경로 계산을 건드리지 않는다.
+    onChange(){
+      const host = HOST?.querySelector("[data-route-cctvs]");
+      if(host){
+        const focusedCctv = focusedRouteCctv(host);
+        host.innerHTML = ROUTE_PHOTOS?.summaryHTML() || "";
+        restoreRouteCctvFocus(host,focusedCctv);
+      }
+    },
+    onSelectionChange(){ ROUTE_PHOTOS?.updateSelection(HOST); },
+  }) || null;
+  if(ROUTE_PHOTOS)syncRoutePhotos();
+  const currentPhotos=ROUTE_PHOTOS,currentReview=ROUTE_REVIEW;
+  S.map.on("remove",()=>{
+    ++routeGeneration;clearTimeout(reviewTimer);reviewTimer=null;priorRoadRoutes.clear();
+    if(ROUTE_REVIEW===currentReview) ROUTE_REVIEW=null;
+    if(ROUTE_PHOTOS===currentPhotos) ROUTE_PHOTOS=null;
+    currentReview?.destroy();currentPhotos?.destroy();
+  });
   S.map.on("click", onMapClick);
   document.addEventListener("keydown", e => {
     if(e.key === "Escape" && OD.picking){ endPick(); render(); }
   });
-  if(!HOST || !HOST.addEventListener) return;   // 패널이 없어도 지도는 뜬다
-  bindPanel();
-  render();
+  const setDestination=point=>{
+    if(!Array.isArray(point?.c) || point.c.length!==2 || !point.c.every(Number.isFinite)
+      || Math.abs(point.c[0])>180 || Math.abs(point.c[1])>90)throw new TypeError("도착지 경위도가 필요합니다.");
+    setPoint("to",{...point,c:[...point.c]});
+  };
+  const restoreEndpoints=(from,to)=>{
+    const valid=c=>Array.isArray(c) && c.length===2 && c.every(Number.isFinite)
+      && Math.abs(c[0])<=180 && Math.abs(c[1])<=90;
+    const copy=p=>{
+      if(!p || typeof p.name!=="string" || !p.name.trim() || !valid(p.c) || (p.roadC!=null && !valid(p.roadC)))
+        throw new TypeError("공유 신고의 출발·도착 이름과 좌표가 필요합니다.");
+      return {...p,c:[...p.c],...(p.roadC ? {roadC:[...p.roadC]} : {})};
+    };
+    const origin=copy(from),destination=copy(to);
+    noteIncident(OD.to,destination); OD.from=origin;OD.to=destination;
+    refreshClock();endPick();closeDrop();redraw();notifyEndpoints();recompute();render();
+  };
+  if(HOST?.addEventListener){
+    bindPanel();
+    render();
+  }
+  return {refresh,setDestination,restoreEndpoints,waitForRoundRender,getRoute:()=>ROUTE,isRoutePending:()=>reviewTimer!==null};
 }

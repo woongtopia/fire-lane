@@ -1,0 +1,10 @@
+{
+  "road_segment_id": "DM-193325-283628-1GLE",
+  "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+  "source_kind": "simulation",
+  "captured_at": "2026-10-26T04:56:24.518Z",
+  "masking_status": "not_required",
+  "privacy_review_ref": "simulation-test",
+  "scenario_id": "browser-cctv-id-normal",
+  "scene_version": "capture-20261026045624518"
+}

@@ -49,6 +49,7 @@ import sys
 from pathlib import Path
 
 import yaml
+from console_output import safe_stdout
 
 # 대장 조회기는 하나다(firelane.ledger.globs).
 from firelane import ledger as _led
@@ -222,6 +223,7 @@ def gc() -> None:
 
 
 def main() -> int:
+    safe_stdout()
     ap = argparse.ArgumentParser()
     ap.add_argument("--gc", action="store_true")
     if ap.parse_args().gc:

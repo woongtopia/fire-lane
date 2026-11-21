@@ -1,0 +1,101 @@
+✔ 150m 경계·좌표·Point·지점 ID를 검증하고 같은 CCTV는 한 번만 고른다 (6.105ms)
+✔ 가상 공통 모드와 필수 설정·CCTV가 준비될 때만 요청한다 (19.6524ms)
+✔ 도착지 선택은 동기 context 통지 후 한 회차를 접수하고 고정 경로로 진행을 조회한다 (6.1115ms)
+✔ 담당 화면 새로고침은 같은 신고에서 진행 중인 회차만 이어 읽는다 (4.0184ms)
+✔ 회차마다 반경 안의 안내 경로와 현재 차단 도로만 요청하고, 경로가 없어도 계속 재확인한다 (13.657ms)
+✔ 안내 경로가 도로 ID 상한을 넘으면 미요청 경로 도로를 다음 회차에 확인한다 (13.2814ms)
+✔ 실제 방향 수로 마지막 묶음의 빈자리만 사용하고, 여러 방향이 함께 필요한 차단 도로는 한 회차 뒤 확인한다 (8.869ms)
+✔ 경로만으로 네 장을 채우면 한 회차 미루고 이후 밀린 차단 도로를 회차마다 최대 한 곳씩 확인한다 (10.3846ms)
+✔ 대응 방향이 없다는 보고를 받은 도로는 0장으로 세고 새 경로 도로는 실제 회차를 먼저 확인한다 (5.4545ms)
+✔ 경로만 여섯 장이면 마지막 묶음 두 자리를 쓰고, 경로가 사라지면 네 방향을 넘는 차단 도로도 다시 찍는다 (7.476ms)
+✔ 새 도착지의 첫 요청은 같은 화면 갱신에서 다시 계산한 안내 경로를 읽는다 (1.3307ms)
+✔ 같은 신고의 기존 회차를 이어받으면 새 경로와 달라도 서버에 저장된 촬영 범위를 지킨다 (5.3752ms)
+✔ 실제 저장소 CCTV·도로에서 생성한 방향 ID를 바꾸지 않고 촬영 완료 응답에 전달한다 (72.182ms)
+✔ 같은 도로의 같은 방위로 생성한 branch-a·branch-b는 서로 다른 촬영 방향으로 보존한다 (3.4456ms)
+✔ 잘못된 방향 ID와 다른 식별자의 콜론은 거절하고 응답을 적용하지 않는다 (23.3217ms)
+✔ 진행 중에는 15초 tick을 건너뛰고 완료 뒤 다음 고정 tick에서 새 키로 촬영한다 (8.5025ms)
+✔ 느린 GET 중에는 조회·촬영 회차를 겹치지 않는다 (2.0143ms)
+✔ 화면 적용을 기다릴 때도 회차를 겹치지 않고 종료 신호로 늦은 적용을 구분한다 (2.9177ms)
+✔ 등록된 사진은 pending에서도 전달하고 reused·일부 실패 출처를 보존한다 (2.6819ms)
+✔ 방향 매핑이 없는 CCTV가 섞여도 다른 CCTV의 성공과 실패 사유를 전달하고 다음 회차를 요청한다 (2.8341ms)
+✔ 전체 실패 응답에 성공·재사용·대기 항목이 있으면 사진·도로 적용 전에 거절한다 (6.8896ms)
+✔ 전부 실패한 방향 또는 사진 등록 전 전체 실패의 빈 항목은 실패 사유와 함께 전달한다 (3.0332ms)
+✔ 접수 실패·404는 반복을 멈추고 재시도 때 같은 키와 본문을 보낸다 (1.9482ms)
+✔ 조회 실패 재시도는 접수한 ID를 재조회하고 POST를 중복 생성하지 않는다 (1.842ms)
+✔ 도착지·시나리오·차량·설정·촬영 탭 변경은 이전 실행을 취소하고 새 context를 만든다 (8.8216ms)
+✔ 종료·real 전환 뒤 늦은 GET은 사진에 적용하지 않고 반복도 재개하지 않는다 (2.8306ms)
+✔ 취소 뒤 늦게 도착한 POST의 ID도 취소하고 결과 GET은 시작하지 않는다 (1.6034ms)
+✔ 취소 409는 최신 version을 한 번 읽고 새 본문·키로 한 번만 다시 보낸다 (1.3163ms)
+✔ 취소 경합 반복은 두 번에서 멈추고 확인 실패를 남긴다 (1.5528ms)
+✔ 잘못된 context·입력·사진 출처·순번 응답은 적용하지 않고 자동 조회를 멈춘다 (10.5059ms)
+✔ 현재 요청의 version이 되돌아가면 이미 확인한 사진 상태를 덮지 않는다 (10.2217ms)
+✔ 요청한 다른 CCTV의 결과가 빠진 응답을 전체 완료로 인정하지 않는다 (2.0531ms)
+✔ 상황 종료(hold)는 문맥과 사진 근거를 비우지 않고 반복·늦은 GET을 멈추며 같은 설정 update가 같은 문맥으로 재개한다 (4.9987ms)
+✔ 종료 중 바뀐 도착지는 재개 때 이전 문맥을 정리하고 새 문맥을 만든다 (0.8916ms)
+✖ succeeded와 건너뜀의 completed를 전달하고 다음 촬영 회차를 시작한다 (3.6457ms)
+✖ reused와 건너뜀의 completed를 전달하고 다음 촬영 회차를 시작한다 (4.629ms)
+✔ completed의 건너뜀 예외는 실제 성공·모든 CCTV 기록을 요구하며 실패와 대기를 숨기지 않는다 (5.639ms)
+✔ 경로 도로를 찍지 않아 건너뛴 CCTV는 실패로 세지 않고 실제 분석 실패만 패널 문구에 남긴다 (6.5632ms)
+✔ 회차 시간은 결과 반영과 경로 다시 그리기 중 늦은 쪽에서 끝난다 (15.3181ms)
+✔ 재시도는 처음 요청 시각을 유지하고, 다시 연결한 회차와 기록 오류는 넘어간다 (1.0434ms)
+✔ 표시하지 못한 회차는 표시 시각 없이 사유로 한 번만 기록한다 (0.6937ms)
+✔ 표시 보고는 회차마다 키 하나와 다섯 필드를 보내고 같은 키·본문으로 다시 보낸다 (1.1035ms)
+✔ 표시 보고는 다시 보내도 같은 거절과 상한 초과에서 멈추고 오류를 던지지 않는다 (2.8083ms)
+✔ 촬영 요청을 보낼 때 재기 시작하고 종료된 회차의 결과를 반영한 뒤에만 끝을 알린다 (9.4913ms)
+✔ 만료된 회차와 표시 전에 그만둔 회차를 사유와 함께 알린다 (5.6065ms)
+✔ 재연결한 회차의 미표시 사유는 시간 없이 한 번 보고하고 정상 표시 시간을 추정하지 않는다 (4.4526ms)
+✔ 재연결 조회에서 이미 만료됐으면 받은 결과로 보고하고 다시 조회하지 않는다 (1.5117ms)
+✔ 접수 전에 중단한 회차는 늦은 응답으로 번호만 받아 중단 시각을 보고한다 (3.3112ms)
+✔ 종료 결과 패널을 그리지 못하면 failed를 한 번 보고하고 다음 회차를 계속한다 (4.9244ms)
+✔ 종료 결과 목록 갱신이 실패하면 즉시 failed를 기록하고 수동 재시도로 보고를 중복하지 않는다 (2.9538ms)
+✔ 공유 신고의 이번 회차 경로만 표시 시간을 확정하며 앞선 경로 그리기는 무시한다 (1.8964ms)
+✔ 경로 응답 지연·실패가 다음 회차를 막지 않고 늦은 응답이 미표시 사유를 덮어쓰지 않는다 (7.8492ms)
+✔ 계측 오류는 촬영을 멈추지 않는다 (4.2072ms)
+ℹ tests 53
+ℹ suites 0
+ℹ pass 51
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 848.9177
+
+✖ failing tests:
+
+test at tests\web_destination_capture.test.mjs:532:53
+✖ succeeded와 건너뜀의 completed를 전달하고 다음 촬영 회차를 시작한다 (3.6457ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'error'
+  - 'completed'
+  
+      at TestContext.<anonymous> (file:///C:/Users/aica_/AppData/Local/Temp/firelane-477-20261118/tests/web_destination_capture.test.mjs:540:10)
+      at async Test.run (node:internal/test_runner/test:1054:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:744:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'error',
+    expected: 'completed',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests\web_destination_capture.test.mjs:532:53
+✖ reused와 건너뜀의 completed를 전달하고 다음 촬영 회차를 시작한다 (4.629ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'error'
+  - 'completed'
+  
+      at TestContext.<anonymous> (file:///C:/Users/aica_/AppData/Local/Temp/firelane-477-20261118/tests/web_destination_capture.test.mjs:540:10)
+      at async Test.run (node:internal/test_runner/test:1054:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:744:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'error',
+    expected: 'completed',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

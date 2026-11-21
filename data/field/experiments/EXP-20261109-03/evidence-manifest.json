@@ -1,0 +1,156 @@
+{
+  "root": "/workspace/firelane-evidence/brick-walls-20261109",
+  "note": "Original PNG/masks/screenshots/scenarios/scripts remain outsideGit; SHA256 links reproduction evidence.",
+  "files": [
+    {
+      "path": "baseline/GCTV3-1-preview.png",
+      "bytes": 1086665,
+      "sha256": "72838e0006b56d482f174223c69663979d2f488fb1dc75ef36cb8f05a4437861"
+    },
+    {
+      "path": "baseline/GCTV4-4-preview.png",
+      "bytes": 1175751,
+      "sha256": "903791d98e6cbde315dc5defcb61ffcbc99968c3614e94a54f2b8f56b732bcdf"
+    },
+    {
+      "path": "baseline/browser-results.json",
+      "bytes": 23027,
+      "sha256": "99bc7ab863c9159982f31c9ae343bbc6a35420b47b76df5a9e3b225c86a8ac58"
+    },
+    {
+      "path": "baseline/close-view-pose.json",
+      "bytes": 222,
+      "sha256": "18eb461d404e38771f5ab84c1b803b1d1952e270fec9eca3a9cef3c1720eabd7"
+    },
+    {
+      "path": "baseline/saved-scenario.json",
+      "bytes": 3885,
+      "sha256": "a34df9d34dbec0567fbdad5971b44e5876eda017f6a78ca84e546031530ebb80"
+    },
+    {
+      "path": "baseline/scene-inspection.json",
+      "bytes": 1088,
+      "sha256": "6a4a86282717beaea3c0dce96c1bebef43b8c04e84e8b3ce920232d1c50908ad"
+    },
+    {
+      "path": "baseline/wall-close-view.png",
+      "bytes": 337379,
+      "sha256": "b0e18f64353c247a28a7a9685621f6c854990af11a9861a7889bb8eb329d3662"
+    },
+    {
+      "path": "baseline-roadside-walls-v2.js",
+      "bytes": 3883,
+      "sha256": "e63db1435d6071146d41189a67b6498f0d611a0f21a744b8c7b5adeb490a839f"
+    },
+    {
+      "path": "baseline.log",
+      "bytes": 1836,
+      "sha256": "2675df4183b66564ac1aab245b1138240be35f1b964801c061c1d121885ff5ca"
+    },
+    {
+      "path": "browser_check.py",
+      "bytes": 9873,
+      "sha256": "6dd2f74955f2f9d5c0c83259b7afeb1b5dc0f33cb34f5cb78f358902588a2b76"
+    },
+    {
+      "path": "captures/GCTV3/GCTV3-1_0001.json",
+      "bytes": 14976,
+      "sha256": "ad27367ccbae16bcabb6b8d6ae1f3a75364910a3ccbfa1dc23f80cb23229c3bd"
+    },
+    {
+      "path": "captures/GCTV3/GCTV3-1_0001.png",
+      "bytes": 1310836,
+      "sha256": "a2b299ec6db24d3ee0023be95b8a5b12d192b333a1951972e4b260a1530568c2"
+    },
+    {
+      "path": "captures/GCTV3/GCTV3-1_0001_road_mask.png",
+      "bytes": 7393,
+      "sha256": "67a9f16acd268b2a4360643a73a192d000f5762dcb150d54acae73a6e2918387"
+    },
+    {
+      "path": "captures/GCTV3/GCTV3-1_0002.json",
+      "bytes": 15324,
+      "sha256": "bbf7792aa4e72d155622defbf39e1a09e25cc5078e2f3414af36e27c877d7ebb"
+    },
+    {
+      "path": "captures/GCTV3/GCTV3-1_0002.png",
+      "bytes": 3850406,
+      "sha256": "4fbd4ef0f7d54bc64964e93d7a675d3516a526a28caed2310b61736384c8350d"
+    },
+    {
+      "path": "captures/GCTV3/GCTV3-1_0002_road_mask.png",
+      "bytes": 7393,
+      "sha256": "67a9f16acd268b2a4360643a73a192d000f5762dcb150d54acae73a6e2918387"
+    },
+    {
+      "path": "captures/GCTV4/GCTV4-4_0001.json",
+      "bytes": 14970,
+      "sha256": "1cac4dd62e2890bc1349860616bf7a799ff63a1985bf265915841bc422e75f7f"
+    },
+    {
+      "path": "captures/GCTV4/GCTV4-4_0001.png",
+      "bytes": 3196505,
+      "sha256": "c12983e14e8eff51b08f0adc77ed46ba5f43511e3b119874466fde7c020088d4"
+    },
+    {
+      "path": "captures/GCTV4/GCTV4-4_0001_road_mask.png",
+      "bytes": 6928,
+      "sha256": "d029b8b65200cd0911e9ddf42b3946c27ffb2b4340d3446ca30b0c4edc0f9c87"
+    },
+    {
+      "path": "captures/GCTV4/GCTV4-4_0002.json",
+      "bytes": 15318,
+      "sha256": "c72d1f86eeda348b7f447f04e37db397d8312fe4d16cba623b8da52edf123b7b"
+    },
+    {
+      "path": "captures/GCTV4/GCTV4-4_0002.png",
+      "bytes": 3437913,
+      "sha256": "4f1a42f31f13e8ffc7589c75f67a75bdf0526fcdbf9f3df44e359a84035c884c"
+    },
+    {
+      "path": "captures/GCTV4/GCTV4-4_0002_road_mask.png",
+      "bytes": 6928,
+      "sha256": "d029b8b65200cd0911e9ddf42b3946c27ffb2b4340d3446ca30b0c4edc0f9c87"
+    },
+    {
+      "path": "current/GCTV3-1-preview.png",
+      "bytes": 1309553,
+      "sha256": "e20d7f3243f0be32d2b6d666e206be0268db77a25c381cbe64129497047e7f0e"
+    },
+    {
+      "path": "current/GCTV4-4-preview.png",
+      "bytes": 1218730,
+      "sha256": "11c301b4eb24c0e875aa9dcdca647354b47399e64657b35f106efb21d9c16fc8"
+    },
+    {
+      "path": "current/browser-results.json",
+      "bytes": 26788,
+      "sha256": "1177692303ca02d8e658069816a2a4eb5d4444e46b2c6a57d2d525470e3657da"
+    },
+    {
+      "path": "current/close-view-pose.json",
+      "bytes": 222,
+      "sha256": "18eb461d404e38771f5ab84c1b803b1d1952e270fec9eca3a9cef3c1720eabd7"
+    },
+    {
+      "path": "current/saved-scenario.json",
+      "bytes": 3885,
+      "sha256": "7e3da23cc470c7eaa85490fbeb99ce111bc36715e83ca68942508fe1fdb95866"
+    },
+    {
+      "path": "current/scene-inspection.json",
+      "bytes": 1455,
+      "sha256": "0b159f1bc9e7ec6100b3c02ee1f9d9f9ec22d6af72d8ec4ed1d49787d8c0c7fe"
+    },
+    {
+      "path": "current/wall-close-view.png",
+      "bytes": 1187261,
+      "sha256": "b162908278da40e94083dce3100e6de171d3df75f196aeb4383429212f1921ab"
+    },
+    {
+      "path": "current.log",
+      "bytes": 2676,
+      "sha256": "f2b47a3b25c164a8f53463ea8b51717d461c67fa2448ae37b58b10cac85a4b4a"
+    }
+  ]
+}

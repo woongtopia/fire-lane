@@ -1,0 +1,234 @@
+{
+  "experiment_id": "EXP-20261105-03",
+  "classification": "diagnostic/tuning; no EC2 KPI claim",
+  "environment": {
+    "browser": "154.0.8037.57",
+    "os": "cloud Linux",
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "api": "Synthetic common API and delayed analysis; actual product UI worker/API client and WebGL PNG; no real backend/model",
+    "not_ec2_kpi": true,
+    "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/154.0.0.0 Safari/537.36",
+    "vendor": "Google Inc. (Google)"
+  },
+  "timing_basis": "Python monotonic wall clock and product performance.now; synthetic jobs have declared delay; session/UI preparation excluded from executor elapsed",
+  "checks": [
+    {
+      "name": "integrated scene loads",
+      "passed": true,
+      "actual": "도로·건물·GCTV·차량을 같은 장면에 연결하고 있습니다."
+    },
+    {
+      "name": "seven actual nearby cameras produce twenty-one configured directions",
+      "passed": true,
+      "actual": {
+        "items": 21,
+        "uploads": 21
+      }
+    },
+    {
+      "name": "fresh round succeeds with one analysis per photo",
+      "passed": true,
+      "actual": null
+    },
+    {
+      "name": "analysis pipelines while rendering subsequent directions",
+      "passed": true,
+      "actual": 4
+    },
+    {
+      "name": "each photo reported pending before analysis POST",
+      "passed": true,
+      "actual": null
+    },
+    {
+      "name": "unchanged round uploads twenty-one new photos",
+      "passed": true,
+      "actual": null
+    },
+    {
+      "name": "unchanged round reuses every successful result without analysis POST",
+      "passed": false,
+      "actual": {
+        "posts": 20,
+        "statuses": [
+          "reused",
+          "succeeded",
+          "succeeded",
+          "succeeded",
+          "succeeded",
+          "succeeded",
+          "succeeded",
+          "succeeded",
+          "succeeded",
+          "succeeded",
+          "succeeded",
+          "succeeded",
+          "succeeded",
+          "succeeded",
+          "succeeded",
+          "succeeded",
+          "succeeded",
+          "succeeded",
+          "succeeded",
+          "succeeded",
+          "succeeded"
+        ]
+      }
+    }
+  ],
+  "round_timings": [
+    {
+      "round": "01-fresh",
+      "ui_wall_ms": 161734.336,
+      "executor_elapsed_ms": 148262.40000000014,
+      "first_photo_registered_ms": 16961.743,
+      "last_photo_registered_ms": 141252.868,
+      "first_analysis_accepted_ms": 21883.588,
+      "first_analysis_success_poll_ms": 41901.579,
+      "terminal_report_ms": 161581.286,
+      "per_item_durations_ms": {
+        "capture_ms": {
+          "sum": 66455.3,
+          "median": 3002.7,
+          "max": 5756.6
+        },
+        "registration_ms": {
+          "sum": 5481.4,
+          "median": 160.7,
+          "max": 1843.5
+        },
+        "analysis_ms": {
+          "sum": 459379.2,
+          "median": 22270.6,
+          "max": 25812.8
+        }
+      },
+      "reuse_disabled_reason": null,
+      "analysis_posts": 21,
+      "uploads": 21,
+      "items": 21
+    },
+    {
+      "round": "02-unchanged",
+      "ui_wall_ms": 140661.16,
+      "executor_elapsed_ms": 138811.1000000001,
+      "first_photo_registered_ms": 4844.431,
+      "last_photo_registered_ms": 120195.095,
+      "first_analysis_accepted_ms": 10204.425,
+      "first_analysis_success_poll_ms": 30391.995,
+      "terminal_report_ms": 140528.504,
+      "per_item_durations_ms": {
+        "capture_ms": {
+          "sum": 57208.5,
+          "median": 2780.1,
+          "max": 3277.7
+        },
+        "registration_ms": {
+          "sum": 3690.5,
+          "median": 162.3,
+          "max": 304.7
+        },
+        "analysis_ms": {
+          "sum": 441762.9,
+          "median": 22496.7,
+          "max": 23402.3
+        }
+      },
+      "reuse_disabled_reason": null,
+      "analysis_posts": 20,
+      "uploads": 21,
+      "items": 21
+    }
+  ],
+  "max_outstanding_jobs": 4,
+  "js_errors": [],
+  "console_errors": [],
+  "api_fixture_errors": [],
+  "selected_cameras": [
+    {
+      "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+      "site_id": "gis-cctv-site-56",
+      "lonlat": [
+        126.926774,
+        35.149109
+      ],
+      "distance_m": 13.293295524756717
+    },
+    {
+      "camera_id": "CCTV-1198976540e158cf8d32e5a83a5ca80e",
+      "site_id": "gis-cctv-site-51",
+      "lonlat": [
+        126.926428,
+        35.148349
+      ],
+      "distance_m": 77.404348461451
+    },
+    {
+      "camera_id": "CCTV-9daf7b24fcde5aed9a4b8bb345629f4b",
+      "site_id": "gis-cctv-site-49",
+      "lonlat": [
+        126.926351,
+        35.149821
+      ],
+      "distance_m": 99.60484816915346
+    },
+    {
+      "camera_id": "CCTV-0ce720a141aa5b33b2a4f94b09ae2bc6",
+      "site_id": "gis-cctv-site-63",
+      "lonlat": [
+        126.928044,
+        35.149033
+      ],
+      "distance_m": 116.8385097341659
+    },
+    {
+      "camera_id": "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8",
+      "site_id": "gis-cctv-site-54",
+      "lonlat": [
+        126.926693,
+        35.147724
+      ],
+      "distance_m": 140.90471173988465
+    },
+    {
+      "camera_id": "CCTV-d8ee17fb2ce35220a3712293059f5952",
+      "site_id": "gis-cctv-site-58",
+      "lonlat": [
+        126.926929,
+        35.150289
+      ],
+      "distance_m": 145.25736229853274
+    },
+    {
+      "camera_id": "CCTV-8454759931c6561c9f369e69254f02ce",
+      "site_id": "gis-cctv-site-65",
+      "lonlat": [
+        126.928293,
+        35.149421
+      ],
+      "distance_m": 147.3885696283533
+    }
+  ],
+  "source_provenance": {
+    "head": "02494eb284fc6aa38d3c3dd1f8a36d68216bea4a",
+    "files": {
+      "scene3d/cctv/capture-batch.js": "2db96a62d06bc6391109bde8790f2b81e86530f8d17bbe4d17a42f84896baea2",
+      "scene3d/cctv/analysis-api.js": "21a443102597faa7151b433a4519244625cbf7796449c46f5255959e5fd66c80",
+      "scene3d/cctv/analysis-reuse.js": "b56ed7c577f9d6a45d1ddfcb8c69b509e7dde65bb36abbff1a3edd8f743f021c",
+      "scene3d/integrated/automatic-capture.js": "67ac41a9433e3c6bfd4bf980af7830e2c5f0af145b4537ff4f2cef45658a9856",
+      "scene3d/integrated/capture-request-worker.js": "dc3cdafc1ce53e266464fec565fa896388f5d0f4cce8de0eb0afa6047f12113a",
+      "scene3d/vehicles/playground/main.js": "17b4044f03575cd7de6c4d76d50e4e0d3f5676e8c3605a8a385605e6aff46d83",
+      "scene3d/gis/generated/site.json": "5895d4ed9ebb672b59b5daf830bae13025daf9cfeb572620bcde99dde371202b",
+      "scene3d/gis/generated/expansion.json": "1b062845b1c6cc47fd32ec5f25ef1f3504089b013f0840291d0315480becfb5f",
+      "scene3d/cctv/generated/cameras.json": "0c868343a64c6079ea42b54d365167d9881ebc7a105bb253cad1979c8e1a9512",
+      "scene3d/cctv/generated/camera-expansion.json": "943ba23e92081da7eee4a92529f75ce000ecf1f4c01d6255c8199bd535948afc",
+      "web/data/cctv.geojson": "b9cf7d4b88c01c7e509f889e5f4f7b2bbfc539b677dd7e22891044d784fc22a9"
+    },
+    "ignored_expansion_matches_external": true,
+    "working_tree": "HEAD + uncommitted product changes; hashes are executed-source evidence, not HEAD alone",
+    "product_diff_sha256": "31d678bd9037d993b6f78db19701093dd234b921ff310c1688c5bdf7aaed2426"
+  },
+  "external_evidence": "/workspace/firelane-evidence/capture-pipeline-20261105",
+  "raw_images_in_git": false,
+  "post_run_diagnosis": "Synthetic roads/status ignored required road_segment_id and vehicle_profile_id filters and returned >1 item; client correctly rejected malformed publication proof and withheld successful reuse caching. Thus unchanged reuse assertion is not product evidence. Original observations/log retained; fixture corrected for EXP-04. All 21 PNG pairs are byte-identical."
+}

@@ -1,0 +1,186 @@
+{
+  "experiment_id": "EXP-20261113-04",
+  "status": "AUDITED",
+  "baseline_commit": "aa2e0330",
+  "scope": "Stored evidence only; no inference, width estimation, parameter changes or GT accuracy claim.",
+  "input_database": {
+    "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261113-04\\run-01\\live-http\\database-results.json",
+    "sha256": "f62493232afb6b3ade75f3c9db868cf739a41f50bd560d2ce2272b143483210f"
+  },
+  "source": {
+    "roi": {
+      "path": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-397-fix-20261113\\web\\js\\road-roi.js",
+      "sha256": "98ac0d1120a85a637e5e5b77339f10bcec26c42de76191c4b34e47d99fdb4762"
+    },
+    "decoder": {
+      "path": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-397-fix-20261113\\web\\js\\segmentation-preview.js",
+      "sha256": "dcf9f2a1c149744ee1aeff805f6a2824a4ab004cc146beb7748c63fa6a7c0055"
+    },
+    "component_helper_sha256": "67cbbad3658a1eedd99ab997f6f26ed1391fc66fe705be8666865ab8b63f1dee"
+  },
+  "first_round_failed_directions": [
+    "gis-cctv-site-63:DM-193450-283667-JFYG:north"
+  ],
+  "second_round_failed_directions": [
+    "gis-cctv-site-63:DM-193450-283667-JFYG:north"
+  ],
+  "rows": [
+    {
+      "display_label": "GCTV 13-1",
+      "site_id": "gis-cctv-site-63",
+      "direction_id": "gis-cctv-site-63:DM-193450-283667-JFYG:north",
+      "road_segment_id": "DM-193450-283667-JFYG",
+      "photo_id": "photo-ed4ecf5facfd47ad9484ddad96c121fd",
+      "result_id": "analysis-d58573d8bb3245fdb6b4db50e0dc7525",
+      "image": {
+        "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261113-04\\run-01\\live-http\\objects\\simulation\\photo\\175b7fc13e88092d836e78755c4d9829",
+        "sha256": "1f2aa91bcc1e009af0d3155db998272a1ce9fd80d67ce0f1cc28251209c9a13b"
+      },
+      "manifest": {
+        "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261113-04\\run-01\\live-http\\objects\\simulation\\manifest\\43b7729ad525db1fbed7ea45e3187ab3",
+        "sha256": "31547f659c03ddab8dd376265c1fd3c9ecb87c4a60d2ae35f251e90ab2fce995"
+      },
+      "label_bytes": {
+        "path": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261113-04\\failure-audit\\13-1-labels.u8",
+        "sha256": "d368f7b3d9999f077d047b65082d7a80aeb23f6a03de8d9157cb46318aad357d"
+      },
+      "model": {
+        "id": "nvidia/segformer-b2-finetuned-cityscapes-1024-1024",
+        "device": "cpu",
+        "revision": "0c7deb3b8c00f93d13c5e2d69763810e2114df0d",
+        "input_width": 512,
+        "input_height": 512,
+        "weights_sha256": "9da37afadcec53d31c5f5c5c8a4eedd6b9d04f89bd1a31c7794c56599a97a550",
+        "weights_provenance": "SFconvertbot conversion PR #3; not merged main"
+      },
+      "camera": {
+        "height_m": 5,
+        "tilt_deg": 20,
+        "horizontal_fov_deg": 60,
+        "aspect_ratio": 1.7777777777777777,
+        "preview_depth_m": 180,
+        "position": [
+          121.4627404455198,
+          147.67232984923075
+        ],
+        "heading_deg": 14.77771347023662
+      },
+      "scene": {
+        "appearance_revision": "weathered-road-v3-gis-surface",
+        "roadside_walls": {
+          "revision": "roadside-walls-facade-trial-v1",
+          "road_width_lt_m": 6,
+          "road_width_basis": "GIS_DERIVED_MIN_WIDTH",
+          "height_m": 10,
+          "color": "#cec7b4",
+          "surface": {
+            "revision": "cream-window-facade-v1",
+            "color": "#cec7b4",
+            "palette": "cream-render",
+            "pattern_source": "scene3d/gis/surface-materials.js:facadePixel/WALL_PALETTES[0]",
+            "tile_m": [
+              2.7,
+              3.3
+            ],
+            "texture_pixels": [
+              256,
+              256
+            ],
+            "pattern": "OPAQUE_DARK_WINDOWS_CROSS_FRAMES_FLOOR_BANDS_AND_SILLS",
+            "roughness": 0.94,
+            "metalness": 0,
+            "opacity": 1,
+            "geometry_changed": false,
+            "basis": "EXISTING_GENERIC_BUILDING_PATTERN_NOT_SURVEYED"
+          },
+          "thickness_m": 0,
+          "geometry": "DOUBLE_SIDED_VERTICAL_SURFACE",
+          "basis": "USER_REQUESTED_VIRTUAL_WALL_NOT_SURVEYED"
+        },
+        "shadow": true
+      },
+      "mask_size": [
+        1024,
+        576
+      ],
+      "pixel_count": 589824,
+      "total_predicted_road_pixels": 134014,
+      "predicted_road_fraction": 0.2272101508246528,
+      "label_counts": {
+        "road": 134014,
+        "sidewalk": 89288,
+        "building": 359983,
+        "wall": 0,
+        "fence": 324,
+        "pole": 173,
+        "traffic light": 0,
+        "traffic sign": 0,
+        "vegetation": 0,
+        "terrain": 0,
+        "sky": 0,
+        "person": 0,
+        "rider": 0,
+        "car": 0,
+        "truck": 0,
+        "bus": 0,
+        "train": 6042,
+        "motorcycle": 0,
+        "bicycle": 0
+      },
+      "dominant_component": {
+        "pixels": 133993,
+        "fraction": 0.22717454698350695,
+        "occupied_rows": 307,
+        "unclipped_support_rows": 0,
+        "supporting_y": [],
+        "clipped_rows": 307,
+        "left_edge_rows": 0,
+        "right_edge_rows": 307,
+        "both_edge_rows": 0,
+        "central_after_trim_y": [],
+        "central_span_pixels": null
+      },
+      "unchanged_baseline_gates": {
+        "minimum_component_pixels": 11797,
+        "minimum_unclipped_rows": 58,
+        "trim_fraction": 0.1,
+        "minimum_central_span_pixels": 57.6
+      },
+      "observed_failure_gate": "UNCLIPPED_ROWS_INSUFFICIENT",
+      "saved_measurement": {
+        "scan": null,
+        "ratio": null,
+        "method": "connected-road-minimum-v1",
+        "reason": "사진 가장자리에서 잘리지 않은 도로 경계 단서가 부족합니다. 전체 도로 영역을 직접 지정해 주세요.",
+        "schema": "firelane.photo-width.v2",
+        "source": {
+          "width": 1920,
+          "height": 1080,
+          "sha256": "1f2aa91bcc1e009af0d3155db998272a1ce9fd80d67ce0f1cc28251209c9a13b"
+        },
+        "status": "unavailable",
+        "width_m": null,
+        "bottleneck": null,
+        "diagnostics": {
+          "branch_rows": 0,
+          "dead_end_runs": 0,
+          "far_endpoint_count": 0,
+          "multiple_complete_paths": false
+        },
+        "passability": null,
+        "human_confirmed": false,
+        "review_required": true,
+        "measurement_kind": "image_roi_minimum",
+        "selection_policy": "widest_complete_corridor",
+        "reference_width_m": 1.77,
+        "whole_road_minimum_width_m": null
+      },
+      "repeat": {
+        "first_photo_id": "photo-e2b45625e18b425d88c314a575d76801",
+        "identical_rgb_sha256": true,
+        "different_19_label_pixels": 0,
+        "identical_measurement": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>FireLane · API 연결 확인</title>
+  <style>
+    body { margin: 0; padding: 32px 20px; background: #f3f5f7; color: #182432;
+      font: 16px/1.6 system-ui, sans-serif; }
+    main { max-width: 720px; margin: auto; padding: 28px; background: white;
+      border: 1px solid #d6dde5; border-radius: 12px; }
+    h1 { margin: 0 0 12px; font-size: 26px; }
+    h2 { font-size: 18px; margin-bottom: 8px; }
+    p { margin: 10px 0; }
+    label { display: block; font-weight: 600; margin-top: 18px; }
+    input, select, button { box-sizing: border-box; padding: 10px; font: inherit; }
+    input { width: 100%; }
+    button { margin: 20px 0 8px; background: #163d69; color: white;
+      border: 0; border-radius: 5px; cursor: pointer; }
+    button:disabled { opacity: .6; cursor: wait; }
+    small { color: #526171; }
+    #result { padding-top: 16px; border-top: 1px solid #d6dde5; margin-top: 18px; }
+    #summary { font-weight: 600; }
+    pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #f3f5f7;
+      padding: 16px; border-radius: 6px; font-size: 14px; }
+    a { color: #163d69; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>API 연결 확인</h1>
+  <p>브라우저 → 웹 서버 → 공통 API → PostgreSQL 연결을 확인합니다.</p>
+  <p>이 화면에서는 준비 상태를 조회합니다. 공개 시연에서는 토큰 없이 확인할 수 있습니다.</p>
+  <form id="check-form" autocomplete="off">
+    <label for="token">비공개 서버용 조회 토큰 (공개 시연에서는 비움)</label>
+    <input id="token" type="password" autocomplete="off" spellcheck="false"
+      placeholder="공개 시연에서는 입력하지 않습니다">
+    <small>공개 시연은 계정 없이 사용합니다. 비공개 서버의 토큰은 이 요청에만 사용하고 입력칸을 비우며 브라우저 저장소에 보관하지 않습니다.</small>
+    <label for="dataset">데이터셋</label>
+    <select id="dataset">
+      <option value="real">실제 자료 (real)</option>
+      <option value="simulation">가상 자료 (simulation)</option>
+    </select>
+    <br><button id="check-button" type="submit">연결 확인</button>
+  </form>
+  <section id="result" aria-live="polite" aria-atomic="true">
+    <h2>확인 결과</h2>
+    <p id="summary">아직 요청하지 않았습니다.</p>
+    <p id="request-id"></p>
+    <pre id="details" hidden></pre>
+  </section>
+  <p><small>503은 전체 서비스가 아직 준비되지 않았다는 뜻입니다. api·db가 ready여도 S3·작업자·모델이 unknown이면 503입니다.</small></p>
+  <a href="/">기존 GIS 화면 열기</a>
+</main>
+<script>
+  const form = document.querySelector('#check-form');
+  const tokenInput = document.querySelector('#token');
+  const button = document.querySelector('#check-button');
+  const summary = document.querySelector('#summary');
+  const requestId = document.querySelector('#request-id');
+  const details = document.querySelector('#details');
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    const headers = {'X-Dataset-Id': document.querySelector('#dataset').value};
+    if (tokenInput.value) headers.Authorization = `Bearer ${tokenInput.value}`;
+    // 공개 서버는 계정 없이 받는다. 보호 서버의 기존 토큰·로그인 연결도 유지한다.
+    const credentials = tokenInput.value ? 'omit' : 'same-origin';
+    tokenInput.value = '';
+    button.disabled = true;
+    summary.textContent = '응답을 기다리는 중입니다…';
+    requestId.textContent = '';
+    details.textContent = '';
+    details.hidden = true;
+    try {
+      const response = await fetch('/api/v1/health', {
+        headers, cache: 'no-store', credentials, redirect: 'error',
+        signal: AbortSignal.timeout(20000), // 점검 화면의 대기 상한. 업무 KPI가 아니다.
+      });
+      const id = response.headers.get('X-Request-Id');
+      requestId.textContent = id ? `요청 번호: ${id}` : 'API 요청 번호 없음';
+      const json = response.headers.get('Content-Type')?.includes('application/json');
+      const body = json ? await response.json() : null;
+      if (response.status === 401) {
+        summary.textContent = 'HTTP 401 · 공개 시연 설정 또는 비공개 서버의 인증 정보를 확인하세요.';
+      } else if (response.status === 403) {
+        summary.textContent = 'HTTP 403 · 이 토큰으로 선택한 데이터셋을 조회할 수 없습니다.';
+      } else if (body?.dependencies?.api === 'ready' && body?.dependencies?.db === 'ready') {
+        summary.textContent = `HTTP ${response.status} · 웹 → API → DB 연결 확인됨. 전체 준비 상태: ${body.status}`;
+      } else {
+        summary.textContent = `HTTP ${response.status} · 연결 또는 준비 상태를 확인해 주세요.`;
+      }
+      if (body) {
+        details.textContent = JSON.stringify(body, null, 2);
+        details.hidden = false;
+      }
+    } catch {
+      summary.textContent = '응답을 확인하지 못했습니다. 로컬 웹·API 실행 상태를 확인해 주세요.';
+    } finally {
+      delete headers.Authorization;
+      button.disabled = false;
+    }
+  });
+</script>
+</body>
+</html>

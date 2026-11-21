@@ -1,0 +1,31 @@
+{
+  "description": "촬영 대상 API 화면 검사용 합성 자료. 실제 촬영·AI 분석·통행 판정이 아닙니다. GIS 식별자는 CONNECT §5.1의 시험 구간을 사용합니다.",
+  "scenario_id": "scenario-example-1",
+  "executor_tab_id": "tab-demo-1",
+  "destination": {"lon": 126.926858, "lat": 35.147772},
+  "catalog": {
+    "dataset_id": "simulation",
+    "vehicle_profiles": [{"id": "vehicle-midsize-pumper-team-v1", "name": "예시 중형 펌프차", "input_width_m": 2.5, "width_basis": "UI 연결 시험용 합성 입력"}],
+    "analysis_configs": [{"id": "cfg-segformer-b2-corridor-v1", "algorithm_version": "example-only", "passage_deduction_m": 0.3, "yellow_upper_m": 0.3}]
+  },
+  "directions": [
+    {"camera_id": "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8", "direction_id": "example-east", "road_segment_id": "DM-193327-283490-U9HZ", "label": "예시 · 도착 골목 동쪽", "obstacle_target": true},
+    {"camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a", "direction_id": "example-south", "road_segment_id": "DM-193325-283628-1GLE", "label": "예시 · 백서로 남쪽", "obstacle_target": false},
+    {"camera_id": "CCTV-1198976540e158cf8d32e5a83a5ca80e", "direction_id": "example-north", "road_segment_id": "DM-193292-283547-YR44", "label": "예시 · 같은 도로 북쪽", "obstacle_target": false},
+    {"camera_id": "CCTV-1198976540e158cf8d32e5a83a5ca80e", "direction_id": "example-south", "road_segment_id": "DM-193292-283547-YR44", "label": "예시 · 같은 도로 남쪽", "obstacle_target": false}
+  ],
+  "outcomes": {
+    "clear": {"ai_color": "green", "raw_free_width_m": 4, "free_width_m": 3.7, "image": "./data/capture-example-clear.svg"},
+    "blocked": {"ai_color": "red", "raw_free_width_m": 2, "free_width_m": 1.7, "image": "./data/capture-example-blocked.svg"}
+  },
+  "get_response_example": {
+    "capture_request_id": "example-capreq-1", "context_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "status": "completed", "version": 3,
+    "status_path": "/api/v1/capture-requests/example-capreq-1", "executor_tab_id": "tab-demo-1", "scenario_id": "scenario-example-1",
+    "destination": {"lon": 126.926858, "lat": 35.147772}, "radius_m": 150, "camera_ids": ["CCTV-50e3d34ace375d9198ef46fd5d1ef3b8"],
+    "vehicle_profile_id": "vehicle-midsize-pumper-team-v1", "config_id": "cfg-segformer-b2-corridor-v1",
+    "created_at": "2026-10-29T00:00:00Z", "updated_at": "2026-10-29T00:00:02Z",
+    "items": [{"camera_id": "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8", "direction_id": "example-east", "road_segment_id": "DM-193327-283490-U9HZ",
+      "client_run_id": "cccccccc-cccc-4ccc-8ccc-cccccccccccc", "analysis_status": "succeeded", "photo_id": "example-photo-1", "captured_at": "2026-10-29T00:00:00Z", "scene_version": "example-scene-1",
+      "analysis_photo_id": null, "job_id": "example-job-1", "analysis_result_id": "example-result-1", "reason_code": null, "reason_message": null}]
+  }
+}

@@ -1,0 +1,66 @@
+{
+  "valid": true,
+  "independent_checks": [
+    {
+      "camera": "3-1",
+      "candidate": "whole_1820x1024",
+      "metrics_exact": true,
+      "labels_reconstructed_from_logits_exact": true,
+      "road_scores_exact": true,
+      "false_negative_class_counts": {
+        "2": 39,
+        "7": 21,
+        "9": 441
+      }
+    },
+    {
+      "camera": "3-1",
+      "candidate": "whole_sliding_equal_probability",
+      "metrics_exact": true,
+      "labels_reconstructed_from_logits_exact": true,
+      "road_scores_exact": true,
+      "false_negative_class_counts": {
+        "2": 29,
+        "7": 15,
+        "9": 176
+      }
+    },
+    {
+      "camera": "4-4",
+      "candidate": "whole_1820x1024",
+      "metrics_exact": true,
+      "labels_reconstructed_from_logits_exact": true,
+      "road_scores_exact": true,
+      "false_negative_class_counts": {
+        "1": 32872,
+        "2": 197,
+        "4": 8,
+        "5": 98,
+        "9": 3074,
+        "11": 72
+      }
+    },
+    {
+      "camera": "4-4",
+      "candidate": "whole_sliding_equal_probability",
+      "metrics_exact": true,
+      "labels_reconstructed_from_logits_exact": true,
+      "road_scores_exact": true,
+      "false_negative_class_counts": {
+        "1": 25885,
+        "2": 257,
+        "4": 15,
+        "5": 104,
+        "9": 2519,
+        "11": 37
+      }
+    }
+  ],
+  "input_hashes_unchanged": true,
+  "forward_calls": 2,
+  "new_fn_diagnosis_verified": {
+    "new_fn_vs512": 18260,
+    "became_sidewalk": 17571,
+    "top_quarter": 17835
+  }
+}

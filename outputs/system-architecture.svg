@@ -1,0 +1,137 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1740" viewBox="0 0 1800 1740" font-family="Malgun Gothic, Noto Sans CJK KR, sans-serif">
+<title>FireLane 목표 시스템 아키텍처와 현재 구현 상태</title>
+<desc>2026-10-08 목표 설계. 2026-11-10 DaCUP 선택 제외만 갱신. Docker Compose와 Terraform의 역할, 독립된 가상·현실 폭 KPI 및 현재 구현 상태. 배포 완료 그림이 아니다.</desc>
+<defs><marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto-start-reverse"><path d="M0,0 L9,4.5 L0,9" fill="#007f82"/></marker></defs>
+<rect width="1800" height="1740" fill="#f4f7fb"/>
+<text x="42" y="58" font-size="42" fill="#18374a" font-weight="700">FireLane 시스템 아키텍처</text>
+<text x="42" y="99" font-size="24" fill="#526879">2026-10-08 목표 설계  |  사진 분석 → 도로 상태 → 경로 추천·검토 → 3D 검증</text>
+<rect x="1335" y="30" width="425" height="53" rx="13" fill="#fff3d9" stroke="#eed5a5" stroke-width="2"/>
+<text x="1355" y="65" font-size="24" fill="#9a6a16" font-weight="700">설계안 · 구현/배포 완료 아님</text>
+<text x="44" y="146" font-size="28" fill="#18374a" font-weight="700">01  목표 서비스의 데이터 흐름</text>
+<text x="1145" y="146" font-size="22" fill="#526879">실선 = 데이터 전달  /  점선 = 배포 관리 범위</text>
+<rect x="40" y="176" width="360" height="674" rx="13" fill="#eaf2fc" stroke="#cbd9e4" stroke-width="2"/>
+<text x="62" y="219" font-size="26" fill="#2869b5" font-weight="700">사용자 브라우저</text>
+<rect x="62" y="268" width="316" height="151" rx="13" fill="white" stroke="#cbd9e4" stroke-width="2"/>
+<path d="M64,283 V404" stroke="#2869b5" stroke-width="5"/>
+<text x="80" y="304" font-size="25" fill="#2869b5" font-weight="700">GIS 관제 화면</text>
+<text x="80" y="342" font-size="22" fill="#526879">출발·목적지·차량 선택</text>
+<text x="80" y="375" font-size="22" fill="#526879">경로·사진 근거·사람 검토</text>
+<rect x="62" y="467" width="316" height="151" rx="13" fill="white" stroke="#cbd9e4" stroke-width="2"/>
+<path d="M64,482 V603" stroke="#2869b5" stroke-width="5"/>
+<text x="80" y="503" font-size="25" fill="#2869b5" font-weight="700">3D 실험 화면</text>
+<text x="80" y="541" font-size="22" fill="#526879">Three.js · 브라우저 렌더링</text>
+<text x="80" y="574" font-size="22" fill="#526879">가상 촬영·장애물·경로 검증</text>
+<rect x="62" y="666" width="316" height="151" rx="13" fill="white" stroke="#cbd9e4" stroke-width="2"/>
+<path d="M64,681 V802" stroke="#2869b5" stroke-width="5"/>
+<text x="80" y="702" font-size="25" fill="#2869b5" font-weight="700">현실 사진 · 입력 자료</text>
+<text x="80" y="740" font-size="22" fill="#526879">사진·도로 ID·촬영 정보</text>
+<text x="80" y="773" font-size="22" fill="#526879">GIS 가공 데이터는 별도 제공</text>
+<rect x="465" y="176" width="840" height="674" rx="13" fill="#e9f6f3" stroke="#007f82" stroke-width="2"/>
+<text x="488" y="219" font-size="26" fill="#007f82" font-weight="700">AWS 클라우드 · 서버와 비공개 저장소</text>
+<path d="M480,247 H1291 V599 H883 V831 H480 Z" fill="none" stroke="#007f82" stroke-width="2" stroke-dasharray="9 6"/>
+<rect x="490" y="268" width="790" height="104" rx="13" fill="white" stroke="#cbd9e4" stroke-width="2"/>
+<path d="M492,283 V357" stroke="#007f82" stroke-width="5"/>
+<text x="508" y="304" font-size="25" fill="#007f82" font-weight="700">EC2 1대 · 웹 제공 · HTTPS 진입점</text>
+<text x="508" y="342" font-size="22" fill="#526879">Compose: 웹·API·DB / GIS·3D 파일 제공 / API 요청 전달</text>
+<rect x="490" y="436" width="790" height="143" rx="13" fill="white" stroke="#cbd9e4" stroke-width="2"/>
+<path d="M492,451 V564" stroke="#007f82" stroke-width="5"/>
+<text x="508" y="472" font-size="25" fill="#007f82" font-weight="700">공통 API  /api/v1</text>
+<text x="508" y="510" font-size="22" fill="#526879">사진 등록·분석 작업·결과 조회 → 도로/차량 상태 → 경로 계산</text>
+<text x="508" y="543" font-size="22" fill="#526879">관제 선택·사람 판단·버전·실패 사유·권한·중복 요청</text>
+<rect x="490" y="664" width="375" height="153" rx="13" fill="white" stroke="#cbd9e4" stroke-width="2"/>
+<path d="M492,679 V802" stroke="#007f82" stroke-width="5"/>
+<text x="508" y="700" font-size="25" fill="#007f82" font-weight="700">PostgreSQL</text>
+<text x="508" y="738" font-size="22" fill="#526879">20개 테이블 · 관계·상태·이력</text>
+<text x="508" y="771" font-size="22" fill="#526879">영속 볼륨 + 별도 백업</text>
+<rect x="900" y="664" width="380" height="153" rx="13" fill="white" stroke="#cbd9e4" stroke-width="2"/>
+<path d="M902,679 V802" stroke="#007f82" stroke-width="5"/>
+<text x="918" y="700" font-size="25" fill="#007f82" font-weight="700">비공개 S3 · AWS 별도 자원</text>
+<text x="918" y="738" font-size="22" fill="#526879">사진·마스크·근거·실험 파일</text>
+<text x="918" y="771" font-size="22" fill="#526879">DB에는 object key·버전 참조</text>
+<text x="491" y="635" font-size="20" fill="#526879">EC2 내부 · 영속 DB</text>
+<text x="901" y="635" font-size="20" fill="#526879">EC2 밖 · S3 저장소</text>
+<rect x="1370" y="176" width="390" height="674" rx="13" fill="#f2ecf9" stroke="#cbd9e4" stroke-width="2"/>
+<text x="1391" y="219" font-size="25" fill="#7550a8" font-weight="700">AI 작업자 · 배치 위치 미정</text>
+<rect x="1390" y="268" width="350" height="104" rx="13" fill="white" stroke="#cbd9e4" stroke-width="2"/>
+<path d="M1392,283 V357" stroke="#7550a8" stroke-width="5"/>
+<text x="1408" y="304" font-size="25" fill="#7550a8" font-weight="700">기존 사전학습 모델</text>
+<text x="1408" y="342" font-size="22" fill="#526879">SegFormer 추론 · 추가 학습 없음</text>
+<rect x="1390" y="436" width="350" height="143" rx="13" fill="white" stroke="#cbd9e4" stroke-width="2"/>
+<path d="M1392,451 V564" stroke="#7550a8" stroke-width="5"/>
+<text x="1408" y="472" font-size="25" fill="#7550a8" font-weight="700">분할 · 통행폭 추정</text>
+<text x="1408" y="510" font-size="22" fill="#526879">ROI·GIS 기준폭·차량 제원</text>
+<text x="1408" y="543" font-size="22" fill="#526879">원본 폭·차감 후 폭·근거 제출</text>
+<text x="1392" y="640" font-size="21" fill="#526879">같은 서버 / 별도 서버 / 팀 PC</text>
+<text x="1392" y="674" font-size="21" fill="#526879">시간·메모리·비용 측정 후 결정</text>
+<text x="1392" y="708" font-size="21" fill="#526879">팀 PC는 먼저 HTTPS로 접속</text>
+<text x="1392" y="742" font-size="21" fill="#526879">정답 폭은 AI 입력에서 분리</text>
+<text x="1392" y="776" font-size="21" fill="#526879">DaCUP 선택 제외 · 11/10 결정</text>
+<polyline points="490,310 378,310" fill="none" stroke="#007f82" stroke-width="3" marker-end="url(#arrow)"/>
+<text x="405" y="296" font-size="19" fill="#007f82">웹</text>
+<polyline points="378,385 433,385 433,479 490,479" fill="none" stroke="#007f82" stroke-width="3" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
+<polyline points="378,542 433,542 433,537 490,537" fill="none" stroke="#007f82" stroke-width="3" marker-end="url(#arrow)"/>
+<polyline points="378,739 447,739 447,560 490,560" fill="none" stroke="#007f82" stroke-width="3" marker-end="url(#arrow)"/>
+<polyline points="884,372 884,436" fill="none" stroke="#007f82" stroke-width="3" marker-end="url(#arrow)"/>
+<polyline points="677,579 677,664" fill="none" stroke="#007f82" stroke-width="3" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
+<polyline points="1088,579 1088,664" fill="none" stroke="#007f82" stroke-width="3" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
+<polyline points="1280,512 1390,512" fill="none" stroke="#007f82" stroke-width="3" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
+<text x="1300" y="485" font-size="19" fill="#007f82">작업·결과</text>
+<polyline points="1565,372 1565,436" fill="none" stroke="#007f82" stroke-width="3" marker-end="url(#arrow)"/>
+<text x="44" y="903" font-size="28" fill="#18374a" font-weight="700">02  Docker 실행부터 Terraform 관리까지</text>
+<rect x="40" y="927" width="1720" height="181" rx="13" fill="#fffaf0" stroke="#dfc68e" stroke-width="2" stroke-dasharray="9 6"/>
+<rect x="62" y="948" width="507" height="136" rx="13" fill="white" stroke="#cbd9e4" stroke-width="2"/>
+<path d="M64,963 V1069" stroke="#9a6a16" stroke-width="5"/>
+<text x="80" y="984" font-size="25" fill="#9a6a16" font-weight="700">1  로컬 Compose 검증</text>
+<text x="80" y="1022" font-size="22" fill="#526879">웹·API·DB 컨테이너 + 영속 저장</text>
+<text x="80" y="1055" font-size="22" fill="#526879">사진 1장부터 GIS 결과까지 연결</text>
+<rect x="635" y="948" width="507" height="136" rx="13" fill="white" stroke="#cbd9e4" stroke-width="2"/>
+<path d="M637,963 V1069" stroke="#9a6a16" stroke-width="5"/>
+<text x="653" y="984" font-size="25" fill="#9a6a16" font-weight="700">2  Terraform으로 기반 정의</text>
+<text x="653" y="1022" font-size="22" fill="#526879">EC2·네트워크·보안 그룹·S3·IAM</text>
+<text x="653" y="1055" font-size="22" fill="#526879">plan 검토 → 자원 적용 · 상태 관리</text>
+<rect x="1208" y="948" width="528" height="136" rx="13" fill="white" stroke="#cbd9e4" stroke-width="2"/>
+<path d="M1210,963 V1069" stroke="#9a6a16" stroke-width="5"/>
+<text x="1226" y="984" font-size="25" fill="#9a6a16" font-weight="700">3  서버 Compose 배포·검증</text>
+<text x="1226" y="1022" font-size="22" fill="#526879">프로그램 실행·TLS·권한·로그</text>
+<text x="1226" y="1055" font-size="22" fill="#526879">재시작·실패·백업·복구·시간 확인</text>
+<polyline points="569,1017 635,1017" fill="none" stroke="#007f82" stroke-width="3" marker-end="url(#arrow)"/>
+<polyline points="1142,1017 1208,1017" fill="none" stroke="#007f82" stroke-width="3" marker-end="url(#arrow)"/>
+<text x="62" y="1142" font-size="21" fill="#526879">수동 배포를 먼저 했다면 기존 자원을 Terraform에 연결한다. 자원 관리와 앱 배포는 별도이며 새 DB·버킷으로 초기화하지 않는다.</text>
+<text x="44" y="1202" font-size="28" fill="#18374a" font-weight="700">03  독립 검증 목표 · 실제 달성 여부는 아직 미검증</text>
+<rect x="40" y="1227" width="555" height="156" rx="13" fill="white" stroke="#cbd9e4" stroke-width="2"/>
+<path d="M42,1242 V1368" stroke="#2869b5" stroke-width="5"/>
+<text x="58" y="1263" font-size="25" fill="#2869b5" font-weight="700">가상환경 폭 일치율 ≥95%</text>
+<text x="58" y="1301" font-size="22" fill="#526879">가상 이미지의 차감 전 AI 폭 ↔ 독립 정답</text>
+<text x="58" y="1334" font-size="22" fill="#526879">사진별 상대오차 일치율의 산술평균</text>
+<rect x="622" y="1227" width="555" height="156" rx="13" fill="white" stroke="#cbd9e4" stroke-width="2"/>
+<path d="M624,1242 V1368" stroke="#2869b5" stroke-width="5"/>
+<text x="640" y="1263" font-size="25" fill="#2869b5" font-weight="700">현실 사진 폭 일치율 ≥95%</text>
+<text x="640" y="1301" font-size="22" fill="#526879">차감 전 AI 폭 ↔ 같은 위치·배치의 실측</text>
+<text x="640" y="1334" font-size="22" fill="#526879">가상 결과와 합산하지 않고 별도 집계</text>
+<rect x="1204" y="1227" width="556" height="156" rx="13" fill="white" stroke="#cbd9e4" stroke-width="2"/>
+<path d="M1206,1242 V1368" stroke="#2869b5" stroke-width="5"/>
+<text x="1222" y="1263" font-size="25" fill="#2869b5" font-weight="700">3D 경로 성공률 ≥95%</text>
+<text x="1222" y="1301" font-size="22" fill="#526879">성공 기준·시나리오·반복 횟수는 미정</text>
+<text x="1222" y="1334" font-size="22" fill="#526879">서버 처리 실행별 10초 이내</text>
+<text x="61" y="1420" font-size="23" fill="#9a6a16" font-weight="700">30cm = GIS 노랑의 잔여 여유 0~0.3m  |  폭 허용오차가 아님  |  AI 폭의 단회 차감 0.3m와 별도 기준</text>
+<text x="44" y="1478" font-size="28" fill="#18374a" font-weight="700">04  현재 구현 상태 · 저장소 코드 기준</text>
+<rect x="40" y="1504" width="555" height="166" rx="13" fill="white" stroke="#cbd9e4" stroke-width="2"/>
+<path d="M42,1519 V1655" stroke="#2869b5" stroke-width="5"/>
+<text x="58" y="1540" font-size="25" fill="#2869b5" font-weight="700">현재 · 부분 구현</text>
+<text x="58" y="1578" font-size="22" fill="#526879">정적 GIS·로컬 사진 분석·조건부 폭 계약</text>
+<text x="58" y="1611" font-size="22" fill="#526879">3D 장면·편집·GCTV 표시</text>
+<text x="58" y="1644" font-size="22" fill="#526879">기존 Compose: web / etl</text>
+<rect x="622" y="1504" width="555" height="166" rx="13" fill="white" stroke="#cbd9e4" stroke-width="2"/>
+<path d="M624,1519 V1655" stroke="#007f82" stroke-width="5"/>
+<text x="640" y="1540" font-size="25" fill="#007f82" font-weight="700">목표 · 추가 구현 필요</text>
+<text x="640" y="1578" font-size="22" fill="#526879">공통 API·PostgreSQL/S3·사람 판단 이력</text>
+<text x="640" y="1611" font-size="22" fill="#526879">3D 촬영 → AI → 경로·검증 집계</text>
+<text x="640" y="1644" font-size="22" fill="#526879">새 Compose·Terraform (.tf 파일 없음)</text>
+<rect x="1204" y="1504" width="556" height="166" rx="13" fill="white" stroke="#cbd9e4" stroke-width="2"/>
+<path d="M1206,1519 V1655" stroke="#7550a8" stroke-width="5"/>
+<text x="1222" y="1540" font-size="25" fill="#7550a8" font-weight="700">후속 · 이번 완료선 밖</text>
+<text x="1222" y="1578" font-size="22" fill="#526879">실제 CCTV 수신·ROI 변화 감지</text>
+<text x="1222" y="1611" font-size="22" fill="#526879">T맵 비교 주행·발표용 내비 앱</text>
+<text x="1222" y="1644" font-size="22" fill="#526879">실제 차량 주행 안내·복수 경로 비교</text>
+<text x="43" y="1713" font-size="20" fill="#526879">정본: PRD §5.5 · outputs/03·05·07·09  |  기존 기능을 목표 배포·현장 검증 완료로 승계하지 않음</text>
+</svg>

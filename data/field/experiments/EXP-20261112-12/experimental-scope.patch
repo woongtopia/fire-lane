@@ -1,0 +1,114 @@
+--- a/scene3d/vehicles/playground/main.js
++++ b/scene3d/vehicles/playground/main.js
+@@ -23,6 +23,64 @@
+ import { createAutomaticCapture } from "../../integrated/automatic-capture.js";
+ import { createCaptureRequestWorker } from "../../integrated/capture-request-worker.js";
+ import { bindCaptureConnection } from "../../integrated/capture-connection.js";
++// EXP-20261112-12 / #464 only. Kept in the isolated worktree, not a product capture format.
++function experiment464SceneSnapshot(scene) {
++  const records=[];
++  scene.traverse(object=>records.push({object,role:object.userData?.role,visible:object.visible}));
++  return records;
++}
++function assertExperiment464SceneRestored(scene,records) {
++  const current=experiment464SceneSnapshot(scene);
++  if(current.length!==records.length || current.some((entry,index)=>entry.object!==records[index].object
++      || entry.role!==records[index].role || entry.visible!==records[index].visible)) {
++    throw new Error('실험 장면의 객체 역할·표시 상태가 원본과 다릅니다.');
++  }
++}
++async function saveExperiment464Scope({THREE,renderer,scene,camera,frame,saved,metadata,fault,weather,originalScene}) {
++  assertExperiment464SceneRestored(scene,originalScene);
++  const junctions=originalScene.filter(entry=>entry.role==='gis_junction_display_only');
++  if(!junctions.length)throw new Error('진단에 사용할 표시 전용 교차로 객체가 없습니다.');
++  let diagnostic;
++  try {
++    for(const entry of junctions)entry.object.userData.role='gis_min_width_band';
++    diagnostic=await captureCctvFrame({THREE,renderer,scene,camera,includeRoadMask:true,faultSimulation:fault,weather});
++  } finally {
++    for(const entry of junctions) {
++      entry.object.userData.role=entry.role;
++      entry.object.visible=entry.visible;
++    }
++    assertExperiment464SceneRestored(scene,originalScene);
++  }
++  const blobHash=async(blob)=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer())),
++    value=>value.toString(16).padStart(2,'0')).join('');
++  const [g0RgbHash,g1RgbHash,scopeHash]=await Promise.all([
++    blobHash(frame.blob),blobHash(diagnostic.blob),blobHash(diagnostic.roadMaskBlob)]);
++  if(g0RgbHash!==g1RgbHash || g0RgbHash!==saved.image_sha256) {
++    throw new Error('G0/G1 RGB가 일치하지 않아 진단 마스크를 저장하지 않았습니다.');
++  }
++  // Image-only transport avoids falsely declaring G1 as the official visible-road.binary.v2 GT.
++  const scopeMetadata=structuredClone(metadata);
++  delete scopeMetadata.road_mask;
++  Object.assign(scopeMetadata,{kind:'EXPERIMENTAL_SCOPE_CAPTURE',version:1,experimental_scope_only:true,
++    image_content:'JUNCTION_SCOPE_DIAGNOSTIC',analysis_input_usable:false,
++    scope_diagnostic:{experiment:'EXP-20261112-12',issue:464,variant:'G1',
++      label_space:'firelane.experimental-junction-scope.binary.v1',
++      labels:{background:0,road_or_display_only_junction:255},
++      purpose:'G1 versus G0 mask difference for scope-ignore scoring only; not ground truth or model input',
++      original_capture:{filename:saved.filename,relative_path:saved.relative_path,image_sha256:saved.image_sha256,
++        road_mask_filename:saved.road_mask.filename,road_mask_relative_path:saved.road_mask.relative_path,
++        road_mask_sha256:saved.road_mask.sha256},
++      rgb_check:{g0_sha256:g0RgbHash,g1_sha256:g1RgbHash,identical:true},
++      diagnostic_png_sha256:scopeHash,junction_object_count:junctions.length,
++      original_roles_and_visibility_restored:true,real_world_ground_truth:false}});
++  scopeMetadata.validation={...scopeMetadata.validation,analysis_input_usable:false,
++    input_reason_code:'EXPERIMENTAL_SCOPE_MASK_NOT_PHOTO',input_reason:'범위 진단 마스크이며 모델 입력·정답이 아닙니다.'};
++  const result=await saveCaptureFrame({blob:diagnostic.roadMaskBlob,gctvNumber:metadata.camera.gctv_number,metadata:scopeMetadata});
++  if(result.road_mask!==undefined || result.image_sha256!==scopeHash) {
++    throw new Error('진단 PNG 저장 응답의 유형·해시가 맞지 않습니다. 저장된 파일을 확인해 주세요.');
++  }
++  return result;
++}
+ const $ = (id) => document.getElementById(id);
+ const integrated = document.body.dataset.screen === 'integrated';
+ // 진입 HTML이 달라도 동일한 원본 자산을 읽는다.
+@@ -930,7 +988,7 @@
+     const startedSiteId=captureUi.siteId,startedDirectionId=captureUi.directionId;
+     captureUi.busy=true;syncCaptureButton();
+     captureStatus.textContent='선택한 가상 시점과 도로면 마스크를 촬영하고 있습니다.';captureStatus.dataset.state='loading';
+-    let captureStage='촬영 조건 확인';
++    let captureStage='촬영 조건 확인',originalSaved=null;
+     try {
+       // PNG를 비동기 인코딩하는 동안 선택·배치가 바뀌어도 촬영 순간의 근거를 보존한다.
+       const selection=display.getSelectedCapture();
+@@ -953,8 +1011,13 @@
+         const registrationError=getCaptureRegistrationError(metadata.camera);
+         if(registrationError)throw new Error(registrationError);
+       }
++      const scopeExperiment=captureUi.captureMode==='local-files'
++        && typeof globalThis.URLSearchParams==='function'
++        && new globalThis.URLSearchParams(globalThis.location?.search ?? '').get('experiment464')==='1';
++      const captureCamera=scopeExperiment ? selection.camera.clone() : selection.camera;
++      const originalScene=scopeExperiment ? experiment464SceneSnapshot(view.scene) : null;
+       captureStage='이미지·도로면 마스크 생성';
+-      const frame=await captureCctvFrame({THREE,renderer:view.renderer,scene:view.scene,camera:selection.camera,
++      const frame=await captureCctvFrame({THREE,renderer:view.renderer,scene:view.scene,camera:captureCamera,
+         includeRoadMask:true,faultSimulation:fault,weather});
+       if(disposed)return;
+       if(captureUi.captureMode==='common-api') {
+@@ -969,13 +1032,21 @@
+       }
+       captureStage='파일 저장';
+       const saved=await saveCaptureFrame({blob:frame.blob,roadMaskBlob:frame.roadMaskBlob,gctvNumber:option.number,metadata});
++      originalSaved=scopeExperiment ? saved : null;
+       if(disposed)return;
+       captureStatus.textContent=`저장 완료 · ${saved.filename} + ${saved.road_mask.filename} + 촬영 조건 JSON · ${saved.directory}`;
++      if(scopeExperiment) {
++        captureStage='G1 범위 진단 마스크 생성·저장';
++        const diagnostic=await saveExperiment464Scope({THREE,renderer:view.renderer,scene:view.scene,camera:captureCamera,
++          frame,saved,metadata,fault,weather,originalScene});
++        if(disposed)return;
++        captureStatus.textContent=`G0 원본 저장 완료 · ${saved.filename} + ${saved.road_mask.filename} · G1 범위 진단 PNG 저장 완료 · ${diagnostic.filename} · RGB 동일·역할 복원 확인 · ${saved.directory}`;
++      }
+       captureStatus.dataset.state='ready';
+       try { analysisPanel?.setCapture({blob:frame.blob,metadata,filename:saved.filename}); }
+       catch { captureStatus.textContent+=' · 분석 화면 준비 실패: 저장 파일은 보존됐습니다.'; }
+     } catch(error) {
+-      if(!disposed){captureStatus.textContent=`${captureUi.captureMode==='common-api'?'촬영 준비 실패':'촬영 저장 실패'} · ${captureStage} · ${error.message}`;captureStatus.dataset.state='error';}
++      if(!disposed){captureStatus.textContent=`${captureUi.captureMode==='common-api'?'촬영 준비 실패':'촬영 저장 실패'} · ${captureStage} · ${error.message}${originalSaved ? ` · G0 원본 ${originalSaved.filename} 및 마스크는 저장되어 보존됐습니다.` : ''}`;captureStatus.dataset.state='error';}
+     } finally {
+       captureUi.busy=false;
+       if(!disposed) {

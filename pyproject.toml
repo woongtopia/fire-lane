@@ -2,7 +2,7 @@
 name = "fire-lane"
 version = "0.1.0"
 description = "소방차 진입곤란 구간 자동 판정 및 우회 경로 탐색 (인공지능사관학교 7기 파이널)"
-requires-python = ">=3.11"
+requires-python = ">=3.12,<3.13"
 
 # 전체 프로젝트 의존성. 팀원은 이 파일 하나만 보면 된다.
 # 스택이 바뀌면 여기만 고치고 devcontainer를 리빌드하면 전원에게 전파된다.
@@ -37,6 +37,29 @@ dev = [
     "pre-commit>=3.8",
 ]
 
+# PostgreSQL 연결과 DB 구조 변경 이력 관리
+db = [
+    "alembic>=1.16,<2",
+    "sqlalchemy>=2.0,<3",
+    "psycopg[binary]>=3.3,<4",
+]
+
+# 신규 공통 HTTP API(/api/v1) 서버. DB 저장은 위 db 선택 의존성을 함께 쓴다.
+# 직접·간접 의존성의 정확한 판은 uv.lock으로 고정해 공유한다.
+# starlette·pydantic·pydantic-core는 코드가 직접 import하므로 따로 적는다.
+# boto3는 비공개 S3 저장(#251), crt는 aws login 프로필 인증에 쓴다.
+# 오류·설정 형식을 직접 쓰는 botocore도 적는다.
+api = [
+    "fastapi>=0.142.2,<0.143",
+    "python-multipart>=0.0.20,<1",
+    "starlette>=1.7,<1.8",
+    "pydantic>=2.13.5,<2.14",
+    "pydantic-core>=2.46.5,<2.47",
+    "uvicorn>=0.54,<0.55",
+    "boto3[crt]>=1.43.114,<2",
+    "botocore>=1.43.114,<2",
+]
+
 # ★ 단일 진입점. `python src/etl/pipeline.py` 는 cwd 에 따라 깨졌다.
 [project.scripts]
 fire-lane = "firelane.pipeline:main"
@@ -60,7 +83,7 @@ where = ["src"]
 
 [tool.ruff]
 line-length = 100
-target-version = "py311"
+target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
@@ -109,4 +132,7 @@ dev = [
     "ruff>=0.6",
     "pre-commit>=3.8",
     "olefile>=0.47",
+    # FastAPI TestClient가 쓰는 HTTP 클라이언트. 서버 실행에는 필요 없다.
+    # starlette 1.7은 httpx2를 먼저 쓰고 httpx는 지원 종료 예정 경고를 낸다.
+    "httpx2>=2.13.1,<3",
 ]

@@ -28,6 +28,7 @@ raw 없이 돈다. CI 에는 데이터 레이크가 없으므로 실물은 보�
 """
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
@@ -156,3 +157,39 @@ def test_norm_naming_is_stricter_than_raw():
         "  norm 의 존재 이유가 BOM · cp949 · CRLF 를 한 자리에서 없애는 것이다"
         "(PLAN #16).")
     re.compile(lay["naming"])  # 깨진 정규식이면 여기서 죽는다
+
+
+def test_prep_keeps_raw_only_reference_and_normalizes_csv_table(tmp_path, monkeypatch):
+    """참고 JSON은 raw에 보존하고 실제 표 입력만 UTF-8/LF norm으로 만든다."""
+    from firelane import prep
+
+    raw, norm = tmp_path / "raw", tmp_path / "norm"
+    reference_rel = "eais/eais_reference_jngj-dongmyeong_20260906.json"
+    table_rel = "gjcity/gjcity_rooms_jngj-donggu_20260925.csv"
+    reference = raw / reference_rel
+    table = raw / table_rel
+    reference.parent.mkdir(parents=True)
+    table.parent.mkdir(parents=True)
+    reference_bytes = b'{"Description": {}, "Data": []}\r\n'
+    table_text = "명칭,세대수\r\n동명주택,12\r\n"
+    reference.write_bytes(reference_bytes)
+    table.write_bytes(table_text.encode("cp949"))
+    state = tmp_path / "_prep.json"
+    monkeypatch.setattr(prep, "RAW", raw)
+    monkeypatch.setattr(prep, "NORM", norm)
+    monkeypatch.setattr(prep, "STATE", state)
+    monkeypatch.setattr(prep, "_sources", lambda: {"datasets": {
+        "reference": {"stem": "eais_reference", "kind": "raw_only", "encoding": "utf-8"},
+        "rooms": {"stem": "gjcity_rooms", "kind": "csv_table", "encoding": "cp949"},
+    }})
+
+    assert prep.run(apply=True) == 0
+
+    assert not (norm / reference_rel).exists()
+    assert (norm / table_rel).read_bytes() == table_text.replace("\r\n", "\n").encode("utf-8")
+    records = json.loads(state.read_text(encoding="utf-8"))["files"]
+    assert set(records) == {table_rel}
+    assert records[table_rel]["key"] == "rooms"
+    assert reference.read_bytes() == reference_bytes
+    assert table.read_bytes() == table_text.encode("cp949")
+    assert prep.check() == 0

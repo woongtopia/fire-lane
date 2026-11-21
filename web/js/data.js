@@ -20,6 +20,7 @@
    ★ 파일명이 키와 다른 것들(hyd → hydrants.geojson)은 여기서만 안다.
      종전에는 `FILES` 손딕셔너리가 app.js 안에 있었다.
    ════════════════════════════════════════════════════════════ */
+import { buildingAddressKey, buildingNameSourceUrl } from "./building-places.js";
 import { CONFIG } from "./config-access.js";
 
 /* ── 캐시 무효화 ─────────────────────────────────────────────
@@ -33,7 +34,7 @@ import { CONFIG } from "./config-access.js";
      (?t=Date.now()). 1KB 짜리라 비용이 없고, 그 뒤 모든 데이터는
      내용 해시 스탬프를 달아 캐시가 정상 동작한다.
 
-   ★ 스탬프는 판정 데이터의 내용 해시다(publish_web.py). 타임스탬프가
+   ★ 스탬프는 도로·CCTV 데이터의 내용 해시다(publish_web.py). 타임스탬프가
      아니므로 데이터가 그대로면 URL 도 그대로고 캐시가 그대로 산다. */
 let _build = "";
 
@@ -46,7 +47,6 @@ const SOURCE = name =>
 const FILENAME = {
   hyd  : "hydrants",
   sta  : "stations",
-  light: "streetlights",
 };
 
 const _cache = new Map();
@@ -63,11 +63,9 @@ export function load(key) {
   return _cache.get(key);
 }
 
-/* .geojson 이 아닌 발행물. 지금은 route_vehicle.json 하나다.
-   ★ 없으면 null 로 떨어진다. 이 파일은 파이프라인이 route_vehicle.csv 를
-     냈을 때만 발행되므로(publish_web.py), 없을 수 있다. 그때 화면은
-     "차량 비용 미적용" 을 밝히고 거리 기준으로 내려간다 — 조용히 다른
-     기준으로 계산하지 않는다. */
+/* 선택형 JSON 발행물. 파일이 없거나 읽기에 실패하면 null을 반환해
+   해당 보충 기능만 끈다. 차량 비용 미적용은 화면에 밝히고, 건물 상세는
+   아래의 형식·연결 검사를 통과한 보충 자료만 사용한다. */
 export function loadJson(name) {
   const k = "json:" + name;
   if (!_cache.has(k))
@@ -81,6 +79,79 @@ export function loadJson(name) {
 export async function loadAll(keys) {
   const vals = await Promise.all(keys.map(load));
   return Object.fromEntries(keys.map((k, i) => [k, vals[i]]));
+}
+
+const isRecord = value => value !== null && typeof value === "object" && !Array.isArray(value);
+const isSourceDate = value => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+  Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
+const isSourceFloor = value => value === null || (Number.isInteger(value) && value > 0);
+const isPointPair = value => Array.isArray(value) && value.length === 2 &&
+  value.every(Number.isFinite) && Math.abs(value[0]) <= 180 && Math.abs(value[1]) <= 90;
+const isRoomInfo = value => isRecord(value) && typeof value.name === "string" &&
+  typeof value.lot_address === "string" && Boolean(value.lot_address.trim()) &&
+  (value.households === null || (Number.isInteger(value.households) && value.households >= 0)) &&
+  isSourceDate(value.source_date) &&
+  (!Object.hasOwn(value, "registered_names") || (Array.isArray(value.registered_names) &&
+    value.registered_names.every(name => typeof name === "string" && Boolean(name.trim())))) &&
+  (!Object.hasOwn(value, "representative_point") || isPointPair(value.representative_point));
+const isNameInfo = value => isRecord(value) &&
+  ["name", "lot_address", "road_address", "source", "source_version", "record_id"]
+    .every(key => typeof value[key] === "string" && Boolean(value[key].trim())) &&
+  Boolean(buildingNameSourceUrl(value.source_url)) &&
+  (value.source_date === null || isSourceDate(value.source_date)) &&
+  isPointPair(value.representative_point);
+const isTenant = feature => {
+  const p = feature?.properties, c = feature?.geometry?.coordinates;
+  return feature?.type === "Feature" && isRecord(p) &&
+    ["name", "cat", "sub", "addr", "store_id", "building_id"].every(key => typeof p[key] === "string") &&
+    (p.floor === null || Number.isFinite(p.floor)) && isSourceDate(p.source_date) &&
+    feature.geometry?.type === "Point" && Array.isArray(c) && c.length === 2 &&
+    c.every(Number.isFinite) && Math.abs(c[0]) <= 180 && Math.abs(c[1]) <= 90;
+};
+const validBuildingInfo = value => isRecord(value) && value.schema === "firelane.building-info.v1" &&
+  Array.isArray(value.buildings) && value.buildings.every(row => isRecord(row) &&
+    typeof row.building_id === "string" && typeof row.road_address === "string" &&
+    isSourceFloor(row.source_floors) && isSourceDate(row.source_date) &&
+    (!Object.hasOwn(row, "room_info") || isRoomInfo(row.room_info)) &&
+    (!Object.hasOwn(row, "name_info") || (isNameInfo(row.name_info) &&
+      buildingAddressKey(row.name_info.road_address) === buildingAddressKey(row.road_address)))) &&
+  value.tenants?.type === "FeatureCollection" && Array.isArray(value.tenants.features) &&
+  value.tenants.features.every(isTenant);
+
+/* 보충 자료는 기존 건물의 ID와 주소가 양쪽에서 유일하게 일치할 때만 붙인다.
+   원본 형상·높이·flo를 바꾸지 않으며 결측 층수도 null 그대로 보존한다. */
+export function applyBuildingInfo(buildings, candidate) {
+  if(candidate == null) return {buildings, buildingInfo:null};
+  if(!validBuildingInfo(candidate) || !Array.isArray(buildings?.features)){
+    console.warn("building_info.json 형식 불일치 — 기존 지도만 표시합니다");
+    return {buildings, buildingInfo:null};
+  }
+  const key = (id, address) => (typeof id === "string" || Number.isFinite(id)) &&
+    String(id).trim() && typeof address === "string" && address.trim()
+    ? JSON.stringify([String(id), address]) : null;
+  const count = values => {
+    const result = new Map();
+    for(const value of values) if(value !== null) result.set(value, (result.get(value) || 0) + 1);
+    return result;
+  };
+  const originalKeys = buildings.features.map(f => key(f.properties?.BUL_MAN_NO, f.properties?.road_address));
+  const supplementKeys = candidate.buildings.map(row => key(row.building_id, row.road_address));
+  const originalCount = count(originalKeys), supplementCount = count(supplementKeys);
+  const rows = new Map(candidate.buildings.map((row, index) => [supplementKeys[index], row]));
+  const features = buildings.features.map((feature, index) => {
+    const identity = originalKeys[index];
+    const row = originalCount.get(identity) === 1 && supplementCount.get(identity) === 1
+      ? rows.get(identity) : null;
+    return {...feature, properties:{...feature.properties,
+      ...(row ? {source_floors:row.source_floors, source_date:row.source_date,
+        ...(row.room_info ? {room_info:{...row.room_info,
+          ...(row.room_info.registered_names ? {registered_names:[...row.room_info.registered_names]} : {}),
+          ...(row.room_info.representative_point
+            ? {representative_point:[...row.room_info.representative_point]} : {})}} : {}),
+        ...(row.name_info ? {name_info:{...row.name_info,
+          representative_point:[...row.name_info.representative_point]}} : {})} : {})}};
+  });
+  return {buildings:{...buildings, features}, buildingInfo:candidate};
 }
 
 /* ── 스코프 ──────────────────────────────────────────────────
@@ -105,10 +176,9 @@ export const markerKeys = () =>
   [...new Set(CONFIG.markers.map(m => m.data).filter(Boolean))];
 
 /* 화면이 처음 뜨는 데 필요한 전부. main.js 가 이것 하나만 부른다. */
-/* ★ 2026-08-23 lightpoles 추가. 발행만 되고 아무도 안 읽던 레이어다.
-   `test_web_data_has_no_unintended_orphan` 의 화이트리스트에서도 뺀다. */
-export const BASE_KEYS = ["segments", "buildings", "boundary", "poi",
-                          "lightpoles"];
+/* 가로등(lightpoles·streetlights)은 2026-11-17 사용자 요청으로 화면에서 빼 읽지 않는다.
+   발행 자료는 남기고 `test_web_data_has_no_unintended_orphan` 의 화이트리스트에 적었다. */
+export const BASE_KEYS = ["segments", "buildings", "boundary", "poi"];
 
 export async function loadInitial() {
   // ★ view.json 을 **먼저** 받는다. 그래야 _build 가 채워지고 이후
@@ -116,11 +186,13 @@ export async function loadInitial() {
   //   어떤 파일은 스탬프 없이 나가고 어떤 파일은 붙는다.
   const view = await loadView();
   const keys = [...BASE_KEYS, ...markerKeys()];
-  const [data, mask, maskSoft, routeVehicle] = await Promise.all([
+  const [data, mask, routeVehicle, apartments, supplementalBuildings] = await Promise.all([
     loadAll(keys),
     load("mask"),
-    load("mask_soft"),
     loadJson("route_vehicle"),   // 차량 비용 경로. 없으면 null
+    loadJson("apartment_candidates"),
+    loadJson("building_info"),
   ]);
-  return { ...data, view, mask, maskSoft, routeVehicle };
+  const {buildings, buildingInfo} = applyBuildingInfo(data.buildings, supplementalBuildings);
+  return { ...data, buildings, view, mask, routeVehicle, apartments, buildingInfo };
 }

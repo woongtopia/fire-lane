@@ -36,6 +36,9 @@ data/processed/_lineage.json
 # ── web/data 는 커밋한다 ───────────────────────────────────
 !web/data/**
 
+# 같은 장면 입력으로 준비·패키징할 때 생성하는 3D 호환 버전이다.
+/scene3d/integrated/scene-version.json
+
 # ── 작업 잔해 ──────────────────────────────────────────────
 .work/
 data/desk/
@@ -61,6 +64,18 @@ __pycache__/
 
 # ── 로컬 환경 ──────────────────────────────────────────────
 .env
+
+# FireLane 로컬 DB 비밀번호 파일
+/.secrets/
+
+# Terraform 실행 자료. .terraform.lock.hcl은 공유하는 의존성 잠금 파일이다.
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+*.tfvars.json
+.terraform.tfstate.lock.info
 
 # 일회성 적용 스크립트. 저장소에 남기지 않는다.
 apply.sh

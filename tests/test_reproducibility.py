@@ -175,7 +175,11 @@ def test_no_fifth_doc():
     #   2026-08-26 에 기각·정정한 옛 판정을 그대로 들고 있었다.
     #   한 항목이 두 곳에 있으면 한쪽만 고치는 날이 온다 — 그날이 왔다.
     #   `glob` → `rglob` 으로 하위 폴더까지 본다.
-    allowed = {"MASTER.md", "PLAN.md", "DECISIONS.md", "PRD.md"}
+    # 2026-09-22 사용자 요청: ROI_PROGRESS는 개발 이어쓰기 기록이다.
+    # 제품·계약 정본 네 문서는 그대로 두고 이 기록 파일만 별도로 허용한다.
+    canonical = {"MASTER.md", "PLAN.md", "DECISIONS.md", "PRD.md"}
+    # 2026-10-24 사용자 결정: CONNECT는 파트 연결 주소·ID·기본값 한 장이다(DECISIONS §344).
+    allowed = canonical | {"ROI_PROGRESS.md", "CONNECT.md"}
     extra = sorted(str(p.relative_to(ROOT)) for p in (ROOT / "docs").rglob("*.md")
                    if p.name not in allowed or p.parent != ROOT / "docs")
     assert not extra, (
@@ -197,12 +201,29 @@ def test_no_fifth_doc():
         "AGENTS.md",                    # 공통 에이전트 실행 안내. 제품 규약 정본이 아니다
         "CLAUDE.md",                    # AGENTS.md를 읽는 Claude Code 연결 파일
         "web/README.md",                # UI 담당용 실행 안내
+        "infra/s3-test/README.md",      # 비공개 시험 S3 설치·실행·정리 안내
+        "infra/api/README.md",          # 공통 API·DB·Docker·EC2 실행 안내
+        "scene3d/README.md",            # 3D 편집·시연·촬영 실행 안내
+        "infra/dev-deploy/README.md",   # 기존 EC2 자동 배포 설치·실행·중지 안내
         "src/firelane/README.md",       # 대장 작성법 · kind 표
         "data/field/fieldsheet.md",     # 야장. 들고 나가는 종이다
+        # 관리카드 전사·제원 출처 참고자료다. 판정 규약 정본이 아니다(DECISIONS §269).
+        "data/field/fire_vehicle_cards_README.md",
+        # 보유 현황 CSV의 출처·공공누리 4유형 표기 조건·차종 대응 근거다. 판정 규약 정본이 아니다.
+        "data/field/fire_fleet_README.md",
         # ★ 2026-08-27. 규약을 서술하는 문서가 아니라 **양식**이다.
         #   GitHub 이 PR 화면에 자동으로 채워 넣는 폼이고, 내용의 정본은
         #   MASTER §12 다. 강제자는 tools/pr_body_check.py 가 따로 든다.
         ".github/pull_request_template.md",
+        # 2026-10-25 사용자 결정: 실험 기록 agent. 규약 정본이 아니라 Claude Code가 호출하는
+        #   실행 절차다. 기록 형식의 정본은 이슈 #350·07 §5이고 이 파일은 그 절차를 옮긴 것이다.
+        ".claude/agents/experiment-recorder.md",
+        # 2026-11-05 사용자 요청: 화면 실행·확인 스킬. 규약 정본이 아니라 실행 절차이며
+        #   명령의 정본은 web/·scene3d/·infra/api README다.
+        ".claude/skills/firelane-web-check/SKILL.md",
+        # 2026-11-05 사용자 요청: 화면 디자인 기준 스킬. 판정 색·상태 표시의 정본은
+        #   06 §2.2·src/firelane/segments.py이고 이 파일은 그 기준을 지키는 작업 절차다.
+        ".claude/skills/firelane-ui-design/SKILL.md",
     }
     # ★ 백업·캐시는 저장소 내용이 아니다. `.gitignore` 가 이미 빼는 것들이고
     #   여기서도 같은 선을 긋는다 — 안 그러면 배포 스크립트가 만든
@@ -213,44 +234,81 @@ def test_no_fifth_doc():
         q.relative_to(ROOT).as_posix() for q in ROOT.rglob("*.md")
         if not any(part in skip_dir or part.startswith("_backup_")
                    for part in q.parts)
-        and q.relative_to(ROOT).as_posix() not in ok)
+        and q.relative_to(ROOT).as_posix() not in ok
+        # 이슈 #350의 experiment-recorder가 요구하는 실험 입력 기록이다.
+        # 실험 폴더의 다른 문서나 하위 폴더까지 허용하지 않는다.
+        and not re.fullmatch(
+            r"data/field/experiments/EXP-[0-9]{8}-[0-9]{2}/inputs\.md",
+            q.relative_to(ROOT).as_posix(),
+        ))
     assert not stray, (
         f"정본 목록 밖에서 자란 문서: {stray}\n"
         "  PRD · MASTER · PLAN · DECISIONS 중 적절한 정본으로 통합하라.\n"
         "  실행 안내라면 README 로 올린다.")
 
 
+@pytest.mark.parametrize("path, allowed", [
+    ("data/field/experiments/EXP-20261026-01/inputs.md", True),
+    ("data/field/experiments/report.md", False),
+    ("data/field/experiments/EXP-20261026-01/notes.md", False),
+    ("data/field/experiments/EXP-20261026-01/nested/inputs.md", False),
+    ("data/field/experiments/EXP-20261026-1/inputs.md", False),
+    ("data/other/EXP-20261026-01/inputs.md", False),
+])
+def test_experiment_inputs_do_not_allow_extra_documents(tmp_path, monkeypatch, path, allowed):
+    monkeypatch.setitem(globals(), "ROOT", tmp_path)
+    document = tmp_path / path
+    document.parent.mkdir(parents=True)
+    document.write_text("실험 입력 기록\n", encoding="utf-8")
+    if allowed:
+        test_no_fifth_doc()
+    else:
+        with pytest.raises(AssertionError, match="정본 목록 밖"):
+            test_no_fifth_doc()
+
+
+def _master_structure_code() -> str:
+    """MASTER §5-4와 알파벳 하위 절에 나눈 구조 블록을 모두 읽는다."""
+    text = (ROOT / "docs/MASTER.md").read_text(encoding="utf-8")
+    section = re.search(
+        r"^### 5-4\. 저장소 구조\s*\n(.*?)(?=^### 5-5\. |^## 6\. |\Z)",
+        text, re.M | re.S)
+    assert section, "MASTER §5-4 구조 절을 찾을 수 없다"
+    blocks = re.findall(r"```[^\n]*\n(.*?)```", section.group(1), re.S)
+    assert blocks, "MASTER §5-4 구조 블록을 찾을 수 없다"
+    return "\n".join(blocks)
+
+
 def test_readme_structure_lists_real_files():
     """
-    ★ README 의 구조 목록이 실재하는 파일을 가리켜야 한다.
+    ★ MASTER 의 구조 목록이 실재하는 파일을 가리켜야 한다.
 
     2026-08-18 리팩으로 `seg/` 6모듈이 생기고 `tools/*_2026*.py` 8개가
     사라졌는데 README 는 옛 구조를 그대로 적고 있었다. 다음 사람이
     1,168줄짜리 `segments.py` 를 찾다가 429줄을 보고 "뭐가 사라졌지" 한다.
     """
-    rd = (ROOT / "README.md").read_text(encoding="utf-8")
-    block = re.search(r"## 구조\s*\n+```(.*?)```", rd, re.S)
-    assert block, "README 구조 블록을 찾을 수 없다"
+    structure = _master_structure_code()
 
     missing = []
-    for line in block.group(1).splitlines():
+    names = {p.name for p in ROOT.rglob("*.py")
+             if p.is_file() and "__pycache__" not in p.parts}
+    for line in structure.splitlines():
         name = line.strip().split()[0] if line.strip() else ""
         if not name.endswith(".py"):
             continue
         if "*" in name:                      # 글롭 표기는 건너뛴다
             continue
-        hits = list(ROOT.rglob(name.split("/")[-1]))
-        if not any("__pycache__" not in str(h) for h in hits):
+        if name.split("/")[-1] not in names:
             missing.append(name)
-    assert not missing, f"README 에 적혔는데 없는 파일: {missing}"
+    assert not missing, f"MASTER §5-4에 적혔는데 없는 파일: {missing}"
 
 
 def test_readme_lists_the_seg_modules():
-    """`seg/` 는 이제 계산의 본체다. README 구조에서 빠지면 안 된다."""
-    rd = (ROOT / "README.md").read_text(encoding="utf-8")
+    """`seg/` 계산 모듈은 상세 구조를 옮긴 MASTER에서도 빠지면 안 된다."""
+    structure = _master_structure_code()
     for mod in ("params.py", "graph.py", "width.py", "geom.py",
                 "roadname.py", "report.py"):
-        assert mod in rd, f"README 구조에 seg/{mod} 가 없다"
+        assert mod in structure, f"MASTER §5-4 구조에 seg/{mod} 가 없다"
 
 
 def test_open_questions_live_in_plan_not_master():

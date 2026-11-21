@@ -1,0 +1,261 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="3280" height="2490" viewBox="0 0 3280 2490" role="img" aria-labelledby="title description">
+<title id="title">FireLane PostgreSQL 20개 테이블 목표 ERD</title>
+<desc id="description">2026-10-08 목표 설계. DDL 및 실행 DB 미구현. 핵심 PK와 FK, 비공개 S3 참조, 실제·가상 독립 평가를 표시한다. 전체 제약은 데이터베이스 설계서 3·4절에 있다.</desc>
+<defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8" fill="#9aabb8"/></marker></defs>
+<style>text{font-family:"Malgun Gothic","Noto Sans KR",sans-serif;fill:#193141}.field{font-family:Consolas,"DejaVu Sans Mono",monospace;font-size:21px}.label{font-size:22px;fill:#526b7c}.small{font-size:20px;fill:#607487}</style>
+<rect width="3280" height="2490" fill="#f4f7fa"/>
+<text x="52" y="70" font-size="46" font-weight="700">FireLane  데이터 관계도</text>
+<text x="54" y="112" font-size="25" font-weight="400">PostgreSQL · 20개 테이블 · 핵심 PK / FK · 2026-10-08</text>
+<rect x="2590" y="36" width="636" height="59" rx="14" fill="#fff0d5"/>
+<text x="2620" y="75" font-size="26" font-weight="700" style="fill:#8c5811">목표 설계  |  DDL·실행 DB 미구현</text>
+<text x="54" y="157" font-size="22" font-weight="400">PK 기본키  ·  FK → 참조 테이블  ·  ? NULL 허용  ·  연결선은 대표 관계(부모 → 자식)  ·  전체 44개 FK는 본문 §4.2</text>
+<text x="2130" y="157" font-size="22" font-weight="600" style="fill:#26795f">녹색 추가 표시: 기존 16개에 더한 4개 테이블</text>
+<path d="M 419.0 598 V 622" fill="none" stroke="#9aabb8" stroke-width="2.5" marker-end="url(#arrow)"/>
+<text x="433.0" y="616" font-size="17" font-weight="600" style="fill:#758996">N</text>
+<path d="M 419.0 974 V 998" fill="none" stroke="#9aabb8" stroke-width="2.5" marker-end="url(#arrow)"/>
+<text x="433.0" y="992" font-size="17" font-weight="600" style="fill:#758996">N</text>
+<path d="M 419.0 1350 V 1374" fill="none" stroke="#9aabb8" stroke-width="2.5" marker-end="url(#arrow)"/>
+<text x="433.0" y="1368" font-size="17" font-weight="600" style="fill:#758996">N?</text>
+<path d="M 784 1422 H 824 V 670 H 864" fill="none" stroke="#9aabb8" stroke-width="2.5" marker-end="url(#arrow)"/>
+<text x="832" y="658" font-size="17" font-weight="600" style="fill:#758996">N</text>
+<path d="M 1229.0 598 V 622" fill="none" stroke="#9aabb8" stroke-width="2.5" marker-end="url(#arrow)"/>
+<text x="1243.0" y="616" font-size="17" font-weight="600" style="fill:#758996">N</text>
+<path d="M 1229.0 974 V 998" fill="none" stroke="#9aabb8" stroke-width="2.5" marker-end="url(#arrow)"/>
+<text x="1243.0" y="992" font-size="17" font-weight="600" style="fill:#758996">0..N</text>
+<path d="M 1229.0 1350 V 1374" fill="none" stroke="#9aabb8" stroke-width="2.5" marker-end="url(#arrow)"/>
+<text x="1243.0" y="1368" font-size="17" font-weight="600" style="fill:#758996">N</text>
+<path d="M 1594 1046 H 1634 V 670 H 1674" fill="none" stroke="#9aabb8" stroke-width="2.5" marker-end="url(#arrow)"/>
+<text x="1642" y="658" font-size="17" font-weight="600" style="fill:#758996">N?</text>
+<path d="M 2039.0 598 V 622" fill="none" stroke="#9aabb8" stroke-width="2.5" marker-end="url(#arrow)"/>
+<text x="2053.0" y="616" font-size="17" font-weight="600" style="fill:#758996">N?</text>
+<path d="M 2039.0 1350 V 1374" fill="none" stroke="#9aabb8" stroke-width="2.5" marker-end="url(#arrow)"/>
+<text x="2053.0" y="1368" font-size="17" font-weight="600" style="fill:#758996">N</text>
+<path d="M 2039.0 1726 V 1750" fill="none" stroke="#9aabb8" stroke-width="2.5" marker-end="url(#arrow)"/>
+<text x="2053.0" y="1744" font-size="17" font-weight="600" style="fill:#758996">0..1</text>
+<path d="M 2404 1798 H 2444 V 294 H 2484" fill="none" stroke="#9aabb8" stroke-width="2.5" marker-end="url(#arrow)"/>
+<text x="2452" y="282" font-size="17" font-weight="600" style="fill:#758996">N</text>
+<text x="54" y="204" font-size="29" font-weight="700" style="fill:#176d83">01  도로와 사진 입력</text>
+<text x="54" y="232" font-size="20" font-weight="400" style="fill:#607487">기존 GIS ID와 출처를 보존</text>
+<rect x="54" y="246" width="730" height="352" rx="14" fill="#fff" stroke="#d2dde5" stroke-width="1.5"/>
+<path d="M 68 246 H 770 Q 784 246 784 260 V 316 H 54 V 260 Q 54 246 68 246" fill="#176d83"/>
+<text x="74" y="291" font-size="30" font-weight="700" style="fill:#fff">road_node</text>
+<text x="74" y="346" font-size="22" font-weight="400" style="fill:#526b7c">도로 연결점 · 좌표 미확인은 NULL</text>
+<text x="74" y="381" font-size="24" font-weight="400" class="field">PK    id</text>
+<text x="74" y="408" font-size="24" font-weight="400" class="field">?     longitude</text>
+<text x="74" y="435" font-size="24" font-weight="400" class="field">?     latitude</text>
+<rect x="54" y="622" width="730" height="352" rx="14" fill="#fff" stroke="#d2dde5" stroke-width="1.5"/>
+<path d="M 68 622 H 770 Q 784 622 784 636 V 692 H 54 V 636 Q 54 622 68 622" fill="#176d83"/>
+<text x="74" y="667" font-size="30" font-weight="700" style="fill:#fff">road_segment</text>
+<text x="74" y="722" font-size="22" font-weight="400" style="fill:#526b7c">도로 구간 · 기존 seg_uid 대응 확인</text>
+<text x="74" y="757" font-size="24" font-weight="400" class="field">PK    id</text>
+<text x="74" y="784" font-size="24" font-weight="400" class="field">FK    from_node_id → road_node</text>
+<text x="74" y="811" font-size="24" font-weight="400" class="field">FK    to_node_id → road_node</text>
+<text x="74" y="838" font-size="24" font-weight="400" class="field">      length_m</text>
+<text x="74" y="865" font-size="24" font-weight="400" class="field">?     reference_width_m</text>
+<rect x="54" y="998" width="730" height="352" rx="14" fill="#fff" stroke="#d2dde5" stroke-width="1.5"/>
+<path d="M 68 998 H 770 Q 784 998 784 1012 V 1068 H 54 V 1012 Q 54 998 68 998" fill="#176d83"/>
+<text x="74" y="1043" font-size="30" font-weight="700" style="fill:#fff">camera</text>
+<text x="74" y="1098" font-size="22" font-weight="400" style="fill:#526b7c">실제 CCTV / 수동 시점 / 가상 카메라</text>
+<text x="74" y="1133" font-size="24" font-weight="400" class="field">PK    id</text>
+<text x="74" y="1160" font-size="24" font-weight="400" class="field">FK    road_segment_id → road_segment</text>
+<text x="74" y="1187" font-size="24" font-weight="400" class="field">FK?   entry_node_id → road_node</text>
+<text x="74" y="1214" font-size="24" font-weight="400" class="field">      kind</text>
+<text x="74" y="1241" font-size="24" font-weight="400" class="field">?     cctv_site_id</text>
+<rect x="54" y="1374" width="730" height="352" rx="14" fill="#fff" stroke="#d2dde5" stroke-width="1.5"/>
+<path d="M 68 1374 H 770 Q 784 1374 784 1388 V 1444 H 54 V 1388 Q 54 1374 68 1374" fill="#176d83"/>
+<text x="74" y="1419" font-size="30" font-weight="700" style="fill:#fff">photo</text>
+<text x="74" y="1474" font-size="22" font-weight="400" style="fill:#526b7c">실제·가상 사진 · 파일은 비공개 S3</text>
+<text x="74" y="1509" font-size="24" font-weight="400" class="field">PK    id</text>
+<text x="74" y="1536" font-size="24" font-weight="400" class="field">FK    road_segment_id → road_segment</text>
+<text x="74" y="1563" font-size="24" font-weight="400" class="field">FK?   camera_id → camera</text>
+<text x="74" y="1590" font-size="24" font-weight="400" class="field">      source_kind</text>
+<text x="74" y="1617" font-size="24" font-weight="400" class="field">object_key · object_version_id?</text>
+<text x="74" y="1644" font-size="24" font-weight="400" class="field">scenario_id? · scene_version?</text>
+<text x="74" y="1671" font-size="24" font-weight="400" class="field">?     experiment_manifest_key</text>
+<text x="74" y="1698" font-size="24" font-weight="400" class="field">      storage_status</text>
+<rect x="54" y="1750" width="730" height="352" rx="14" fill="#fff" stroke="#d2dde5" stroke-width="1.5"/>
+<path d="M 68 1750 H 770 Q 784 1750 784 1764 V 1820 H 54 V 1764 Q 54 1750 68 1750" fill="#176d83"/>
+<text x="74" y="1795" font-size="30" font-weight="700" style="fill:#fff">vehicle_profile</text>
+<text x="74" y="1850" font-size="22" font-weight="400" style="fill:#526b7c">통행 대상 차량 · 제원과 미러 범위 확인</text>
+<text x="74" y="1885" font-size="24" font-weight="400" class="field">PK    id</text>
+<text x="74" y="1912" font-size="24" font-weight="400" class="field">?     input_width_m</text>
+<text x="74" y="1939" font-size="24" font-weight="400" class="field">      width_basis</text>
+<text x="74" y="1966" font-size="24" font-weight="400" class="field">?     source_ref</text>
+<text x="864" y="204" font-size="29" font-weight="700" style="fill:#385aa6">02  분석과 독립 폭 평가</text>
+<text x="864" y="232" font-size="20" font-weight="400" style="fill:#607487">추정값·판정값·정답을 구분</text>
+<rect x="864" y="246" width="730" height="352" rx="14" fill="#fff" stroke="#d2dde5" stroke-width="1.5"/>
+<path d="M 878 246 H 1580 Q 1594 246 1594 260 V 316 H 864 V 260 Q 864 246 878 246" fill="#385aa6"/>
+<text x="884" y="291" font-size="30" font-weight="700" style="fill:#fff">analysis_config</text>
+<text x="884" y="346" font-size="22" font-weight="400" style="fill:#526b7c">불변 설정 버전 · 차감과 노랑 기준은 별개</text>
+<text x="884" y="381" font-size="24" font-weight="400" class="field">PK    id</text>
+<text x="884" y="408" font-size="24" font-weight="400" class="field">      algorithm_version</text>
+<text x="884" y="435" font-size="24" font-weight="400" class="field">      passage_deduction_m</text>
+<text x="884" y="462" font-size="24" font-weight="400" class="field">      yellow_upper_m</text>
+<rect x="864" y="622" width="730" height="352" rx="14" fill="#fff" stroke="#d2dde5" stroke-width="1.5"/>
+<path d="M 878 622 H 1580 Q 1594 622 1594 636 V 692 H 864 V 636 Q 864 622 878 622" fill="#385aa6"/>
+<text x="884" y="667" font-size="30" font-weight="700" style="fill:#fff">analysis_job</text>
+<rect x="1508" y="642" width="66" height="31" rx="8" fill="#d5f4e5"/>
+<text x="1521" y="665" font-size="20" font-weight="700" style="fill:#196847">추가</text>
+<text x="884" y="722" font-size="22" font-weight="400" style="fill:#526b7c">비동기 작업 · 중복 수령과 역순 게시 제어</text>
+<text x="884" y="757" font-size="24" font-weight="400" class="field">PK    id</text>
+<text x="884" y="784" font-size="24" font-weight="400" class="field">FK    photo_id → photo</text>
+<text x="884" y="811" font-size="24" font-weight="400" class="field">FK    config_id → analysis_config</text>
+<text x="884" y="838" font-size="24" font-weight="400" class="field">FK    vehicle_profile_id → vehicle_profile</text>
+<text x="884" y="865" font-size="24" font-weight="400" class="field">      client_run_id</text>
+<text x="884" y="892" font-size="24" font-weight="400" class="field">      input_sequence</text>
+<text x="884" y="919" font-size="24" font-weight="400" class="field">      publish_base_version</text>
+<text x="884" y="946" font-size="24" font-weight="400" class="field">      status</text>
+<rect x="864" y="998" width="730" height="352" rx="14" fill="#fff" stroke="#d2dde5" stroke-width="1.5"/>
+<path d="M 878 998 H 1580 Q 1594 998 1594 1012 V 1068 H 864 V 1012 Q 864 998 878 998" fill="#385aa6"/>
+<text x="884" y="1043" font-size="30" font-weight="700" style="fill:#fff">analysis_result</text>
+<text x="884" y="1098" font-size="22" font-weight="400" style="fill:#526b7c">AI 원본 보존 · 작업·차량별 결과 최대 1개</text>
+<text x="884" y="1133" font-size="24" font-weight="400" class="field">PK    id</text>
+<text x="884" y="1160" font-size="24" font-weight="400" class="field">FK    analysis_job_id → analysis_job</text>
+<text x="884" y="1187" font-size="24" font-weight="400" class="field">FK    photo_id → photo</text>
+<text x="884" y="1214" font-size="24" font-weight="400" class="field">FK    config_id → analysis_config</text>
+<text x="884" y="1241" font-size="24" font-weight="400" class="field">FK    vehicle_profile_id → vehicle_profile</text>
+<text x="884" y="1268" font-size="24" font-weight="400" class="field">?     raw_free_width_m</text>
+<text x="884" y="1295" font-size="24" font-weight="400" class="field">?     free_width_m</text>
+<text x="884" y="1322" font-size="24" font-weight="400" class="field">      publication_status</text>
+<rect x="864" y="1374" width="730" height="352" rx="14" fill="#fff" stroke="#d2dde5" stroke-width="1.5"/>
+<path d="M 878 1374 H 1580 Q 1594 1374 1594 1388 V 1444 H 864 V 1388 Q 864 1374 878 1374" fill="#385aa6"/>
+<text x="884" y="1419" font-size="30" font-weight="700" style="fill:#fff">analysis_measurement</text>
+<text x="884" y="1474" font-size="22" font-weight="400" style="fill:#526b7c">측정선별 환산 근거 · 복합 PK</text>
+<text x="884" y="1509" font-size="24" font-weight="400" class="field">PK/FK analysis_result_id → analysis_result</text>
+<text x="884" y="1536" font-size="24" font-weight="400" class="field">PK    line_no</text>
+<text x="884" y="1563" font-size="24" font-weight="400" class="field">road_px · free_px</text>
+<text x="884" y="1590" font-size="24" font-weight="400" class="field">      reference_width_m</text>
+<text x="884" y="1617" font-size="24" font-weight="400" class="field">      raw_free_width_m</text>
+<rect x="864" y="1750" width="730" height="352" rx="14" fill="#fff" stroke="#d2dde5" stroke-width="1.5"/>
+<path d="M 878 1750 H 1580 Q 1594 1750 1594 1764 V 1820 H 864 V 1764 Q 864 1750 878 1750" fill="#385aa6"/>
+<text x="884" y="1795" font-size="30" font-weight="700" style="fill:#fff">validation_sample</text>
+<text x="884" y="1850" font-size="22" font-weight="400" style="fill:#526b7c">가상·현실 독립 정답 · 각각 평균 95% 이상</text>
+<text x="884" y="1885" font-size="24" font-weight="400" class="field">PK    id</text>
+<text x="884" y="1912" font-size="24" font-weight="400" class="field">FK    photo_id → photo</text>
+<text x="884" y="1939" font-size="24" font-weight="400" class="field">FK?   analysis_result_id → analysis_result</text>
+<text x="884" y="1966" font-size="24" font-weight="400" class="field">      measured_free_width_m</text>
+<text x="884" y="1993" font-size="24" font-weight="400" class="field">      measurement_ref</text>
+<text x="884" y="2020" font-size="24" font-weight="400" class="field">      method</text>
+<text x="884" y="2047" font-size="24" font-weight="400" class="field">      dataset_role</text>
+<text x="1674" y="204" font-size="29" font-weight="700" style="fill:#26795f">03  유효 판단과 경로 조회</text>
+<text x="1674" y="232" font-size="20" font-weight="400" style="fill:#607487">AI 원본과 사람 판단을 분리</text>
+<rect x="1674" y="246" width="730" height="352" rx="14" fill="#fff" stroke="#d2dde5" stroke-width="1.5"/>
+<path d="M 1688 246 H 2390 Q 2404 246 2404 260 V 316 H 1674 V 260 Q 1674 246 1688 246" fill="#26795f"/>
+<text x="1694" y="291" font-size="30" font-weight="700" style="fill:#fff">manual_judgment</text>
+<rect x="2318" y="266" width="66" height="31" rx="8" fill="#d5f4e5"/>
+<text x="2331" y="289" font-size="20" font-weight="700" style="fill:#196847">추가</text>
+<text x="1694" y="346" font-size="22" font-weight="400" style="fill:#526b7c">사람 판단 · 사유·기한·철회 이력 보존</text>
+<text x="1694" y="381" font-size="24" font-weight="400" class="field">PK    id</text>
+<text x="1694" y="408" font-size="24" font-weight="400" class="field">FK    road_segment_id → road_segment</text>
+<text x="1694" y="435" font-size="24" font-weight="400" class="field">FK    vehicle_profile_id → vehicle_profile</text>
+<text x="1694" y="462" font-size="24" font-weight="400" class="field">FK?   based_on_analysis_result_id → analysis_result</text>
+<text x="1694" y="489" font-size="24" font-weight="400" class="field">      based_on_status_version</text>
+<text x="1694" y="516" font-size="24" font-weight="400" class="field">      decision</text>
+<text x="1694" y="543" font-size="24" font-weight="400" class="field">?     expires_at</text>
+<text x="1694" y="570" font-size="24" font-weight="400" class="field">      status</text>
+<rect x="1674" y="622" width="730" height="352" rx="14" fill="#fff" stroke="#d2dde5" stroke-width="1.5"/>
+<path d="M 1688 622 H 2390 Q 2404 622 2404 636 V 692 H 1674 V 636 Q 1674 622 1688 622" fill="#26795f"/>
+<text x="1694" y="667" font-size="30" font-weight="700" style="fill:#fff">road_status</text>
+<rect x="2318" y="642" width="66" height="31" rx="8" fill="#d5f4e5"/>
+<text x="2331" y="665" font-size="20" font-weight="700" style="fill:#196847">추가</text>
+<text x="1694" y="722" font-size="22" font-weight="400" style="fill:#526b7c">도로×차량 현재본 · 원본 이력과 별도</text>
+<text x="1694" y="757" font-size="24" font-weight="400" class="field">PK/FK road_segment_id → road_segment</text>
+<text x="1694" y="784" font-size="24" font-weight="400" class="field">PK/FK vehicle_profile_id → vehicle_profile</text>
+<text x="1694" y="811" font-size="24" font-weight="400" class="field">FK?   analysis_result_id → analysis_result</text>
+<text x="1694" y="838" font-size="24" font-weight="400" class="field">FK?   baseline_photo_id → photo</text>
+<text x="1694" y="865" font-size="24" font-weight="400" class="field">FK?   active_manual_judgment_id → manual_judgment</text>
+<text x="1694" y="892" font-size="24" font-weight="400" class="field">      version</text>
+<text x="1694" y="919" font-size="24" font-weight="400" class="field">      latest_input_sequence</text>
+<rect x="1674" y="998" width="730" height="352" rx="14" fill="#fff" stroke="#d2dde5" stroke-width="1.5"/>
+<path d="M 1688 998 H 2390 Q 2404 998 2404 1012 V 1068 H 1674 V 1012 Q 1674 998 1688 998" fill="#26795f"/>
+<text x="1694" y="1043" font-size="30" font-weight="700" style="fill:#fff">control_session</text>
+<text x="1694" y="1098" font-size="22" font-weight="400" style="fill:#526b7c">GIS 관제 세션 · 과거 navigation_session</text>
+<text x="1694" y="1133" font-size="24" font-weight="400" class="field">PK    id</text>
+<text x="1694" y="1160" font-size="24" font-weight="400" class="field">      created_by</text>
+<text x="1694" y="1187" font-size="24" font-weight="400" class="field">      selection_version</text>
+<text x="1694" y="1214" font-size="24" font-weight="400" class="field">      selection_status</text>
+<rect x="1674" y="1374" width="730" height="352" rx="14" fill="#fff" stroke="#d2dde5" stroke-width="1.5"/>
+<path d="M 1688 1374 H 2390 Q 2404 1374 2404 1388 V 1444 H 1674 V 1388 Q 1674 1374 1688 1374" fill="#26795f"/>
+<text x="1694" y="1419" font-size="30" font-weight="700" style="fill:#fff">route_query</text>
+<text x="1694" y="1474" font-size="22" font-weight="400" style="fill:#526b7c">같은 상태·차량·그래프 버전의 경로 조회</text>
+<text x="1694" y="1509" font-size="24" font-weight="400" class="field">PK    id</text>
+<text x="1694" y="1536" font-size="24" font-weight="400" class="field">FK    control_session_id → control_session</text>
+<text x="1694" y="1563" font-size="24" font-weight="400" class="field">FK    origin_node_id → road_node</text>
+<text x="1694" y="1590" font-size="24" font-weight="400" class="field">FK    destination_node_id → road_node</text>
+<text x="1694" y="1617" font-size="24" font-weight="400" class="field">FK    vehicle_profile_id → vehicle_profile</text>
+<text x="1694" y="1644" font-size="24" font-weight="400" class="field">FK?   analysis_request_id → analysis_job</text>
+<text x="1694" y="1671" font-size="24" font-weight="400" class="field">?     state_snapshot_key</text>
+<text x="1694" y="1698" font-size="24" font-weight="400" class="field">      road_graph_version</text>
+<rect x="1674" y="1750" width="730" height="352" rx="14" fill="#fff" stroke="#d2dde5" stroke-width="1.5"/>
+<path d="M 1688 1750 H 2390 Q 2404 1750 2404 1764 V 1820 H 1674 V 1764 Q 1674 1750 1688 1750" fill="#26795f"/>
+<text x="1694" y="1795" font-size="30" font-weight="700" style="fill:#fff">route_candidate</text>
+<text x="1694" y="1850" font-size="22" font-weight="400" style="fill:#526b7c">조회당 단일 우회 후보 · ETA는 후속</text>
+<text x="1694" y="1885" font-size="24" font-weight="400" class="field">PK    id</text>
+<text x="1694" y="1912" font-size="24" font-weight="400" class="field">FK    query_id → route_query</text>
+<text x="1694" y="1939" font-size="24" font-weight="400" class="field">FK    guidance_end_node_id → road_node</text>
+<text x="1694" y="1966" font-size="24" font-weight="400" class="field">      distance_m</text>
+<text x="1694" y="1993" font-size="24" font-weight="400" class="field">      status</text>
+<text x="1694" y="2020" font-size="24" font-weight="400" class="field">?     policy_version</text>
+<text x="2484" y="204" font-size="29" font-weight="700" style="fill:#7b558e">04  선택·추적·파일 근거</text>
+<text x="2484" y="232" font-size="20" font-weight="400" style="fill:#607487">재현과 재전송을 위한 기록</text>
+<rect x="2484" y="246" width="730" height="352" rx="14" fill="#fff" stroke="#d2dde5" stroke-width="1.5"/>
+<path d="M 2498 246 H 3200 Q 3214 246 3214 260 V 316 H 2484 V 260 Q 2484 246 2498 246" fill="#7b558e"/>
+<text x="2504" y="291" font-size="30" font-weight="700" style="fill:#fff">route_segment</text>
+<text x="2504" y="346" font-size="22" font-weight="400" style="fill:#526b7c">후보의 순서 있는 도로 · 복합 PK</text>
+<text x="2504" y="381" font-size="24" font-weight="400" class="field">PK/FK route_candidate_id → route_candidate</text>
+<text x="2504" y="408" font-size="24" font-weight="400" class="field">PK    sequence_no</text>
+<text x="2504" y="435" font-size="24" font-weight="400" class="field">FK    road_segment_id → road_segment</text>
+<text x="2504" y="462" font-size="24" font-weight="400" class="field">FK?   analysis_result_id → analysis_result</text>
+<text x="2504" y="489" font-size="24" font-weight="400" class="field">FK?   manual_judgment_id → manual_judgment</text>
+<text x="2504" y="516" font-size="24" font-weight="400" class="field">      road_status_version</text>
+<text x="2504" y="543" font-size="24" font-weight="400" class="field">      effective_passability</text>
+<rect x="2484" y="622" width="730" height="352" rx="14" fill="#fff" stroke="#d2dde5" stroke-width="1.5"/>
+<path d="M 2498 622 H 3200 Q 3214 622 3214 636 V 692 H 2484 V 636 Q 2484 622 2498 622" fill="#7b558e"/>
+<text x="2504" y="667" font-size="30" font-weight="700" style="fill:#fff">route_selection</text>
+<text x="2504" y="722" font-size="22" font-weight="400" style="fill:#526b7c">GIS 선택 이력 · 버전 증가를 한 트랜잭션으로</text>
+<text x="2504" y="757" font-size="24" font-weight="400" class="field">PK/FK control_session_id → control_session</text>
+<text x="2504" y="784" font-size="24" font-weight="400" class="field">PK    selection_version</text>
+<text x="2504" y="811" font-size="24" font-weight="400" class="field">FK    query_id → route_query</text>
+<text x="2504" y="838" font-size="24" font-weight="400" class="field">FK    route_candidate_id → route_candidate</text>
+<text x="2504" y="865" font-size="24" font-weight="400" class="field">      selected_at</text>
+<rect x="2484" y="998" width="730" height="352" rx="14" fill="#fff" stroke="#d2dde5" stroke-width="1.5"/>
+<path d="M 2498 998 H 3200 Q 3214 998 3214 1012 V 1068 H 2484 V 1012 Q 2484 998 2498 998" fill="#7b558e"/>
+<text x="2504" y="1043" font-size="30" font-weight="700" style="fill:#fff">processing_event</text>
+<text x="2504" y="1098" font-size="22" font-weight="400" style="fill:#526b7c">접수 전 실패부터 GIS 표시까지 실행 추적</text>
+<text x="2504" y="1133" font-size="24" font-weight="400" class="field">PK    id</text>
+<text x="2504" y="1160" font-size="24" font-weight="400" class="field">?     client_run_id</text>
+<text x="2504" y="1187" font-size="24" font-weight="400" class="field">FK?   query_id → route_query</text>
+<text x="2504" y="1214" font-size="24" font-weight="400" class="field">FK?   analysis_job_id → analysis_job</text>
+<text x="2504" y="1241" font-size="24" font-weight="400" class="field">FK?   analysis_result_id → analysis_result</text>
+<text x="2504" y="1268" font-size="24" font-weight="400" class="field">?     duration_ms</text>
+<text x="2504" y="1295" font-size="24" font-weight="400" class="field">?     client_outcome</text>
+<rect x="2484" y="1374" width="730" height="352" rx="14" fill="#fff" stroke="#d2dde5" stroke-width="1.5"/>
+<path d="M 2498 1374 H 3200 Q 3214 1374 3214 1388 V 1444 H 2484 V 1388 Q 2484 1374 2498 1374" fill="#7b558e"/>
+<text x="2504" y="1419" font-size="30" font-weight="700" style="fill:#fff">evidence</text>
+<text x="2504" y="1474" font-size="22" font-weight="400" style="fill:#526b7c">사진·결과·경로 근거 · 파일은 비공개 S3</text>
+<text x="2504" y="1509" font-size="24" font-weight="400" class="field">PK    id</text>
+<text x="2504" y="1536" font-size="24" font-weight="400" class="field">FK?   photo_id → photo</text>
+<text x="2504" y="1563" font-size="24" font-weight="400" class="field">FK?   analysis_result_id → analysis_result</text>
+<text x="2504" y="1590" font-size="24" font-weight="400" class="field">FK?   query_id → route_query</text>
+<text x="2504" y="1617" font-size="24" font-weight="400" class="field">      object_key</text>
+<text x="2504" y="1644" font-size="24" font-weight="400" class="field">      storage_status</text>
+<rect x="2484" y="1750" width="730" height="352" rx="14" fill="#fff" stroke="#d2dde5" stroke-width="1.5"/>
+<path d="M 2498 1750 H 3200 Q 3214 1750 3214 1764 V 1820 H 2484 V 1764 Q 2484 1750 2498 1750" fill="#7b558e"/>
+<text x="2504" y="1795" font-size="30" font-weight="700" style="fill:#fff">api_request</text>
+<rect x="3128" y="1770" width="66" height="31" rx="8" fill="#d5f4e5"/>
+<text x="3141" y="1793" font-size="20" font-weight="700" style="fill:#196847">추가</text>
+<text x="2504" y="1850" font-size="22" font-weight="400" style="fill:#526b7c">재전송 중복 방지 · resource_id는 일반 FK 아님</text>
+<text x="2504" y="1885" font-size="24" font-weight="400" class="field">PK    actor_id</text>
+<text x="2504" y="1912" font-size="24" font-weight="400" class="field">PK    operation</text>
+<text x="2504" y="1939" font-size="24" font-weight="400" class="field">PK    request_key</text>
+<text x="2504" y="1966" font-size="24" font-weight="400" class="field">      request_fingerprint</text>
+<text x="2504" y="1993" font-size="24" font-weight="400" class="field">?     resource_id</text>
+<text x="2504" y="2020" font-size="24" font-weight="400" class="field">      state</text>
+<rect x="54" y="2170" width="3162" height="138" rx="14" fill="#e9f1f7" stroke="#99adbf" stroke-dasharray="9 6"/>
+<text x="76" y="2209" font-size="28" font-weight="700">비공개 S3  |  PostgreSQL 테이블 밖의 파일 저장소</text>
+<text x="76" y="2247" font-size="23" font-weight="400">photo.object_key / object_version_id · photo.experiment_manifest_key · evidence.object_key · route_query.state_snapshot_key</text>
+<text x="76" y="2283" font-size="23" font-weight="400">파일 키는 DB 외래키가 아닌 객체 참조다. API 권한 확인 · 파일/DB 부분 실패 · 보관/파기 상태 · 백업 복구를 함께 관리한다.</text>
+<text x="54" y="2353" font-size="26" font-weight="700">평가: 가상 폭 평균 ≥95% / 현실 폭 평균 ≥95% / 3D 경로 성공률 ≥95% — 자료와 분모를 각각 분리</text>
+<text x="54" y="2395" font-size="24" font-weight="400">폭 일치율 = 100 − |차감 전 AI 폭 − 독립 정답 폭| ÷ 독립 정답 폭 × 100  ·  ±30cm 통과율 아님  ·  추가 학습 없음</text>
+<text x="54" y="2437" font-size="23" font-weight="400">실제/가상 고정 데이터셋 분리 · simulation이면 시나리오/장면/manifest 필수 · 미산출은 NULL+사유 · 세부 열/복합 FK/제약은 03 §3·4</text>
+</svg>

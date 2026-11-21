@@ -1,0 +1,4 @@
+/generated/*
+!/generated/site.json
+!/generated/places.json
+__pycache__/

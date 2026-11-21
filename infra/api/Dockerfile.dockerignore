@@ -1,0 +1,35 @@
+# API와 선택형 AI 실행 파일만 전송한다. 사진·모델·AWS state·비밀 파일은 제외한다.
+**
+!pyproject.toml
+!uv.lock
+!src/
+!src/**
+!infra/
+!infra/api/
+!infra/api/requirements-ai.txt
+!tools/
+!tools/serve.py
+!tools/frame_change.py
+!tools/photo_api_proxy.py
+!tools/prepare_scene3d.py
+!tools/segment_photo.py
+!tools/road_width_service.py
+!tools/dacup_photo.py
+!tools/scene3d_capture.py
+!tools/check_ai_runtime.py
+!tools/check_model_readiness.py
+!tools/estimate_photo_width.mjs
+!web/
+!web/js/
+!web/js/package.json
+!web/js/segmentation-preview.js
+!web/js/segmentation-line.js
+!web/js/road-roi.js
+!web/js/road-minimum.js
+# 사진 등록의 camera_id 검사용 CCTV 위치 대장(공공데이터). 사진·모델은 여전히 제외한다(DECISIONS §347).
+!web/data/
+!web/data/cctv.geojson
+# real에서만 받는 팀 추가 CCTV 지점(DECISIONS §448·§453).
+!web/real-cctv-sites.geojson
+**/__pycache__/
+**/*.pyc

@@ -1,0 +1,17 @@
+# 기존 compose.ec2-https.yml 뒤에 더하는 로그인 없는 공용 시연 화면.
+# 같은 target의 템플릿만 교체하고 기존 포트·인증서·API·DB는 보존한다.
+# 일반 API 실행은 인증을 유지하며, 이 공개 시연 덧판에서만 공용 접근을 켠다.
+services:
+  api:
+    environment:
+      FIRE_LANE_API_PUBLIC_DEMO: "true"
+  edge:
+    environment:
+      FIRELANE_PUBLIC_HOST: ${FIRELANE_PUBLIC_HOST:?Set the existing HTTPS host name}
+    volumes:
+      - ./infra/web/team-site.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ./web:/usr/share/nginx/html:ro
+      - ./scene3d:/usr/share/firelane/scene3d:ro
+      - ./src/contracts/scene_package_draft.json:/usr/share/firelane/src/contracts/scene_package_draft.json:ro
+      - ./src/contracts/placement_policy_draft.json:/usr/share/firelane/src/contracts/placement_policy_draft.json:ro
+      - ./infra/web/team-site-deployment.json:/opt/firelane/team-site-deployment.json:ro

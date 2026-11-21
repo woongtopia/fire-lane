@@ -30,83 +30,54 @@
    ════════════════════════════════════════════════════════════ */
 import { S } from "../state.js";
 import { $ } from "../dom.js";
-import { VERDICT, REASON, vColor } from "../verdict.js";
 
-/* ── 통과 여유 줄 ────────────────────────────────────────────
-   기여: @marscoolcat · 2026-09-01
+import { roadWidthStatusText } from "../demo/road-widths.js";
 
-   ★ 이 줄은 지도 색을 바꾸지 않는다. 색이 바뀌는 것은 이 숫자뿐이다.
-     설계 원칙 6 — 판정은 파이프라인이 낸 verdict 가 정본이고 화면은
-     재판정하지 않는다. 여기서 하는 일은 "네가 고른 차 기준으로 얼마나
-     남는가"를 따로 답하는 것이지 판정을 다시 내리는 것이 아니다.
-
-   ★ 왜 필요한가. 설계 원칙 4 — "판정 색만 주지 않는다. 폭 수치와 여유를
-     함께 준다." 인터뷰(2026-08-24)에서 현장은 여유 8cm 에도 진입하고
-     수치를 안 보고 내려서 판단한다고 했다. 색만 주면 화면을 안 믿는다.
-
-   ★ 여유의 정의가 두 개다(인수인계 §2-3). 여기는 통과선 대비다.
-       GIS 툴팁 종전 = 전폭 대비   = 유효폭 − 2.5
-       여기          = 통과선 대비 = 유효폭 − (전폭 + 안전여유)
-     같은 골목이 화면마다 다른 숫자로 보이므로 라벨에 "통과 여유"라고
-     적고 기준 차량과 통과선을 바로 아래 줄에 함께 밝힌다.
-     ★ 라벨을 그냥 "여유"로 줄이지 말 것. 그 순간 두 정의가 섞인다.
-
-   ★ 단위는 m 로 통일한다. 종전 계획의 cm 표기(+70cm)와 섞이면 두 숫자가
-     같은 축인지조차 안 읽힌다.
-
-   ★ 3색의 기준. 판정 4색을 쓰지 않는다 — 이 줄은 판정이 아니다.
-       여유 < 0        통과선에 못 미친다
-       0 ≤ 여유 < 0.3  들어가지만 여유가 없다. 8cm 진입 사례가 여기다
-       0.3 ≤ 여유      여유 있음
-     0.3m 는 사이드미러 접고 서행하는 폭이 아니라 그냥 눈금이다.
-     현장 근거가 생기면 바꿀 것.
-
-   ★ 모르면 모른다고 쓴다. 폭이 없거나(회색 2건) 차량 제원이 없으면
-     (조연차) 숫자를 만들지 않고 "—" 를 낸다. 0 으로 채우면 모르는 것이
-     아는 것처럼 계산에 들어간다.
-   ──────────────────────────────────────────────────────────── */
-export function marginRow(widthM){
-  const v = S.vehicle;
-  if (!v || v.passLine == null) return "";      // 차량 제원 미확인
-  const w = (widthM == null || widthM === "") ? null : Number(widthM);
-  const base = `<dt title="선택한 기준 차량의 통과선(전폭+안전여유) 대비 남는 폭">통과 여유</dt>`;
-  if (w == null || !isFinite(w))
-    return `${base}<dd class="mgn none">—</dd>`;
-  const m = w - v.passLine;
-  const cls = m < 0 ? "bad" : m < 0.3 ? "tight" : "ok";
-  const sign = m >= 0 ? "+" : "\u2212";
-  return `${base}<dd class="mgn ${cls}">${sign}${Math.abs(m).toFixed(2)} m</dd>`;
+let activeAssessmentTip = null;
+const esc = value => String(value ?? "").replace(/[&<>"']/g,
+  c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const meters = value => value == null || value === "" || !Number.isFinite(Number(value))
+  ? null : Number(value).toFixed(2)+" m";
+/* 도로에 올리면 뜨는 창은 폭 두 가지만 적는다(2026-11-17 사용자 요청).
+   최소 통행 폭은 사진에서 잰 차감 전 값이다. 숫자가 없으면 0 대신 그 이유를 적는다.
+   차감·통과선·잔여 여유와 판정 사유는 사진창에서 본다. */
+export function assessmentHTML(p,store){
+  const measured = ["photo","shared"].includes(p.demo_width_source) ? meters(p.demo_effective_width_m) : null;
+  const status = !p.demo_verdict ? "미확인" : !p.demo_ai_enabled ? "사진 AI 미반영"
+    : roadWidthStatusText(p.seg_uid,store);
+  return `<div class="id">${esc(p.road_name || "도로명 없음")}</div>
+    <dl><dt>최소 통행 폭</dt><dd>${measured ?? esc(status)}</dd>
+    <dt>${p.width_src === "field" ? "실측 도로 폭" : "도면 도로 폭"}</dt><dd>${meters(p.width_min_m) ?? "—"}</dd></dl>`;
 }
 
-/* 기준 차량 줄. 설계 원칙 5 — 기준을 안 밝힌 수치는 뜻을 잃는다. */
-function basisRow(){
-  const v = S.vehicle;
-  if (!v) return "";
-  const pl = v.passLine == null ? "제원 미확인" : `통과선 ${v.passLine.toFixed(2)} m`;
-  const warn = v.match && v.match !== "확정" ? ` · 제원 ${v.match}` : "";
-  return `<div class="basis-v">기준 ${v.label} · ${pl}${warn}</div>`;
+export function refreshAssessmentTooltip(features,store){
+  if(!activeAssessmentTip) return;
+  const {tip,roadId,map} = activeAssessmentTip;
+  const feature = features.find(item => item.properties?.seg_uid === roadId);
+  if(map !== S.map || !feature){
+    tip.style.display = "none";
+    activeAssessmentTip = null;
+    return;
+  }
+  tip.innerHTML = assessmentHTML(feature.properties,store);
 }
 
 export function bindTooltip(){
   const tip = $("#tip");
+  activeAssessmentTip = null;
+  const hide = () => { tip.style.display="none"; activeAssessmentTip = null; };
   S.map.on("mousemove","seg-l", e => {
+    // 팝업 위를 이동할 때 그 아래 도로 설명으로 상세 정보를 덮지 않는다.
+    if(e.originalEvent?.target?.closest?.(".maplibregl-popup")){ hide(); return; }
     const p = e.features[0].properties;
-    const v = VERDICT[p.verdict] || VERDICT.unknown;
-    const n = x => (x==null||x==="") ? "—" : Number(x).toFixed(2)+" m";
-    /* 도로명의 224번길 등은 유지하고 GIS가 붙인 번호 범위는 숨긴다. */
-    const name = p.road_name || "도로명 없음";
-    const isNfa = p.nfa_designated==="true" || p.nfa_designated===true;
-    tip.innerHTML =
-      `<div class="id">${name}</div>
-       <div class="vd" style="color:rgb(${vColor(p.verdict in VERDICT ? p.verdict : "unknown")})">${v.nm}</div>
-       ${p.unknown_reason?`<div class="rsn">${REASON[p.unknown_reason]||""}</div>`:""}
-       <dl><dt title="포장된 도로 노면만 잰 폭. 화면의 선 굵기가 이 값이다">도로 폭</dt><dd>${n(p.width_min_m)}</dd>
-         ${marginRow(p.width_min_m)}</dl>
-       ${basisRow()}
-       ${isNfa?`<div class="nfa">소방청 지정 기준 충족 · 연속 ${p.run_length_m} m</div>`:""}`;
+    activeAssessmentTip = p.demo_verdict ? {tip,roadId:p.seg_uid,map:S.map} : null;
+    tip.innerHTML = assessmentHTML(p);
     tip.style.display="block";
     tip.style.left = Math.min(e.point.x+14, innerWidth-210)+"px";
     tip.style.top  = (e.point.y+14)+"px";
   });
-  S.map.on("mouseleave","seg-l", () => { tip.style.display="none"; });
+  S.map.on("mouseleave","seg-l", hide);
+  // 클릭으로 상세 팝업이 열릴 때 마지막 호버를 정리한다. 레이어 등록 순서와 무관하다.
+  S.map.on("click", hide);
+  S.map.on("remove", hide);
 }

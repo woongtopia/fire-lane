@@ -1,0 +1,1374 @@
+TAP version 13
+# Subtest: saved virtual photo → analysis → road result uses the same scenario and session credentials
+ok 1 - saved virtual photo → analysis → road result uses the same scenario and session credentials
+  ---
+  duration_ms: 88.1249
+  type: 'test'
+  ...
+# Subtest: GCTV photos on the same road verify publication within each captured scenario
+ok 2 - GCTV photos on the same road verify publication within each captured scenario
+  ---
+  duration_ms: 18.077
+  type: 'test'
+  ...
+# Subtest: the same published result remains current when its scenario road version has increased
+ok 3 - the same published result remains current when its scenario road version has increased
+  ---
+  duration_ms: 3.5002
+  type: 'test'
+  ...
+# Subtest: virtual photo transport refuses unsaved, mismatched or cross-server registry before network
+ok 4 - virtual photo transport refuses unsaved, mismatched or cross-server registry before network
+  ---
+  duration_ms: 2.1981
+  type: 'test'
+  ...
+# Subtest: inactive analysis configurations are rejected before uploading a photo
+ok 5 - inactive analysis configurations are rejected before uploading a photo
+  ---
+  duration_ms: 1.8423
+  type: 'test'
+  ...
+# Subtest: API address accepts HTTPS or this PC and rejects credentials, unsafe paths and redirects
+ok 6 - API address accepts HTTPS or this PC and rejects credentials, unsafe paths and redirects
+  ---
+  duration_ms: 5.0458
+  type: 'test'
+  ...
+# Subtest: blank and /api/v1 API addresses resolve to the same secure or loopback page origin
+ok 7 - blank and /api/v1 API addresses resolve to the same secure or loopback page origin
+  ---
+  duration_ms: 4.3879
+  type: 'test'
+  ...
+# Subtest: photo → analysis → polling → road publication preserves simulation contract and red is a successful blocked result
+ok 8 - photo → analysis → polling → road publication preserves simulation contract and red is a successful blocked result
+  ---
+  duration_ms: 8.4274
+  type: 'test'
+  ...
+# Subtest: lost photo response retries the identical serialized multipart bytes and idempotency key
+ok 9 - lost photo response retries the identical serialized multipart bytes and idempotency key
+  ---
+  duration_ms: 7.6578
+  type: 'test'
+  ...
+# Subtest: photo registration finishes with a photo ID without analysis or road requests
+ok 10 - photo registration finishes with a photo ID without analysis or road requests
+  ---
+  duration_ms: 4.4922
+  type: 'test'
+  ...
+# Subtest: registration-only retry keeps the captured image, multipart bytes and key after a lost reply
+ok 11 - registration-only retry keeps the captured image, multipart bytes and key after a lost reply
+  ---
+  duration_ms: 10.3213
+  type: 'test'
+  ...
+# Subtest: registration-only preserves input and photo-response validation
+ok 12 - registration-only preserves input and photo-response validation
+  ---
+  duration_ms: 5.4412
+  type: 'test'
+  ...
+# Subtest: registration-only stop and disposal ignore a late successful upload response
+ok 13 - registration-only stop and disposal ignore a late successful upload response
+  ---
+  duration_ms: 4.993
+  type: 'test'
+  ...
+# Subtest: caller mutations cannot change the captured registration body, manifest or analysis settings
+ok 14 - caller mutations cannot change the captured registration body, manifest or analysis settings
+  ---
+  duration_ms: 5.4082
+  type: 'test'
+  ...
+# Subtest: photo response accepts the same capture instant with UTC normalization and rejects a changed timestamp
+ok 15 - photo response accepts the same capture instant with UTC normalization and rejects a changed timestamp
+  ---
+  duration_ms: 10.6453
+  type: 'test'
+  ...
+# Subtest: retry refreshes expired tokens while preserving multipart and JSON bytes, keys and accepted IDs
+ok 16 - retry refreshes expired tokens while preserving multipart and JSON bytes, keys and accepted IDs
+  ---
+  duration_ms: 7.6252
+  type: 'test'
+  ...
+# Subtest: invalid token refresh does not alter an existing run or send a request
+ok 17 - invalid token refresh does not alter an existing run or send a request
+  ---
+  duration_ms: 3.5322
+  type: 'test'
+  ...
+# Subtest: analysis response loss retains photo ID and reuses exact JSON and client_run_id
+ok 18 - analysis response loss retains photo ID and reuses exact JSON and client_run_id
+  ---
+  duration_ms: 4.3465
+  type: 'test'
+  ...
+# Subtest: server errors preserve code/request ID while token echoes never enter snapshots
+ok 19 - server errors preserve code/request ID while token echoes never enter snapshots
+  ---
+  duration_ms: 11.8521
+  type: 'test'
+  ...
+# (node:24536) ExperimentalWarning: The MockTimers API is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: capacity waits retry only the same analysis body and keys without a retry-count cutoff
+ok 20 - capacity waits retry only the same analysis body and keys without a retry-count cutoff
+  ---
+  duration_ms: 57.9275
+  type: 'test'
+  ...
+# Subtest: capacity delay keeps the existing 1500ms cadence independently of faster result polling
+ok 21 - capacity delay keeps the existing 1500ms cadence independently of faster result polling
+  ---
+  duration_ms: 3.8223
+  type: 'test'
+  ...
+# Subtest: stop and disposal promptly interrupt capacity waiting without another request
+ok 22 - stop and disposal promptly interrupt capacity waiting without another request
+  ---
+  duration_ms: 1.8296
+  type: 'test'
+  ...
+# Subtest: capacity retry rechecks the round before sending and stops when it expires
+ok 23 - capacity retry rechecks the round before sending and stops when it expires
+  ---
+  duration_ms: 3.889
+  type: 'test'
+  ...
+# Subtest: manual capacity errors and non-capacity failures never retry automatically
+ok 24 - manual capacity errors and non-capacity failures never retry automatically
+  ---
+  duration_ms: 8.5284
+  type: 'test'
+  ...
+# Subtest: mismatched photo, job or result identifiers stop the chain instead of showing another capture
+ok 25 - mismatched photo, job or result identifiers stop the chain instead of showing another capture
+  ---
+  duration_ms: 6.4392
+  type: 'test'
+  ...
+# Subtest: photo transport rejects null, display numbers and malformed camera IDs before network requests
+ok 26 - photo transport rejects null, display numbers and malformed camera IDs before network requests
+  ---
+  duration_ms: 0.6651
+  type: 'test'
+  ...
+# Subtest: history-only success preserves the verdict but is never presented as the current road
+ok 27 - history-only success preserves the verdict but is never presented as the current road
+  ---
+  duration_ms: 1.8976
+  type: 'test'
+  ...
+# Subtest: publication checks result identity and a compatible version, including superseded and missing current records
+ok 28 - publication checks result identity and a compatible version, including superseded and missing current records
+  ---
+  duration_ms: 8.254
+  type: 'test'
+  ...
+# Subtest: judgment writes that only raise the road version keep the same result current
+ok 29 - judgment writes that only raise the road version keep the same result current
+  ---
+  duration_ms: 6.4722
+  type: 'test'
+  ...
+# Subtest: failed analysis and server cancellation are not normal red passability
+ok 30 - failed analysis and server cancellation are not normal red passability
+  ---
+  duration_ms: 4.4015
+  type: 'test'
+  ...
+# Subtest: server execution failures and unspecified failure reasons are distinct from width unavailability
+ok 31 - server execution failures and unspecified failure reasons are distinct from width unavailability
+  ---
+  duration_ms: 7.341
+  type: 'test'
+  ...
+# Subtest: width failures preserve the server detail in state and result without publishing passability
+ok 32 - width failures preserve the server detail in state and result without publishing passability
+  ---
+  duration_ms: 2.2561
+  type: 'test'
+  ...
+# Subtest: invalid or missing details preserve the failure and leave the caller's existing fallback available
+ok 33 - invalid or missing details preserve the failure and leave the caller's existing fallback available
+  ---
+  duration_ms: 20.6879
+  type: 'test'
+  ...
+# Subtest: an available result detail is retained when the job detail is absent, with existing credential redaction
+ok 34 - an available result detail is retained when the job detail is absent, with existing credential redaction
+  ---
+  duration_ms: 2.0151
+  type: 'test'
+  ...
+# Subtest: nonfinite or missing numeric results never become successful passability
+ok 35 - nonfinite or missing numeric results never become successful passability
+  ---
+  duration_ms: 6.2595
+  type: 'test'
+  ...
+# Subtest: poll limit retains job ID and retry resumes GET, without creating another job
+ok 36 - poll limit retains job ID and retry resumes GET, without creating another job
+  ---
+  duration_ms: 10.3127
+  type: 'test'
+  ...
+# Subtest: a failed publication GET resumes publication verification without another analysis job
+ok 37 - a failed publication GET resumes publication verification without another analysis job
+  ---
+  duration_ms: 2.9013
+  type: 'test'
+  ...
+# Subtest: late replies after stop/dispose cannot advance the run or launch downstream requests
+ok 38 - late replies after stop/dispose cannot advance the run or launch downstream requests
+  ---
+  duration_ms: 1.658
+  type: 'test'
+  ...
+# Subtest: request deadline stops even a transport that ignores AbortSignal; repeated start shares one request
+ok 39 - request deadline stops even a transport that ignores AbortSignal; repeated start shares one request
+  ---
+  duration_ms: 14.5987
+  type: 'test'
+  ...
+# Subtest: server-supplied status_path is ignored; URLs always use encoded IDs on the configured API
+ok 40 - server-supplied status_path is ignored; URLs always use encoded IDs on the configured API
+  ---
+  duration_ms: 2.8423
+  type: 'test'
+  ...
+# Subtest: invalid configuration is rejected before transport and subscribers cannot mutate state or duplicate requests
+ok 41 - invalid configuration is rejected before transport and subscribers cannot mutate state or duplicate requests
+  ---
+  duration_ms: 3.4847
+  type: 'test'
+  ...
+# Subtest: capture round UUID, hooks and idempotency keys survive a lost analysis response with either authentication mode
+ok 42 - capture round UUID, hooks and idempotency keys survive a lost analysis response with either authentication mode
+  ---
+  duration_ms: 5.4821
+  type: 'test'
+  ...
+# Subtest: invalid supplied round identifiers and hook values fail before network calls
+ok 43 - invalid supplied round identifiers and hook values fail before network calls
+  ---
+  duration_ms: 2.2628
+  type: 'test'
+  ...
+# Subtest: round reporting is awaited between the photo registration and analysis submission
+ok 44 - round reporting is awaited between the photo registration and analysis submission
+  ---
+  duration_ms: 3.2286
+  type: 'test'
+  ...
+# Subtest: a failed round report preserves the photo and retries the report before analysis
+ok 45 - a failed round report preserves the photo and retries the report before analysis
+  ---
+  duration_ms: 2.6505
+  type: 'test'
+  ...
+# Subtest: stopping during a pending round hook settles without submitting later requests
+ok 46 - stopping during a pending round hook settles without submitting later requests
+  ---
+  duration_ms: 2.0711
+  type: 'test'
+  ...
+# Subtest: a stop before an awaited hook begins prevents the hook itself from being called
+ok 47 - a stop before an awaited hook begins prevents the hook itself from being called
+  ---
+  duration_ms: 0.7916
+  type: 'test'
+  ...
+# Subtest: round cancellation check before polling preserves the accepted job for same-run retry
+ok 48 - round cancellation check before polling preserves the accepted job for same-run retry
+  ---
+  duration_ms: 2.9871
+  type: 'test'
+  ...
+# Subtest: registration-only uses the same awaited report hook without starting analysis
+ok 49 - registration-only uses the same awaited report hook without starting analysis
+  ---
+  duration_ms: 2.5463
+  type: 'test'
+  ...
+# Subtest: an empty token uses the same-origin login session for every request
+ok 50 - an empty token uses the same-origin login session for every request
+  ---
+  duration_ms: 8.7112
+  type: 'test'
+  ...
+# Subtest: a login session never leaves this origin; another API address still needs a token
+ok 51 - a login session never leaves this origin; another API address still needs a token
+  ---
+  duration_ms: 1.074
+  type: 'test'
+  ...
+# Subtest: an expired login asks to sign in again and the same request resumes with the new cookie
+ok 52 - an expired login asks to sign in again and the same request resumes with the new cookie
+  ---
+  duration_ms: 4.6158
+  type: 'test'
+  ...
+# Subtest: one request captures every direction sequentially, deduplicates CCTV IDs and preserves null road width
+ok 53 - one request captures every direction sequentially, deduplicates CCTV IDs and preserves null road width
+  ---
+  duration_ms: 6.7092
+  type: 'test'
+  ...
+# Subtest: omitted and null requested roads preserve all directions and the same request identity
+ok 54 - omitted and null requested roads preserve all directions and the same request identity
+  ---
+  duration_ms: 1.2898
+  type: 'test'
+  ...
+# Subtest: four-direction camera captures and claims only requested directions 2 and 4, keeping both views of the same road
+ok 55 - four-direction camera captures and claims only requested directions 2 and 4, keeping both views of the same road
+  ---
+  duration_ms: 8.6186
+  type: 'test'
+  ...
+# Subtest: a CCTV with no requested road reports one null-direction failure without rendering, uploading or analyzing
+ok 56 - a CCTV with no requested road reports one null-direction failure without rendering, uploading or analyzing
+  ---
+  duration_ms: 1.1238
+  type: 'test'
+  ...
+# Subtest: continuation source roads cannot select a direction whose primary road was not requested
+ok 57 - continuation source roads cannot select a direction whose primary road was not requested
+  ---
+  duration_ms: 2.0481
+  type: 'test'
+  ...
+# Subtest: invalid road filters are rejected before claims or any capture work
+ok 58 - invalid road filters are rejected before claims or any capture work
+  ---
+  duration_ms: 1.0145
+  type: 'test'
+  ...
+# Subtest: requested road sets are snapshotted before awaiting a frame and changed sets cannot reuse an active request
+ok 59 - requested road sets are snapshotted before awaiting a frame and changed sets cannot reuse an active request
+  ---
+  duration_ms: 3.4267
+  type: 'test'
+  ...
+# Subtest: the same requested road set in a different order reuses a completed request
+ok 60 - the same requested road set in a different order reuses a completed request
+  ---
+  duration_ms: 2.161
+  type: 'test'
+  ...
+# Subtest: unknown cameras and invalid camera direction mappings remain distinct from no requested road
+ok 61 - unknown cameras and invalid camera direction mappings remain distinct from no requested road
+  ---
+  duration_ms: 2.9256
+  type: 'test'
+  ...
+# Subtest: unknown CCTV, duplicate source identity and virtual cameras fail without guessing another source
+ok 62 - unknown CCTV, duplicate source identity and virtual cameras fail without guessing another source
+  ---
+  duration_ms: 2.4292
+  type: 'test'
+  ...
+# Subtest: unlinked cardinal directions and duplicate direction IDs remain unavailable while valid directions continue
+ok 63 - unlinked cardinal directions and duplicate direction IDs remain unavailable while valid directions continue
+  ---
+  duration_ms: 1.0156
+  type: 'test'
+  ...
+# Subtest: capture failure is recorded per direction and does not prevent the remaining cameras
+ok 64 - capture failure is recorded per direction and does not prevent the remaining cameras
+  ---
+  duration_ms: 0.8657
+  type: 'test'
+  ...
+# Subtest: request, source direction and nested settings are copied before asynchronous capture
+ok 65 - request, source direction and nested settings are copied before asynchronous capture
+  ---
+  duration_ms: 3.3442
+  type: 'test'
+  ...
+# Subtest: duplicate request shares work, rejects changed conditions, and completed history does not recapture
+ok 66 - duplicate request shares work, rejects changed conditions, and completed history does not recapture
+  ---
+  duration_ms: 4.3253
+  type: 'test'
+  ...
+# Subtest: registration failure pauses with the same capture and run, then retry continues without recapture
+ok 67 - registration failure pauses with the same capture and run, then retry continues without recapture
+  ---
+  duration_ms: 2.253
+  type: 'test'
+  ...
+# Subtest: stop during a capture does not register its late image or change a newer request
+ok 68 - stop during a capture does not register its late image or change a newer request
+  ---
+  duration_ms: 4.2978
+  type: 'test'
+  ...
+# Subtest: stop during registration ignores late success and does not claim server cancellation
+ok 69 - stop during registration ignores late success and does not claim server cancellation
+  ---
+  duration_ms: 2.3411
+  type: 'test'
+  ...
+# Subtest: malformed request is rejected before capture and disposed execution cannot restart
+ok 70 - malformed request is rejected before capture and disposed execution cannot restart
+  ---
+  duration_ms: 0.4822
+  type: 'test'
+  ...
+# Subtest: a failing observer cannot duplicate or interrupt registration
+ok 71 - a failing observer cannot duplicate or interrupt registration
+  ---
+  duration_ms: 1.601
+  type: 'test'
+  ...
+# Subtest: an observer stopping at the registration transition cannot send a photo afterwards
+ok 72 - an observer stopping at the registration transition cannot send a photo afterwards
+  ---
+  duration_ms: 3.8668
+  type: 'test'
+  ...
+# Subtest: server mode fixes a unique UUID and explicit failure per unmappable camera before capture
+ok 73 - server mode fixes a unique UUID and explicit failure per unmappable camera before capture
+  ---
+  duration_ms: 1.0329
+  type: 'test'
+  ...
+# Subtest: a request check failure before capture pauses with no work, and stop preserves the claimed target IDs
+ok 74 - a request check failure before capture pauses with no work, and stop preserves the claimed target IDs
+  ---
+  duration_ms: 1.335
+  type: 'test'
+  ...
+# Subtest: 안내 경로의 네 방향을 먼저 접수하고 분석 자리가 나면 차단 도로 재확인을 이어 간다
+ok 75 - 안내 경로의 네 방향을 먼저 접수하고 분석 자리가 나면 차단 도로 재확인을 이어 간다
+  ---
+  duration_ms: 8.2078
+  type: 'test'
+  ...
+# Subtest: serial rendering overlaps uploads while each analysis awaits its photo report and unfinished directions stay capped at four
+ok 76 - serial rendering overlaps uploads while each analysis awaits its photo report and unfinished directions stay capped at four
+  ---
+  duration_ms: 11.3985
+  type: 'test'
+  ...
+# Subtest: analysis concurrency defaults to one and rejects limits outside the server capacity
+ok 77 - analysis concurrency defaults to one and rejects limits outside the server capacity
+  ---
+  duration_ms: 2.4484
+  type: 'test'
+  ...
+# Subtest: a pipeline pause stops every outstanding run and retries the same photos and runs before new directions
+ok 78 - a pipeline pause stops every outstanding run and retries the same photos and runs before new directions
+  ---
+  duration_ms: 19.8544
+  type: 'test'
+  ...
+# Subtest: stopping the pipeline cancels all local runs and ignores their late results and reports
+ok 79 - stopping the pipeline cancels all local runs and ignores their late results and reports
+  ---
+  duration_ms: 5.9021
+  type: 'test'
+  ...
+# Subtest: a late photo report from a paused attempt cannot start retried analysis or release an unfinished slot
+ok 80 - a late photo report from a paused attempt cannot start retried analysis or release an unfinished slot
+  ---
+  duration_ms: 6.2087
+  type: 'test'
+  ...
+# Subtest: reused success preserves current photo and prior analysis provenance and counts as completed
+ok 81 - reused success preserves current photo and prior analysis provenance and counts as completed
+  ---
+  duration_ms: 1.3347
+  type: 'test'
+  ...
+# Subtest: publication reasons are recorded without changing succeeded analysis or inferring reuse from unrelated values
+ok 82 - publication reasons are recorded without changing succeeded analysis or inferring reuse from unrelated values
+  ---
+  duration_ms: 10.1195
+  type: 'test'
+  ...
+# Subtest: failed analysis keeps the server diagnosis and removes authentication text from the reported reason
+ok 83 - failed analysis keeps the server diagnosis and removes authentication text from the reported reason
+  ---
+  duration_ms: 4.6682
+  type: 'test'
+  ...
+# Subtest: missing or invalid server diagnosis uses the existing fallback within the capture report contract
+ok 84 - missing or invalid server diagnosis uses the existing fallback within the capture report contract
+  ---
+  duration_ms: 9.6332
+  type: 'test'
+  ...
+# Subtest: terminal report retry retains the successful result without recapture or rerunning analysis
+ok 85 - terminal report retry retains the successful result without recapture or rerunning analysis
+  ---
+  duration_ms: 1.9414
+  type: 'test'
+  ...
+# Subtest: local monotonic timing includes registration retry wait and freezes the completed elapsed value
+ok 86 - local monotonic timing includes registration retry wait and freezes the completed elapsed value
+  ---
+  duration_ms: 1.5534
+  type: 'test'
+  ...
+# Subtest: pause and immediate retry share an unfinished render before continuing sequential capture
+ok 87 - pause and immediate retry share an unfinished render before continuing sequential capture
+  ---
+  duration_ms: 2.6893
+  type: 'test'
+  ...
+# Subtest: pause and immediate retry share unfinished run construction and dispose a late construction only on stop
+ok 88 - pause and immediate retry share unfinished run construction and dispose a late construction only on stop
+  ---
+  duration_ms: 3.4198
+  type: 'test'
+  ...
+# Subtest: a retained factory applies the replacement token before its first upload after retry
+ok 89 - a retained factory applies the replacement token before its first upload after retry
+  ---
+  duration_ms: 3.6084
+  type: 'test'
+  ...
+# Subtest: folder opening sends only the selected GCTV number in an explicit POST
+ok 90 - folder opening sends only the selected GCTV number in an explicit POST
+  ---
+  duration_ms: 3.6487
+  type: 'test'
+  ...
+# Subtest: folder opening rejects invalid numbers before sending a request
+ok 91 - folder opening rejects invalid numbers before sending a request
+  ---
+  duration_ms: 1.1268
+  type: 'test'
+  ...
+# Subtest: folder opening surfaces unsupported, missing and denied targets and rejects a mismatched success
+ok 92 - folder opening surfaces unsupported, missing and denied targets and rejects a mismatched success
+  ---
+  duration_ms: 1.6118
+  type: 'test'
+  ...
+# Subtest: capture availability accepts only an enabled 1920×1080 target and surfaces the server's reason
+ok 93 - capture availability accepts only an enabled 1920×1080 target and surfaces the server's reason
+  ---
+  duration_ms: 1.5037
+  type: 'test'
+  ...
+# Subtest: direction-aware capture refuses an old server until it advertises the filename scheme
+ok 94 - direction-aware capture refuses an old server until it advertises the filename scheme
+  ---
+  duration_ms: 0.8719
+  type: 'test'
+  ...
+# Subtest: registered captures record the UI direction number separately from the stable direction ID and heading
+ok 95 - registered captures record the UI direction number separately from the stable direction ID and heading
+  ---
+  duration_ms: 6.0018
+  type: 'test'
+  ...
+# Subtest: capture metadata is a deep snapshot of the selected camera, trial obstacles and actual source hashes
+ok 96 - capture metadata is a deep snapshot of the selected camera, trial obstacles and actual source hashes
+  ---
+  duration_ms: 0.8008
+  type: 'test'
+  ...
+# Subtest: user-installed camera metadata freezes position, rotated heading and session without claiming a GIS source
+ok 97 - user-installed camera metadata freezes position, rotated heading and session without claiming a GIS source
+  ---
+  duration_ms: 1.7917
+  type: 'test'
+  ...
+# Subtest: registered virtual capture freezes the server scenario, camera and road without claiming a GIS source index
+ok 98 - registered virtual capture freezes the server scenario, camera and road without claiming a GIS source index
+  ---
+  duration_ms: 1.3789
+  type: 'test'
+  ...
+# Subtest: user-installed capture provenance rejects mismatched folders or missing sessions while legacy metadata stays unchanged
+ok 99 - user-installed capture provenance rejects mismatched folders or missing sessions while legacy metadata stays unchanged
+  ---
+  duration_ms: 2.952
+  type: 'test'
+  ...
+# Subtest: virtual CCTV 1 uploads and opens storage 105 without reusing the registered GCTV 1 folder
+ok 100 - virtual CCTV 1 uploads and opens storage 105 without reusing the registered GCTV 1 folder
+  ---
+  duration_ms: 1.7593
+  type: 'test'
+  ...
+# Subtest: capture uploads all three fire engines with their registered dimensions and representative versus upper-limit sources
+ok 101 - capture uploads all three fire engines with their registered dimensions and representative versus upper-limit sources
+  ---
+  duration_ms: 8.2292
+  type: 'test'
+  ...
+# Subtest: PNG upload preserves every byte across base64 chunks and sends the capture metadata once
+ok 102 - PNG upload preserves every byte across base64 chunks and sends the capture metadata once
+  ---
+  duration_ms: 7.8293
+  type: 'test'
+  ...
+# Subtest: save errors and malformed completion responses are rejected without silent retries
+ok 103 - save errors and malformed completion responses are rejected without silent retries
+  ---
+  duration_ms: 1.2382
+  type: 'test'
+  ...
+# Subtest: GET and POST preserve the server's string error and structured message without exposing object coercion
+ok 104 - GET and POST preserve the server's string error and structured message without exposing object coercion
+  ---
+  duration_ms: 1.5094
+  type: 'test'
+  ...
+# Subtest: mask availability rejects old servers with restart instructions and distinguishes synthetic labels from Cityscapes
+ok 105 - mask availability rejects old servers with restart instructions and distinguishes synthetic labels from Cityscapes
+  ---
+  duration_ms: 0.3926
+  type: 'test'
+  ...
+# Subtest: directional uploads preserve camera metadata and reject wrong-direction or unpaired success responses
+ok 106 - directional uploads preserve camera metadata and reject wrong-direction or unpaired success responses
+  ---
+  duration_ms: 1.083
+  type: 'test'
+  ...
+# Subtest: paired save posts both exact PNGs and rejects missing, mismatched or mislabeled mask responses
+ok 107 - paired save posts both exact PNGs and rejects missing, mismatched or mislabeled mask responses
+  ---
+  duration_ms: 25.9404
+  type: 'test'
+  ...
+# Subtest: paired metadata records displayed-scene ground truth, exact appearance revision and immutable label definitions
+ok 108 - paired metadata records displayed-scene ground truth, exact appearance revision and immutable label definitions
+  ---
+  duration_ms: 0.5936
+  type: 'test'
+  ...
+# Subtest: lens capture metadata snapshots the simulated fault, exact effect and unusable input without inventing an AI verdict
+ok 109 - lens capture metadata snapshots the simulated fault, exact effect and unusable input without inventing an AI verdict
+  ---
+  duration_ms: 1.2209
+  type: 'test'
+  ...
+# Subtest: normal fault snapshots add no image effect and metadata rejects a fault from another camera site
+ok 110 - normal fault snapshots add no image effect and metadata rejects a fault from another camera site
+  ---
+  duration_ms: 0.4722
+  type: 'test'
+  ...
+# Subtest: offline fault metadata cannot upload a fabricated PNG or trigger a save request
+ok 111 - offline fault metadata cannot upload a fabricated PNG or trigger a save request
+  ---
+  duration_ms: 0.4098
+  type: 'test'
+  ...
+# Subtest: capture metadata rejects a different direction or an unscoped fault even when the camera site matches
+ok 112 - capture metadata rejects a different direction or an unscoped fault even when the camera site matches
+  ---
+  duration_ms: 0.5087
+  type: 'test'
+  ...
+# Subtest: same-site camera directions capture independent fault and normal records with immutable screen identities
+ok 113 - same-site camera directions capture independent fault and normal records with immutable screen identities
+  ---
+  duration_ms: 1.2932
+  type: 'test'
+  ...
+# Subtest: weather metadata freezes the exact atmospheric preset and precipitation phase without claiming measured weather or analysis
+ok 114 - weather metadata freezes the exact atmospheric preset and precipitation phase without claiming measured weather or analysis
+  ---
+  duration_ms: 0.9762
+  type: 'test'
+  ...
+# Subtest: rain and snow metadata records overlay order before lens dirt while legacy and nonprecipitating weather add no particles
+ok 115 - rain and snow metadata records overlay order before lens dirt while legacy and nonprecipitating weather add no particles
+  ---
+  duration_ms: 1.0948
+  type: 'test'
+  ...
+# Subtest: lighting capture keeps the exact camera-specific shadow and GIS lamp selection independently of later edits
+ok 116 - lighting capture keeps the exact camera-specific shadow and GIS lamp selection independently of later edits
+  ---
+  duration_ms: 2.8355
+  type: 'test'
+  ...
+# Subtest: lighting metadata rejects malformed or falsely measured lighting before an image can be saved
+ok 117 - lighting metadata rejects malformed or falsely measured lighting before an image can be saved
+  ---
+  duration_ms: 2.3798
+  type: 'test'
+  ...
+# Subtest: clean 1920×1080 capture copies display colors, omits aids, preserves image orientation and leaves the main renderer intact
+ok 118 - clean 1920×1080 capture copies display colors, omits aids, preserves image orientation and leaves the main renderer intact
+  ---
+  duration_ms: 16.5831
+  type: 'test'
+  ...
+# Subtest: scene visibility and GPU resources are restored before asynchronous PNG encoding completes
+ok 119 - scene visibility and GPU resources are restored before asynchronous PNG encoding completes
+  ---
+  duration_ms: 10.9028
+  type: 'test'
+  ...
+# Subtest: one capture session reuses only its GPU renderer and refreshes RGB settings after a mask
+ok 120 - one capture session reuses only its GPU renderer and refreshes RGB settings after a mask
+  ---
+  duration_ms: 90.609
+  type: 'test'
+  ...
+# Subtest: disposing a session during PNG encoding leaves its copied pixels intact and cannot dispose the next session
+ok 121 - disposing a session during PNG encoding leaves its copied pixels intact and cannot dispose the next session
+  ---
+  duration_ms: 29.2223
+  type: 'test'
+  ...
+# Subtest: session capture failures release the renderer, preserve scene state and allow a fresh renderer for the next direction
+ok 122 - session capture failures release the renderer, preserve scene state and allow a fresh renderer for the next direction
+  ---
+  duration_ms: 387.9781
+  type: 'test'
+  ...
+# Subtest: session cleanup tries every owned resource once even when dispose and context loss fail
+ok 123 - session cleanup tries every owned resource once even when dispose and context loss fail
+  ---
+  duration_ms: 10.1267
+  type: 'test'
+  ...
+# Subtest: the main caller can omit hiddenObjects because tagged CCTV and editing groups are excluded automatically
+ok 124 - the main caller can omit hiddenObjects because tagged CCTV and editing groups are excluded automatically
+  ---
+  duration_ms: 8.5322
+  type: 'test'
+  ...
+# Subtest: render, readback, context loss, canvas and PNG failures restore the scene and release the owned renderer
+ok 125 - render, readback, context loss, canvas and PNG failures restore the scene and release the owned renderer
+  ---
+  duration_ms: 43.2818
+  type: 'test'
+  ...
+# Subtest: invalid aspect and a lost main context reject before starting another WebGL context
+ok 126 - invalid aspect and a lost main context reject before starting another WebGL context
+  ---
+  duration_ms: 0.4503
+  type: 'test'
+  ...
+# Subtest: simulated offline cameras reject before accessing graphics or allocating any canvas
+ok 127 - simulated offline cameras reject before accessing graphics or allocating any canvas
+  ---
+  duration_ms: 0.6489
+  type: 'test'
+  ...
+# Subtest: normal simulation leaves the image unchanged and unknown fault modes cannot silently capture
+ok 128 - normal simulation leaves the image unchanged and unknown fault modes cannot silently capture
+  ---
+  duration_ms: 7.092
+  type: 'test'
+  ...
+# Subtest: lens simulation composites RGB and removes only opaque mask regions before encoding without changing the display
+ok 129 - lens simulation composites RGB and removes only opaque mask regions before encoding without changing the display
+  ---
+  duration_ms: 86.6846
+  type: 'test'
+  ...
+# Subtest: failed lens compositing restores the scene and releases both RGB and mask resources
+ok 130 - failed lens compositing restores the scene and releases both RGB and mask resources
+  ---
+  duration_ms: 52.2599
+  type: 'test'
+  ...
+# Subtest: rain and snow use a frozen reproducible phase on RGB only and preserve the geometric road mask
+ok 131 - rain and snow use a frozen reproducible phase on RGB only and preserve the geometric road mask
+  ---
+  duration_ms: 212.3952
+  type: 'test'
+  ...
+# Subtest: rain is composited before lens dirt and drawing failures restore all scene and GPU resources
+ok 132 - rain is composited before lens dirt and drawing failures restore all scene and GPU resources
+  ---
+  duration_ms: 134.8693
+  type: 'test'
+  ...
+# Subtest: nonprecipitating weather adds no particles and invalid weather rejects before graphics allocation
+ok 133 - nonprecipitating weather adds no particles and invalid weather rejects before graphics allocation
+  ---
+  duration_ms: 22.3428
+  type: 'test'
+  ...
+# Subtest: RGBA row conversion keeps channels and horizontal order for odd and even heights
+ok 134 - RGBA row conversion keeps channels and horizontal order for odd and even heights
+  ---
+  duration_ms: 0.3363
+  type: 'test'
+  ...
+# Subtest: RGB and visible-road mask use one synchronous camera snapshot, keep occlusion and restore materials before encoding
+ok 135 - RGB and visible-road mask use one synchronous camera snapshot, keep occlusion and restore materials before encoding
+  ---
+  duration_ms: 25.9163
+  type: 'test'
+  ...
+# Subtest: display-only junctions keep their RGB visibility without labeling or occluding the road mask
+ok 136 - display-only junctions keep their RGB visibility without labeling or occluding the road mask
+  ---
+  duration_ms: 83.3356
+  type: 'test'
+  ...
+# Subtest: failed mask render, readback, invalid color and encoding cannot return a partial capture or change the display
+ok 137 - failed mask render, readback, invalid color and encoding cannot return a partial capture or change the display
+  ---
+  duration_ms: 77.9495
+  type: 'test'
+  ...
+# Subtest: cleanup failures preserve the original capture failure and still dispose every owned resource
+ok 138 - cleanup failures preserve the original capture failure and still dispose every owned resource
+  ---
+  duration_ms: 11.5049
+  type: 'test'
+  ...
+# Subtest: 목록의 모든 방향을 선택 변경 없이 RGB로 촬영하고 기존 사진 등록 입력을 만든다
+ok 139 - 목록의 모든 방향을 선택 변경 없이 RGB로 촬영하고 기존 사진 등록 입력을 만든다
+  ---
+  duration_ms: 27.499
+  type: 'test'
+  ...
+# Subtest: 비동기 촬영 중 장면·날씨·장애 설정이 달라져도 회차 시작 조건을 보존한다
+ok 140 - 비동기 촬영 중 장면·날씨·장애 설정이 달라져도 회차 시작 조건을 보존한다
+  ---
+  duration_ms: 14.1319
+  type: 'test'
+  ...
+# Subtest: 회차의 모든 촬영은 하나의 GPU 세션을 쓰고 중복 요청은 새 세션을 만들지 않는다
+ok 141 - 회차의 모든 촬영은 하나의 GPU 세션을 쓰고 중복 요청은 새 세션을 만들지 않는다
+  ---
+  duration_ms: 8.1819
+  type: 'test'
+  ...
+# Subtest: 방향별 촬영 실패와 전체 실패도 회차 GPU 세션을 한 번 정리한다
+ok 142 - 방향별 촬영 실패와 전체 실패도 회차 GPU 세션을 한 번 정리한다
+  ---
+  duration_ms: 8.5466
+  type: 'test'
+  ...
+# Subtest: 중지한 회차의 늦은 PNG는 새 회차의 세션과 사진을 건드리지 않는다
+ok 143 - 중지한 회차의 늦은 PNG는 새 회차의 세션과 사진을 건드리지 않는다
+  ---
+  duration_ms: 6.3776
+  type: 'test'
+  ...
+# Subtest: 실제 등록 클라이언트로 사진마다 POST photos만 전송하고 분석 API는 호출하지 않는다
+ok 144 - 실제 등록 클라이언트로 사진마다 POST photos만 전송하고 분석 API는 호출하지 않는다
+  ---
+  duration_ms: 56.781
+  type: 'test'
+  ...
+# Subtest: 같은 출처 로그인 세션으로 자동 촬영을 등록하고 만료 후 같은 사진으로 재시도한다
+ok 145 - 같은 출처 로그인 세션으로 자동 촬영을 등록하고 만료 후 같은 사진으로 재시도한다
+  ---
+  duration_ms: 44.3867
+  type: 'test'
+  ...
+# Subtest: 외부 API나 확인할 수 없는 출처에 로그인 세션을 보내지 않는다
+ok 146 - 외부 API나 확인할 수 없는 출처에 로그인 세션을 보내지 않는다
+  ---
+  duration_ms: 1.671
+  type: 'test'
+  ...
+# Subtest: 토큰·기대 결과·근거 누락과 편집 중 실행을 촬영 전에 거부한다
+ok 147 - 토큰·기대 결과·근거 누락과 편집 중 실행을 촬영 전에 거부한다
+  ---
+  duration_ms: 2.7049
+  type: 'test'
+  ...
+# Subtest: 외부 설정의 road와 capture가 실제 촬영 방향·PNG·metadata를 바꾸지 못한다
+ok 148 - 외부 설정의 road와 capture가 실제 촬영 방향·PNG·metadata를 바꾸지 못한다
+  ---
+  duration_ms: 3.9948
+  type: 'test'
+  ...
+# Subtest: 음수·NaN·무한대·문자열 기대 폭은 렌더와 사진 등록 전에 거부한다
+ok 149 - 음수·NaN·무한대·문자열 기대 폭은 렌더와 사진 등록 전에 거부한다
+  ---
+  duration_ms: 1.8534
+  type: 'test'
+  ...
+# Subtest: 고장 방향은 사유를 남기고 다음 방향은 등록하며 잠금을 해제한다
+ok 150 - 고장 방향은 사유를 남기고 다음 방향은 등록하며 잠금을 해제한다
+  ---
+  duration_ms: 1.6029
+  type: 'test'
+  ...
+# Subtest: 등록 재시도는 첫 PNG를 재사용하고 회차 완료 전까지 장면 잠금을 유지한다
+ok 151 - 등록 재시도는 첫 PNG를 재사용하고 회차 완료 전까지 장면 잠금을 유지한다
+  ---
+  duration_ms: 2.0559
+  type: 'test'
+  ...
+# Subtest: 촬영 중 중단·종료는 장면 잠금을 해제하고 늦은 프레임을 등록하지 않는다
+ok 152 - 촬영 중 중단·종료는 장면 잠금을 해제하고 늦은 프레임을 등록하지 않는다
+  ---
+  duration_ms: 4.299
+  type: 'test'
+  ...
+# Subtest: 분석 모드는 토큰으로 수령한 UUID·사진·분석 보고를 순서대로 연결한다
+ok 153 - 분석 모드는 토큰으로 수령한 UUID·사진·분석 보고를 순서대로 연결한다
+  ---
+  duration_ms: 17.8798
+  type: 'test'
+  ...
+# Subtest: 분석 모드는 로그인 세션으로 수령한 UUID·사진·분석 보고를 순서대로 연결한다
+ok 154 - 분석 모드는 로그인 세션으로 수령한 UUID·사진·분석 보고를 순서대로 연결한다
+  ---
+  duration_ms: 14.3411
+  type: 'test'
+  ...
+# Subtest: 사진 보고 실패는 선행 촬영한 PNG를 보존하고 재시도는 같은 사진·UUID로 이어진다
+ok 155 - 사진 보고 실패는 선행 촬영한 PNG를 보존하고 재시도는 같은 사진·UUID로 이어진다
+  ---
+  duration_ms: 9.6979
+  type: 'test'
+  ...
+# Subtest: 정상 빨강 분석은 성공이며 폭 미산출은 실패 사유와 작업 번호를 보존한다
+ok 156 - 정상 빨강 분석은 성공이며 폭 미산출은 실패 사유와 작업 번호를 보존한다
+  ---
+  duration_ms: 8.3193
+  type: 'test'
+  ...
+# Subtest: 수령 거절·수령 대기 중 중단은 사진을 생성하지 않고 실행 상태를 보존한다
+ok 157 - 수령 거절·수령 대기 중 중단은 사진을 생성하지 않고 실행 상태를 보존한다
+  ---
+  duration_ms: 2.7255
+  type: 'test'
+  ...
+# Subtest: 분석 완료 보고 재시도는 서버 재사용 사유를 보존하고 다음 방향은 새 사진·작업으로 연결한다
+ok 158 - 분석 완료 보고 재시도는 서버 재사용 사유를 보존하고 다음 방향은 새 사진·작업으로 연결한다
+  ---
+  duration_ms: 10.2624
+  type: 'test'
+  ...
+# Subtest: 자동 분석은 4개까지 기다림을 겹치고 250ms 조회·120초 한도·서버 수용량 대기를 설정한다
+ok 159 - 자동 분석은 4개까지 기다림을 겹치고 250ms 조회·120초 한도·서버 수용량 대기를 설정한다
+  ---
+  duration_ms: 5.6997
+  type: 'test'
+  ...
+# Subtest: 수령 PUT 뒤 각 방향 사진 보고→분석→완료 보고하며 GIS의 차량·설정을 사용한다
+ok 160 - 수령 PUT 뒤 각 방향 사진 보고→분석→완료 보고하며 GIS의 차량·설정을 사용한다
+  ---
+  duration_ms: 19.5522
+  type: 'test'
+  ...
+# Subtest: 멱등 응답의 JSONB 키 순서가 달라도 같은 도착지로 수령·촬영을 계속한다
+ok 161 - 멱등 응답의 JSONB 키 순서가 달라도 같은 도착지로 수령·촬영을 계속한다
+  ---
+  duration_ms: 2.4376
+  type: 'test'
+  ...
+# Subtest: 도착지 숫자가 바뀐 수령 응답은 키 순서 변경과 달리 거부한다
+ok 162 - 도착지 숫자가 바뀐 수령 응답은 키 순서 변경과 달리 거부한다
+  ---
+  duration_ms: 1.0604
+  type: 'test'
+  ...
+# Subtest: 요청 도로의 순서만 바뀐 응답은 같은 촬영 대상으로 받아들인다
+ok 163 - 요청 도로의 순서만 바뀐 응답은 같은 촬영 대상으로 받아들인다
+  ---
+  duration_ms: 1.5996
+  type: 'test'
+  ...
+# Subtest: 기존 회차의 요청 도로 생략과 null 표기는 같은 전체 방향 요청이다
+ok 164 - 기존 회차의 요청 도로 생략과 null 표기는 같은 전체 방향 요청이다
+  ---
+  duration_ms: 7.1334
+  type: 'test'
+  ...
+# Subtest: 수령 응답에서 요청 도로가 바뀌면 첫 촬영과 추가 보고를 하지 않는다
+ok 165 - 수령 응답에서 요청 도로가 바뀌면 첫 촬영과 추가 보고를 하지 않는다
+  ---
+  duration_ms: 3.9388
+  type: 'test'
+  ...
+# Subtest: 수령 이후 촬영 직전 요청 도로가 바뀌면 이미지를 만들지 않고 중지한다
+ok 166 - 수령 이후 촬영 직전 요청 도로가 바뀌면 이미지를 만들지 않고 중지한다
+  ---
+  duration_ms: 1.708
+  type: 'test'
+  ...
+# Subtest: 방향 사이에 요청 도로가 바뀌면 다음 촬영과 변경된 회차의 덮어쓰기를 막는다
+ok 167 - 방향 사이에 요청 도로가 바뀌면 다음 촬영과 변경된 회차의 덮어쓰기를 막는다
+  ---
+  duration_ms: 2.8927
+  type: 'test'
+  ...
+# Subtest: 요청하지 않은 도로를 계획한 실행기는 수령 PUT과 촬영 전에 거부한다
+ok 168 - 요청하지 않은 도로를 계획한 실행기는 수령 PUT과 촬영 전에 거부한다
+  ---
+  duration_ms: 1.3103
+  type: 'test'
+  ...
+# Subtest: 요청 도로를 찍을 방향이 없는 CCTV의 null 실패 항목은 그대로 보고한다
+ok 169 - 요청 도로를 찍을 방향이 없는 CCTV의 null 실패 항목은 그대로 보고한다
+  ---
+  duration_ms: 1.4929
+  type: 'test'
+  ...
+# Subtest: 분석 실패가 섞이면 partial이며 등록만 된 사진을 completed로 보고하지 않는다
+ok 170 - 분석 실패가 섞이면 partial이며 등록만 된 사진을 completed로 보고하지 않는다
+  ---
+  duration_ms: 7.764
+  type: 'test'
+  ...
+# Subtest: 미지원 방향도 수령 때 고정하고 실패 사유를 마지막 보고에 보존한다
+ok 171 - 미지원 방향도 수령 때 고정하고 실패 사유를 마지막 보고에 보존한다
+  ---
+  duration_ms: 9.1106
+  type: 'test'
+  ...
+# Subtest: 다른 시나리오 요청은 수령하거나 촬영하지 않는다
+ok 172 - 다른 시나리오 요청은 수령하거나 촬영하지 않는다
+  ---
+  duration_ms: 1.1122
+  type: 'test'
+  ...
+# Subtest: 편집 중이면 기다리며 준비된 다음 조회에서 시작한다
+ok 173 - 편집 중이면 기다리며 준비된 다음 조회에서 시작한다
+  ---
+  duration_ms: 8.9065
+  type: 'test'
+  ...
+# Subtest: 실행기 장면 잠금으로 ready가 false가 되어도 자신의 회차를 중단하지 않는다
+ok 174 - 실행기 장면 잠금으로 ready가 false가 되어도 자신의 회차를 중단하지 않는다
+  ---
+  duration_ms: 3.032
+  type: 'test'
+  ...
+# Subtest: 선점에서 409가 나면 촬영 없이 기다리고 다른 실행의 완료를 덮지 않는다
+ok 175 - 선점에서 409가 나면 촬영 없이 기다리고 다른 실행의 완료를 덮지 않는다
+  ---
+  duration_ms: 1.0409
+  type: 'test'
+  ...
+# Subtest: 서버 cancelled 확인 뒤 후속 촬영·등록·보고를 하지 않는다
+ok 176 - 서버 cancelled 확인 뒤 후속 촬영·등록·보고를 하지 않는다
+  ---
+  duration_ms: 1.4063
+  type: 'test'
+  ...
+# Subtest: 서버 expired 확인 뒤 후속 촬영·등록·보고를 하지 않는다
+ok 177 - 서버 expired 확인 뒤 후속 촬영·등록·보고를 하지 않는다
+  ---
+  duration_ms: 1.2148
+  type: 'test'
+  ...
+# Subtest: 연결 해제는 GIS 취소 권한을 사용하지 않고 남은 방향을 failed로 보고한다
+ok 178 - 연결 해제는 GIS 취소 권한을 사용하지 않고 남은 방향을 failed로 보고한다
+  ---
+  duration_ms: 22.8416
+  type: 'test'
+  ...
+# Subtest: 수령 응답 대기 중 해제해도 뒤늦게 확보된 회차를 촬영하지 않는다
+ok 179 - 수령 응답 대기 중 해제해도 뒤늦게 확보된 회차를 촬영하지 않는다
+  ---
+  duration_ms: 1.5646
+  type: 'test'
+  ...
+# Subtest: 목록 여러 페이지에서 같은 시나리오만 선택하고 중복 체크는 동시에 실행하지 않는다
+ok 180 - 목록 여러 페이지에서 같은 시나리오만 선택하고 중복 체크는 동시에 실행하지 않는다
+  ---
+  duration_ms: 3.0337
+  type: 'test'
+  ...
+# Subtest: 반복 페이지 커서는 오류로 중지한다
+ok 181 - 반복 페이지 커서는 오류로 중지한다
+  ---
+  duration_ms: 1.0194
+  type: 'test'
+  ...
+# Subtest: 수령 HTTP 401 뒤 토큰을 로그에 남기거나 반복 요청하지 않는다
+ok 182 - 수령 HTTP 401 뒤 토큰을 로그에 남기거나 반복 요청하지 않는다
+  ---
+  duration_ms: 0.7717
+  type: 'test'
+  ...
+# Subtest: 수령 HTTP 403 뒤 토큰을 로그에 남기거나 반복 요청하지 않는다
+ok 183 - 수령 HTTP 403 뒤 토큰을 로그에 남기거나 반복 요청하지 않는다
+  ---
+  duration_ms: 0.2811
+  type: 'test'
+  ...
+# Subtest: 시나리오 변경은 새 촬영을 막고 기존 회차의 미완료 방향을 정리한다
+ok 184 - 시나리오 변경은 새 촬영을 막고 기존 회차의 미완료 방향을 정리한다
+  ---
+  duration_ms: 0.5854
+  type: 'test'
+  ...
+# Subtest: dispose 뒤 늦게 온 목록으로 실행하지 않는다
+ok 185 - dispose 뒤 늦게 온 목록으로 실행하지 않는다
+  ---
+  duration_ms: 0.3178
+  type: 'test'
+  ...
+# Subtest: 동시에 완료된 방향의 조회·PUT을 직렬화하고 낡은 snapshot이 성공을 되돌리지 않는다
+ok 186 - 동시에 완료된 방향의 조회·PUT을 직렬화하고 낡은 snapshot이 성공을 되돌리지 않는다
+  ---
+  duration_ms: 4.3963
+  type: 'test'
+  ...
+# Subtest: 완료 보고와 GIS 취소의 409 경합 뒤 대기 중인 콜백·최종 보고를 보내지 않는다
+ok 187 - 완료 보고와 GIS 취소의 409 경합 뒤 대기 중인 콜백·최종 보고를 보내지 않는다
+  ---
+  duration_ms: 2.2817
+  type: 'test'
+  ...
+# Subtest: 직렬 조회를 기다리는 동안 중지하면 새 진행 보고 없이 성공과 남은 실패를 정리한다
+ok 188 - 직렬 조회를 기다리는 동안 중지하면 새 진행 보고 없이 성공과 남은 실패를 정리한다
+  ---
+  duration_ms: 1.1026
+  type: 'test'
+  ...
+# Subtest: 서버 주소가 잘못돼도 로컬 사진·도로 마스크·촬영 정보는 저장하고 서버 전송 근거는 남기지 않는다
+ok 189 - 서버 주소가 잘못돼도 로컬 사진·도로 마스크·촬영 정보는 저장하고 서버 전송 근거는 남기지 않는다
+  ---
+  duration_ms: 35.4788
+  type: 'test'
+  ...
+# Subtest: 공통 API 촬영은 잘못된 서버 주소에서 렌더링과 전달을 막고 주소 복원 뒤 다시 허용한다
+ok 190 - 공통 API 촬영은 잘못된 서버 주소에서 렌더링과 전달을 막고 주소 복원 뒤 다시 허용한다
+  ---
+  duration_ms: 13.4148
+  type: 'test'
+  ...
+# Subtest: unsaved, unregistered or road-unresolved virtual public captures stop before rendering and API handoff
+ok 191 - unsaved, unregistered or road-unresolved virtual public captures stop before rendering and API handoff
+  ---
+  duration_ms: 3.4275
+  type: 'test'
+  ...
+# Subtest: saved virtual public capture carries the real scene registration snapshot through PNG encoding
+ok 192 - saved virtual public capture carries the real scene registration snapshot through PNG encoding
+  ---
+  duration_ms: 2.5328
+  type: 'test'
+  ...
+# Subtest: 촬영 준비는 장면 복원 뒤 명시적으로 시작하고 준비 전에는 저장하지 않는다
+ok 193 - 촬영 준비는 장면 복원 뒤 명시적으로 시작하고 준비 전에는 저장하지 않는다
+  ---
+  duration_ms: 1.3302
+  type: 'test'
+  ...
+# Subtest: 시나리오 보관함을 연 동안 수동 촬영을 차단하고 닫은 뒤 같은 장면을 촬영한다
+ok 194 - 시나리오 보관함을 연 동안 수동 촬영을 차단하고 닫은 뒤 같은 장면을 촬영한다
+  ---
+  duration_ms: 2.9934
+  type: 'test'
+  ...
+# Subtest: 공통 API 촬영도 보관함의 장면 잠금을 유지하고 닫은 뒤 로컬 저장 없이 같은 장면을 전달한다
+ok 195 - 공통 API 촬영도 보관함의 장면 잠금을 유지하고 닫은 뒤 로컬 저장 없이 같은 장면을 전달한다
+  ---
+  duration_ms: 2.5027
+  type: 'test'
+  ...
+# Subtest: 촬영 중 장면 분류 도구를 잠그고 저장 성공 후 해제한다
+ok 196 - 촬영 중 장면 분류 도구를 잠그고 저장 성공 후 해제한다
+  ---
+  duration_ms: 1.2636
+  type: 'test'
+  ...
+# Subtest: 촬영 중 장면 분류 도구를 잠그고 저장 실패 후 해제한다
+ok 197 - 촬영 중 장면 분류 도구를 잠그고 저장 실패 후 해제한다
+  ---
+  duration_ms: 1.57
+  type: 'test'
+  ...
+# Subtest: 폴더 열기 응답을 기다릴 때도 장면 분류 도구를 잠그고 완료 후 해제한다
+ok 198 - 폴더 열기 응답을 기다릴 때도 장면 분류 도구를 잠그고 완료 후 해제한다
+  ---
+  duration_ms: 1.2612
+  type: 'test'
+  ...
+# Subtest: capture uses the original camera and placement snapshot while PNG encoding is pending and ignores duplicate clicks
+ok 199 - capture uses the original camera and placement snapshot while PNG encoding is pending and ignores duplicate clicks
+  ---
+  duration_ms: 1.2703
+  type: 'test'
+  ...
+# Subtest: analysis receives only successfully saved original PNG and frozen capture conditions
+ok 200 - analysis receives only successfully saved original PNG and frozen capture conditions
+  ---
+  duration_ms: 3.1634
+  type: 'test'
+  ...
+# Subtest: public capture prepares the original PNG for authenticated API registration without local file APIs
+ok 201 - public capture prepares the original PNG for authenticated API registration without local file APIs
+  ---
+  duration_ms: 1.3274
+  type: 'test'
+  ...
+# Subtest: invalid deployment settings disable capture without probing local APIs
+ok 202 - invalid deployment settings disable capture without probing local APIs
+  ---
+  duration_ms: 0.8642
+  type: 'test'
+  ...
+# Subtest: public capture requires the integrated analysis panel and never uses local storage as a fallback
+ok 203 - public capture requires the integrated analysis panel and never uses local storage as a fallback
+  ---
+  duration_ms: 1.3918
+  type: 'test'
+  ...
+# Subtest: public capture failures do not claim a server save or fall back to local file APIs
+ok 204 - public capture failures do not claim a server save or fall back to local file APIs
+  ---
+  duration_ms: 3.6909
+  type: 'test'
+  ...
+# Subtest: GCTV4 stable GIS identity is snapshotted before async encoding and survives a switch to another camera
+ok 205 - GCTV4 stable GIS identity is snapshotted before async encoding and survives a switch to another camera
+  ---
+  duration_ms: 2.8894
+  type: 'test'
+  ...
+# Subtest: analysis panel failure does not misreport a successful file save as capture failure
+ok 206 - analysis panel failure does not misreport a successful file save as capture failure
+  ---
+  duration_ms: 2.0541
+  type: 'test'
+  ...
+# Subtest: switching direction at the same GCTV preserves the first capture identity and uses the next direction on the next capture
+ok 207 - switching direction at the same GCTV preserves the first capture identity and uses the next direction on the next capture
+  ---
+  duration_ms: 1.6773
+  type: 'test'
+  ...
+# Subtest: renderer and server save failures remain local to capture and allow retry without disposing editing
+ok 208 - renderer and server save failures remain local to capture and allow retry without disposing editing
+  ---
+  duration_ms: 2.0561
+  type: 'test'
+  ...
+# Subtest: unavailable storage and unfinished edits do not render or upload a misleading capture
+ok 209 - unavailable storage and unfinished edits do not render or upload a misleading capture
+  ---
+  duration_ms: 1.5357
+  type: 'test'
+  ...
+# Subtest: unfinished virtual CCTV edits block PNG and upload until the placement is committed or cancelled
+ok 210 - unfinished virtual CCTV edits block PNG and upload until the placement is committed or cancelled
+  ---
+  duration_ms: 1.0305
+  type: 'test'
+  ...
+# Subtest: capture locks the virtual CCTV editor during encoding and unlocks it after saving
+ok 211 - capture locks the virtual CCTV editor during encoding and unlocks it after saving
+  ---
+  duration_ms: 2.2587
+  type: 'test'
+  ...
+# Subtest: failed capture releases the virtual CCTV editor lock without disposing the editor
+ok 212 - failed capture releases the virtual CCTV editor lock without disposing the editor
+  ---
+  duration_ms: 3.9132
+  type: 'test'
+  ...
+# Subtest: folder opening snapshots the selected GCTV and blocks duplicate folder or capture requests while pending
+ok 213 - folder opening snapshots the selected GCTV and blocks duplicate folder or capture requests while pending
+  ---
+  duration_ms: 4.9106
+  type: 'test'
+  ...
+# Subtest: folder failures remain retryable and unavailable storage does not send an open request
+ok 214 - folder failures remain retryable and unavailable storage does not send an open request
+  ---
+  duration_ms: 3.6661
+  type: 'test'
+  ...
+# Subtest: 확정된 상자 크기·자세를 촬영 JSON에 복사하고 이후 Undo와 독립적으로 보존한다
+ok 215 - 확정된 상자 크기·자세를 촬영 JSON에 복사하고 이후 Undo와 독립적으로 보존한다
+  ---
+  duration_ms: 7.3895
+  type: 'test'
+  ...
+# Subtest: 화면 고장은 촬영 버튼과 직접 촬영을 차단하고 사유를 남기며 복구 후 저장한다
+ok 216 - 화면 고장은 촬영 버튼과 직접 촬영을 차단하고 사유를 남기며 복구 후 저장한다
+  ---
+  duration_ms: 2.2057
+  type: 'test'
+  ...
+# Subtest: 오염 촬영은 효과와 사유를 같은 방향 화면 스냅샷에 고정하며 다른 지점에 전파하지 않는다
+ok 217 - 오염 촬영은 효과와 사유를 같은 방향 화면 스냅샷에 고정하며 다른 지점에 전파하지 않는다
+  ---
+  duration_ms: 1.9751
+  type: 'test'
+  ...
+# Subtest: 느린 저장 설정 응답은 고장 사유를 덮지 않고 같은 지점의 정상 화면 전환은 이전 오류를 지운다
+ok 218 - 느린 저장 설정 응답은 고장 사유를 덮지 않고 같은 지점의 정상 화면 전환은 이전 오류를 지운다
+  ---
+  duration_ms: 1.9115
+  type: 'test'
+  ...
+# Subtest: 저장 대기 중 같은 지점의 고장 화면으로 전환해도 완료 후 현재 화면 사유를 유지한다
+ok 219 - 저장 대기 중 같은 지점의 고장 화면으로 전환해도 완료 후 현재 화면 사유를 유지한다
+  ---
+  duration_ms: 1.7903
+  type: 'test'
+  ...
+# Subtest: 폴더 열기 대기 중 다른 방향으로 전환하면 완료 후 현재 화면 입력 상태를 표시한다
+ok 220 - 폴더 열기 대기 중 다른 방향으로 전환하면 완료 후 현재 화면 입력 상태를 표시한다
+  ---
+  duration_ms: 0.9512
+  type: 'test'
+  ...
+# Subtest: 날씨 종류·강도·강수 순간은 촬영 JSON과 RGB에 동일하게 전달하고 비동기 저장 중 변경과 독립적이다
+ok 221 - 날씨 종류·강도·강수 순간은 촬영 JSON과 RGB에 동일하게 전달하고 비동기 저장 중 변경과 독립적이다
+  ---
+  duration_ms: 2.2068
+  type: 'test'
+  ...
+# Subtest: 촬영 위상 동기화가 실패하면 어긋난 RGB·JSON을 생성하거나 저장하지 않는다
+ok 222 - 촬영 위상 동기화가 실패하면 어긋난 RGB·JSON을 생성하거나 저장하지 않는다
+  ---
+  duration_ms: 1.8075
+  type: 'test'
+  ...
+# Subtest: 촬영은 대기 상태로 고정한 최신 controls 위상을 낮은 빈도의 도로 렌더 위상에 맞춘다
+ok 223 - 촬영은 대기 상태로 고정한 최신 controls 위상을 낮은 빈도의 도로 렌더 위상에 맞춘다
+  ---
+  duration_ms: 2.6213
+  type: 'test'
+  ...
+# Subtest: capture locks time controls and snapshots lighting for the same CCTV camera used by RGB before encoding
+ok 224 - capture locks time controls and snapshots lighting for the same CCTV camera used by RGB before encoding
+  ---
+  duration_ms: 4.0121
+  type: 'test'
+  ...
+# Subtest: lighting validation, rendering and save failures unlock time controls and remain retryable capture errors
+ok 225 - lighting validation, rendering and save failures unlock time controls and remain retryable capture errors
+  ---
+  duration_ms: 5.5371
+  type: 'test'
+  ...
+# Subtest: common API capture waits for scenario restoration without probing local file endpoints
+ok 226 - common API capture waits for scenario restoration without probing local file endpoints
+  ---
+  duration_ms: 2.4829
+  type: 'test'
+  ...
+# Subtest: common API preparation preserves the analysis panel capture-road error from dev
+ok 227 - common API preparation preserves the analysis panel capture-road error from dev
+  ---
+  duration_ms: 2.6975
+  type: 'test'
+  ...
+1..227
+# tests 227
+# suites 0
+# pass 227
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1587.0333

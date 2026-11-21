@@ -1,0 +1,52 @@
+{
+  "valid": true,
+  "independent_checks": [
+    {
+      "camera": "3-1",
+      "candidate": "sidewalk_disagreement_square512",
+      "correction_rule_exact": true,
+      "all_other_pixels_unchanged": true,
+      "terrain_vegetation_unchanged": true,
+      "metrics_exact": true,
+      "criterion_passed": true,
+      "recovered_fn": 0,
+      "added_fp": 0
+    },
+    {
+      "camera": "3-1",
+      "candidate": "sidewalk_disagreement_square768",
+      "correction_rule_exact": true,
+      "all_other_pixels_unchanged": true,
+      "terrain_vegetation_unchanged": true,
+      "metrics_exact": true,
+      "criterion_passed": true,
+      "recovered_fn": 0,
+      "added_fp": 0
+    },
+    {
+      "camera": "4-4",
+      "candidate": "sidewalk_disagreement_square512",
+      "correction_rule_exact": true,
+      "all_other_pixels_unchanged": true,
+      "terrain_vegetation_unchanged": true,
+      "metrics_exact": true,
+      "criterion_passed": true,
+      "recovered_fn": 17571,
+      "added_fp": 15
+    },
+    {
+      "camera": "4-4",
+      "candidate": "sidewalk_disagreement_square768",
+      "correction_rule_exact": true,
+      "all_other_pixels_unchanged": true,
+      "terrain_vegetation_unchanged": true,
+      "metrics_exact": true,
+      "criterion_passed": true,
+      "recovered_fn": 18369,
+      "added_fp": 15
+    }
+  ],
+  "input_and_source_hashes_unchanged": true,
+  "model_calls": 0,
+  "limitation": "Actual sidewalk holdout validation not performed; same two tuning images."
+}

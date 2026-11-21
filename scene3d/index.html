@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FireLane 3D 편집 골격</title>
+<link rel="stylesheet" href="./style.css">
+<!-- Three.js 0.186.0(MIT). 빌드 도구 없이 고정 버전을 CDN에서 불러오는 임시 방식이다. 이유는 README "3D 편집 앱 골격" 절. -->
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.0/examples/jsm/"
+  }
+}
+</script>
+<script type="module" src="./app/main.js"></script>
+</head>
+<body>
+<header>
+  <h1>FireLane 3D 편집 골격</h1>
+  <span id="mode-badge"></span>
+</header>
+<main>
+  <aside id="side">
+    <section id="start" hidden>
+      <h2>모드 선택</h2>
+      <p id="start-message"></p>
+    </section>
+
+    <section id="tools" aria-label="편집 도구">
+      <h2>도구</h2>
+      <div class="buttons">
+        <button type="button" id="tool-add" aria-pressed="false" disabled>추가</button>
+        <button type="button" id="tool-select" aria-pressed="false" disabled>선택</button>
+        <button type="button" id="tool-move" aria-pressed="false" disabled title="버튼이 아니라 끌기로 한다. 선택한 차량(보라)을 누른 채 끌어 옮긴다">이동</button>
+        <button type="button" id="tool-delete" disabled aria-describedby="delete-hint">삭제</button>
+        <button type="button" id="tool-undo" disabled aria-describedby="undo-hint">되돌리기</button>
+      </div>
+      <p class="hint" id="tools-hint">3D 화면과 편집 준비가 끝나야 편집할 수 있다</p>
+      <p class="hint" id="delete-hint">편집 준비가 끝나면 선택한 차량을 삭제할 수 있다</p>
+      <p class="hint" id="undo-hint">편집 준비가 끝나면 확정 작업을 되돌릴 수 있다</p>
+      <p id="preview-line" hidden></p>
+    </section>
+
+    <section id="selection" aria-label="선택한 차량">
+      <h2>선택한 차량</h2>
+      <p id="selection-line" class="hint">없음 — 편집 준비가 끝나면 놓인 차량을 눌러 선택한다</p>
+      <form id="rotate-form" class="buttons" novalidate aria-label="선택한 차량 회전" aria-describedby="rotate-hint">
+        <span class="group">
+          <button type="button" id="rotate-left" disabled title="반시계 방향으로 90° 돌린다(Q)">↺ 90°</button>
+          <button type="button" id="rotate-right" disabled title="시계 방향으로 90° 돌린다(E)">↻ 90°</button>
+        </span>
+        <span class="group">
+          <label for="rotate-angle">방향</label>
+          <input type="number" id="rotate-angle" step="any" inputmode="decimal" placeholder="예: 90" disabled>
+          <span aria-hidden="true">°</span>
+          <button type="submit" id="rotate-apply" disabled>적용</button>
+        </span>
+      </form>
+      <p class="hint" id="rotate-hint">편집 준비가 끝나면 선택한 차량을 돌릴 수 있다</p>
+      <div id="select-result" role="status" aria-live="polite" hidden>
+        <p id="select-result-title"></p>
+        <ul id="select-result-lines" hidden></ul>
+      </div>
+    </section>
+
+    <section id="placements" aria-label="확정 배치">
+      <h2>확정 배치</h2>
+      <div id="add-result" role="status" aria-live="polite" hidden>
+        <p id="add-result-title"></p>
+        <ul id="add-result-lines" hidden></ul>
+      </div>
+      <p id="placement-empty" class="hint">아직 없다. 새로고침하면 사라진다(저장은 후속 기능).</p>
+      <ul id="placement-list" hidden></ul>
+    </section>
+
+    <section id="status" role="status" aria-live="polite" data-tone="wait">
+      <h2 id="state-title">장면을 불러오는 중</h2>
+      <p id="edit-line"></p>
+      <ul id="reasons" class="reasons" hidden></ul>
+      <ul id="notices" class="notices" hidden></ul>
+      <p id="view-line"></p>
+      <p id="camera-line"></p>
+      <dl id="scene-info"></dl>
+      <table id="values" hidden>
+        <caption>값별 실제·시험·미정</caption>
+        <thead><tr><th>값</th><th>상태</th><th>출처</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <details id="scenes">
+      <summary>장면 고르기</summary>
+      <p class="hint">합성 시험 장면은 개발용이다. 실제 구간·치수가 아니다.</p>
+      <ul>
+        <li><a href="?mode=fixture&amp;scene=fixtures/synthetic-straight-road.scene.json">합성 시험 장면(정상)</a></li>
+        <li><a href="?mode=fixture&amp;scene=fixtures/synthetic-area-edges.scene.json">합성 · 편집 구역 겹침·건물 닿음(추가 거부 확인)</a></li>
+        <li><a href="?mode=fixture&amp;scene=fixtures/synthetic-missing-inputs.scene.json">합성 · 편집 필수 입력 누락</a></li>
+        <li><a href="?mode=fixture&amp;scene=fixtures/synthetic-missing-source.scene.json">합성 · 편집 구역 출처(source) 없음</a></li>
+        <li><a href="?mode=fixture&amp;scene=fixtures/synthetic-unsupported-version.scene.json">합성 · 지원하지 않는 버전</a></li>
+        <li><a href="?mode=fixture&amp;scene=fixtures/synthetic-model-missing.scene.json">합성 · 모델 파일 없음</a></li>
+        <li><a href="?mode=fixture&amp;scene=fixtures/not-there.scene.json">합성 · 장면 파일 없음</a></li>
+        <li><a href="?mode=real&amp;scene=fixtures/synthetic-straight-road.scene.json">모드 불일치(합성 장면을 실제 모드로 열기)</a></li>
+        <li><a href="?mode=real">실제 자료 모드(실제 장면 인계 전)</a></li>
+      </ul>
+    </details>
+  </aside>
+  <div id="viewport" aria-label="3D 장면"></div>
+</main>
+</body>
+</html>

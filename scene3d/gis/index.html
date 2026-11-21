@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FireLane · 실제 도로와 건물</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="importmap">
+  {"imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.0/examples/jsm/"
+  }}
+  </script>
+  <script type="module" src="./main.js"></script>
+</head>
+<body>
+  <header class="header">
+    <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">F</span> FireLane <span class="brand-part">3D</span></a>
+    <span class="badge">실제 GIS 자료</span>
+  </header>
+  <main>
+    <aside class="sidebar">
+      <div class="eyebrow">동명동 · GCTV 1~4 구역</div>
+      <h1>도로와 건물</h1>
+      <p class="intro">백서로·백서로224번길 주변</p>
+      <p class="scope-note">GCTV 1~4의 기존 구역을 표시합니다. 코너베이크샵에서 동계천로 162까지의 도로와 주변 건물을 포함하며, 정확한 끝 경계는 현장과 대조해야 합니다.</p>
+      <div id="status" role="status" aria-live="polite" data-state="loading">실제 자료를 불러오는 중입니다.</div>
+      <dl class="stats">
+        <div><dt>표시 도로</dt><dd id="road-count">—</dd></div>
+        <div><dt>원본 GIS 건물</dt><dd id="building-count">—</dd></div>
+      </dl>
+      <section class="heights" aria-label="건물 높이 표시 기준">
+        <h2>건물 높이 <span id="height-count"></span></h2>
+        <p id="height-summary">건물 높이를 확인하는 중입니다.</p>
+        <p id="photo-reference-note" class="quiet" hidden></p>
+        <p class="quiet">높이가 없는 건물은 층수 × 3.3m로 추정합니다. GIS의 1층 값에는 원래 층수가 없어서 보정된 경우도 포함됩니다.</p>
+        <details>
+          <summary>건물별 높이와 근거 보기</summary>
+          <div class="height-table-wrap">
+            <table class="height-table">
+              <thead><tr><th scope="col">건물</th><th scope="col">높이</th><th scope="col">근거</th></tr></thead>
+              <tbody id="building-height-rows"></tbody>
+            </table>
+          </div>
+        </details>
+      </section>
+      <section class="widths" aria-label="구간별 도로 폭">
+        <h2>구간별 도로 폭</h2>
+        <table class="width-table">
+          <caption>대상 3구간 · GIS 포장 노면 최소폭</caption>
+          <thead><tr><th scope="col">구간</th><th scope="col">표시 폭</th></tr></thead>
+          <tbody id="width-rows"></tbody>
+        </table>
+        <p class="quiet" id="width-note">폭 자료를 확인하는 중입니다.</p>
+        <p class="width-quality" id="width-quality" hidden></p>
+        <details>
+          <summary id="context-width-summary">주변 도로 폭</summary>
+          <table class="width-table context-table">
+            <caption>기존 화면에 포함된 주변 구간</caption>
+            <thead><tr><th scope="col">도로 · 구간번호</th><th scope="col">표시 폭</th></tr></thead>
+            <tbody id="context-width-rows"></tbody>
+          </table>
+        </details>
+      </section>
+      <section id="data-color-legend" class="legend" aria-label="표시 기준" hidden>
+        <h2>화면 읽기</h2>
+        <p><i class="road-band"></i><span>대상 도로 · 최소폭 모형</span></p>
+        <p><i class="road-band context-band"></i><span>주변 도로 · 최소폭 모형</span></p>
+        <p><i class="line selected"></i><span>대상 도로 중심선</span></p>
+        <p><i class="line context"></i><span>주변 도로 중심선</span></p>
+        <p><i class="area registered-building"></i><span>건물 · 대장에 등록된 높이</span></p>
+        <p><i class="area"></i><span>건물 · 층수 기반 추정 높이</span></p>
+        <p><i class="point"></i><span>구간 확인용 장소·주소</span></p>
+      </section>
+      <section class="evidence">
+        <h2>확인된 것과 남은 것</h2>
+        <p>건물 외곽과 보정하지 않은 도로선은 기존 GIS 형상입니다. 기본 도로면은 GIS 최소폭 띠이며, 별도 지도 측정 보정 구간은 위의 폭 안내에 구분합니다.</p>
+        <p>이 띠는 구간 전체를 같은 폭으로 그린 모형입니다. 실제 연석·교차로 경계와 길이 방향의 폭 변화를 재현한 것은 아닙니다.</p>
+        <p class="quiet">대장 높이는 현장 실측 확인값과 구분합니다. 지면은 평면이며 도로 경사는 반영하지 않았습니다. 추정 높이에 따른 CCTV 가림은 실제 사각지대 검증 결과가 아닙니다.</p>
+      </section>
+      <details>
+        <summary>도로 ID와 선택 범위</summary>
+        <p id="selection-note"></p>
+        <ul id="road-list" class="data-list"></ul>
+      </details>
+      <details>
+        <summary>좌표와 자료 출처</summary>
+        <dl id="frame-info" class="frame-info"></dl>
+        <ul id="source-list" class="data-list"></ul>
+      </details>
+      <details>
+        <summary>자료의 한계</summary>
+        <ul id="warnings" class="data-list"></ul>
+      </details>
+      <p class="footer-note">도로·건물은 고정된 기반 시설입니다. 회전·확대·이동은 관찰 시점만 바꿉니다.</p>
+    </aside>
+    <section class="scene-panel" aria-label="도로와 건물 3D 보기">
+      <div class="view-toolbar" aria-label="시점 도구">
+        <div class="view-switch">
+          <button id="view-perspective" type="button" aria-pressed="true" disabled>비스듬히</button>
+          <button id="view-top" type="button" aria-pressed="false" disabled>위에서</button>
+        </div>
+        <div class="view-switch"><button id="appearance-toggle" type="button" aria-pressed="true" disabled>자료 색상 보기</button><button id="view-reset" type="button" disabled>전체 보기</button></div>
+      </div>
+      <div id="viewport" aria-label="실제 GIS 도로와 높이가 적용된 건물"><div id="labels" aria-hidden="true"></div></div>
+      <div class="map-caption"><span>드래그: 회전 · 휠: 확대 · 오른쪽 드래그: 이동</span><span id="load-time"></span></div>
+      <div class="scene-note" id="appearance-note">예시 재질 · 외관은 현장 미확인</div>
+    </section>
+  </main>
+</body>
+</html>

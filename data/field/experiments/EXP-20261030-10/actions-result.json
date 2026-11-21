@@ -1,0 +1,10 @@
+{
+  "conclusion": "success",
+  "createdAt": "2026-10-30T08:24:32Z",
+  "databaseId": 41026231949,
+  "event": "workflow_dispatch",
+  "headSha": "2dd8a5141d399a1775c2cdfd4773166b4ba494ae",
+  "status": "completed",
+  "updatedAt": "2026-10-30T08:26:17Z",
+  "url": "https://github.com/woongtopia/fire-lane/actions/runs/41026231949"
+}

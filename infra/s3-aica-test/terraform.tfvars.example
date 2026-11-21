@@ -1,0 +1,4 @@
+aws_profile    = "firelane"
+aws_account_id = "REPLACE_WITH_12_DIGIT_ACCOUNT_ID"
+bucket_name    = "firelane-s3-test-replace-with-account-and-date"
+operator_arn   = "arn:aws:iam::REPLACE_WITH_12_DIGIT_ACCOUNT_ID:user/REPLACE_WITH_USER"

@@ -1,0 +1,80 @@
+{
+ "note": "저장된 SegFormer 분할(/analysis-results/{id}/segmentation)과 기준 폭(measurement.reference_width_m)을 수정 전(origin/dev fdddadc5)·수정 후(fix/재웅-폭출발통로) tools/estimate_photo_width.mjs에 넣어 다시 계산. 사진·분할은 서버 값 그대로이고 AI를 다시 돌리지 않았다.",
+ "analyses_total": 502,
+ "segmentation_missing": 40,
+ "old_rule_vs_server_mismatch": 0,
+ "changed_analyses": 21,
+ "changed_by_case": [
+  {
+   "experiment": "EXP-20261120-05",
+   "case": "I7",
+   "direction": "DM-193327-283490-U9HZ:east",
+   "analysis_result_ids": [
+    "analysis-047195dddddc48c5ba487fbc14a96645",
+    "analysis-69a7229fb78f4d11ac8494a8106f85fe",
+    "analysis-a26fc797afc64dac889cae9b45ed74ee",
+    "analysis-c461df3422cd4a0fa86b42cb2396aa6a"
+   ],
+   "old": "unavailable",
+   "new_status": "estimated",
+   "new_raw_width_m": 0.75
+  },
+  {
+   "experiment": "EXP-20261120-03",
+   "case": "G7",
+   "direction": "DM-193296-283454-GO22:west",
+   "analysis_result_ids": [
+    "analysis-04c93afa5b1743218f97a4efca4a51a5",
+    "analysis-51412d85e4944c2d9f1cca05ac1198aa",
+    "analysis-a33d971484954e03808855920ff61c0c",
+    "analysis-ac7dc245d5404359b5146369fe281a26",
+    "analysis-b5f2add91bd543b59b93ca5142fc4546"
+   ],
+   "old": "unavailable",
+   "new_status": "estimated",
+   "new_raw_width_m": 3.438
+  },
+  {
+   "experiment": "EXP-20261120-03",
+   "case": "G6",
+   "direction": "DM-193296-283454-GO22:west",
+   "analysis_result_ids": [
+    "analysis-053bb60541554741b4505f02b0b8b512",
+    "analysis-08786b9514e0443ab270bd9deac854c4",
+    "analysis-61eb2941de084dd48d6bab0948b37df3",
+    "analysis-be8d1b0143c240e59032e9109acd886f"
+   ],
+   "old": "unavailable",
+   "new_status": "estimated",
+   "new_raw_width_m": 1.962
+  },
+  {
+   "experiment": "EXP-20261120-03",
+   "case": "G2",
+   "direction": "DM-193296-283454-GO22:west",
+   "analysis_result_ids": [
+    "analysis-0c9f860086c84c5db1556f8c802f053d",
+    "analysis-57cb762bd7eb4469b5cf5f7ec145b170",
+    "analysis-64b802e2bf1d4a919abe056a7f05b0f3"
+   ],
+   "old": "unavailable",
+   "new_status": "estimated",
+   "new_raw_width_m": 2.181
+  },
+  {
+   "experiment": "EXP-20261120-05",
+   "case": "I4",
+   "direction": "DM-193315-283468-1GLE:south",
+   "analysis_result_ids": [
+    "analysis-249c90939c3847cea9440ca25978dca4",
+    "analysis-546c8c1d61af4d09a737f2ab480b04b8",
+    "analysis-888ea41a5dd540e6a938a2952454021b",
+    "analysis-98d865fc13ad48b2937166f3437c8d36",
+    "analysis-f722761795e54e45ae522f7cd748ce57"
+   ],
+   "old": "unavailable",
+   "new_status": "estimated",
+   "new_raw_width_m": 1.118
+  }
+ ]
+}

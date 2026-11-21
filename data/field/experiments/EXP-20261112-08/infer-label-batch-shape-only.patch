@@ -1,0 +1,13 @@
+--- dev/tools/segment_photo.py:infer_label_batch
++++ runtime/tools/segment_photo.py:infer_label_batch
+@@ -7,8 +7,8 @@
+ 
+     processor, model = loaded
+     inputs = processor(images=list(photos), return_tensors="pt")
+-    if tuple(inputs["pixel_values"].shape) != (len(photos), 3, INPUT_SIZE, INPUT_SIZE):
+-        raise PreviewError("Model preprocessing did not produce the required 512 x 512 input.")
++    if tuple(inputs["pixel_values"].shape) != (len(photos), 3, processor.size["height"], processor.size["width"]):
++        raise PreviewError("Model preprocessing did not match the experimental processor size.")
+     inputs = {key: value.to("cpu") for key, value in inputs.items()}
+     sizes = [mask_size(photo.width, photo.height) for photo in photos]
+     started = time.perf_counter()

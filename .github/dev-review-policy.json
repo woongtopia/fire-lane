@@ -1,0 +1,18 @@
+{
+  "base_branch": "dev",
+  "primary_reviewer": "diyon13",
+  "primary_author_reviewer": "marscoolcat",
+  "status_context": "dev-designated-review",
+  "approval_exempt_files": [
+    "pyproject.toml",
+    "uv.lock",
+    ".python-version",
+    ".editorconfig",
+    "web/js/package.json",
+    "web/js/package-lock.json"
+  ],
+  "routine_document_files": ["README.md"],
+  "routine_document_prefixes": ["docs/", "outputs/"],
+  "shared_contract_prefixes": ["src/contracts/"]
+}
+

@@ -1,10 +1,10 @@
 {
   "figures": {
-    "branch": "bf91756c4f9207a9",
+    "branch": "b885fc1e2a412554",
     "cctv": "b8da0805f9f698f0",
-    "deploy": "cb7c298f383853c2",
+    "deploy": "4cb820e54f3f694f",
     "threshold": "3b74745a9acfd68d",
-    "unknown": "a91fe2c1ea4a0d24",
-    "verdict": "34301836ed7784cc"
+    "unknown": "796154b282ee40e3",
+    "verdict": "57e3bc4c9bd4eee1"
   }
 }

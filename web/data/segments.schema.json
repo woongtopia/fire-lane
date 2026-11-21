@@ -1,15 +1,269 @@
 {
   "crs": "EPSG:4326",
-  "sha256": "8b7963e15ac56d666b5205a7fb9d2e5305035d39e6ae070db766d9ba542ea41d",
-  "count": 1281,
+  "sha256": "76339c62f855796ce64b03fec9c8e626972f53f62d10f759970e4fb29be1d9df",
+  "count": 1290,
   "width_verified": false,
-  "note": "width_* 는 D-25 레이저 실측 전 미검증 값. verdict 문자열만 참조하고 임계값을 하드코딩하지 말 것.",
+  "width_verified_count": 1,
+  "centerline_additions": [
+    {
+      "addition_id": "dongmyeong-park-northwest-connection",
+      "source": "ngii1k_center_5186.gpkg",
+      "centerline_ids": [
+        "NC-F25812EBA6A4",
+        "NC-641DFE4E5B39",
+        "NC-26F0C15AF851",
+        "NC-412B2CE155A8",
+        "NC-53A09D2FC11D",
+        "NC-12C792D4A403",
+        "NC-7FC460E612B7",
+        "NC-B202D3EAB6FD",
+        "NC-D6BAFCF07448"
+      ],
+      "centerline_fingerprints": [
+        "F25812EBA6A41F6861ABF68E557B0C5EE23BECE58843493DA3F0CE292EE6E535",
+        "641DFE4E5B396833BA0FE264E785E7E29448A4AE30983D648583BE6B59E401EF",
+        "26F0C15AF851014496C0F4C1CF30FF0040DCDF7076D857148F7E11419CC70819",
+        "412B2CE155A892FC70920A7578D95E617B5047E3056D17D031A1B70CBA60BF54",
+        "53A09D2FC11DF965C487C23FA9DE7B85B403E5971EFAAC571741FB8D816669F9",
+        "12C792D4A4038C4A634C9C5A798AA1149AE48F9F8BF94F24348E0C255B3AB667",
+        "7FC460E612B74C70D869114C6564AAFDEF7B030FB572D043051651BF9E00DBB8",
+        "B202D3EAB6FD842649326F487EAB11624508FBB2B287767901469E15B2E1D748",
+        "D6BAFCF07448F80FC346AA6857065694759D6A30A2BCFB8023C9B56A899037A2"
+      ],
+      "anchors": [
+        {
+          "road": {
+            "sig_cd": "12210",
+            "rds_man_no": 2138,
+            "rn_cd": "4277065",
+            "road_name": "동계로1번길"
+          },
+          "source_geometry_sha256": "FC382BF9F43CA3001A65C15BAE26BAEC95BA76B670128C2DB23D78F84B7D22E5"
+        },
+        {
+          "road": {
+            "sig_cd": "12210",
+            "rds_man_no": 123,
+            "rn_cd": "4277063",
+            "road_name": "동계로13번길"
+          },
+          "source_geometry_sha256": "73B41E687FA281A030B7657CEC88238379A3EFB87521168DAF9F4E6FF1AE90D8"
+        }
+      ],
+      "approved_intersections": [
+        {
+          "road": {
+            "sig_cd": "12210",
+            "rds_man_no": 2196,
+            "rn_cd": "4277071",
+            "road_name": "동계천로95번길"
+          },
+          "source_geometry_sha256": "F6B35B017AB665D57EEB3D2DC79B7831CBA7D8CD8D516F29CFD42DDB94EADFB3"
+        }
+      ],
+      "original_length_m": 48.377970398387255,
+      "connected_length_m": 49.01892170101082,
+      "endpoint_shifts_m": [
+        0.4713330849503184,
+        0.41611298891986404
+      ],
+      "endpoint_trim_m": [
+        0.0,
+        0.0
+      ],
+      "source_traffic": "양방통행",
+      "approved_junction_neighbors": [],
+      "connected_geometry_sha256": "7A043B58459F1F9CDD478017D6D23E77CAF4C3A0C11988911261036D99DFEEF4",
+      "approval_basis": "2026-10-19 사용자 요청·첨부 지도·NGII 중심선 대조; 현장 검증 아님"
+    },
+    {
+      "addition_id": "pilmun205-bamsil43-missing-connection",
+      "source": "ngii1k_center_5186.gpkg",
+      "centerline_ids": [
+        "NC-60FE96145D48",
+        "NC-06BF645D7ED6",
+        "NC-494CC8C81930",
+        "NC-46F26CAF5B86"
+      ],
+      "centerline_fingerprints": [
+        "60FE96145D4804870E6CBC8057182A063D00FC79855096EAC79EA38A579770C6",
+        "06BF645D7ED6B93AA738FFFF45BC95B31A8B691BCAD1E15703B5238C7A534846",
+        "494CC8C81930FBFA868D9FC605D140E2F72FA1D13CE309940F005FEAD3654131",
+        "46F26CAF5B868147B480FF178D9D4FFE95A4ECDBF7908389AD975373B32D69F8"
+      ],
+      "anchors": [
+        {
+          "road": {
+            "sig_cd": "12210",
+            "rds_man_no": 207,
+            "rn_cd": "4277112",
+            "road_name": "밤실로43번길"
+          },
+          "source_geometry_sha256": "53DC41EF10ED5A97666544B2321B7809C2AFBC8DBC3B3BE90D8EFF0FFE5F8E29"
+        },
+        {
+          "road": {
+            "sig_cd": "12210",
+            "rds_man_no": 189,
+            "rn_cd": "4277255",
+            "road_name": "필문대로205번길"
+          },
+          "source_geometry_sha256": "9AF176A1136E11C983B00347674AFE0598EFCEA2073ACD090FA5692260E178CD"
+        }
+      ],
+      "approved_intersections": [],
+      "original_length_m": 38.12856965113363,
+      "connected_length_m": 34.488037098844615,
+      "endpoint_shifts_m": [
+        0.0,
+        0.0
+      ],
+      "endpoint_trim_m": [
+        0.9676597442583805,
+        2.6728728080306325
+      ],
+      "source_traffic": "양방통행",
+      "approved_junction_neighbors": [
+        {
+          "road": {
+            "sig_cd": "12210",
+            "rds_man_no": 307,
+            "rn_cd": "4277189",
+            "road_name": "준법로25번길"
+          },
+          "source_geometry_sha256": "3D14A19023304CBDDA96E6650905D131A7020AA2ED2CB901ED0D10FBAB9B9B5A"
+        },
+        {
+          "road": {
+            "sig_cd": "12210",
+            "rds_man_no": 1498,
+            "rn_cd": "4277255",
+            "road_name": "필문대로205번길"
+          },
+          "source_geometry_sha256": "9C88525237263F6228CFB58AB92008E65514C83278DDE0B7FD663557F6B32507"
+        }
+      ],
+      "connected_geometry_sha256": "7963140EE962D44443DBE335B45D8A9FFD8791F664463BC981134E1E70BED926",
+      "approval_basis": "2026-10-19 사용자 추가 검수 요청·NGII 중심선/도로면·정사영상 대조; 현장 검증 아님"
+    },
+    {
+      "addition_id": "donggye-traffic-island-connection",
+      "source": "ngii1k_center_5186.gpkg",
+      "centerline_ids": [
+        "NC-EF41DE620F42",
+        "NC-712FFDC8CF14",
+        "NC-2D2CAD86D771",
+        "NC-300873E1CCDB"
+      ],
+      "centerline_fingerprints": [
+        "EF41DE620F42386528FF15B8B179FA99DE93611A2FC3E45548CAFF31F3C3D41A",
+        "712FFDC8CF142F794E61F412EFD52A4D99D7C801A197BC3B0770056E29FAF5D6",
+        "2D2CAD86D77115FCDB089183E2C96D924B94B9DE893B551D3B6BA24047F4BC71",
+        "300873E1CCDBE07F4A850F57D79A1780996FFAFED428F901D33FCA0A2FECE51B"
+      ],
+      "anchors": [
+        {
+          "road": {
+            "sig_cd": "12210",
+            "rds_man_no": 323,
+            "rn_cd": "3159004",
+            "road_name": "동계로"
+          },
+          "source_geometry_sha256": "CA275AFE9E0B7B6580923BA0E311292FDE2654D5BC7E67D3614EB088D59DF7BE"
+        },
+        {
+          "road": {
+            "sig_cd": "12210",
+            "rds_man_no": 124,
+            "rn_cd": "4277062",
+            "road_name": "동계로12번길"
+          },
+          "source_geometry_sha256": "00A7B017F43ED49D7301EDBE2D44620DFD54CB0FD81319D8FD8CEEBCCABDEAE5"
+        }
+      ],
+      "approved_intersections": [],
+      "original_length_m": 45.975838418810106,
+      "connected_length_m": 38.115900992335426,
+      "endpoint_shifts_m": [
+        0.0,
+        0.0
+      ],
+      "endpoint_trim_m": [
+        7.11885391229592,
+        0.7410835141787544
+      ],
+      "source_traffic": "양방통행",
+      "approved_junction_neighbors": [
+        {
+          "road": {
+            "sig_cd": "12210",
+            "rds_man_no": 123,
+            "rn_cd": "4277063",
+            "road_name": "동계로13번길"
+          },
+          "source_geometry_sha256": "73B41E687FA281A030B7657CEC88238379A3EFB87521168DAF9F4E6FF1AE90D8"
+        }
+      ],
+      "connected_geometry_sha256": "F4F3A027A331E1B365233310D83E0F0B689427F6971FACE8459C707DFB9C2C18",
+      "approval_basis": "2026-10-19 사용자 추가 검수 요청·NGII 중심선/도로면·정사영상 대조; 현장 검증 아님"
+    },
+    {
+      "addition_id": "dongmyeong-traffic-island-connection",
+      "source": "ngii1k_center_5186.gpkg",
+      "centerline_ids": [
+        "NC-8A71358B0B08",
+        "NC-F8569148B9D1",
+        "NC-9A576FE8E0C0"
+      ],
+      "centerline_fingerprints": [
+        "8A71358B0B08C62451BCC2C78F0B3356E283A74EFC86EA28D8C28A1372670D2E",
+        "F8569148B9D1C2830B946C8C432D93512CF4D104546B71619025ED97850117DC",
+        "9A576FE8E0C00816794DA8323F8123745074BE081494F354B6DBE03A395822AF"
+      ],
+      "anchors": [
+        {
+          "road": {
+            "sig_cd": "12210",
+            "rds_man_no": 322,
+            "rn_cd": "3159005",
+            "road_name": "동명로"
+          },
+          "source_geometry_sha256": "35888EED3DAD0C5786EC25A60969F5A167AE47DF759A984C4006A78418D5CF74"
+        },
+        {
+          "road": {
+            "sig_cd": "12210",
+            "rds_man_no": 621,
+            "rn_cd": "4277077",
+            "road_name": "동명로67번길"
+          },
+          "source_geometry_sha256": "2D9E2BE3812CDA11989C296299577E734A3D7070F49DD7BA43882080165E8E6A"
+        }
+      ],
+      "approved_intersections": [],
+      "original_length_m": 34.84743263694373,
+      "connected_length_m": 31.188063136063423,
+      "endpoint_shifts_m": [
+        0.0,
+        0.0
+      ],
+      "endpoint_trim_m": [
+        2.9218285596690925,
+        0.7375409412112219
+      ],
+      "source_traffic": "양방통행",
+      "approved_junction_neighbors": [],
+      "connected_geometry_sha256": "F2F41EBB9948DC730BFC26BE80968FAC64F9B34FC5E5F54522BD2FD0633B60C4",
+      "approval_basis": "2026-10-19 사용자 추가 검수 요청·NGII 중심선/도로면·정사영상 대조; 현장 검증 아님"
+    }
+  ],
+  "note": "width_* 는 width_src=field(현장 실측, data/field/width_measurements.csv) 구간을 빼면 미검증 GIS 값. verdict 문자열만 참조하고 임계값을 하드코딩하지 말 것.",
   "fields": {
     "seg_uid": "str, 실행 간 유지되는 키. {지역}-{중점X}-{중점Y}-{도로명해시}. 실측·관측점·영상판정·DB PK 는 전부 이 키를 쓴다",
     "seg_id": "str, 실행 내 표시용 일련번호. ★불변이 아니다. 노딩 규칙이 바뀌면 번호가 전부 밀린다. 외부 참조 금지",
     "width_min_m": "float|null 노면폭(하한). 트랜섹트 최솟값",
-    "width_src": "null|ngii|silpok 채택된 폭 소스 (결정 63/64)",
-    "width_disagree_m": "float|null 두 폭 소스의 차이. 실측 우선순위",
+    "width_src": "null|ngii1k|ngii|silpok|field 채택된 폭 소스 (결정 63/64). field 는 현장 실측 대체(width_verified=true)",
+    "width_disagree_m": "float|null 공공자료 대표 최소폭을 정한 단면에서 원천별 폭의 최대−최소(m). 원천이 2개 미만이면 null. 실측 우선순위",
     "road_name": "str|null 도로명. 겹침길이 최대 매칭",
     "seg_label": "str|null 구간 라벨. 도로명 + 도로명주소법 기초번호 (예: 필문대로205번길 11-17). road_intrvl 이 정본이고 기초구간을 못 찾으면 도로명만, 도로명도 없으면 null. ★ 화면 표기는 이것을 쓴다 — seg_no 는 정렬 순번이라 노딩이 바뀌면 밀리고 seg_uid 는 사람이 읽을 정보가 없다",
     "z": "float|null 표고(m). ★ 선택 컬럼 — terrain 단계 산출물이라 DEM 없이 돌리면 아예 생기지 않는다. 표현용이며 판정에 쓰지 않는다",
@@ -19,19 +273,19 @@
     "light_count": "int|null 반경 50m 가로등 수. 지번 단위 집계라 근사다",
     "width_max_m": "float|null 담~담(상한). building 트랜섹트. 대로는 null(건물이 40m 밖)",
     "verdict": "clear|needs_cv|blocked|unknown",
-    "width_verified": "bool",
+    "width_verified": "bool 현장 실측 폭으로 대체된 구간. width_src=field 와 동치",
     "midpoint_fallback": "bool 교차로 제외로 샘플 0 → 중점 측정",
     "inherited": "bool 사용하지 않는다. 항상 false",
-    "n_sample": "int 정규표본 수(교차로 제외 후). verdict 가 이것을 본다",
-    "n_try": "int 시도한 표본 수. n_sample/n_try 가 곧 커버율이다",
+    "n_sample": "int 정적 판정용 유효 표본 수. 보조 격자를 채택하면 그 격자의 유효 단면 수이며, 원래 격자의 병목 폭도 최소폭에 포함한다",
+    "n_try": "int 교차점 안의 표본을 제외한 시도 수. 보조 격자를 채택하면 두 격자의 시도를 합산한다",
     "width_cov": "float|null 채택 소스가 이 구간 표본을 덮은 비율. 1 미만이면 못 잰 구간이 있다. D-25 실측 우선순위",
     "route_usage": "int 안전센터 2곳 → 건물출입구 최단경로 사용횟수",
     "length_m": "float 이 구간의 수평거리(m). 경사 보정 전이다. 동명동 평균경사 1.8도 기준 실주행거리는 약 0.05% 길고 최대 9도 구간에서 1.2% 길다. 보정에는 5m DEM 이 필요하다",
     "run_length_m": "float|null 같은 판정이 이어지는 연속 구간장(m)",
     "nfa_designated": "bool 소방청 지정 기준(연속 100m 이상) 충족",
     "cctv_dist_m": "float 가장 가까운 CCTV 까지의 거리(m)",
-    "cv_feasible": "bool CCTV 유효범위(25m) 안. 영상판정 성립 여부",
-    "unknown_reason": "null|no_cctv_narrow|no_cctv_thin|no_cctv_band|no_cctv_single|width — 회색(unknown)이 된 이유. narrow=노면·대장폭 둘 다 3m 미만이나 담~담은 여유 있음 / thin=노면만 3m 미만(근거 하나) / band=3~7m 대역, 주정차로 갈림 / single=7m 이상이나 정규표본 1개라 clear 보류 / width=폭 산출 불가(현재 0건)",
+    "cv_feasible": "bool CCTV 위치 25m 후보이며 승인된 별도 골목 제외 대상이 아님. 실제 시야 검증값은 아님",
+    "unknown_reason": "null|no_cctv_narrow|no_cctv_thin|no_cctv_band|no_cctv_single|no_cctv_side_road|width — 회색(unknown)이 된 이유. narrow=노면·대장폭 둘 다 3m 미만이나 담~담은 여유 있음 / thin=노면만 3m 미만(근거 하나) / band=3~7m 대역, 주정차로 갈림 / single=7m 이상이나 판정용 유효 표본 1개라 clear 보류 / side_road=검토 승인된 별도 골목으로 CCTV 관측 후보 제외 / width=유효 폭 산출 불가 또는 단면 검토 필요",
     "seg_no": "int 도로명 안에서의 구간 순번. ★ 표기 전용이고 publish 가 만든다. 노딩이 바뀌면 밀린다 — 외부 참조는 seg_uid, 화면 표기는 seg_label"
   },
   "standard": "소방청 2025 화재현장 골든타임 확보 종합대책 (구간 100m) + 2026-08-06 현장 답사 (통과 하한 3.0m)",
@@ -47,12 +301,14 @@
   },
   "verdict_rule": [
     "wmax < 3.0 -> blocked (통과 하한 미달)",
-    "wmax 없음 + wmin 없거나 < 3.0 + ROAD_BT < 3.0 -> blocked (두 근거 독립 일치)",
-    "wmin >= 7.0 + 정규표본 2개 이상 -> clear (양쪽 주차해도 통과)",
-    "wmin >= 7.0 + 정규표본 1개 -> needs_cv (표본 하나로 clear 를 주지 않는다)",
+    "wmin 없음 + 채택 소스 표본이 교차부 관통·제외면 정렬 검토로 전부 제외 -> unknown (reason=width). 명목폭보다 우선. ROAD_BT < 3.0 이어도 blocked 로 확정하지 않는다",
+    "wmax 없음 + wmin 없거나 < 3.0 + ROAD_BT < 3.0 -> blocked (두 근거 독립 일치. 위 검토 보류 구간은 제외)",
+    "wmin >= 7.0 + 판정용 유효 표본 2개 이상 -> clear (정규 격자 또는 교차부·건물·보도와 다른 원천을 확인한 보조 격자)",
+    "wmin >= 7.0 + 판정용 유효 표본 1개 -> needs_cv (표본 하나로 clear 를 주지 않는다)",
     "wmin 있음 -> needs_cv (상습주차 여부로 갈림. 영상판정 대상)",
     "그 외 -> unknown (reason=width). 폭 산출 불가",
-    "needs_cv 인데 CCTV 25m 밖 -> unknown (reason=no_cctv). 영상판정 불가"
+    "needs_cv 인데 CCTV 25m 밖 -> unknown (reason=no_cctv). 영상판정 불가",
+    "needs_cv 인데 검토 승인된 별도 골목 -> unknown (reason=no_cctv_side_road). 거리와 별개로 관측 후보 제외"
   ],
   "scope": "web — 표출용 사본. processed 전용 컬럼은 뺐다",
   "dropped_from_processed": [

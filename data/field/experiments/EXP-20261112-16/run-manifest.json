@@ -1,0 +1,95 @@
+{
+  "dev_commit": "1c20c7f729f8445886e8a31bc1c7029dc57492e1",
+  "source_worktree": "C:/Users/aica_/AppData/Local/Temp/firelane-exp440-ground-20261112",
+  "python": "C:/Users/aica_/AppData/Local/FireLane/photo-ai-venv/Scripts/python.exe",
+  "model": "C:/Users/aica_/AppData/Local/FireLane/models/segformer-b2-cityscapes",
+  "weights_sha256": "9da37afadcec53d31c5f5c5c8a4eedd6b9d04f89bd1a31c7794c56599a97a550",
+  "cpu_threads": 4,
+  "cases": [
+    {
+      "camera": "3-1",
+      "photo": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV3\\GCTV3-1_0003.png",
+      "gt": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV3\\GCTV3-1_0003_road_mask.png",
+      "metadata": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV3\\GCTV3-1_0003.json",
+      "photo_sha256": "32f6aa880d3184248e0c264fb39d9edcd91786897b3ab26ebd62e7422cd81ce7",
+      "gt_sha256": "b130a591628e4d1537b530ebc76fc9d4f4dc18d3ae3c26c8829449685ee39150",
+      "metadata_sha256": "184dc6f031b5922c216a8756f3c76da4d36fb0906dd3b7f5825cfb66d1779c13",
+      "baseline_preview": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\3-1_grass.preview.json",
+      "baseline_preview_sha256": "b345a98ad348104d18bafbf435dbb68a5e54f5ed0d1bf5432f0598af9664d5f8"
+    },
+    {
+      "camera": "4-4",
+      "photo": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV4\\GCTV4-4_0003.png",
+      "gt": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV4\\GCTV4-4_0003_road_mask.png",
+      "metadata": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV4\\GCTV4-4_0003.json",
+      "photo_sha256": "3754e056dc911d51ab08d3590869a0e55a77059e8b1fc33fee1d199bbdabd15c",
+      "gt_sha256": "778a3d806f73af2d424d87af5a940c52fd11de6dce88ff5b0508ceb32fb578a7",
+      "metadata_sha256": "f7d19c827cd951664c23bcbd51ab706abfef7670b5794bb1e6c5f239b18f7d33",
+      "baseline_preview": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\4-4_grass.preview.json",
+      "baseline_preview_sha256": "edc8b9402edfa3c8dc080f06a87f1d36b6c91dce9912316816dc85021dd0e92e"
+    }
+  ],
+  "experiment": "EXP-20261112-16",
+  "status": "completed",
+  "registered_at": "2026-11-12T14:48:30.102298+09:00",
+  "classification": "진단·튜닝용·KPI 없음",
+  "recipe": {
+    "resize_box_wh": [
+      2048,
+      1024
+    ],
+    "preserve_aspect_ratio": true,
+    "resize_backend": "PIL BILINEAR (existing environment; not exact mmcv/OpenCV parity)",
+    "crop_wh": [
+      1024,
+      1024
+    ],
+    "stride_wh": [
+      768,
+      768
+    ],
+    "aggregate": "raw 19-channel logits sum divided by overlap count",
+    "output_wh": [
+      1024,
+      576
+    ],
+    "final_interpolation": "bilinear align_corners=False"
+  },
+  "expected": "512 grass 대비 두 카메라 모두 FP 감소·IoU 증가·재현율 하락 1%p 이하. 768/1024 결과도 참고 비교.",
+  "diagnostic_recall_drop_limit": 0.01,
+  "ground_truth_use": "scoring_only",
+  "width_analysis": false,
+  "official_sources": [
+    "https://github.com/NVlabs/SegFormer/blob/master/local_configs/segformer/B2/segformer.b2.1024x1024.city.160k.py",
+    "https://github.com/NVlabs/SegFormer/blob/master/local_configs/_base_/datasets/cityscapes_1024x1024_repeat.py",
+    "https://github.com/NVlabs/SegFormer/blob/master/mmseg/models/segmentors/encoder_decoder.py"
+  ],
+  "limits": [
+    "Original official runtime/checkpoint is not executed; pinned HF B2 and current processor are reused.",
+    "PIL bilinear instead of mmcv/OpenCV resize; common 1024x576 scoring grid instead of original image grid.",
+    "Resolution, aspect preservation and crop context change together: recipe comparison, not isolation of one cause.",
+    "Two reused empty 3D images; not independent evaluation or real-world validation."
+  ],
+  "completed_at": "2026-11-12T14:53:38.855834+09:00",
+  "diagnostic_expectation_met": false,
+  "independent_verification": "verification.json",
+  "visual_review": "comparison.png inspected",
+  "artifacts": {
+    "3-1_sliding.labels.json": "64b9d9b3d5fe074a0c5c81fb0352e525b64175f713f7905ee2ae84c4e47250b6",
+    "3-1_sliding.scores.npz": "40d43278f0b52432a1cabca6a2e39b0a4a9b1e54cdad22e6988759653f1c3a2f",
+    "3-1_tile_0.npz": "b710fae837564f9199b9fa69a0ea9d4971c4a313bc12f08175dc3fe0f5a8a84e",
+    "3-1_tile_1.npz": "b46c9977947304efb75c9786b1b7b50904631accd9aed81ba6a3cbeae6f8d09b",
+    "3-1_tile_2.npz": "7218a6e8e8a3653d50bb171846b956f1acd76f559ea91a486326ecf0bea51fcd",
+    "4-4_sliding.labels.json": "ea24eec4d0618411d84c986aa7750a16822c656b0585d7a70d4422e31be074f3",
+    "4-4_sliding.scores.npz": "b53d6c16cf12962463a42a8c454ce4cdbf821f18ea9c8ca1a4f725f991b5a837",
+    "4-4_tile_0.npz": "2314ed12ca5377305e272d8f8629fc03eeaf7d68340d16ee50b4ff1aa803ce39",
+    "4-4_tile_1.npz": "e47e22cc9551f644bdfdc0ba86f0a851343334cc4c77c82443fadd99c88b9e7e",
+    "4-4_tile_2.npz": "94a144b5df74a028a0d5600c4f4a46f086fe1e94de47830d44d27f0556792cf6",
+    "comparison.png": "f8547944f93f8ce4e6dd709efeaf67557261c7a4bfbcadbbe1b14d67e4f699e1",
+    "EXP-20261112-16-figure.py": "edc640b58da819edfbeebdcbfd2138e3511b606ec7d028e73d399c0c1683f6ea",
+    "EXP-20261112-16-segment.py": "d61573be98b46bb5a05dcf6bfafc359062d8068557d499687468d127545a18c2",
+    "inputs.md": "cf498f5db899a555696e0ebec4f293044bf587d228d26e302f1f80ef3aba09d8",
+    "results.json": "959f5636be4d51070b583078188af98f2ba1a10cd4b5703a225d8f9635ba8459",
+    "verification.json": "c85e776ba2d278c3a4d27812410ea033639d5336190d4a162d2769760516e284"
+  }
+}

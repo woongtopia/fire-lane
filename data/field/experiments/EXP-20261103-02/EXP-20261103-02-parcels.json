@@ -1,0 +1,497 @@
+{
+  "segment_uid": "DM-194362-283514-6ZG7",
+  "segment_label": "지호로 14-81",
+  "centerline_length_m": 75.4710476,
+  "crs": "EPSG:5186",
+  "method": "기존 load_review_context()가 조립한 현행 WidthEngine.measure(trace)로 만든 1:1000 횡단선과 실제 지적도·건물 형상을 기하 교집합으로 확인. 지목 도(도로), 대(대지), 구(구거)는 등록 지목으로 실주행 차도·경계와 같다고 가정하지 않는다. 건물 폴리곤은 평면 윤곽으로 층별 통과·필로티 여부와 실시간 주차를 관측하지 않는다.",
+  "input_sha256": {
+    "data\\processed\\segments_5186.gpkg": "a8e65d4d1a58b3ec58b2324df4eda3a7f73202002cf1246e6d3fb0afc4bd9b9c",
+    "data\\processed\\jijeok_5186.gpkg": "2fa1dd5612dd69ee13632a7542760d5678fd86331d48be67ea5d1fbb119ff1c6",
+    "data\\processed\\building_5186.gpkg": "1383b60fd5853800e2afaef22cf49341e1ee56cc6b0ba16cc2b3d8855ac85ed7",
+    "C:\\fire-lane-data\\norm\\eais\\eais_bldg_ledger_jngj-donggu_20260817.csv": "b9f83fd85f37d63dbc2af2de760299357201a27d57c5c10812410014abc7743c"
+  },
+  "reference_zip_member": {
+    "archive": "fire-lane-part-infra.zip",
+    "member": "fire-lane-part-infra/data/field/naver_width_2610.csv",
+    "sha256": "d6c859ecb2782fe2ee66ad0698183b50e3beee23cd13519f53a7f5dcea51136a"
+  },
+  "shared_map_ruler": {
+    "same_location_rows": [
+      {
+        "road": "지호로",
+        "addr": "광주 동구 지산동 702-21",
+        "seg_uid": "DM-194362-283514-6ZG7",
+        "spot": "mid",
+        "lat": "35.147891",
+        "lon": "126.937877",
+        "w_m": "5.2",
+        "acc_m": "1.0",
+        "method": "naver_ruler",
+        "obs_date": "2026-10-03",
+        "note": "필로티 주차 진입구 구간"
+      },
+      {
+        "road": "지호로",
+        "addr": "광주 동구 지산동 702-21",
+        "seg_uid": "DM-194362-283514-6ZG7",
+        "spot": "mid",
+        "lat": "35.147891",
+        "lon": "126.937877",
+        "w_m": "5.3",
+        "acc_m": "1.0",
+        "method": "naver_ruler",
+        "obs_date": "2026-10-03",
+        "note": "같은 자리 두 번째 측선"
+      }
+    ],
+    "map_marker_xy_5186": [
+      194339.12717591043,
+      283503.9621583458
+    ],
+    "s_projected_m": 13.021759151251654,
+    "distance_to_centerline_m": 0.03466439756721109,
+    "representative_segment_point_chain_delta_m": 59.97824085,
+    "marker_parcel_label": [
+      "702-21도"
+    ],
+    "note": "원자료에는 지도자 중심 좌표만 있어 측선 양 끝과 층별 위치는 재현되지 않는다. 13.0m는 생산 정규 표본이고, 13.02175915m는 지도자 점의 투영 위치에 대해 동일 엔진으로 따로 계산한 단면이다."
+  },
+  "sections": [
+    {
+      "case": "published_representative",
+      "s_m": 73,
+      "span_5186_m": [
+        [
+          194394.6950107845,
+          283526.714842225
+        ],
+        [
+          194378.31934925655,
+          283558.64576667413
+        ]
+      ],
+      "span_length_m": 35.885181,
+      "segment_point_5186": [
+        194394.01624185595,
+        283528.0383746722
+      ],
+      "point_on_centerline_to_map_marker_m": 59.937248,
+      "ngii1k_span_to_map_marker_m": 59.827553,
+      "silpok_same_point_m": 3.500000549225839,
+      "parcel_intersections": [
+        {
+          "pnu": "1221011100107020021",
+          "parcel_label": "702-21도",
+          "land_category_abbr": "도",
+          "intersection_m": 1.95146
+        },
+        {
+          "pnu": "1221011100102230001",
+          "parcel_label": "223-1대",
+          "land_category_abbr": "대",
+          "intersection_m": 26.409856
+        },
+        {
+          "pnu": "1221011100102230004",
+          "parcel_label": "223-4도",
+          "land_category_abbr": "도",
+          "intersection_m": 1.251599
+        },
+        {
+          "pnu": "1221011100102220000",
+          "parcel_label": "222 대",
+          "land_category_abbr": "대",
+          "intersection_m": 0.203101
+        },
+        {
+          "pnu": "1221011100106910001",
+          "parcel_label": "691-1구",
+          "land_category_abbr": "구",
+          "intersection_m": 6.069165
+        }
+      ],
+      "building_intersections": [
+        {
+          "building_id": "2911011100102230001014206",
+          "parcel": "223-1",
+          "road_number": "81-11",
+          "name": "지산아파트",
+          "wing": "가동",
+          "intersection_m": 5.240829
+        }
+      ],
+      "outside_mapped_parcel_union_m": 0.0
+    },
+    {
+      "case": "production_regular_nearest_map_marker",
+      "s_m": 13,
+      "span_5186_m": [
+        [
+          194339.63775569838,
+          283503.0130704258
+        ],
+        [
+          194312.01851445754,
+          283551.61760556564
+        ]
+      ],
+      "span_length_m": 55.903697,
+      "segment_point_5186": [
+        194339.1214720671,
+        283503.92162999406
+      ],
+      "point_on_centerline_to_map_marker_m": 0.040928,
+      "ngii1k_span_to_map_marker_m": 0.024982,
+      "silpok_same_point_m": 3.51619556044752,
+      "parcel_intersections": [
+        {
+          "pnu": "1221011100106910093",
+          "parcel_label": "691-93구",
+          "land_category_abbr": "구",
+          "intersection_m": 0.787025
+        },
+        {
+          "pnu": "1221011100106910094",
+          "parcel_label": "691-94대",
+          "land_category_abbr": "대",
+          "intersection_m": 12.12086
+        },
+        {
+          "pnu": "1221011100102230003",
+          "parcel_label": "223-3대",
+          "land_category_abbr": "대",
+          "intersection_m": 27.105248
+        },
+        {
+          "pnu": "1221011100107020021",
+          "parcel_label": "702-21도",
+          "land_category_abbr": "도",
+          "intersection_m": 1.777283
+        },
+        {
+          "pnu": "1221011100106920069",
+          "parcel_label": "692-69 도",
+          "land_category_abbr": "도",
+          "intersection_m": 2.45733
+        },
+        {
+          "pnu": "1221011100102260005",
+          "parcel_label": "226-5 도",
+          "land_category_abbr": "도",
+          "intersection_m": 6.482991
+        },
+        {
+          "pnu": "1221011100102260016",
+          "parcel_label": "226-16 도",
+          "land_category_abbr": "도",
+          "intersection_m": 4.847791
+        },
+        {
+          "pnu": "1221011100102240015",
+          "parcel_label": "224-15전",
+          "land_category_abbr": "전",
+          "intersection_m": 0.324132
+        }
+      ],
+      "building_intersections": [
+        {
+          "building_id": "2911011100106910094026031",
+          "parcel": "691-94",
+          "road_number": "10-0",
+          "name": null,
+          "wing": null,
+          "intersection_m": 7.347282
+        },
+        {
+          "building_id": "2911011100102230003028391",
+          "parcel": "223-3",
+          "road_number": "81-3",
+          "name": null,
+          "wing": null,
+          "intersection_m": 15.228639
+        }
+      ],
+      "outside_mapped_parcel_union_m": 0.002128
+    },
+    {
+      "case": "projection_of_map_marker_extra_diagnostic",
+      "s_m": 13.02175915,
+      "span_5186_m": [
+        [
+          194339.6534628952,
+          283503.0198171837
+        ],
+        [
+          194312.27588092082,
+          283551.70432002965
+        ]
+      ],
+      "span_length_m": 55.854389,
+      "segment_point_5186": [
+        194339.1413336598,
+        283503.9305169395
+      ],
+      "point_on_centerline_to_map_marker_m": 0.034664,
+      "ngii1k_span_to_map_marker_m": 0.003169,
+      "silpok_same_point_m": 3.5147178469782365,
+      "parcel_intersections": [
+        {
+          "pnu": "1221011100106910093",
+          "parcel_label": "691-93구",
+          "land_category_abbr": "구",
+          "intersection_m": 0.550846
+        },
+        {
+          "pnu": "1221011100106910094",
+          "parcel_label": "691-94대",
+          "land_category_abbr": "대",
+          "intersection_m": 12.263772
+        },
+        {
+          "pnu": "1221011100102230003",
+          "parcel_label": "223-3대",
+          "land_category_abbr": "대",
+          "intersection_m": 27.107353
+        },
+        {
+          "pnu": "1221011100107020021",
+          "parcel_label": "702-21도",
+          "land_category_abbr": "도",
+          "intersection_m": 1.779226
+        },
+        {
+          "pnu": "1221011100106920069",
+          "parcel_label": "692-69 도",
+          "land_category_abbr": "도",
+          "intersection_m": 2.427004
+        },
+        {
+          "pnu": "1221011100102260005",
+          "parcel_label": "226-5 도",
+          "land_category_abbr": "도",
+          "intersection_m": 6.480262
+        },
+        {
+          "pnu": "1221011100102260016",
+          "parcel_label": "226-16 도",
+          "land_category_abbr": "도",
+          "intersection_m": 4.915166
+        },
+        {
+          "pnu": "1221011100102240015",
+          "parcel_label": "224-15전",
+          "land_category_abbr": "전",
+          "intersection_m": 0.329791
+        }
+      ],
+      "building_intersections": [
+        {
+          "building_id": "2911011100106910094026031",
+          "parcel": "691-94",
+          "road_number": "10-0",
+          "name": null,
+          "wing": null,
+          "intersection_m": 7.346299
+        },
+        {
+          "building_id": "2911011100102230003028391",
+          "parcel": "223-3",
+          "road_number": "81-3",
+          "name": null,
+          "wing": null,
+          "intersection_m": 15.224855
+        }
+      ],
+      "outside_mapped_parcel_union_m": 0.002058
+    },
+    {
+      "case": "no_building_filter_remaining_regular_1",
+      "s_m": 29,
+      "span_5186_m": [
+        [
+          194354.2188321247,
+          283509.2714545683
+        ],
+        [
+          194333.61915521583,
+          283558.821972962
+        ]
+      ],
+      "span_length_m": 53.66191,
+      "segment_point_5186": [
+        194353.72902056904,
+        283510.4496486053
+      ],
+      "point_on_centerline_to_map_marker_m": 15.978154,
+      "ngii1k_span_to_map_marker_m": 15.973512,
+      "silpok_same_point_m": 3.5002539931963756,
+      "parcel_intersections": [
+        {
+          "pnu": "1221011100102230003",
+          "parcel_label": "223-3대",
+          "land_category_abbr": "대",
+          "intersection_m": 27.855225
+        },
+        {
+          "pnu": "1221011100107020021",
+          "parcel_label": "702-21도",
+          "land_category_abbr": "도",
+          "intersection_m": 1.588917
+        },
+        {
+          "pnu": "1221011100106910095",
+          "parcel_label": "691-95대",
+          "land_category_abbr": "대",
+          "intersection_m": 11.964604
+        },
+        {
+          "pnu": "1221011100106920069",
+          "parcel_label": "692-69 도",
+          "land_category_abbr": "도",
+          "intersection_m": 2.573267
+        },
+        {
+          "pnu": "1221011100102260005",
+          "parcel_label": "226-5 도",
+          "land_category_abbr": "도",
+          "intersection_m": 6.757171
+        },
+        {
+          "pnu": "1221011100102260016",
+          "parcel_label": "226-16 도",
+          "land_category_abbr": "도",
+          "intersection_m": 2.267431
+        },
+        {
+          "pnu": "1221011100102240006",
+          "parcel_label": "224-6대",
+          "land_category_abbr": "대",
+          "intersection_m": 0.654975
+        }
+      ],
+      "building_intersections": [],
+      "outside_mapped_parcel_union_m": 0.000704
+    },
+    {
+      "case": "no_building_filter_remaining_regular_2",
+      "s_m": 31,
+      "span_5186_m": [
+        [
+          194356.05735991505,
+          283510.0188503714
+        ],
+        [
+          194336.12661141652,
+          283559.63939736004
+        ]
+      ],
+      "span_length_m": 53.47367,
+      "segment_point_5186": [
+        194355.5849076505,
+        283511.1950901797
+      ],
+      "point_on_centerline_to_map_marker_m": 17.976992,
+      "ngii1k_span_to_map_marker_m": 17.96771,
+      "silpok_same_point_m": 3.499999714561265,
+      "parcel_intersections": [
+        {
+          "pnu": "1221011100107020021",
+          "parcel_label": "702-21도",
+          "land_category_abbr": "도",
+          "intersection_m": 1.538409
+        },
+        {
+          "pnu": "1221011100106910095",
+          "parcel_label": "691-95대",
+          "land_category_abbr": "대",
+          "intersection_m": 12.265742
+        },
+        {
+          "pnu": "1221011100102230001",
+          "parcel_label": "223-1대",
+          "land_category_abbr": "대",
+          "intersection_m": 27.13491
+        },
+        {
+          "pnu": "1221011100102230004",
+          "parcel_label": "223-4도",
+          "land_category_abbr": "도",
+          "intersection_m": 0.683241
+        },
+        {
+          "pnu": "1221011100106920069",
+          "parcel_label": "692-69 도",
+          "land_category_abbr": "도",
+          "intersection_m": 2.485625
+        },
+        {
+          "pnu": "1221011100106910001",
+          "parcel_label": "691-1구",
+          "land_category_abbr": "구",
+          "intersection_m": 0.036478
+        },
+        {
+          "pnu": "1221011100102240006",
+          "parcel_label": "224-6대",
+          "land_category_abbr": "대",
+          "intersection_m": 0.757128
+        },
+        {
+          "pnu": "1221011100102240001",
+          "parcel_label": "224-1도",
+          "land_category_abbr": "도",
+          "intersection_m": 8.576085
+        }
+      ],
+      "building_intersections": [],
+      "outside_mapped_parcel_union_m": 0.0
+    }
+  ],
+  "building_register_on_intersecting_parcels": [
+    {
+      "대지위치": "전남광주통합특별시 동구 지산동 223-1번지",
+      "도로명대지위치": "전남광주통합특별시 동구 지호로 81-11 (지산동)",
+      "건물명": "지산아파트",
+      "동명칭": "가동",
+      "주용도코드명": "공동주택",
+      "옥내기계식대수(대)": "0",
+      "옥외기계식대수(대)": "0",
+      "옥내자주식대수(대)": "0",
+      "옥외자주식대수(대)": "0"
+    },
+    {
+      "대지위치": "전남광주통합특별시 동구 지산동 223-1번지",
+      "도로명대지위치": "전남광주통합특별시 동구 지호로 81-11 (지산동)",
+      "건물명": "지산아파트",
+      "동명칭": "나동",
+      "주용도코드명": "공동주택",
+      "옥내기계식대수(대)": "0",
+      "옥외기계식대수(대)": "0",
+      "옥내자주식대수(대)": "0",
+      "옥외자주식대수(대)": "0"
+    },
+    {
+      "대지위치": "전남광주통합특별시 동구 지산동 223-3번지",
+      "도로명대지위치": "전남광주통합특별시 동구 지호로 81-3 (지산동)",
+      "건물명": "",
+      "동명칭": "",
+      "주용도코드명": "업무시설",
+      "옥내기계식대수(대)": "0",
+      "옥외기계식대수(대)": "0",
+      "옥내자주식대수(대)": "5",
+      "옥외자주식대수(대)": "3"
+    },
+    {
+      "대지위치": "전남광주통합특별시 동구 지산동 691-94번지",
+      "도로명대지위치": "전남광주통합특별시 동구 밤실로4번길 10 (지산동)",
+      "건물명": "",
+      "동명칭": "제1동",
+      "주용도코드명": "노유자시설",
+      "옥내기계식대수(대)": "0",
+      "옥외기계식대수(대)": "0",
+      "옥내자주식대수(대)": "0",
+      "옥외자주식대수(대)": "0"
+    }
+  ],
+  "register_limits": "건축물대장 동별 기록의 부설주차 대수는 진입구 좌표·층별 윤곽·현재 주차차량·실제 통행폭을 알려주지 않는다. 옥내·옥외 0 기재로 현재 주차장이나 차량 부재를 판정하지 않는다."
+}

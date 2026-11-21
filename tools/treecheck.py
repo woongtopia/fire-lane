@@ -74,6 +74,8 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
+from console_output import safe_stdout
+
 from firelane import layers as L
 from firelane import ledger as LD
 
@@ -121,10 +123,11 @@ def walk(base: Path) -> tuple[list[str], list[str]]:
 def tracked() -> set[str] | None:
     """git 이 아는 것. git 이 없으면 None — 판정을 건너뛴다."""
     r = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT,
-                       capture_output=True, text=True)
+                       capture_output=True)
     if r.returncode != 0:
         return None
-    return {x for x in r.stdout.split("\0") if x}
+    # Windows의 subprocess 읽기 스레드가 디코딩 실패를 삼키지 않게 직접 읽는다.
+    return {x for x in r.stdout.decode("utf-8").split("\0") if x}
 
 
 def ignored(rels: list[str]) -> set[str]:
@@ -141,9 +144,9 @@ def ignored(rels: list[str]) -> set[str]:
     #    것이 정확히 그 "무시 규칙인데 추적 중" 상태다. 빼면 T2 가 영원히
     #    0건으로 초록불이 된다 — 검사하지 않고 통과하는 형태다.
     r = subprocess.run(["git", "check-ignore", "--no-index", "--stdin", "-z"],
-                       cwd=ROOT, input="\0".join(rels),
-                       capture_output=True, text=True)
-    return {x for x in r.stdout.split("\0") if x}
+                       cwd=ROOT, input="\0".join(rels).encode("utf-8"),
+                       capture_output=True)
+    return {x for x in r.stdout.decode("utf-8").split("\0") if x}
 
 
 # ── 저장소 ────────────────────────────────────────────────────
@@ -331,6 +334,7 @@ def snapshot() -> str:
 
 # ── 출력 ──────────────────────────────────────────────────────
 def main() -> int:
+    safe_stdout()
     ap = argparse.ArgumentParser()
     ap.add_argument("--repo", action="store_true")
     ap.add_argument("--lake", action="store_true")
@@ -360,7 +364,7 @@ def main() -> int:
     if a.json:
         print(json.dumps({"findings": [f.d() for f in found],
                           "snapshot": snapshot()},
-                         ensure_ascii=False, indent=1))
+                         ensure_ascii=True, indent=1))
         return 1 if any(f.level == BAD for f in found) else 0
 
     rf, rd = walk(ROOT)

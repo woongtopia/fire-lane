@@ -29,7 +29,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-README = ROOT / "README.md"
+TOOL_DOC = ROOT / "docs/MASTER.md"
 PLAN = ROOT / "docs" / "PLAN.md"
 
 
@@ -59,17 +59,18 @@ def _verdict_rule() -> list[str]:
 
 
 # ─────────────────────────────────────────────────────────────
-# 1. 자동화가 부르는 도구가 README 에 있는가
+# 1. 자동화가 부르는 도구가 상세 실행 안내에 있는가
 # ─────────────────────────────────────────────────────────────
 
 CALLERS = (".github/workflows/contract.yml", ".github/workflows/pages.yml",
-           ".github/workflows/dev-pages.yml", "tools/verify.sh", "tools/ship.py")
+           ".github/workflows/dev-pages.yml", ".github/workflows/pr-conflict.yml",
+           "tools/verify.sh", "tools/ship.py")
 
 
 def test_readme_lists_tools_the_automation_calls():
-    """CI · verify · ship 이 부르는 도구는 README 에서 이름으로 찾을 수 있어야 한다.
+    """CI · verify · ship 이 부르는 도구는 MASTER에서 이름으로 찾을 수 있어야 한다.
 
-    ★ README §7 은 전수 색인이 아니라 요약이다. 그래서 **모든** 파일을
+    ★ 실행 안내는 전수 색인이 아니라 요약이다. 그래서 **모든** 파일을
       요구하지 않는다. 다만 자동화가 의존하는 것은 다르다 — 빨간불이
       떴을 때 다음 사람이 그 도구가 무엇인지 알아야 한다.
       `test_seg_*.py` 같은 글롭 표기는 그대로 인정한다.
@@ -79,22 +80,24 @@ def test_readme_lists_tools_the_automation_calls():
     called = sorted(set(re.findall(r"tools/([A-Za-z0-9_]+\.(?:py|mjs|sh))", txt)))
     assert called, "자동화 정의에서 도구 호출을 찾지 못했다"
 
-    rd = README.read_text(encoding="utf-8")
+    rd = TOOL_DOC.read_text(encoding="utf-8")
     globs = [t for t in re.findall(r"[A-Za-z0-9_*./-]+\.(?:py|mjs|sh)", rd) if "*" in t]
     missing = [c for c in called
                if c not in rd and not any(fnmatch.fnmatch(c, g) for g in globs)]
     assert not missing, (
-        f"자동화가 부르는데 README 에 없는 도구 {len(missing)}개\n  "
+        f"자동화가 부르는데 MASTER에 없는 도구 {len(missing)}개\n  "
         + "\n  ".join(missing))
 
 
 def test_readme_globs_still_match_something():
     """글롭 표기가 아무것도 안 가리키게 되면 목록이 거짓이 된다."""
-    rd = README.read_text(encoding="utf-8")
+    rd = TOOL_DOC.read_text(encoding="utf-8")
+    names = {name for p in ROOT.rglob("*")
+             if p.is_file() and "__pycache__" not in p.parts
+             for name in (p.name, p.relative_to(ROOT).as_posix())}
     dead = []
     for g in {t for t in re.findall(r"[A-Za-z0-9_*./-]+\.(?:py|mjs|sh)", rd) if "*" in t}:
-        if not any(fnmatch.fnmatch(p.name, g) for p in ROOT.rglob("*")
-                   if p.is_file() and "__pycache__" not in str(p)):
+        if not any(fnmatch.fnmatch(name, g) for name in names):
             dead.append(g)
     assert not dead, f"실재 파일을 가리키지 않는 글롭 표기: {dead}"
 

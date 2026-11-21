@@ -1,519 +1,89 @@
-# Fire-Lane
+# FireLane
 
-동명동 소방차 진입 판정 시스템 · 전남광주통합특별시 동구
+동명동 소방차 진입 판단을 돕는 학생 프로젝트.
 
-```
-착수      2026-08-03
-기간      4개월
-대상      동명동 + 119안전센터 접근 회랑 + 안전센터 반경 300m
-```
+현장·가상 사진과 GIS 데이터를 활용해 도로의 통행 조건과 근거를 지도에 표시하고,
+통행이 어려운 구간을 피하는 경로를 검토하도록 개발하고 있다.
+판정할 수 없는 구간에는 미확인 사유를 남긴다.
 
-도로 1,281구간의 GIS 도면 자료에서 통행 폭을 산출해 소방차의 정적 통행 조건을 판정하고,
-**판정할 수 없는 이유까지** 지도에 표시한다.
+**목표 흐름:** 출발지·신고 지점·차량 선택 → 필요한 사진 분석 → 도로 상태·추천 경로·근거 사진 확인 → 관제자 판단·경로 재계산.
 
-**제품 목적** 동명동 출동을 지원하는 소방관이 골목에 진입하기 전에 차량 조건별 통행 판단 근거와 미확인 구간, 대체 경로를 빠르게 확인하고 판단 이력을 남길 수 있도록 돕는 GIS 기반 의사결정 보조 시스템을 만든다.
+현재 발표 범위와 후속 기능은 [PRD의 단계별 범위](docs/PRD.md#22-단계별-범위),
+최종 화면 흐름은 [관제 화면 요구](docs/PRD.md#final-control-screen)를 따른다.
+실제 CCTV 수신·차량 내비 연동은 후속이며, 표시 결과는 현장 통과를 보증하지 않는다.
 
-현재 개발은 **네비 우지혜 / ROI 이가연 / 3D 백진욱·김재웅**으로 나눈다. 9월 18일 첨부 기획을 검토 기준으로 삼되 상세 정책과 일정은 미정으로 시작한다.
+## 화면 보기
 
-기존 GIS는 **오창준의 GIS 데이터 기반 지도 시각화**와 **우지혜의 UI·사이드바 구현**을 바탕으로 함께 구축했다. 현재 역할은 앞으로의 개발·인수 책임이며, 오창준의 졸업 이후에도 기존 기여 이력을 보존한다. 자세한 기여는 [MASTER §8](docs/MASTER.md#8-역할)에 남긴다.
+| 목적 | 열기 |
+|---|---|
+| 정식 지도 | [지도 열기](https://woongtopia.github.io/fire-lane/) |
+| dev 통합 내용 검수 | [개발 지도 열기](https://woongtopia.github.io/fire-lane/dev/) |
+| 협업 절차 확인 | [협업 방침](https://woongtopia.github.io/fire-lane/workflow.html) · [상황별 플레이북](https://woongtopia.github.io/fire-lane/playbook.html) |
+| 기존 기획 검토본 확인 | [기획서 화면](https://woongtopia.github.io/fire-lane/proposal.html) — 최신 요구는 PRD·outputs 참고 |
 
-**현재 구현** GIS·차량비용 Dijkstra 배치와 웹 출발·도착 지정·단일 경로 표시를 유지한다. 사용자 지시로 예전 CV·관측 API와 전용 계약·실행 설정을 현재 트리에서 제거했다(DECISIONS §145). 새 ROI·관측 처리 코드는 아직 구현되지 않았다. 웹 경로·도로명 호버·Windows JS 검사 수정은 PR #187로 dev `97140a7`에 통합됐다. 새 ROI 비율법·경로 재판정·동일 경로 내비·3D 편집 M0의 통합 완료는 확인되지 않았다. 요구사항은 [PRD](docs/PRD.md), 실제 상태는 [MASTER](docs/MASTER.md), 미정과 실행 순서는 [PLAN](docs/PLAN.md)을 본다.
+정식 지도와 개발 지도는 배포 기준이 다르다. 실행 환경·모델이 필요한 사진 AI와
+DB/API 기능은 정적 지도만 열어서는 모두 실행되지 않는다.
+[배포 기준](docs/MASTER.md#12-7-자동으로-도는-것)과 [웹 실행 안내](web/README.md#실행)를 확인한다.
 
-**지도** https://woongtopia.github.io/fire-lane/
+## 현재 개발 상태
 
----
+| 영역 | 구현·확인 범위와 남은 일 |
+|---|---|
+| GIS·경로 | 도로 표시, 출발·도착·차량 선택과 경로 비교. [화면 동작](web/README.md#실행) |
+| 사진 AI | CCTV 사진 등록·로컬 저장과 공통 API의 사진 조회·분석을 연결. [사진 등록과 실행](web/README.md#사진-등록과-로컬-저장) |
+| 3D | 작업별 편집 도구, 시나리오 파일·서버 보관함, 요청 CCTV 방향별 촬영·사진 등록. [실행·검증 범위](scene3d/README.md) |
+| 공통 API | 사진 등록·조회·분석 접수·결과 조회 기반. 3D·GIS의 전체 연결은 [통합 작업 #342](https://github.com/woongtopia/fire-lane/issues/342)에서 확인. [실행 안내](infra/api/README.md) |
+| EC2 배포 | 2026-11-10 dev `b43ad672`·DB `e7c41a9d3b52`의 수동 반영·자동 재검증과 화면·API 조회 확인. 실제 촬영→AI→경로 전체 흐름은 미검증. [배포 기록](docs/MASTER.md#12-8-배포) |
 
-## 문서 정본
+구현, 테스트 통과, 전체 연결, 현장 검증과 KPI 달성은 구분한다.
+상세 현황·수치·한계는 [MASTER](docs/MASTER.md), 남은 작업은 [PLAN](docs/PLAN.md)과 관련 이슈를 따른다.
 
-**9월 18일 자료를 반영한 검토 문서**는 [outputs 안내](outputs/README.md)에 모았다. 개정 문서의 합의 미정 상태와 ZIP 참고본의 원문 표현을 구분한다. 오래된 제출본은 현재 트리에서 제거하고 Git 이력으로 보존한다.
+## 빠른 시작
 
-제품 목적·범위·수용조건은 **PRD**, 남은 실행은 **PLAN**, 검증된 현재 상태는 **MASTER**, 결정 이력은 **DECISIONS**가 든다.
-
-```
-PLAN(미래)  →  도래  →  MASTER(현재)  →  회고  →  DECISIONS(과거)
-```
-
-| 문서 | 시제 | 담는 것 |
-|---|---|---|
-| [`docs/PRD.md`](docs/PRD.md) | 제품 요구 | 페르소나 · 목적 · 범위 · FL-01~FL-09 수용조건 |
-| [`docs/PLAN.md`](docs/PLAN.md) | 미래 | 남은 일 · 미결정 · 담당 공백 |
-| [`docs/MASTER.md`](docs/MASTER.md) | 현재 | 판정 · 데이터 · 용어 · UI 계약 · 운영 |
-| [`docs/DECISIONS.md`](docs/DECISIONS.md) | 과거 | 왜 그렇게 됐나 (append-only) |
-| `docs/proposal.docx` | 검토용 기획서 | 새 범위·역할·미정 사항을 반영한 개정안 |
-
-**한 항목은 한 문서에만 산다.** 두 곳에 있으면 한쪽만 고치는 날이 온다.
-남은 일의 정본은 `PLAN §1` 하나다.
-
-PRD는 제품 요구, MASTER는 기존 구현과 운영, PLAN은 미정·남은 작업, DECISIONS는 변경 이유를 관리한다. `docs/proposal.docx`는 개정 검토본이다. 사용자 확인을 거쳐 main에 병합하고 공개 페이지를 갱신했다. 상세 기획의 팀 합의는 계속 미완료다.
-
-기존 제출 PDF·PPTX·WBS와 중복 명세는 제거했다. 새 파일 형식으로 재작성한 것으로 보고하지 않는다. 현재 전달 자료와 실행 계약의 관계는 [MASTER §15](docs/MASTER.md#15-대외-산출물)를 따른다.
-
-`sources.yaml` 은 데이터 정본이다. 기계가 읽으므로 손으로 고칠 때 주의할 것.
-
-### 문서에도 검사가 붙어 있다
-
-```bash
-uv run python tools/docnum_check.py     # 문서 숫자 ↔ 산출물 · 필드표 대조
-uv run python -m pytest tests/test_doc_style.py tests/test_reproducibility.py -q
-```
-
-문체·절 번호·어휘·생애주기·죽은 경로를 전부 코드가 본다.
-**규약을 새로 적을 때는 강제자를 같이 만든다**(MASTER §17).
-
-★ 강제자를 만들 때는 **그 강제자 자신의 목록 · 범위 · 형식 · 환경**을
-실물과 대조한다(`DECISIONS §114-7`). 면제 목록에는 역방향을, 루트 기준
-순회에는 형제 확인을, 형식 의존 검색에는 형식별 판독을 함께 붙이고,
-참조하는 파일이 CI 에도 있는지 본다 — gitignore 대상이면 로컬에서만
-통과하는 검사가 된다.
-
-### `D-XX` 는 날짜가 아니다
-
-**미결정 항목 번호(Decision)** 다. 2026-08-07 「미결정 사항 정리」에서 왔고
-`MASTER §10-0` 에 대응표가 있다. 새 D 번호는 만들지 않는다.
-
-### 숫자의 정본은 문서가 아니다
-
-문서에 적힌 구간 수·판정 수는 **파이프라인 산출물의 사본**이다. 정본은
-`data/processed/segments.geojson`, 기대값은 `data/golden/segments.fingerprint.json`
-이다. 셋이 어긋나면 산출물이 옳다.
-
----
-
-## 실행
-
-### 기획서로 작업 시작
-
-기획서를 첨부하고 맡길 구현을 함께 요청한다. 예를 들어:
-
-> 첨부 기획서를 기준으로 현재 파트의 첫 기능부터 구현해줘. 기존 코드와 자료를 확인하고, 미정 사항에 의존하지 않는 범위부터 진행해줘.
-
-AI는 [AGENTS.md](AGENTS.md)의 시작 흐름에 따라 역할·현재 브랜치·로컬 변경·기존 구현을 확인하고 작은 기능부터 구현·검사한다. 첨부만으로 구현을 시작하거나 문서의 미정 사항을 확정하지 않는다. 첫 기능에 필요한 모델·사진·GIS 원자료가 없으면 해당 입력을 확인하면서 독립 작업을 진행한다. 새 3D 앱의 기술 스택과 실제 모델·원자료는 별도 준비 대상이다.
-
-### GIS와 검사 도구의 Python 개발 환경 준비
-
-PowerShell과 Git Bash 모두 저장소 루트에서 다음 명령을 실행한다.
+**기존 GIS 화면을 로컬에서 확인하는 순서**다. Git·Python 3.12·uv를 준비하고,
+저장소를 받은 뒤 루트 폴더에서 실행한다. PowerShell과 Git Bash에서 같은 명령을 사용한다.
 
 ```powershell
 uv lock --check
 uv sync --locked --all-extras
-git config core.hooksPath .githooks   # 커밋 시점 방어. 클론 후 1회
+git config core.hooksPath .githooks
+uv run python tools/serve.py
 ```
 
-`uv.lock`은 직접·간접 의존성의 정확한 버전과 배포 파일 해시를 기록하는 잠금 파일이다. 팀원이 같은 의존성 기준으로 설치하도록 `pyproject.toml`과 함께 Git으로 공유하며 유지한다. 삭제하거나 손으로 편집하지 않는다. 의존성을 바꿀 때는 uv로 갱신하고 `uv lock --check`로 선언과 잠금의 일치를 확인한다. `--locked`는 잠금 갱신이 필요한 상태에서 설치를 중단하고, `--all-extras`는 현재 GIS와 개발·검사 도구를 함께 설치한다. 예전 CV·API 전용 의존성은 제거했으며 새 ROI·API에 필요한 패키지는 구현할 때 선정한다. 새 3D 앱의 실행 환경까지 준비됐다는 뜻은 아니다.
-
-`uv pip install -e .` 은 쓰지 않는다. `[build-system]` 이 있으므로 위 `uv sync`가
-현재 저장소를 editable로 설치한다. 데이터 재생성 없이 기존 웹을 확인할 때는 다음 명령을 쓴다.
-
-```powershell
-uv run python tools/serve.py        # 캐시 없는 개발 서버
-```
-
-수정한 기능은 관련 테스트부터 확인한다. 아래 통합 검사에서 `--fast`는 원천 데이터 파이프라인 전량 실행을 생략한다. 전량 검사는 실제 입력과 산출물 덮어쓰기 범위를 확인한 뒤 실행한다.
-Windows에서 아래 `bash` 명령은 **Git Bash**에서 실행한다. PowerShell의 `bash`가 WSL을 가리키면 Git Bash를 열어 실행한다.
-
-```bash
-bash tools/verify.sh --fast   # 파이프라인 전량 생략
-bash tools/verify.sh          # 실제 입력 확인 후 전부 검사
-```
-
-푸시 전에는 이것 하나면 된다.
-
-```bash
-uv run python tools/ship.py              # 검사만
-uv run python tools/ship.py --fix --push # 정리 + 검사 + push
-```
-
-```
-verify.sh   코드가 도는가 — pytest · ruff · 파이프라인 · JS · 문서 숫자
-ship.py     내보내도 되는가 — 위 + 문서 4축 + 위생 + git 상태
-```
-
-`ship.py` 가 `verify.sh` 를 부른다. 셋(`docnum_check` · `tidy` · `golden`)은
-양쪽에서 도는데, `ship.py` 쪽은 문서 4축·git 상태와 묶어 판정하므로 남긴다.
-CI 가 지금 브랜치를 감시하는지도 확인하므로 검사 없이 머지되는 일이 없다.
-
-머지하고 나면 로컬에 찌꺼기가 남는다. 그것도 한 명령이다.
-
-```bash
-uv run python tools/tidy.py          # 무엇이 지워질지만
-uv run python tools/tidy.py --yes    # 실제로
-```
-
-죽은 upstream · 머지된 브랜치 · 백업 폴더 · 캐시를 본다.
-**데이터 계층은 건드리지 않는다** — `data/raw` · `norm` · `field` · `web/data`
-는 `NEVER` 로 막혀 있고 규칙에 실수로 넣어도 안 지워진다.
-
-**마지막 하나는 사람이 봐야 한다.** WebGL 렌더링은 스크립트가 못 본다.
-지도가 실제로 그려지는지, 판정 색·표지판·미니맵·검색이 눈으로 멀쩡한지는
-`tools/serve.py` 로 직접 확인한다.
-
-`index.html` 을 더블클릭하면 안 된다. `file://` 에서는 `fetch()` 가 CORS 로 막힌다.
-
-### 원천 데이터 파이프라인
-
-원천 데이터를 처리할 때 실제 자료 폴더를 지정한다. 개발 환경 설치나 기존 웹 확인과는 별도 작업이며, 없는 자료를 빈 폴더로 대신하지 않는다. 아래 경로는 실제 `raw` 상위 폴더로 바꾼다.
-
-PowerShell:
-
-```powershell
-$env:FIRE_LANE_DATA = "<raw 상위 폴더 경로>"
-Test-Path -LiteralPath $env:FIRE_LANE_DATA
-```
-
-Git Bash:
-
-```bash
-export FIRE_LANE_DATA="<raw 상위 폴더 경로>"
-test -d "$FIRE_LANE_DATA"
-```
-
-폴더 존재 확인만으로 입력이 준비된 것은 아니다. [GIS 실행 안내](src/firelane/README.md)와 실제 필요한 입력 파일을 확인한다. 다음 명령은 두 셸에서 공통으로 사용한다.
-
-```
-ingest → segments → streetlight → terrain → ortho → publish → 계약 테스트 → 지문 대조
-```
-
-```bash
-uv run fire-lane --check          # 실행 없이 상태만
-uv run fire-lane                  # 입력·덮어쓰기 범위를 확인한 뒤 전체 처리
-uv run fire-lane --from segments  # 그 단계부터
-uv run fire-lane --only publish
-```
-
-★ `uv run` 을 빼면 `command not found` 다. 진입점은 `.venv/bin/fire-lane` 에
-설치되고 그 폴더는 PATH 에 없다. `uv sync` 가 editable 로 깔아주지만
-**셸에 노출하지는 않는다** — 이것 때문에 파이프라인이 안 돌았고, 그 상태로
-`golden.py check` 를 돌려 **통과했다.** 옛 산출물을 옛 지문과 비교한 것이라
-아무것도 증명하지 않는다. 가장 위험한 종류의 초록불이다.
-
-전량 재실행 약 285초. **`processed` 를 백업하지 않는 근거가 이 시간이다.**
-raw + 코드 + 대장이 있으면 결정론적으로 재생성된다.
-
-**단계를 하나씩 손으로 치지 않는다.** 순서가 중요하고 빠뜨리기 쉽다.
-
----
-
-## 도구
-
-```bash
-uv run python tools/ship.py --fix --push   ★ 내보내기 전 단일 진입점
-uv run python tools/tidy.py --yes          로컬 찌꺼기
-uv run python tools/pull_data.py --yes     ★ Downloads → norm 한 명령 (아래 참조)
-uv run python tools/acquire.py             landing → raw 획득 게이트
-uv run python tools/scan_data.py           데이터 레이크 구조 점검
-uv run python tools/baseline.py            판정 산출물 봉인 · 실행 간 전이 대조
-uv run python tools/golden.py              리팩 전후 산출물 동일 증명
-```
-
-### 대조 도구 — 아무것도 안 바꾼다
-
-```bash
-uv run python tools/width_fn.py         폭을 함수 w(s) 로 — min 대 통과폭
-uv run python tools/jijeok_probe.py     연속지적도(세 번째 계보)로 폭 대조
-uv run python tools/jijeok_review.py    갈리는 구간을 정사영상 위에서 판정
-uv run python tools/lanes_probe.py      표준노드링크 차로수로 폭 하한 대조
-uv run python tools/route_probe.py      소방차 통행 비용으로 경로 — 거리만 대 차량
-uv run python tools/clearance_probe.py  최대내접원 방식 (2026-08-22 기각)
-uv run python tools/desk_check.py       정사영상 위에 구간·폭 렌더 (책상 대조)
-uv run python tools/wmax_audit.py       width_max_m 결손이 판정에 미치는 규모
-```
-
-읽고 표를 내거나 페이지를 만들 뿐이라 `golden` 지문에 영향이 없다.
-**측정하고 대조한 뒤에 판정을 바꾼다** — `n=7` 로 방법 하나를 기각했다가
-근거를 다시 쓴 것이 그 교훈이다(DECISIONS).
-
----
-
-## 판정의 뼈대
-
-```
-TRUCK = 3.0     차량 전폭 2.5 + 미러·조향 여유 0.5
-PARK  = 2.0     주차 1대 노면 점유
-통행 불가   최대 폭(벽~벽) < 3.0
-통행 가능   최소 폭 >= 3.0 + 2 x 2.0 = 7.0      양쪽 주차를 가정한다
-```
-
-근거는 소방청 「2025 화재현장 골든타임 확보 종합대책」이고, 기준 차량 제원은
-소방청 「소방장비 기본규격」 소방펌프차 KFS-1-0073-2025-00 §3.3 이다.
-임계값 정본은 `src/firelane/seg/params.py`, 차량 제원 정본은 `sources.yaml` 의
-`vehicle_spec` 이다. 상세는 `MASTER §2-2` · `§3-13`.
-
-★ **축거와 최소회전반경은 공식 규격에 없다.** 내륜차 계산에 그 둘이 필요하므로
-지금 값은 추정이며 `wheelbase_verified: false` 가 그 표시다.
-
-### 경로가 둘인 이유
-
-```
-route_usage        weight="length"       회랑 산정용. 폭을 모른다
-route_vehicle.csv  vehicle.edge_cost()   폭 · 내륜차 · 회전반경 반영
-```
-
-`access_corridor()` 는 폭 산출보다 먼저 돌기 때문에 거리만 쓸 수 있다.
-★ 그래서 **`route_usage` 는 통행 가능성을 뜻하지 않는다** — 0 초과인 580구간
-중 통과 불가가 39, 폭 3.0m 미만이 167이다(2026-09-09 산출).
-
-### 도달 가능성은 개별 판정과 다르다
-
-2026-09-10 직접 확인한 `web/data/route_vehicle.json`의 배포 스냅샷 집계다. 웹 manifest 생성 시각은 2026-09-10T09:27:22+09:00이다.
-
-```
-차량 비용 passable=0   474 / 1,281   폭 · 내륜차 · 회전반경까지 넣으면 못 지나간다
-도달 가능 reachable=1  834 (65.1%)   안전센터에서 막힌 길 없이 갈 수 있다
-도달 불가 reachable=0  447 (34.9%)
-```
-
-**막힌 구간 하나가 뒤쪽 골목 여러 개를 통째로 끊는다.** 폭 15m 대로라도
-진입로가 막히면 소방차가 못 간다.
-
-차량 조건의 차단, 양 끝 노드의 도달 가능성, 지도 정적 `verdict`의 통행 불가
-129는 다른 값이다. 현재 지도는 차량비용 파일을 아직 소비하지 않는다.
-출처·계보 한계와 세 수치의 구분은 `MASTER §3-9`가 든다.
-
----
-
-## 데이터 계층
-
-```
-landing      SSD/landing/     다운로드 원본. 규칙 없음. ★ 백업 제외
-raw          SSD/raw/         제공기관 10폴더. 절대 수정 안 함
-norm         파일명·인코딩·확장자만 통일. 값은 안 바꾼다. 텍스트 14종 이관 완료
-interim      탐색·대조 산출물. 대장에 없고 지워도 된다
-processed    저장소 안. 4개만 커밋하고 나머지는 재생성
-field        실측 원자료. ★ 재생성 불가. raw 와 같은 등급
-_quarantine  대장에 없는 파일. 삭제하지 않고 격리
-web/data     표출용. 커밋한다. 40MB 상한
-data/baseline  ★ 예외. 원본이 소실돼 재생성 불가가 된 산출물만 봉인
-```
-
-제공기관 폴더 — `juso` `its` `ngii` `vworld` `safety` `gjcity` `sbiz` `eais` `nsdi` `nfa`.
-정본은 `sources.yaml` 의 `layers.raw.providers` 이고 `firelane.providers` 가 읽는다.
-**같은 수치지형도라도 원천이 다르면 폴더가 다르다.**
-
-계층 선언의 정본은 `sources.yaml` 의 `layers` 블록이고 경로 해석은
-`src/firelane/paths.py` 다. 둘이 어긋나면 `datalog fsck` 가 잡는다.
-
-### 게이트
-
-```bash
-uv run python -m firelane.contract        대장 선언 ↔ raw 실물. ingest 앞에 선다
-uv run python -m firelane.datalog check   대장 정합성
-uv run python -m firelane.datalog fsck    계층 선언 ↔ 실물
-```
-
-획득은 여덟 단계인데 **한때 명령이 넷이었다.** 그중 `--prune-landing` 은 `--verify`
-없이도 돈다 — 편입이 성공했다는 확인 없이 원본을 지운다. 그것이 소실이다.
-
-```bash
-uv run python tools/pull_data.py            관측만
-uv run python tools/pull_data.py --yes       이관 → 편입 → 검증 → 사본삭제
-                                             → 격리 → 판정 → norm 이관 → 정합
-uv run python tools/pull_data.py --yes --all 위 + 파이프라인 + golden
-```
-
-★ **삭제는 검증에 매달려 있다.** `③ verify` 가 0 이 아니면 `④` 는 실행되지
-않고 landing 원본이 그대로 남는다. 순서를 주석이 아니라 자료구조로 들고 있고
-`tests/test_intake_rules.py` 의 `test_prune_needs_verify` 외 다섯이 그것을 강제한다 —
-게이트를 뚫는 · None 을 0 으로 읽는 · 통과 경로를 막는 세 방향 전부 본다.
-
-단계별로 손으로 치고 싶으면 `intake.py` · `acquire.py` 를 직접 쓴다.
-pull_data 는 그 둘을 부를 뿐 판정을 다시 쓰지 않는다.
-
-`contract.py` 가 보는 것 — 인코딩 · 컬럼 소실 · 건수 · zip 안 레이어 ·
-**스코프 안 유효 건수(`scope_min`)**. 마지막 항목이 핵심이다. 소스 교체 때
-소화전이 파싱은 되고 스코프에서 전멸해 `OK 0건` 으로 통과한 적이 있다.
-조용한 0건이 제일 나쁘다.
-
-**`raw` 를 저장소에 두지 않는다.** 심링크도 쓰지 않는다 — 심링크를 git 이
-추적했다가 원본 수 GB 가 두 번 소실된 적이 있다.
-
----
-
-## 구조
-
-```
-sources.yaml              데이터 정본. layers · datasets · outputs · retired
-src/contracts/            파트 간 접점. 새 ROI·경로 실행 계약은 미정 (MASTER §19)
-src/firelane/
-  paths.py                경로 정본. FIRE_LANE_DATA 환경변수
-  layers.py               계층 선언과 경로를 이름으로 묶는다
-  normalize_raw.py        landing → raw 명명규칙 배치
-  contract.py             ★ 대장 ↔ 실물 계약 게이트
-  pipeline.py             단일 진입점. Step 선언(reads/writes/mutates)
-  lineage.py              ★ 계보. 단계별 입출력 지문 대조
-  ingest.py               raw → processed
-  ngii1k.py               수치지형도 도엽 → 레이어별 gpkg
-  ngi.py                  NGI/NDA 리더
-  guards.py               방어 정본. 낡은 산출물 격리 · 공간 커버리지
-  segments.py             조립부. 계산은 seg/ 가 한다
-  seg/
-    params.py             임계값 정본. web/config.js 는 표시용 사본
-    graph.py              노딩 · 최대성분 · 접근 회랑
-    width.py              폭 산출 (WidthEngine)
-    geom.py               verdict · _seal · _join · _dirv (폐포 없는 순수 함수)
-    roadname.py           도로명 되붙이기 (RoadNameIndex)
-    basisno.py            기초구간 → seg_label
-    vehicle.py            차량 제원 · 엣지 비용
-    report.py             소방서 대조 · 진단 · 산출물 기록
-  streetlight.py          가로등 지점 단위 집계
-  terrain.py              공개DEM → Terrain-RGB 타일
-  ortho.py                항공정사영상 → 배경 타일
-  publish_web.py          → web/data
-  webmanifest.py          web/data 계보. publish 가 직접 쓴다
-  datalog.py              대장 정합성 · 계보 · 영향분석 · 백업 검증
-  inventory.py            원본 레이어·속성 인벤토리 → sources.yaml
-  sample_design.py        실측 표본 설계. 시드 고정
-  segkey.py               seg_uid + 관측점 방위각
-  probe.py                좌표계 역추정 · 그래프 위상 진단
-  quiet_gdal.py           GDAL 잡음 억제
-  krgis/crs.py            한국 좌표계 판별 · 안전 변환
-tools/
-  ship.py                 ★ 내보내기 전 단일 진입점
-  verify.sh               코드가 도는가 — 일괄 검증
-  tidy.py                 머지 후 로컬 찌꺼기
-  acquire.py              landing → raw 획득 게이트 · sha 대조
-  baseline.py             판정 산출물 봉인 · 실행 간 전이 대조
-  golden.py               ★ 리팩 전후 산출물 동일 증명. baseline 과 반대 용도
-  scan_data.py            데이터 레이크 구조 점검. §7 이 레이크 **밖**도 본다
-  docnum_check.py         문서 ↔ 산출물 숫자 · 필드표 대조
-  commit_policy.py        산출물 · 일회성 스크립트 · 비밀값 차단
-  encoding_check.py       인코딩 · 개행
-  web_manifest.py         web/data 계보 검사
-  owned_paths.py          ★ CODEOWNERS 를 소유권·검사강도의 정본으로 읽는다
-  pr_body_check.py        PR 본문이 템플릿을 실제로 채웠는가
-  docx_check.py           기획서 ↔ 산출물 숫자·폐기 용어 대조
-  docx_fix.py             기획서 낡은 숫자·용어 자동 교정 (--write)
-  doctor.py               ★ 전 계층 진단 한 명령 — 정체·무결성·백업·할 일
-  intake.py               Downloads → landing 게이트 · 대장 미매칭 차단
-  pull_data.py            ★ 반입 입구. 여덟 단계. 삭제는 검증에 매달려 있다
-  triage.py               받은 더미를 분류한다
-  doc_fsck.py             문서끼리 어긋난 데가 있는가 (여덟)
-  corner_probe.py         코너 꺾임각·반경 — 회전 가능성 대조
-  migrate_names.py        raw 개명 백필 — 실물·sha대장·대장을 원자적으로
-  refcheck.py             선언이 가리키는 것이 실재하는가 · --gc
-  treecheck.py            ★ 전수 스캔 — 항목이 아니라 트리에서 출발한다
-  ledger_stem.py          대장 stem 이관 · 무손실 증명
-  ledger_fields.py        대장 별칭 필드 통합
-  ledger_schema.py        실물에서 스키마 추출 · --check 드리프트
-  render_workflow.py      MASTER §12 → web/workflow.html 자동 생성 (CI 가 배포 때 부른다)
-  stage_pages.py          ★ 배포 준비 한 곳 — docs/proposal.docx → web/
-  stage_dev_pages.py      검증된 dev 지도 → web/dev/ 허용목록·배너·커밋 기록. 정식 루트 보존
-  render_figures.py       ★ 정본 → docs/figures/*.svg · --check 로 낡음 대조
-  release_brief.py        ★ 이 PR 이 무엇을 흡수하나 — 판정·계보·대장·계약
-  ruleset_check.py        GitHub 룰셋 ↔ 문서 방침 대조 (사람이 주기적으로)
-  ledger_feeds.py         feeds 산문 → 소비자 리스트
-  serve.py                캐시 없는 개발 서버
-  wmax_audit.py           width_max_m 결손이 판정에 미치는 규모
-  desk_check.py           정사영상 위에 구간·폭 렌더
-  docpatch.py             문서 절 단위 멱등 교체 · 표 행 추가
-  js_graph_check.mjs      ES 모듈 의존 그래프 · 순환 참조
-  web_boot_check.mjs      UI 부팅 경로 점검
-     ※ 날짜 붙은 일회성 스크립트는 두지 않는다(MASTER §18-5 R8). CI 가 막는다.
-tests/
-  test_contract.py        GIS ↔ UI 경계
-  test_guards.py          계보 2층 · 격리 · 커버리지 · 저장소 위생
-  test_seg_geom.py        verdict 단위
-  test_seg_width.py       WidthEngine 단위
-  test_seg_roadname.py    RoadNameIndex 단위
-  test_static.py          정의되지 않은 이름 (실패 경로의 NameError)
-  test_intake_rules.py    명명·스코프·인코딩 규칙 — raw 없이 도는 강제자
-  test_reproducibility.py 재현성 규약 강제 · 문서 ↔ 코드 동기화
-  test_doc_style.py       문서 문체 · 절 번호 · 어휘
-  test_declaration_sync.py ★ 역방향 — 실물이 선언돼 있는가
-  test_ownership.py       ★ 미소유 경로가 없는가. CODEOWNERS 전수 검사
-  test_docref.py          절 참조 무결성 · 하위 절 번호 유일·연속
-  test_workflow_html_sync.py   web/workflow.html ↔ 브랜치·팀·워크플로 대조
-  test_ledger_outputs.py  대장 outputs ↔ 실제 산출물
-  test_place_idempotent.py 지점 집계 멱등성
-web/
-  index.html              뼈대                      공동
-  style.css               색·간격·타이포             @marscoolcat
-  config.js               색상표·임계값·마커·카메라   공동
-  js/                     로직·레이어 33개 모듈      이가연 (경로·내비 연계 우지혜)
-  data/                   생성물. 손으로 고치지 않는다
-```
-
----
-
-## 지금 상태
-
-2026-09-09 재생성 기준이다. 안전센터 반경 300m를 판정 범위에 포함해 기존
-1,101구간을 모두 유지하고 177구간을 추가했다. 건물 폭 측정 범위 확대로 기존
-64구간의 판정도 달라졌다. 변경 근거와 검수 결과는 `DECISIONS §125`가 든다.
-
-```
-세그먼트     1,281   (동명동 416 + 접근 회랑 + 안전센터 반경 300m)
-판정        통행 가능 465 · 판정 보류 240 · 통행 불가 129 · 영상판정 불가 447
-도달 가능    834 (65.1%)   119안전센터 기준 reachable=1 · 실제 출동 검증 결과는 아님
-총연장       58,308.7m
-기준        소방청 2025 골든타임 대책 + 2026-08-06 현장 답사 (통과 하한 3.0m)
-대장        `datasets` 54종 · `retired` 10종
-web/data    지형 22타일 · 정사영상 1,423타일 포함 (크기는 web_manifest 가 낸다)
-```
-
-`영상판정 불가` 447 은 CCTV 위치 25m 후보 밖이라는 뜻이며, 실제 화각·차폐·
-영상 접근 가능성을 확인한 결과는 아니다. 이 중 폭 미산출 사유는 0 이다.
-사유는 `no_cctv_band` 183 · `no_cctv_thin` 133 · `no_cctv_narrow` 118 ·
-`no_cctv_single` 13 넷으로 갈라 적는다.
-
-★ `통행 불가` 129 은 **도면 기반 산출 수**이며 현장 확정 수가 아니다.
-`width_max_m` 결손은 55건이고, 이 중 명목폭이 3.0m 이상이거나 없는 것은
-52건이다. 결손 52건을 추가 통행 불가 수로 단정하지 않는다.
-
-**폭 값은 아직 미검증이다**(`width_verified: false`, 전건). 레이저 실측 후 바뀐다.
-기존 계약 테스트는 현재 필드와 `verdict` 어휘를 검사한다. 새 관측 상태·DB/API 필드의 호환성까지 보장하지는 않으며, 확장 계약과 검증은 PLAN #87에 남긴다.
-
-### 구간 수는 고정값이 아니다
-
-```
-641   동명동만 노딩
-1,266 접근 회랑 포함
-1,101 노드접합 · 산출단위 병합 + 수치지형도 교체   2026-09-09 확대 전
-1,278 안전센터 반경 300m 포함                    <!--stale-ok-->
-1,281 필문대로289번길 중심선 위치 보정          ← 현재 판정 단위
-```
-
-노딩 규칙이 바뀌면 `seg_id` 가 전부 밀린다. 외부 참조에는 `seg_uid` 를 쓴다.
-중간 단계의 구간 수와 그 사유는 `DECISIONS.md` 가 든다.
-
-## 나는 어느 파트인가
-
-역할과 작업 브랜치는 아래와 같다. 문서 사용자 검토와 main 릴리즈, main→dev 동기화를 마쳤다. nav·roi·3d 세 브랜치를 동기화한 dev의 같은 커밋에서 생성했다. 사용자 지시로 기존 `part/gis`·`part/route`·`part/cv`·`part/infra`를 정리했다. 예전 infra 커밋은 dev에 추가 통합하지 않았고 로컬 미커밋 파일은 stash에 보존했다. 적용 내역은 MASTER §12-1a가 든다.
-
-| 담당 | 작업 브랜치 | 시작할 내용 |
+브라우저에서 [로컬 지도](http://127.0.0.1:8000/)를 연다.
+파일을 직접 더블클릭하지 않고 개발 서버로 접속한다.
+
+이 단계는 웹 확인용이다. AI 모델·원천 데이터·DB·토큰은 필요한 기능에 맞춰 별도로 준비한다.
+잠금 파일·설치 조건은 [개발 환경 준비](docs/MASTER.md#14-1-받자마자-한-번),
+사진 AI는 [웹 안내](web/README.md#로컬-사진-ai-실행),
+DB→API→웹 연결은 [로컬 시연 순서](infra/api/README.md#로컬-시연-순서db--api--웹--분석-작업자)를 따른다.
+
+## 필요한 문서 찾기
+
+| 하려는 일 | 읽을 곳 |
+|---|---|
+| 프로젝트·담당 파트 이해 | [기획·설계 문서 목록](outputs/README.md#현재-문서-9개) · [파트별 읽는 순서](outputs/README.md#파트별-읽는-순서) |
+| 제품 목적·범위·완료 조건 확인 | [PRD](docs/PRD.md) |
+| GIS·사진 AI 실행·화면 수정 | [웹 안내](web/README.md) |
+| API·DB·Docker·EC2 준비 | [공통 API 실행 안내](infra/api/README.md) |
+| 파트 간 주소·ID·토큰·호출 순서 확인 | [CONNECT](docs/CONNECT.md) · [API 명세](outputs/09_API명세서.md) |
+| 3D 시연·촬영·자료 재생성 | [3D 실행 안내](scene3d/README.md) |
+| 원천 데이터 처리·대장 등록 | [데이터 파이프라인 안내](src/firelane/README.md) · [데이터 대장](sources.yaml) |
+| 현재 코드·판정·운영 확인 | [MASTER](docs/MASTER.md) · [상세 파일 구조](docs/MASTER.md#5-4-저장소-구조) |
+| 남은 일·진행 상황 확인 | [PLAN](docs/PLAN.md) · [GitHub 이슈](https://github.com/woongtopia/fire-lane/issues) · [FireLane 일정](https://github.com/orgs/woongtopia/projects/1) |
+| 결정 이유·변경 이력 확인 | [DECISIONS](docs/DECISIONS.md) |
+| 수정 후 검사·PR 준비 | [검사 방법](docs/MASTER.md#14-4-검사) · [Git·PR 협업](docs/MASTER.md#12-협업) |
+| AI 도구에 구현 요청 | [공통 작업 지침](AGENTS.md) · [첫 작업 안내](docs/MASTER.md#14-1-받자마자-한-번) |
+
+## 팀과 기여
+
+| 담당 | 현재 역할 | 작업 브랜치 |
 |---|---|---|
-| 우지혜 | `part/nav` | 공통 경로·비교·동일 경로 내비 |
-| 이가연 | `part/roi` | ROI·폭 분석·차량별 판정·관제 GIS |
-| 백진욱·김재웅 | `part/3d` | 장면·모델·카메라와 객체 편집을 같은 앱에서 연결 |
+| 이가연 | 사진 분석·통행 판정과 관련 화면·API·저장 | `part/roi` |
+| 우지혜 | 경로 추천·사람 검토와 관련 화면·API·저장 | `part/nav` |
+| 백진욱 | 3D 장면·가상 촬영·실험 환경 | `part/3d` |
+| 김재웅 | PM·일정 관리·인프라·배포 | `part/infra` |
 
-nav·roi는 직접 push를 허용하고 강제 push·삭제 방지는 유지한다. 3d는 PR 필수·승인 0명·공통 검사를 유지한다. dev·main 보호도 유지한다. 상세 명령은 MASTER §12가 든다.
-
-각 브랜치는 저장소 전체를 가지며 전용 폴더 복사본이 아니다. 실제 GIS·모델 자료가 필요한 작업은 입력을 별도로 인수한다. Git에 든 웹 산출물만으로 모든 ROI·3D 검증을 끝낼 수 있다고 보지 않는다.
-
-배포된 정식 화면은 넷이다. 개발 검수 지도는 같은 Pages의 `/dev/`로 분리한다.
-**서로 링크하지 않는다** — 각각 다른 사람이 다른 이유로 열고, 화면마다
-이동 메뉴를 두면 같은 목록이 여러 곳에 산다.
-가는 길은 여기 하나다(DECISIONS §99).
-
-```
-지도        woongtopia.github.io/fire-lane/
-개발 지도   woongtopia.github.io/fire-lane/dev/           contract 성공 dev 커밋
-협업 방침    woongtopia.github.io/fire-lane/workflow.html   MASTER §12 생성물
-플레이북     woongtopia.github.io/fire-lane/playbook.html   상황별 안내서
-기획서       woongtopia.github.io/fire-lane/proposal.html   docs/proposal.docx 를 그대로 그린다
-```
-
-Actions에서 **정식 지도 배포**는 `main` 지도, **개발자용 지도 배포**는
-`contract` push 검사에 성공한 `dev` 지도를 담당한다. 개발 지도를 보기 위해
-지도 코드를 `main`에 먼저 합칠 필요는 없다. 평소 작업 브랜치와 `dev` 통합
-절차도 그대로다. `codex/dev-map-action`은 이번 배포 설정 수정용 브랜치다.
-
-개발 URL은 `dev` 대상 PR #182 병합, `github-pages` 환경의 `dev` 허용,
-첫 배포가 끝난 뒤 사용할 수 있다. 이후 정식 배포에서도 `/dev/`가 유지되려면
-`main` 대상 **배포 설정만의 별도 PR**도 반영해야 한다. 아직 그 설정이 없는
-`main`의 기존 배포가 실행되면 `/dev/`가 사라질 수 있다. 정식 배포 완료 후
-개발 배포를 연쇄 실행하는 처리는 두지 않는다. 세부 조건은 MASTER §12-7이다.
-
-## 문서는 어디에
-
-머리의 [문서 정본](#문서-정본) 표가 정본이다.
-어긋나면 `uv run python tools/doc_fsck.py` 가 운다.
+기존 GIS는 오창준의 GIS 데이터·지도 시각화와 우지혜의 UI·사이드바 구현을 바탕으로 함께 구축했다.
+현재 담당과 기존 기여 이력은 [MASTER 역할](docs/MASTER.md#8-역할)에 보존한다.
+파일별 리뷰 담당은 [CODEOWNERS](.github/CODEOWNERS), 브랜치 운영은 [협업 절차](docs/MASTER.md#12-협업)를 따른다.

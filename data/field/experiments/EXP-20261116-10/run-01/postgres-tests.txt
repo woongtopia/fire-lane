@@ -1,0 +1,25 @@
+F                                                                        [100%]
+================================== FAILURES ===================================
+_________________________ test_manual_browser_session _________________________
+..\firelane-484-wall-verify-20261116\live_http_test.py:157: in test_manual_browser_session
+    assert time.monotonic()<deadline, 'Temporary server reached 50-minute safety timeout.'
+E   AssertionError: Temporary server reached 50-minute safety timeout.
+E   assert 17870.828 < 13279.703
+E    +  where 17870.828 = <built-in function monotonic>()
+E    +    where <built-in function monotonic> = time.monotonic
+
+During handling of the above exception, another exception occurred:
+..\firelane-484-wall-verify-20261116\live_http_test.py:180: in test_manual_browser_session
+    report['database_counts']=save_evidence(pg_database,output,storage_root)
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\firelane-484-wall-verify-20261116\live_http_test.py:71: in save_evidence
+    with psycopg.connect(pg.admin_dsn, row_factory=dict_row) as admin:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\firelane-482484-verify-20261116\venv\Lib\site-packages\psycopg\connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.errors.ConnectionTimeout: connection timeout expired
+---------------------------- Captured stdout call -----------------------------
+Temporary common app ready at http://127.0.0.1:8080/; metadata saved.
+=========================== short test summary info ===========================
+FAILED ::test_manual_browser_session - psycopg.errors.ConnectionTimeout: conn...
+1 failed in 9843.12s (2:44:03)

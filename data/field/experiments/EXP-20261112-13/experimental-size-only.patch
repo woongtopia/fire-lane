@@ -1,0 +1,54 @@
+--- dev/tools/segment_photo.py
++++ experiment/tools/segment_photo.py
+@@ -21,6 +21,8 @@
+ WEIGHTS_SHA256 = "9da37afadcec53d31c5f5c5c8a4eedd6b9d04f89bd1a31c7794c56599a97a550"
+ WEIGHTS_PROVENANCE = "SFconvertbot conversion PR #3; not merged main"
+ INPUT_SIZE = 512
++INPUT_WIDTH = 512
++INPUT_HEIGHT = 512
+ MASK_MAX_SIDE = 1024
+ MAX_PHOTO_BYTES = 40 * 1024 * 1024
+ MAX_PHOTO_PIXELS = 40_000_000
+@@ -136,7 +138,7 @@
+ 
+     processor = SegformerImageProcessor.from_pretrained(
+         str(model_dir), local_files_only=True,
+-        do_resize=True, size={"height": INPUT_SIZE, "width": INPUT_SIZE},
++        do_resize=True, size={"height": INPUT_HEIGHT, "width": INPUT_WIDTH},
+         do_reduce_labels=False,
+     )
+     model = SegformerForSemanticSegmentation.from_pretrained(
+@@ -156,8 +158,8 @@
+ 
+     processor, model = loaded
+     inputs = processor(images=list(photos), return_tensors="pt")
+-    if tuple(inputs["pixel_values"].shape) != (len(photos), 3, INPUT_SIZE, INPUT_SIZE):
+-        raise PreviewError("Model preprocessing did not produce the required 512 x 512 input.")
++    if tuple(inputs["pixel_values"].shape) != (len(photos), 3, INPUT_HEIGHT, INPUT_WIDTH):
++        raise PreviewError("Model preprocessing did not produce the selected experimental input size.")
+     inputs = {key: value.to("cpu") for key, value in inputs.items()}
+     sizes = [mask_size(photo.width, photo.height) for photo in photos]
+     started = time.perf_counter()
+@@ -230,8 +232,8 @@
+             "id": MODEL_ID,
+             "revision": MODEL_REVISION,
+             "weights_sha256": WEIGHTS_SHA256,
+-            "input_width": INPUT_SIZE,
+-            "input_height": INPUT_SIZE,
++            "input_width": INPUT_WIDTH,
++            "input_height": INPUT_HEIGHT,
+             "device": "cpu",
+             "weights_provenance": WEIGHTS_PROVENANCE,
+         },
+--- dev/web/js/segmentation-preview.js
++++ experiment/web/js/segmentation-preview.js
+@@ -48,8 +48,7 @@
+   const model = raw.model;
+   if(!record(model) || !((model.id === MODEL_ID && model.revision === MODEL_REVISION &&
+      model.weights_sha256 === WEIGHTS_SHA256) || (model.id === MODEL_B2.id &&
+-     model.revision === MODEL_B2.revision && model.weights_sha256 === MODEL_B2.weights_sha256)) || model.input_width !== 512 ||
+-     model.input_height !== 512 || model.device !== "cpu" ||
++     model.revision === MODEL_B2.revision && model.weights_sha256 === MODEL_B2.weights_sha256)) || ![[512,512],[896,504],[1024,576]].some(([w,h]) => model.input_width === w && model.input_height === h) || model.device !== "cpu" ||
+      typeof model.weights_provenance !== "string" || !model.weights_provenance.trim())
+     throw new Error("분할 모델의 버전·가중치·실행 설정이 맞지 않습니다.");
+   if(!Array.isArray(raw.labels) || raw.labels.length !== CITYSCAPES_CLASSES.length ||

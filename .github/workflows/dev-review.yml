@@ -1,0 +1,37 @@
+name: Dev designated review
+
+# PR의 코드/산출물은 실행하지 않는다. 기본 dev의 도구가 API만 조회한다.
+on:
+  pull_request_target:
+    # dev에서 다른 base로 옮긴 edited/closed도 남은 dev PR의 상태를 갱신한다.
+    types: [opened, synchronize, reopened, closed, edited, ready_for_review, converted_to_draft]
+  workflow_run:
+    workflows: [Dev review signal]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write # opened에서 지정 리뷰어 최초 요청에만 사용
+  statuses: write
+
+# 매 실행이 모든 열린 dev PR을 다시 읽으므로 대기 이벤트 교체도 누락을 만들지 않는다.
+concurrency:
+  group: dev-designated-review
+  cancel-in-progress: false
+
+jobs:
+  evaluate:
+    if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: refs/heads/dev
+          persist-credentials: false
+      - uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        with:
+          script: |
+            const { run } = require('./tools/dev_review_check.cjs');
+            await run({ github, context, core });

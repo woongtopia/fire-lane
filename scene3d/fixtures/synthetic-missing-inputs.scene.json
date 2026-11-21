@@ -1,0 +1,23 @@
+{
+  "package_version": "scene-package/0.1-draft",
+  "scene_id": "fixture-missing-inputs",
+  "scene_version": "1",
+  "source_kind": "SYNTHETIC_FIXTURE",
+  "description": "합성 실패 사례. 편집 구역이 없고 차량 치수가 미정이다. 편집 필수 입력 누락으로 편집을 막아야 한다.",
+  "frame": { "units": "m", "ground_axes": ["east", "north"] },
+  "edit_areas": [],
+  "base_objects": [
+    { "object_id": "road-1", "role": "road", "fixed": true,
+      "footprint": [[-4, -50], [4, -50], [4, 50], [-4, 50]] }
+  ],
+  "vehicle_asset": {
+    "asset_id": "vehicle-test-box",
+    "model": { "kind": "primitive_box" },
+    "dimensions_m": null,
+    "value_status": "PENDING",
+    "size_basis": "BODY",
+    "forward_axis": "+x",
+    "anchor": "bottom_center",
+    "source": "합성 실패 사례. 치수를 일부러 비웠다"
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "checked_at_utc": "2026-11-19T05:44:23.9811884Z",
+  "new_scenarios": [
+    {
+      "scenario_id": "scenario-0540b72a754940a7a39c3ca12e540f2e",
+      "name": "시나리오 8",
+      "created_at": "2026-11-19T05:43:39.401932Z",
+      "scene_fingerprint": "643f76be2697ebdf2835415ba5962cb4262799f153585444014b9c749557d3ab",
+      "summary": {
+        "object_count": 0,
+        "virtual_camera_count": 0,
+        "period": "day",
+        "weather": "clear"
+      },
+      "content_path": "/api/v1/scenarios/scenario-0540b72a754940a7a39c3ca12e540f2e/content",
+      "thumbnail_path": "/api/v1/scenarios/scenario-0540b72a754940a7a39c3ca12e540f2e/thumbnail"
+    }
+  ],
+  "existing_scenario_metadata": [
+    {
+      "scenario_id": "scenario-18962a5d5e934c7584e4910e7f5c28fb",
+      "unchanged": true
+    },
+    {
+      "scenario_id": "scenario-5d36fdc54e164c359f7983d4274e3675",
+      "unchanged": true
+    },
+    {
+      "scenario_id": "scenario-34407464fad74aed8f0acd523fe34f53",
+      "unchanged": true
+    },
+    {
+      "scenario_id": "scenario-bfd72ddc861e42d4807801821297bdd3",
+      "unchanged": true
+    },
+    {
+      "scenario_id": "scenario-0dc7e9bd957f41948e0ac3dedd7c125c",
+      "unchanged": true
+    },
+    {
+      "scenario_id": "scenario-b80eb52abd6b49958d3e3bfcebe1c8f0",
+      "unchanged": true
+    }
+  ],
+  "incident_created": false,
+  "capture_requested": false,
+  "judgment_saved": false,
+  "result": "not_run_shared_road_status_must_be_preserved",
+  "note": "User required preserving shared road status; stopped before capture. New scenario save had already been requested and completed."
+}

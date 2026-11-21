@@ -314,11 +314,26 @@ def classify(lines: list[str],
     return out
 
 
+INLINE_RE = re.compile(
+    r"`([^`]+)`|\*\*(.+?)\*\*|\[([^\]\n]+)\]\((https?://[^\s)]+)\)")
+
+
 def inline(s: str) -> str:
-    s = html.escape(s)
-    s = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", s)
-    s = re.sub(r"`([^`]+)`", r"<code>\1</code>", s)
-    return s
+    """코드·강조·HTTP(S) 링크를 렌더하고 원문과 링크 주소를 이스케이프한다."""
+    out = []
+    pos = 0
+    for m in INLINE_RE.finditer(s):
+        out.append(html.escape(s[pos:m.start()]))
+        code, bold, label, href = m.groups()
+        if code is not None:
+            out.append(f"<code>{html.escape(code)}</code>")
+        elif bold is not None:
+            out.append(f"<b>{inline(bold)}</b>")
+        else:
+            out.append(f'<a href="{html.escape(href, quote=True)}">{inline(label)}</a>')
+        pos = m.end()
+    out.append(html.escape(s[pos:]))
+    return "".join(out)
 
 
 def as_table(md: str) -> str:
@@ -376,7 +391,7 @@ def as_prose(md: str) -> str:
 #   뷰어이지 렌더가 아니다. 구조를 읽어 **컴포넌트로 다시 조립한다.**
 
 BRANCH_RE = re.compile(
-    r"^\s*(?:[└├│]\s*)*(main|dev|part/[a-z]+|feat/\*)\s*[─\-]*\s*(.*)$")
+    r"^\s*(?:[└├│]\s*)*(main|dev|part/[a-z0-9-]+|feat/\*)\s*[─\-]*\s*(.*)$")
 
 
 def as_tree(md: str) -> str:

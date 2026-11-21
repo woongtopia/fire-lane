@@ -1,0 +1,341 @@
+/* 통합 화면: CCTV 목록 / 객체 도구 / 장면을 겹치지 않는 별도 영역으로 배치한다. */
+.automatic-capture-progress{position:absolute;z-index:20;left:16px;bottom:74px;max-width:calc(100% - 32px);padding:12px;border:1px solid #b5c9bf;border-radius:8px;background:#fffef8;box-shadow:0 3px 14px #263e3429}
+.automatic-capture-progress[hidden]{display:none}
+.automatic-capture-progress p{margin:0 0 8px;font-weight:600}
+.automatic-capture-progress>div{display:flex;flex-wrap:wrap;gap:6px}
+.automatic-capture-progress button{min-height:36px;padding:6px 10px}
+.automatic-capture-progress small{display:block;margin-top:8px;color:#536b60}
+body[data-screen="integrated"]{--page-header-height:62px}
+.header{height:var(--page-header-height);gap:14px}
+.brand,.test-badge{flex-shrink:0;white-space:nowrap}
+.header-tools{display:flex;align-items:center;gap:12px;flex:0 1 1030px;min-width:0;margin-left:24px}
+.scenario-controls{flex:0 0 184px;min-width:0;align-self:center}
+.scenario-controls>div{display:flex;gap:6px}
+.scenario-controls button{min-height:40px;padding:8px 10px;white-space:nowrap;font-size:11px}
+.capture-connection{margin-top:10px;border-top:1px solid #d5e2d4;padding-top:8px}
+#tool-scenario-panel:has(.capture-connection[open]){max-height:min(560px,65dvh)}
+.capture-connection>summary{cursor:pointer;min-height:36px;display:list-item;font-weight:600}
+.capture-connection-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.capture-connection-fields label{display:grid;gap:5px;font-size:12px;min-width:0}
+.capture-connection-fields input,.capture-connection-fields select,.capture-connection-fields textarea{box-sizing:border-box;width:100%;min-width:0;min-height:40px;padding:8px;border:1px solid #b8cec3;border-radius:6px;background:#fffefa;color:inherit;font:inherit}
+.capture-connection-basis{grid-column:1/-1}.capture-connection-fields textarea{resize:vertical}
+.capture-connection-actions{display:flex;flex-wrap:wrap;gap:8px}.capture-connection-actions button{min-height:44px;padding:9px 14px}
+#capture-connection-status{font-size:12px;line-height:1.6;overflow-wrap:anywhere;margin:8px 0 0}
+#capture-connection-status[data-state=error]{color:#a44326}
+@media(max-width:640px){.capture-connection-fields{grid-template-columns:1fr}}
+#scenario-save{background:#2b6050;color:#fff;border-color:#2b6050}
+#scenario-status{display:block;font-size:10px;line-height:14px;max-height:14px;overflow:auto;white-space:nowrap;scrollbar-width:none;color:#61766b}
+#scenario-status[data-state="error"]{color:#a14e30}
+.place-search-form{display:grid;grid-template-columns:auto minmax(110px,1fr) auto auto;grid-template-rows:44px 12px;align-items:center;column-gap:6px;flex:0 1 468px;width:468px;min-width:0;max-width:468px;margin:0}
+.place-search-form>label{font-size:11px;font-weight:650;color:#365b49;white-space:nowrap}
+.place-search-form input{width:100%;min-width:0;min-height:44px;border:1px solid #b6cbbd;border-radius:6px;background:#fff;padding:9px;font:inherit;font-size:12px;color:#304e40}
+.place-search-form button{min-width:44px;min-height:44px;padding:9px 10px;font-size:11px;white-space:nowrap}
+#place-search-submit{background:#2b6050;border-color:#2b6050;color:#fff;font-weight:600}
+#place-label-toggle[aria-pressed="true"]{background:#e7f1e7;border-color:#8ba992;color:#315b42}
+.place-search-form :disabled{opacity:.6;cursor:wait}
+.place-search-status{grid-column:1/-1;min-width:0;min-height:12px;max-height:12px;margin:0;font-size:10px;line-height:12px;color:#6a7f70;white-space:nowrap;overflow:auto;scrollbar-width:none}
+.place-search-status[data-state="error"]{color:#9a4e32}
+.place-search-status:focus-visible{outline-offset:1px}
+.part-links{margin-left:auto;display:flex;flex-shrink:0;gap:20px;font-size:11px}
+.part-links a{white-space:nowrap}
+.part-links a{text-decoration:none;color:#627b70}
+.part-links a:hover{color:#245d46;text-decoration:underline}
+main{display:grid;grid-template-columns:300px minmax(0,1fr);grid-template-rows:auto minmax(340px,1fr);grid-template-areas:"cameras objects" "cameras scene";height:calc(100dvh - var(--page-header-height));min-height:0}
+.sidebar{grid-area:cameras;min-height:0;padding:24px 20px;overflow:auto}
+.sidebar h1{font-size:27px}
+.scene-reset-section{margin-top:22px;padding-top:18px;border-top:1px solid #d8e2d6}
+#scenario-reset{width:100%;min-height:44px;background:#fff7f3;border:1px solid #d9aa96;color:#944c31;font-weight:600}
+#scenario-reset:hover:not(:disabled){background:#fae9df}
+#scenario-reset:disabled{opacity:.5;cursor:default}
+.sidebar .intro{font-size:12px;line-height:1.8;margin:10px 0}
+.eyebrow{font-size:10px}
+.camera-total{margin:16px 0;font-size:12px;font-weight:600;color:#486d59;font-variant-numeric:tabular-nums}
+.camera-section{margin:0;padding:16px 0 0}
+.section-title>span,.camera-section label{font-size:11px}
+.camera-search-row{display:flex;gap:6px}
+.camera-search-row input{min-width:0;min-height:44px;flex:1;border:1px solid #cad7cd;border-radius:6px;background:#fffefa;padding:10px 8px;font:inherit;font-size:11px;color:#304e40}
+.camera-search-row button{flex-shrink:0;min-width:44px;min-height:44px;padding:8px;font-size:11px}
+#camera-search-submit{background:#2b6050;border-color:#2b6050;color:#fff;font-weight:600}
+.camera-result-count{font-size:12px;color:#61766b;margin:12px 0 6px}
+.camera-results-disclosure{margin-top:8px}
+.camera-results-disclosure>summary{min-height:44px;padding:12px 10px;border:1px solid #d4dfd3;border-radius:6px;background:#f7faf4;color:#4d6d59;font-size:12px;font-weight:600;cursor:pointer}
+.camera-results-disclosure[open]>summary{margin-bottom:6px;background:#edf4ec}
+#camera-results{--camera-row-height:64px;list-style:none;margin:0;padding:0;max-height:calc(3 * var(--camera-row-height) + 2px);overflow-y:auto;overscroll-behavior:contain;border:1px solid #dce5d9;border-radius:6px;scrollbar-width:thin}
+#camera-results:empty{display:none}
+#camera-results li{height:var(--camera-row-height)}
+#camera-results li+li{border-top:1px solid #e2e8df}
+#camera-results button{width:100%;height:100%;min-height:44px;text-align:left;border:0;border-radius:0;padding:7px 9px;background:#fffefa}
+#camera-results strong{display:block;font-size:12px}
+#camera-results small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:11px;font-weight:400;line-height:1.4;margin-top:3px;overflow-wrap:anywhere}
+#camera-results button[aria-pressed="true"]{background:#edf3e8;color:#245d46;box-shadow:inset 3px 0 #42684f}
+.camera-pagination{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;font-size:11px;color:#61766b}
+.camera-pagination button{min-height:44px;min-width:44px;padding:7px 12px;font-size:11px}
+#camera-picker :focus-visible{outline:2px solid #42684f;outline-offset:-2px}
+.quiet{font-size:11px;line-height:1.8;margin:8px 0 0}
+.camera-basis{margin-top:18px;border-top:1px solid #dce5d9;padding-top:6px}
+.camera-basis summary{display:flex;align-items:center;min-height:44px;font-size:11px;color:#6d8274;cursor:pointer}
+.object-dock{grid-area:objects;min-width:0;min-height:0;max-height:none;overflow:visible;padding:10px 14px;background:#fffefa;border-bottom:1px solid #ccdace}
+.object-dock button,.object-dock input,.object-dock select,.object-dock summary{min-height:44px;min-width:44px;font-size:12px}
+.object-create-row{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.object-group{display:flex;align-items:center;flex-shrink:0;gap:10px;padding:6px 8px;border:1px solid #dbe3d9;border-radius:8px;background:#f8faf5}
+.object-group h3{display:flex;align-items:center;gap:6px;margin:0;font-size:12px;font-weight:650;color:#55715b;white-space:nowrap}
+.object-group h3 i{width:8px;height:8px;border-radius:2px;background:#759286}
+.fire-engine-group{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;min-width:0;max-width:100%;background:#fff6f1;border-color:#ead7ce}
+.fire-engine-group h3{color:#975c48}
+.fire-engine-group h3 i{background:#bd6650}
+.fire-engine-controls{display:flex;align-items:center;gap:8px;min-width:0}
+#fire-engine-model{width:180px;min-width:0;flex:1;color:#984d38;border-color:#deb7a9}
+.fire-engine-group .quiet{grid-column:1/-1;margin:0;font-size:10px;line-height:1.6;color:#8b685a}
+.object-group button{padding:10px 14px;font-weight:600;white-space:nowrap}
+#add-fire-engine{color:#984d38;border-color:#deb7a9;background:#fffefa}
+#add-fire-engine:hover{background:#fbe6dc}
+#add-fire-engine[aria-pressed="true"]{background:#9f503a;border-color:#9f503a;color:#fff}
+.object-buttons{display:flex;gap:8px}
+.object-group button[aria-pressed="true"]{background:#42684f;border-color:#42684f;color:#fff}
+.object-dock .time-controls{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 8px;flex-shrink:1;min-width:0;max-width:100%;background:#fbf8ef;border-color:#e5deca}
+.time-controls h3{color:#796848}
+.time-buttons{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+.time-controls .time-buttons button{min-width:44px;min-height:44px;padding:10px}
+.time-controls button[aria-pressed="true"]{background:#796848;border-color:#796848;color:#fff}
+.time-controls :disabled{opacity:.5;cursor:default}
+#time-note{grid-column:1/-1;font-size:10px;color:#827457;overflow-wrap:anywhere}
+.header .weather-controls{display:grid;grid-template-columns:auto 74px minmax(0,1fr);grid-template-rows:40px 14px;gap:0 8px;flex:0 0 340px;min-width:0;max-width:100%;padding:2px 8px;background:#f2f7f8;border-color:#d1dfe2}
+.weather-controls h3{color:#486978}
+.weather-controls select{width:74px;min-height:36px;padding:7px}
+.weather-strength{display:flex;align-items:center;gap:5px;font-size:11px;white-space:nowrap;color:#486978}
+.weather-controls .weather-strength input{width:75px;min-width:50px;margin:0;padding:0;accent-color:#486978}
+.weather-strength output{min-width:29px;font-size:10px;font-variant-numeric:tabular-nums}
+.weather-animation{grid-column:1/3;display:flex;align-items:center;gap:5px;font-size:10px;color:#567580;white-space:nowrap;cursor:pointer}
+.weather-controls .weather-animation input{min-width:16px;min-height:16px;width:16px;height:16px;margin:0;accent-color:#486978}
+#weather-note{font-size:10px;color:#69838b;white-space:nowrap}
+.header #weather-note{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.weather-controls :disabled{opacity:.5;cursor:default}
+.weather-overlay{position:absolute;inset:0;display:block;width:100%;height:100%;pointer-events:none;z-index:0}
+.preview-screen .weather-overlay{z-index:1}
+.preview-screen .preview-watermark,.preview-screen .frame-corner{z-index:2}
+.object-mode-guide{min-width:120px;flex:1}
+.mode-panel{min-height:0;margin:0;gap:8px}
+.mode-panel p{font-size:11px;line-height:1.6}
+.mode-panel button{padding:8px;white-space:nowrap}
+#obstacle-size{margin:4px 0 0;font-size:11px;line-height:1.5;color:#57725a;font-variant-numeric:tabular-nums}
+#obstacle-size:empty{display:none}
+.object-workbench{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:start;gap:12px;margin-top:10px}
+.dock-disclosure{min-width:0;border:1px solid #d9e3d8;border-radius:7px;background:#fff}
+.dock-disclosure>summary{padding:11px 12px;font-size:12px;font-weight:600;color:#4d6d59;cursor:pointer;white-space:nowrap}
+.dock-disclosure[open]>summary{background:#edf4ec;border-bottom:1px solid #d9e3d8;border-radius:6px 6px 0 0}
+.dock-panel{padding:10px;max-height:min(210px,27dvh);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.fleet{width:122px}
+.fleet[open]{width:240px}
+.fleet #count{margin-left:6px;color:#7a9484;font-variant-numeric:tabular-nums}
+.fleet #empty{font-size:11px;line-height:1.7;margin:0;padding:9px}
+.fleet #vehicles{max-height:none;overflow:visible;margin:0}
+#vehicles li+li{margin-top:8px}
+.vehicle-option{display:block;padding:9px 10px}
+.vehicle-option strong{display:block;font-size:12px}
+.vehicle-option small{display:block;font-size:11px;line-height:1.5;margin-top:3px;white-space:normal;overflow-wrap:anywhere}
+.selection{min-width:0;margin:0;padding:0;border:0}
+.selection-heading{display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 12px;margin-bottom:6px}
+.selection-heading h2{font-size:12px}
+.selection #position{font-size:10px;margin:0}
+.selection-controls{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:start}
+.selection .actions,.selection .nudge{gap:6px;margin:0}
+.selection .primary-actions{flex-wrap:wrap}
+.selection .actions button,.selection .nudge button{min-height:44px;min-width:44px;font-size:12px;padding:9px 10px;white-space:nowrap}
+.selection-details[open]{grid-column:1/-1}
+.selection-details .dock-panel{max-height:180px}
+.selection .rotation-input{margin:0 0 10px;gap:8px;max-width:360px}
+.selection .rotation-input label{font-size:12px}
+.selection .rotation-input input{width:90px;padding:10px;font-size:12px}
+.selection .rotation-input button{padding:10px 14px;font-size:12px}
+.selection .nudge{max-width:360px}
+.selection .action-note{display:flex;flex-wrap:wrap;gap:3px 12px;font-size:11px;line-height:1.6;margin:10px 0 0}
+.object-more{grid-column:3;width:122px}
+.object-more[open]{width:280px}
+.object-more .dock-panel>details{margin:8px 0 0;padding:0;border:0}
+.object-more .dock-panel>details>summary{padding:10px 0;font-size:12px;color:#6f8472;cursor:pointer}
+.object-dock-heading h2{font-size:12px;margin-bottom:8px}
+.scene-summary{display:flex;flex-wrap:wrap;gap:6px 14px;margin:0;font-size:10px;color:#819486}
+.scene-summary>div{display:flex;gap:5px;align-items:baseline}
+.scene-summary dd{margin:0;font-size:11px;color:#4b6957;font-weight:600;font-variant-numeric:tabular-nums}
+.object-more .session-note{font-size:11px;line-height:1.7;margin:10px 0;padding:8px}
+.object-more .asset{padding:8px 0}
+.asset strong{font-size:12px}
+.asset span,.asset #asset-basis,.asset #asset-source,.basis p{font-size:11px;line-height:1.7}
+.scene{grid-area:scene;min-width:0;min-height:0}
+#place-labels{position:absolute;inset:0;pointer-events:none;z-index:1;overflow:hidden}
+.place-label{position:absolute;transform:translate(-50%,-100%);max-width:180px;padding:3px 6px;border:1px solid #c6d3c4;border-radius:4px;background:#fffef4ed;color:#4b6554;box-shadow:0 1px 4px #294b321a;font-size:10px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+.place-label.is-search-target{z-index:1;max-width:min(300px,calc(100% - 24px));padding:5px 8px;border:2px solid #486f42;background:#f4ffdc;color:#294a28;font-size:12px;font-weight:700;box-shadow:0 0 0 3px #fff9,0 3px 12px #294b3233}
+.camera-label{position:absolute;transform:translate(-50%,-100%);white-space:nowrap;pointer-events:auto;font-size:10px;padding:4px 7px;background:#fff9e9f0;border:1px solid #b99559;color:#775321;box-shadow:0 2px 5px #3d33241a}
+.camera-label[aria-pressed="true"]{background:#9c691f;color:white;border-color:#9c691f}
+.vehicle-label{pointer-events:auto}
+#viewport[data-mode="obstacle"]{cursor:crosshair}
+.toolbar{top:12px;left:14px;right:14px;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:8px}
+.toolbar button,.toolbar select{min-height:44px;min-width:44px;font-size:12px}
+.panel-toggles{display:flex;gap:4px;padding:4px;border:1px solid #cfdbd1;border-radius:9px;background:#fffefa;box-shadow:0 2px 6px #203b3215}
+.panel-toggles button{padding:10px;white-space:nowrap;font-weight:600}
+.panel-toggles button[aria-expanded="false"]{background:#e7f2e8;border-color:#5d937b}
+.view-buttons button{padding:10px 12px}
+.appearance-controls{display:flex;align-items:center;gap:8px;pointer-events:none;margin-left:auto}
+.appearance-controls button{pointer-events:auto;flex-shrink:0;padding:10px;background:#fffefa}
+.appearance-controls button[aria-pressed="true"]{border-color:#96a998}
+#appearance-note{font-size:10px;line-height:1.5;color:#61766b;background:#fffdf7e6;padding:5px 7px;border-radius:4px;overflow-wrap:anywhere;max-width:190px}
+.legend{position:static;display:flex;flex-wrap:wrap;gap:8px;pointer-events:none;font-size:10px;color:#61766b;background:#fffdf7e6;border:1px solid #dfe5da;padding:7px 9px;border-radius:6px}
+.legend span{display:flex;align-items:center;gap:5px}
+.legend i{display:inline-block;width:7px;height:7px;border-radius:2px}
+.camera-key{background:#ce9e51}.vehicle-key{background:#42684f}.fire-engine-key{background:#bd6650}.obstacle-key{background:#879b9d}
+.status{max-width:min(650px,calc(100% - 28px));left:14px;bottom:40px;font-size:11px;padding:8px 11px}
+.map-footer{font-size:10px;padding:8px 14px}
+/* 좁은 데스크톱에서는 검색과 날씨를 제목 아래 한 줄로 옮긴다. */
+@media(min-width:701px) and (max-width:1600px){
+  body[data-screen="integrated"]{--page-header-height:112px}
+  .header{flex-wrap:wrap;align-content:center;gap:6px 14px;padding-block:6px}
+  .header-tools{order:1;flex:1 1 100%;margin-left:0}
+}
+@media(min-width:701px) and (max-width:850px){
+  body[data-screen="integrated"]{--page-header-height:176px}
+  .header-tools{display:grid;grid-template-columns:minmax(0,1fr) 184px;gap:8px 12px}
+  .header-tools .place-search-form{grid-column:1/-1;width:100%;max-width:none}
+  .header .weather-controls{width:340px;max-width:100%}
+}
+@media(max-width:1200px){.header>.test-badge{display:none}.header{padding-inline:16px;column-gap:12px}.part-links{gap:10px}}
+@media(max-width:850px) and (min-width:701px){.header .brand small{display:none}.header .brand{font-size:15px;gap:6px}.header .part-links{gap:7px;font-size:9px}.place-search-form{grid-template-columns:auto minmax(88px,1fr) auto auto;column-gap:4px}.place-search-form>label{font-size:10px}.place-search-form button{padding-inline:7px;font-size:10px}.place-search-form input{padding-inline:7px;font-size:11px}}
+@media(max-width:1100px){main{grid-template-columns:260px minmax(0,1fr)}.sidebar{padding:20px 16px}.object-dock{padding:10px 12px}.object-create-row{flex-wrap:wrap;gap:8px}.object-mode-guide{flex-basis:100%;display:flex;align-items:center;gap:10px}.object-mode-guide .mode-panel{flex:1}.object-mode-guide #obstacle-size{margin:0}.object-group{gap:8px}.object-group h3{font-size:11px}.object-group button{padding:10px;font-size:12px}.object-workbench{grid-template-columns:1fr auto;gap:8px}.fleet{grid-row:1;width:122px}.object-more{grid-row:1;grid-column:2}.selection{grid-row:2;grid-column:1/-1}.fleet[open],.object-more[open]{width:min(300px,100%)}.part-links{gap:12px}.legend{padding:5px 8px}}
+@media(max-width:850px) and (min-width:701px){main{grid-template-columns:235px minmax(0,1fr)}.sidebar{padding:18px 12px}.object-group{display:block}.object-group h3{margin-bottom:6px}.object-mode-guide{display:block}.selection-controls{grid-template-columns:1fr}.selection-details{justify-self:start}.selection-details[open]{justify-self:stretch}}
+@media(max-width:700px){.part-links{gap:8px;font-size:9px}.brand small,.test-badge{display:none}main{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(640px,65dvh) auto;grid-template-areas:"objects" "scene" "cameras";height:auto;min-height:0}.object-dock{padding:12px}.object-create-row{gap:8px}.object-group{display:block;flex:1}.object-group h3{margin-bottom:6px}.obstacle-group{flex:2}.object-buttons{flex-wrap:wrap}.object-mode-guide{display:block}.object-workbench{gap:8px}.selection-controls{grid-template-columns:1fr}.selection-details{justify-self:start}.selection-details[open]{justify-self:stretch}.object-dock .dock-panel{max-height:none;overflow:visible}.fleet[open],.object-more[open]{width:100%}.fleet[open]{grid-column:1/-1}.object-more[open]{grid-column:1/-1;grid-row:auto}.scene{order:initial;height:auto;min-height:0;border-bottom:1px solid #d6e2d6}.sidebar{overflow:visible;padding:22px 18px;border-right:0}.sidebar .intro{display:block}.sidebar .intro br{display:none}.camera-section{margin:0}.camera-total{margin:12px 0}.toolbar{left:12px;right:12px;gap:6px}.appearance-controls{flex-wrap:wrap;gap:5px}.legend{font-size:9px}.status{font-size:10px;left:12px;bottom:36px;max-width:calc(100% - 24px)}.map-footer{padding:8px 12px}}
+@media(max-width:380px){.part-links{gap:6px}.part-links a{font-size:8px}.view-buttons button{padding:10px 8px}.object-group button{padding:10px}.selection .actions button{padding:9px 7px}}
+
+/* 숨긴 패널의 grid 행·열도 제거한다. 지도 안의 토글은 계속 접근 가능하다. */
+body[data-sidebar-collapsed="true"] main{grid-template-columns:minmax(0,1fr);grid-template-areas:"objects" "scene"}
+body[data-top-collapsed="true"] main{height:100dvh;grid-template-rows:minmax(0,1fr);grid-template-areas:"cameras scene"}
+body[data-top-collapsed="true"][data-sidebar-collapsed="true"] main{grid-template-areas:"scene"}
+@media(max-width:700px){
+  body[data-sidebar-collapsed="true"] main{grid-template-rows:auto minmax(640px,65dvh)}
+  body[data-top-collapsed="true"] main{height:auto;grid-template-rows:minmax(640px,100dvh) auto;grid-template-areas:"scene" "cameras"}
+  body[data-top-collapsed="true"][data-sidebar-collapsed="true"] main{height:100dvh;grid-template-rows:minmax(0,1fr);grid-template-areas:"scene"}
+}
+
+/* 채팅3의 카드 구성. 기존 단일 canvas가 비치도록 카드·본문·영상은 투명하게 둔다. */
+.preview-card{right:16px;bottom:var(--preview-bottom-space,122px);z-index:4;width:var(--preview-width,var(--preview-default-width,480px));max-width:calc(100% - 32px);max-height:calc(100% - var(--preview-top-space,148px) - var(--preview-bottom-space,122px));display:flex;flex-direction:column;background:transparent;border-color:#bccdd1;box-shadow:0 8px 26px #244b5a24;container:cctv-preview / inline-size}
+.preview-card>header{flex-shrink:0;align-items:flex-start;justify-content:space-between;padding:12px 14px 12px 26px;background:#fff;border-bottom:1px solid #e2e9e9}
+.preview-resize-handles{position:absolute;inset:0;z-index:2;pointer-events:none}
+.preview-resize-handle{position:absolute;display:block;margin:0;padding:0;border:0;background:transparent;color:#63858e;pointer-events:auto;touch-action:none;user-select:none}
+.resize-left{left:0;top:24px;bottom:0;width:8px;cursor:ew-resize}
+.resize-top{left:24px;top:0;right:0;height:8px;cursor:ns-resize}
+.resize-corner{left:0;top:0;width:24px;height:24px;cursor:nwse-resize;border-radius:0}
+.resize-corner::before,.resize-corner::after{content:"";position:absolute;border-top:2px solid currentColor;border-left:2px solid currentColor}
+.resize-corner::before{top:5px;left:5px;width:11px;height:11px}
+.resize-corner::after{top:9px;left:9px;width:5px;height:5px}
+.preview-resize-handle:hover,.resize-corner:focus-visible{background:#2c829426;color:#176c7d}
+.resize-corner:focus-visible{outline-offset:-3px}
+.preview-card.is-resizing{user-select:none;border-color:#2c8294}
+.preview-card>header>div{min-width:0}
+.preview-kicker{display:block;font-size:11px;color:#8b723e}
+.preview-card h2{margin:5px 0 0;font-size:14px;line-height:1.4;color:#294d5b;overflow-wrap:anywhere}
+.preview-card #preview-site{margin:4px 0 0;padding:0;font-size:12px;line-height:1.6;color:#7a8d94;background:transparent}
+.preview-card #collapse-preview{flex-shrink:0;padding:6px 8px;font-size:12px;border:1px solid #dbe4e5;border-radius:4px;background:#f5f8f8;color:#617d88}
+.preview-body{min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;background:transparent}
+.direction-controls{padding:10px 12px 12px;background:#fff}
+.direction-heading{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;margin-bottom:8px;font-size:12px;color:#65808b}
+.direction-heading kbd{font:inherit;font-size:11px;color:#82969d}
+#camera-directions{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:5px}
+#camera-directions button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;min-height:54px;padding:6px 2px;font-size:11px;line-height:1.5;border:1px solid #d9e3e5;border-radius:4px;background:#f9fbfb;color:#65818b;text-align:center}
+#camera-directions strong,#camera-directions small{font-size:11px}
+#camera-directions small{margin:0;color:inherit}
+#camera-directions button[aria-pressed="true"]{border-color:#2c8294;background:#2c8294;color:#fff}
+.preview-screen{position:relative;overflow:hidden}
+.preview-watermark{position:absolute;bottom:8px;left:8px;color:#fff;background:#29434bd6;padding:3px 5px;font-size:11px;border-radius:3px}
+.frame-corner{position:absolute;width:12px;height:12px;border-color:#52676d99}
+.top-left{top:8px;left:8px;border-top:1px solid;border-left:1px solid}
+.bottom-right{bottom:8px;right:8px;border-right:1px solid;border-bottom:1px solid}
+.preview-footer{display:flex;justify-content:space-between;gap:6px;background:#fff;padding:9px 12px;font-size:11px;color:#7b8e95}
+.card-details{background:#fff;border-top:1px solid #e4ebeb}
+.card-details>summary{padding:12px 14px;font-size:13px;color:#526e79;cursor:pointer}
+.details-content{padding:0 14px 14px;margin:0}
+.preview-card .quiet{padding:0;margin:10px 0;font-size:12px;line-height:1.7;color:#72858d;background:transparent}
+.settings{margin:0;font-size:12px}
+.settings>div{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid #eff3f3}
+.settings dt{color:#7a8e96}
+.settings dd{margin:0;font-variant-numeric:tabular-nums;text-align:right;font-weight:600}
+.source-info{font-size:12px;line-height:1.65;overflow-wrap:anywhere}
+.source-info dt{margin-top:10px;color:#7a8e96}
+.source-info dd{margin:0}
+@media(max-width:700px){.preview-card{right:12px;max-width:calc(100% - 24px)}}
+
+/* 낮은 노트북 화면에서는 영상보다 제목·방향 도구가 공간을 더 차지하지 않게 한다.
+   사용자가 조절한 --preview-width는 기본 너비보다 우선한다. */
+@media(max-height:1000px){
+  .preview-card>header{padding:7px 10px 7px 25px}
+  .preview-kicker{font-size:10px}
+  .preview-card h2{margin-top:3px;font-size:12px;line-height:1.35}
+  .preview-card #preview-site{margin-top:2px;font-size:11px;line-height:1.4}
+  .preview-card #collapse-preview{padding:4px 7px;font-size:11px}
+  .direction-controls{padding:6px 9px 7px}
+  .direction-heading{gap:4px;margin-bottom:5px;font-size:10px}
+  .direction-heading kbd{font-size:10px}
+  #camera-directions{gap:4px}
+  #camera-directions button{min-height:44px;padding:3px 2px;gap:1px;line-height:1.4}
+  #camera-directions strong,#camera-directions small{font-size:10px}
+  .preview-footer{padding:6px 9px;font-size:10px}
+  .card-details>summary{padding:9px 11px;font-size:12px}
+}
+@media(min-width:701px) and (max-height:850px){.preview-card{--preview-default-width:360px}}
+
+/* 본문 접기와 스크롤에 관계없이 촬영 버튼·결과는 카드에 남긴다. */
+.preview-card #collapse-preview{min-height:44px;min-width:44px}
+.preview-card>.capture-section{flex-shrink:0;height:70px;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:9px;margin:0;padding:8px 10px;background:#fff;border-top:1px solid #dce5d9}
+.capture-actions{display:flex;align-items:center;gap:6px;min-width:0}
+.preview-card #capture-cctv{min-height:44px;min-width:44px;margin:0;padding:10px 12px;background:#2b6050;border-color:#2b6050;color:#fff;font-size:12px;font-weight:600;white-space:nowrap}
+.preview-card #open-capture-folder{min-height:44px;min-width:44px;margin:0;padding:10px;background:#f5f9f4;border-color:#bfd4c5;color:#36554d;font-size:12px;font-weight:600;white-space:nowrap}
+.preview-card #capture-cctv:disabled,.preview-card #open-capture-folder:disabled{background:#edf2eb;border-color:#d3ded6;color:#78897d;cursor:not-allowed;opacity:1}
+.preview-card #capture-status{min-width:0;max-height:52px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;margin:0;padding:0;font-size:11px;line-height:1.55;overflow-wrap:anywhere}
+.preview-card #capture-status[data-state="error"]{color:#9a4e32}
+.preview-card #capture-status:focus-visible{outline-offset:2px}
+@container cctv-preview (max-width:330px){
+  .preview-card>.capture-section{height:102px;grid-template-columns:minmax(0,1fr);grid-template-rows:44px minmax(0,1fr);align-items:start;gap:6px}
+  .capture-actions>button{flex:1}
+  .preview-card #capture-status{max-height:34px}
+}
+
+@media(max-width:700px){
+  .fire-engine-group{flex-basis:100%}
+  .header{height:auto;min-height:52px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 12px;padding:10px 12px}
+  .header .brand{grid-column:1;grid-row:1}
+  .header .part-links{grid-column:2;grid-row:1;justify-self:end;margin:0}
+  .header-tools{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;max-width:100%;margin:0}
+  .place-search-form{grid-template-columns:auto minmax(0,1fr) auto auto;column-gap:5px;flex-basis:100%;width:100%;max-width:468px;margin:0}
+  .header .weather-controls{grid-template-rows:40px auto;flex:0 1 340px}
+  .weather-controls #weather-note{white-space:normal}
+  .place-search-form>label{font-size:10px}
+  .place-search-form input{padding-inline:7px;font-size:11px}
+  .place-search-form button{padding-inline:8px;font-size:10px}
+  .selection .primary-actions button{flex:1 1 calc((100% - 12px)/3);min-width:44px}
+}
+
+/* CCTV 장애: 장면 전체 오류·통행 불가 판정과 구분해 화면별 표시한다. */
+.fault-summary,.fault-badge{color:#a42f24;font-size:12px;font-weight:700}
+.fault-summary{margin:6px 0}.fault-badge{display:block;margin-top:6px}
+.fault-badge[hidden],.fault-summary[hidden],.fault-controls[hidden],.fault-warning[hidden],.fault-offline-screen[hidden],.fault-lens-overlay[hidden]{display:none}
+.fault-controls{padding:12px 14px;border-top:1px solid #e3d4b9;background:#fffaf0}
+.fault-controls-heading{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;font-size:12px}
+.fault-controls-heading span{font-size:11px;color:#735b3e}
+.fault-actions{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.fault-actions button{min-height:40px;padding:8px 10px;border:1px solid #d3c6ac;border-radius:6px;background:#fff;color:#583f29;font:inherit;font-size:12px;cursor:pointer}
+.fault-actions button[aria-pressed="true"]{background:#eee1c7;border-color:#9a7139;font-weight:700}
+.fault-actions button:disabled{opacity:.5;cursor:default}
+.fault-warning{padding:10px;border:1px solid #dcaaa0;border-radius:6px;background:#fff0e9;color:#8b291f;font-size:12px;line-height:1.6}
+.fault-warning p{margin:4px 0 0}.fault-controls .quiet{margin:6px 0;font-size:10px}
+.fault-offline-screen,.fault-lens-overlay{position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none}
+.fault-offline-screen{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px;box-sizing:border-box;background:#171a1c;color:#f8e8dc;text-align:center;font-size:12px}
+.fault-offline-screen strong{color:#ffbf9b;font-size:17px}
+.camera-label[data-fault-mode="camera_offline"],.camera-label[data-fault-mode="lens_obscured"],.camera-label[data-fault-mode="mixed"]{border-color:#b9392e!important;background:#fff0e9!important;color:#9c2d23!important}
+#camera-results button[data-fault-mode="camera_offline"],#camera-results button[data-fault-mode="lens_obscured"],#camera-results button[data-fault-mode="mixed"],#camera-directions button[data-fault-mode="camera_offline"],#camera-directions button[data-fault-mode="lens_obscured"]{border-color:#c77666;color:#972d23}
+#camera-directions button[data-fault-mode="camera_offline"][aria-pressed="true"],#camera-directions button[data-fault-mode="lens_obscured"][aria-pressed="true"]{background:#a03b2a;color:#fff;border-color:#a03b2a}
+#camera-directions button[data-fault-mode="camera_offline"][aria-pressed="true"] small,#camera-directions button[data-fault-mode="lens_obscured"][aria-pressed="true"] small{color:#fff}
+#camera-results button[data-fault-mode="camera_offline"][aria-pressed="true"],#camera-results button[data-fault-mode="lens_obscured"][aria-pressed="true"],#camera-results button[data-fault-mode="mixed"][aria-pressed="true"]{background:#fbe8df;color:#8b291f;box-shadow:inset 3px 0 #b9392e}
+/* 설치 CCTV도 왼쪽 CCTV 도구에서 관리하며 지도 공간을 더 늘리지 않는다. */
+.virtual-camera-tools select{width:100%;margin:8px 0;min-height:40px}
+.virtual-camera-tools .section-title{gap:8px;flex-wrap:wrap}
+.virtual-camera-tools .section-title button{padding:9px 12px}
+.virtual-camera-actions{display:flex;flex-wrap:wrap;gap:6px}
+.virtual-camera-actions button{min-height:36px;padding:7px 9px}
+.virtual-camera-label{border-color:#218a52;color:#155b36;background:#f1fff5}

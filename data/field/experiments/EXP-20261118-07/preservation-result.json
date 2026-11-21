@@ -1,0 +1,12 @@
+{
+  "full_placement_records_canonical_equal": true,
+  "placement_count": 891,
+  "changed": [],
+  "original_placement_canonical_sha256": "fbb43a4eea7d44d10f667a9135e25aed42ea12858630954c4ff2c0819ee45d68",
+  "restored_placement_canonical_sha256": "fbb43a4eea7d44d10f667a9135e25aed42ea12858630954c4ff2c0819ee45d68",
+  "previous_raw_comparison_false_reason": "JSON property order only (original dimensions width,height,length; restored length,width,height)",
+  "candidate_created": true,
+  "candidate_all_fields_except_fingerprint_identical": true,
+  "original_saved_at_preserved": "2026-11-13T00:49:17.359Z",
+  "candidate_sha256": "6fcf2027029c1a2015662a7b353b49f72da164420e5c8cf83023a6dbbfd5c23c"
+}

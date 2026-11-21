@@ -30,17 +30,51 @@ import { SIGN_PX }         from "../icons/size.js";
 import { makeTruckImage }   from "../icons/truck.js";
 import { make119Image }     from "../icons/ops119.js";
 import { makeHydrantImage } from "../icons/hydrant.js";
-import { makeCctvImage }    from "../icons/cctv.js";
+import { makeCctvImage, makeCctvReviewImage, makeCctvSelectedImage } from "../icons/cctv.js";
 
 /* 간판을 꼭대기보다 더/덜 올리고 싶을 때 쓰는 배수. 1.0 = 정확히 꼭대기.
    화면에서 간판이 낮아 보이면 1.1~1.2 로, 떠 보이면 0.9 로 조정한다. */
 const SIGN_LIFT = 1.0;
+const SIGN_PIXEL_RATIO = 2;
+const CCTV_SELECTED_IMAGE = "sign-cctv-selected";
+const CCTV_REVIEW_IMAGE = "sign-cctv-needs-review";
+const reviewPulseStarts = new WeakMap();
 
-const bake = cv => cv.getContext("2d").getImageData(0,0,SIGN_PX,SIGN_PX);
+const bake = cv => cv.getContext("2d").getImageData(0,0,cv.width,cv.height);
+
+function ensureCctvSelectedImage(map){
+  if(!map.hasImage(CCTV_SELECTED_IMAGE))
+    map.addImage(CCTV_SELECTED_IMAGE,bake(makeCctvSelectedImage()),{pixelRatio:SIGN_PIXEL_RATIO});
+}
+
+function reviewImage(map,reducedMotion,selected=false){
+  const name = CCTV_REVIEW_IMAGE+(reducedMotion ? "-still" : "")+(selected ? "-selected" : "");
+  if(!map.hasImage(name)){
+    const sprite = makeCctvReviewImage({reducedMotion,selected,
+      elapsedMs:()=>reviewPulseStarts.has(map) ? performance.now()-reviewPulseStarts.get(map) : null,
+      repaint:()=>map.triggerRepaint(),
+    });
+    map.addImage(name,sprite,{pixelRatio:SIGN_PIXEL_RATIO});
+  }
+  return name;
+}
 
 const SIGN_DRAW = { truck:makeTruckImage, "119":make119Image,
                     hydrant:makeHydrantImage, cctv:makeCctvImage };
 const SIGN_SIZE_DEFAULT = [[14,0.18],[16,0.30],[18,0.55],[20,0.90],[22,0.90]];
+
+// 화면 위 표지판도 native symbol과 같은 크기·줌 구간을 사용한다.
+export function signScreenSize(spec,zoom){
+  const stops = spec.sign.size || SIGN_SIZE_DEFAULT;
+  let scale = stops[0][1];
+  for(let i=1;i<stops.length;i++){
+    const [z0,s0] = stops[i-1], [z1,s1] = stops[i];
+    if(zoom < z0) break;
+    scale = s0+(s1-s0)*Math.min(1,(zoom-z0)/(z1-z0));
+    if(zoom <= z1) break;
+  }
+  return {pixels:SIGN_PX/SIGN_PIXEL_RATIO*scale,scale};
+}
 
 export function addSigns(){
   const map = S.map;
@@ -49,7 +83,8 @@ export function addSigns(){
     const sg = spec.sign, painter = sg && SIGN_DRAW[sg.draw], src = S.DATA[spec.data];
     if (!sg || !painter || !src) continue;
     const img = "sign-" + sg.draw;
-    if (!map.hasImage(img)) map.addImage(img, bake(painter()), {pixelRatio:2});
+    if (!map.hasImage(img)) map.addImage(img, bake(painter()), {pixelRatio:SIGN_PIXEL_RATIO});
+    if(sg.draw === "cctv") ensureCctvSelectedImage(map);
     const ptId = "pt-" + spec.data;
     if (!map.getSource(ptId)) map.addSource(ptId, {type:"geojson", data:src});
     map.addLayer({
@@ -69,6 +104,42 @@ export function addSigns(){
      물결은 건물 위에 강제로 그려지기 때문이다. 표지판은 그 어긋남을 메운다. */
   CONFIG.markers.filter(m=>m.sign).forEach(m=>{
     if(map.getLayer(m.id+"-sign")) map.moveLayer(m.id+"-sign"); });
+}
+
+// 선택 표지판도 같은 symbol 레이어의 좌표·지형·기울기·높이 보정을 사용한다.
+/* reviewSiteIds 는 깜빡이는 지점(관제자 판단 뒤 사진이 바뀌어 재확인을 요청한 곳),
+   blockedSiteIds 는 그 밖에 불가·주의라 깜빡임 없이 빨강으로만 두는 지점이다(#445, DECISIONS §407-5·§415).
+   두 목록에 모두 있으면 깜빡임이 이긴다. */
+export function setCctvSignHighlight(map,siteId=null,reviewSiteIds=[],{reducedMotion=false,blockedSiteIds=[]}={}){
+  const spec = CONFIG.markers.find(marker => marker.id === "m-cctv" && marker.sign?.draw === "cctv");
+  if(!spec || !map?.getLayer(spec.id+"-sign")) return false;
+  const layer = spec.id+"-sign", image = "sign-"+spec.sign.draw;
+  // 선택 sprite 는 원본과 같은 크기라 icon-offset 은 건드리지 않는다.
+  let icon = image;
+  if(typeof siteId === "string" && siteId){
+    ensureCctvSelectedImage(map);
+    icon = ["match",["get","cctv_site_id"],siteId,CCTV_SELECTED_IMAGE,image];
+  }
+  // 같은 symbol을 써서 출동 범위·CCTV 숨김·높이 보정과 선택 아이콘을 그대로 따른다.
+  if(reviewSiteIds.length && !reducedMotion){
+    if(!reviewPulseStarts.has(map))reviewPulseStarts.set(map,performance.now());
+  }else reviewPulseStarts.delete(map);
+  // 가상 CCTV도 같은 symbol 식을 쓰며, 원천의 고유 속성은 그대로 유지한다.
+  const key = ["coalesce",["get","cctv_site_id"],["get","camera_id"]];
+  const still = blockedSiteIds.filter(id => !reviewSiteIds.includes(id));
+  if(still.length){
+    // 고정 빨강은 동작 줄이기용 정지 sprite 와 같은 그림이라 애니메이션 시계를 켜지 않는다.
+    icon = ["match",key,still,reviewImage(map,true),icon];
+    if(siteId && still.includes(siteId))
+      icon = ["match",key,siteId,reviewImage(map,true,true),icon];
+  }
+  if(reviewSiteIds.length){
+    icon = ["match",key,reviewSiteIds,reviewImage(map,reducedMotion),icon];
+    if(siteId && reviewSiteIds.includes(siteId))
+      icon = ["match",key,siteId,reviewImage(map,reducedMotion,true),icon];
+  }
+  map.setLayoutProperty(layer,"icon-image",icon);
+  return true;
 }
 
 /* ── 표지판을 기둥 꼭대기에 붙이기 ────────────────────────────

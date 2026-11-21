@@ -1,0 +1,243 @@
+[
+  {
+    "name": "normal",
+    "original": "GCTV4-3_0004.png",
+    "png": "EXP-20261026-03-normal.png",
+    "metadata": "EXP-20261026-03-normal.json",
+    "mask": "EXP-20261026-03-normal_road_mask.png",
+    "bytes": 2874964,
+    "sha256": "91c2fbc0e0271773e7cd715ba32e6e286c0404e67a68fef0707333228e39b87c",
+    "camera": {
+      "gctv_number": 4,
+      "site_id": "gis-cctv-site-56",
+      "direction_id": "gis-cctv-site-56:DM-193325-283628-1GLE:south",
+      "cctv_site_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+      "source_feature_index": 56,
+      "registration_reason": null,
+      "direction_number": 3,
+      "display_label": "GCTV 4-3",
+      "settings_status": "TRIAL_NOT_FIELD_VERIFIED",
+      "config": {
+        "height_m": 5,
+        "tilt_deg": 20,
+        "horizontal_fov_deg": 60,
+        "aspect_ratio": 1.7777777777777777,
+        "preview_depth_m": 180,
+        "position": [
+          5.277167153875186,
+          151.871783318073
+        ],
+        "heading_deg": 181.31508143258267
+      },
+      "pose": {
+        "position": [
+          5.277167153875186,
+          5,
+          -151.871783318073
+        ],
+        "forward": [
+          -0.021566402044220306,
+          -0.3420201433256687,
+          0.9394451084881735
+        ],
+        "right": [
+          -0.9997366029143361,
+          0,
+          -0.02295048568773832
+        ],
+        "up": [
+          -0.00784952840431397,
+          0.9396926207859084,
+          0.3419300562166784
+        ],
+        "vertical_fov_deg": 35.98339777135764,
+        "near": 0.1,
+        "far": 180,
+        "ground_polygon": [
+          [
+            -76.32105229607215,
+            11.11846930271355
+          ],
+          [
+            80.33041488884882,
+            7.522294825245865
+          ],
+          [
+            9.58948129557492,
+            145.36948123905688
+          ],
+          [
+            0.6710124501378552,
+            145.57421835781105
+          ]
+        ]
+      },
+      "reference_model": "Hanwha Vision XNO-6080RG",
+      "lens_distortion": "NOT_APPLIED_UNCALIBRATED"
+    }
+  },
+  {
+    "name": "ordinary-car",
+    "original": "GCTV4-3_0005.png",
+    "png": "EXP-20261026-03-ordinary-car.png",
+    "metadata": "EXP-20261026-03-ordinary-car.json",
+    "mask": "EXP-20261026-03-ordinary-car_road_mask.png",
+    "bytes": 2663791,
+    "sha256": "80d47b4350ed372750b36b71b15b8209339081b288377fe02bcba7b9fde17cdf",
+    "camera": {
+      "gctv_number": 4,
+      "site_id": "gis-cctv-site-56",
+      "direction_id": "gis-cctv-site-56:DM-193325-283628-1GLE:south",
+      "cctv_site_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+      "source_feature_index": 56,
+      "registration_reason": null,
+      "direction_number": 3,
+      "display_label": "GCTV 4-3",
+      "settings_status": "TRIAL_NOT_FIELD_VERIFIED",
+      "config": {
+        "height_m": 5,
+        "tilt_deg": 20,
+        "horizontal_fov_deg": 60,
+        "aspect_ratio": 1.7777777777777777,
+        "preview_depth_m": 180,
+        "position": [
+          5.277167153875186,
+          151.871783318073
+        ],
+        "heading_deg": 181.31508143258267
+      },
+      "pose": {
+        "position": [
+          5.277167153875186,
+          5,
+          -151.871783318073
+        ],
+        "forward": [
+          -0.021566402044220306,
+          -0.3420201433256687,
+          0.9394451084881735
+        ],
+        "right": [
+          -0.9997366029143361,
+          0,
+          -0.02295048568773832
+        ],
+        "up": [
+          -0.00784952840431397,
+          0.9396926207859084,
+          0.3419300562166784
+        ],
+        "vertical_fov_deg": 35.98339777135764,
+        "near": 0.1,
+        "far": 180,
+        "ground_polygon": [
+          [
+            -76.32105229607215,
+            11.11846930271355
+          ],
+          [
+            80.33041488884882,
+            7.522294825245865
+          ],
+          [
+            9.58948129557492,
+            145.36948123905688
+          ],
+          [
+            0.6710124501378552,
+            145.57421835781105
+          ]
+        ]
+      },
+      "reference_model": "Hanwha Vision XNO-6080RG",
+      "lens_distortion": "NOT_APPLIED_UNCALIBRATED"
+    }
+  },
+  {
+    "name": "user-placed-virtual",
+    "original": "GCTV105_2.png",
+    "png": "EXP-20261026-03-user-placed-virtual.png",
+    "metadata": "EXP-20261026-03-user-placed-virtual.json",
+    "mask": "EXP-20261026-03-user-placed-virtual_road_mask.png",
+    "bytes": 3908630,
+    "sha256": "b609b8ef40d648350d515e53d8cb5446bc43b4e559e49b9b7e01c32621b12fc8",
+    "camera": {
+      "gctv_number": 105,
+      "site_id": "virtual-cctv-565e6efd-0fe0-4dd6-b6be-c61b3375039b-105",
+      "direction_id": "virtual-cctv-565e6efd-0fe0-4dd6-b6be-c61b3375039b-105-direction-1",
+      "cctv_site_id": null,
+      "source_feature_index": null,
+      "registration_reason": "등록 GCTV만 공통 API로 보낼 수 있음",
+      "settings_status": "TRIAL_NOT_FIELD_VERIFIED",
+      "config": {
+        "height_m": 5,
+        "tilt_deg": 20,
+        "horizontal_fov_deg": 60,
+        "aspect_ratio": 1.7777777777777777,
+        "preview_depth_m": 180,
+        "position": [
+          13.182429772922536,
+          151.6053359623872
+        ],
+        "heading_deg": 1.3150814325827014
+      },
+      "pose": {
+        "position": [
+          13.182429772922536,
+          5,
+          -151.6053359623872
+        ],
+        "forward": [
+          0.021566402044220487,
+          -0.3420201433256687,
+          -0.9394451084881735
+        ],
+        "right": [
+          0.9997366029143361,
+          0,
+          0.022950485687738515
+        ],
+        "up": [
+          0.007849528404314035,
+          0.9396926207859084,
+          -0.3419300562166784
+        ],
+        "vertical_fov_deg": 35.98339777135764,
+        "near": 0.1,
+        "far": 180,
+        "ground_polygon": [
+          [
+            -61.87081796205109,
+            295.9548244552143
+          ],
+          [
+            8.870115631222802,
+            158.10763804140328
+          ],
+          [
+            17.788584476659867,
+            157.90290092264914
+          ],
+          [
+            94.7806492228699,
+            292.3586499777466
+          ]
+        ]
+      },
+      "reference_model": "Hanwha Vision XNO-6080RG",
+      "lens_distortion": "NOT_APPLIED_UNCALIBRATED",
+      "position_status": "USER_PLACED_VIRTUAL",
+      "display_number": 1,
+      "display_name": "가상 CCTV 1",
+      "display_label": "가상 CCTV 1",
+      "installation": {
+        "kind": "USER_PLACED_VIRTUAL",
+        "position_status": "USER_PLACED_VIRTUAL",
+        "session_id": "565e6efd-0fe0-4dd6-b6be-c61b3375039b",
+        "number": 105,
+        "display_number": 1,
+        "display_name": "가상 CCTV 1"
+      }
+    }
+  }
+]

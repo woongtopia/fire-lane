@@ -1,0 +1,144 @@
+{
+  "started_at": "2026-11-18T04:20:31.303Z",
+  "url": "http://127.0.0.1:8011/scene3d/integrated/",
+  "status": "failed",
+  "checks": [
+    {
+      "name": "실제 저장 버튼과 API 클라이언트로 합성 시나리오 ID 연결",
+      "status": "pass"
+    },
+    {
+      "name": "같은 출처 watch에 실제 CCTV 모든 방향 Blob·1920×1080 PNG 응답",
+      "status": "pass"
+    }
+  ],
+  "scope": "실제 로컬 3D 렌더·PNG·BroadcastChannel + 합성 시나리오 API. HAR도 합성 API 응답 기록이다.",
+  "limitations": [
+    "실제 GIS 수신 UI·EC2·DB·사진 업로드·AI 통합 미검증",
+    "자동 회차 running/paused 보류는 Node 회귀 범위"
+  ],
+  "api_requests": [
+    {
+      "method": "GET",
+      "origin": "http://127.0.0.1:8011",
+      "path": "/api/scene3d/captures",
+      "synthetic": true
+    },
+    {
+      "method": "POST",
+      "origin": "http://127.0.0.1:8011",
+      "path": "/api/v1/scenarios",
+      "synthetic": true
+    }
+  ],
+  "blocked_requests": [
+    "Expected values to be strictly equal:\n+ actual - expected\n\n+ undefined\n- 'simulation'\n"
+  ],
+  "page_errors": [],
+  "console_errors": [
+    "Failed to load resource: the server responded with a status of 404 (File not found)",
+    "Failed to load resource: net::ERR_FAILED"
+  ],
+  "http_failures": [
+    {
+      "url": "/scene3d/deployment.json",
+      "status": 404
+    }
+  ],
+  "network_failures": [
+    {
+      "url": "http://127.0.0.1:8011/api/scene3d/captures",
+      "error": "net::ERR_FAILED"
+    },
+    {
+      "url": "http://127.0.0.1:8011/scene3d/deployment.json",
+      "error": "net::ERR_ABORTED"
+    }
+  ],
+  "screenshots": [
+    "01-live-before.png",
+    "failure.png"
+  ],
+  "commit": "c3d9ef1eb6ac116b94bc19b98de8a1551739f14c",
+  "source_sha256": {
+    "integrated/live-view.js": "a5c9281b1f6d53667e4a61039c65444e144ba49f26e97fce0ced59a71250e96f",
+    "integrated/live-capture.js": "13ae232ff0245180a46e670eec3c6a4b0082420a46e38e44572e1aa1fe8a643e",
+    "integrated/scenario-session.js": "c2f51e1071090d0bc38a772993bac0ddf11371ba7971fb17c690187b449164bb",
+    "vehicles/playground/main.js": "6c25a982c6dde6dd538dab52ee9c0b230b25354261951e8b1bf0e72a238d7fc4"
+  },
+  "browser": "157.0.8103.79",
+  "target": {
+    "camera_id": "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8",
+    "directions": [
+      "gis-cctv-site-54:DM-193322-283550-1GLE:north",
+      "gis-cctv-site-54:DM-193327-283490-U9HZ:east",
+      "gis-cctv-site-54:DM-193315-283468-1GLE:south"
+    ]
+  },
+  "before": [
+    {
+      "direction_id": "gis-cctv-site-54:DM-193322-283550-1GLE:north",
+      "captured_at": "2026-11-18T04:20:47.887Z",
+      "type": "image/png",
+      "size": 1311087,
+      "width": 1920,
+      "height": 1080,
+      "file": "before-1.png",
+      "sha256": "2eb4aca35097dbef705abc609be8e6f5925d1da72d29b106901c2cebe2062b2e"
+    },
+    {
+      "direction_id": "gis-cctv-site-54:DM-193327-283490-U9HZ:east",
+      "captured_at": "2026-11-18T04:20:50.123Z",
+      "type": "image/png",
+      "size": 1114677,
+      "width": 1920,
+      "height": 1080,
+      "file": "before-2.png",
+      "sha256": "1ca915fbcfcbec4b28aac841e7e5b2727d6b9028dd55378f784b37d385b62c0f"
+    },
+    {
+      "direction_id": "gis-cctv-site-54:DM-193315-283468-1GLE:south",
+      "captured_at": "2026-11-18T04:20:50.279Z",
+      "type": "image/png",
+      "size": 1289716,
+      "width": 1920,
+      "height": 1080,
+      "file": "before-3.png",
+      "sha256": "4cdf4d6d5770810a66b20d4eba76c87915283d2fdecfa0b16c0b1a0ba7ef2b35"
+    }
+  ],
+  "after": [
+    {
+      "direction_id": "gis-cctv-site-54:DM-193322-283550-1GLE:north",
+      "captured_at": "2026-11-18T04:20:53.270Z",
+      "type": "image/png",
+      "size": 1311087,
+      "width": 1920,
+      "height": 1080,
+      "file": "after-1.png",
+      "sha256": "2eb4aca35097dbef705abc609be8e6f5925d1da72d29b106901c2cebe2062b2e"
+    },
+    {
+      "direction_id": "gis-cctv-site-54:DM-193327-283490-U9HZ:east",
+      "captured_at": "2026-11-18T04:20:54.955Z",
+      "type": "image/png",
+      "size": 1114677,
+      "width": 1920,
+      "height": 1080,
+      "file": "after-2.png",
+      "sha256": "1ca915fbcfcbec4b28aac841e7e5b2727d6b9028dd55378f784b37d385b62c0f"
+    },
+    {
+      "direction_id": "gis-cctv-site-54:DM-193315-283468-1GLE:south",
+      "captured_at": "2026-11-18T04:20:55.114Z",
+      "type": "image/png",
+      "size": 1289716,
+      "width": 1920,
+      "height": 1080,
+      "file": "after-3.png",
+      "sha256": "4cdf4d6d5770810a66b20d4eba76c87915283d2fdecfa0b16c0b1a0ba7ef2b35"
+    }
+  ],
+  "failure": "AssertionError [ERR_ASSERTION]: 차량 추가가 CCTV 그림에 보여야 한다\n    at run (C:\\Users\\aica_\\fire-lane\\tools\\check_scene3d_live_view.cjs:161:12)",
+  "finished_at": "2026-11-18T04:20:57.495Z"
+}

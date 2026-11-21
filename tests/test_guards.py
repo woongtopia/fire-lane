@@ -393,7 +393,7 @@ def test_every_read_is_produced_by_an_earlier_step():
     지난 실행의 산출물을 읽어 조용히 돈다. 2026-08-17 의 1093 이 그것이었다.
     """
     m = _steps()
-    made = [m.RAW]
+    made = list(m.EXTERNAL_INPUTS)
     for s in m.STEPS:
         for r in s.consumes:
             if (s.name, r.name) in BACKWARD:
@@ -413,7 +413,7 @@ def test_backward_entries_are_still_real():
       같은 이름으로 생겼을 때 조용히 면제된다.
     """
     m = _steps()
-    made = [m.RAW]
+    made = list(m.EXTERNAL_INPUTS)
     pos = {}
     for s in m.STEPS:
         for r in s.consumes:
@@ -643,25 +643,21 @@ def test_ingest_kinds_are_documented():
         f"sources.yaml 이 쓰는 kind 가 src/firelane/README.md 표에 없다: {missing}")
 
 
-def test_etl_imports_are_declared():
-    """파이프라인이 import 하는 외부 패키지가 `pyproject` 필수 의존성에 전부 있는가.
-
-    ★ 2026-08-23. `requirements-etl.txt` 가 `rasterio` · `pillow` 를 빠뜨리고
-      있었다. 그 파일로 설치하면 `fire-lane` 이 terrain 단계에서 ImportError
-      로 죽는다. 참조하는 곳이 0곳이라 아무도 안 돌려봐서 몰랐다.
-
-      파일은 지웠고, 이제 정본은 `pyproject.dependencies` 하나다. 그것이
-      실제 import 를 덮는지는 사람이 아니라 여기가 본다.
-
-    GIS 파이프라인의 필수 의존성을 대조한다. 폐기한 CV·API의
-    선택 의존성이나 새 기획의 미정 실행 환경을 요구하지 않는다.
-    """
+def _undeclared_etl_imports(root: Path) -> dict[str, list[str]]:
+    """GIS의 외부 import만 의존성 선언과 대조한다."""
     import ast
     import re
     import sys
     import tomllib
 
-    pkg = ROOT / "src" / "firelane"
+    with (root / "pyproject.toml").open("rb") as stream:
+        cfg = tomllib.load(stream)
+    # 현재 setuptools 설정은 src 아래 일반 패키지를 모두 포함한다.
+    # 내부 이름을 firelane 하나로 고정하면 공통 contracts도 외부로 오인한다.
+    package_dirs = cfg["tool"]["setuptools"]["packages"]["find"]["where"]
+    internal = {p.parent.name for directory in package_dirs
+                for p in (root / directory).glob("*/__init__.py")}
+    pkg = root / "src" / "firelane"
     std = set(sys.stdlib_module_names)
     # import 이름 → 배포 이름. 다른 것만 적는다.
     DIST = {"PIL": "pillow", "yaml": "PyYAML", "ruamel": "ruamel-yaml"}
@@ -678,19 +674,58 @@ def test_etl_imports_are_declared():
                 continue
             for m in mods:
                 top = m.split(".")[0]
-                if top in std or top == "firelane":
+                if top in std or top in internal:
                     continue
                 used.setdefault(DIST.get(top, top).lower(), set()).add(f.name)
 
-    proj = tomllib.load((ROOT / "pyproject.toml").open("rb"))["project"]
+    proj = cfg["project"]
     declared = {re.match(r"[\w\-]+", d).group(0).lower()
                 for d in proj["dependencies"]}
 
-    missing = {k: sorted(v) for k, v in used.items() if k not in declared}
+    return {k: sorted(v) for k, v in used.items() if k not in declared}
+
+
+def test_etl_imports_are_declared():
+    """파이프라인이 import 하는 외부 패키지가 `pyproject` 필수 의존성에 전부 있는가.
+
+    ★ 2026-08-23. `requirements-etl.txt` 가 `rasterio` · `pillow` 를 빠뜨리고
+      있었다. 그 파일로 설치하면 `fire-lane` 이 terrain 단계에서 ImportError
+      로 죽는다. 참조하는 곳이 0곳이라 아무도 안 돌려봐서 몰랐다.
+
+      파일은 지웠고, 이제 정본은 `pyproject.dependencies` 하나다. 그것이
+      실제 import 를 덮는지는 사람이 아니라 여기가 본다.
+
+    GIS 파이프라인의 필수 의존성을 대조한다. 폐기한 CV·API의
+    선택 의존성이나 새 기획의 미정 실행 환경을 요구하지 않는다.
+    """
+    missing = _undeclared_etl_imports(ROOT)
     assert not missing, (
         "파이프라인이 import 하는데 pyproject 필수 의존성에 없다:\n  "
         + "\n  ".join(f"{k}  ← {v}" for k, v in sorted(missing.items()))
         + "\n  설치만 하고 돌리면 ImportError 로 죽는다.")
+
+
+@pytest.mark.parametrize("extra_import, expected", [
+    ("", {}),
+    ("from undeclared_vendor.client import Client\n",
+     {"undeclared_vendor": ["pipeline.py"]}),
+])
+def test_etl_import_guard_distinguishes_internal_packages(tmp_path, extra_import, expected):
+    """공통 계약은 내부로 분류해도 미선언 외부 의존성은 계속 잡는다."""
+    for name in ("firelane", "contracts"):
+        package = tmp_path / "src" / name
+        package.mkdir(parents=True)
+        (package / "__init__.py").write_text("", encoding="utf-8")
+    # 같은 이름의 폴더만 있다는 이유로 외부 라이브러리를 허용하지 않는다.
+    (tmp_path / "src" / "undeclared_vendor").mkdir()
+    (tmp_path / "pyproject.toml").write_text(
+        '[project]\ndependencies = ["pillow>=1"]\n'
+        '[tool.setuptools.packages.find]\nwhere = ["src"]\n', encoding="utf-8")
+    (tmp_path / "src" / "firelane" / "pipeline.py").write_text(
+        "import firelane\nimport json\nfrom contracts.cctv import cctv_site_id\n"
+        "from PIL import Image\n" + extra_import, encoding="utf-8")
+
+    assert _undeclared_etl_imports(tmp_path) == expected
 
 
 def test_no_second_dependency_ledger():
@@ -745,7 +780,8 @@ def test_local_verify_covers_ci():
             "CI 가 web/data 용량을 보는데 verify.sh 는 안 본다"
 
 
-def test_scan_data_sizes_add_up():
+@pytest.mark.parametrize("encoding", ["cp949", "utf-8"])
+def test_scan_data_sizes_add_up(encoding):
     """`scan_data` 의 제공기관 크기 합이 raw 계층 크기와 같은가.
 
     ★ 2026-08-23. `psize[k] += sz` 가 루프 변수(`_sz`)가 아니라 **앞 루프의
@@ -769,7 +805,11 @@ def test_scan_data_sizes_add_up():
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_bytes(b"\0" * n)
         r = subprocess.run([sys.executable, str(ROOT / "tools/scan_data.py"),
-                            "--root", str(base)], capture_output=True, text=True)
+                            "--root", str(base)], capture_output=True, text=True,
+                           encoding=encoding,
+                           env={**os.environ, "PYTHONIOENCODING": encoding,
+                                "FIRE_LANE_DATA": ""})
+    assert r.returncode == 0, f"scan_data 실패 ({r.returncode}):\n{r.stderr}"
     out = r.stdout
     unit = {"B": 1, "KB": 1 << 10, "MB": 1 << 20, "GB": 1 << 30}
     to_b = lambda v, u: float(v) * unit[u]
@@ -1679,15 +1719,60 @@ def test_edge_cost_blocks_what_cannot_pass():
     assert V.edge_cost(40, 9.9, "blocked", lenient=True) == math.inf, \
         "lenient 에서 blocked 가 뚫린다"
     assert V.edge_cost(40, 2.8, "clear") == math.inf, "필요폭 미만인데 통과"
-    # 넓은 직선은 거리 그대로
+    # 넓은 직선(초록)은 거리 그대로
+    assert V.STATUS_WEIGHT == {"green": 1.0, "yellow": 2.0, "gray": 5.0}, \
+        "2026-10-11 합의 초기 가중치(DECISIONS §263)가 아니다"
     assert V.edge_cost(40, 5.0, "clear") == 40.0
-    # 여유가 적으면 비싸다
-    assert V.edge_cost(40, 3.2, "clear") > 40.0
-    # 모르는 곳은 lenient 에서 싸진다
+    # 여유 0~0.3m(노랑)는 ×2. 0.3m 도 노랑이다(PRD FL 04).
+    assert V.edge_cost(40, 3.2, "clear") == 80.0
+    assert V.edge_cost(40, 3.3, "clear") == 80.0, "여유 0.3m 는 노랑이다"
+    assert V.edge_cost(40, 3.31, "clear") == 40.0
+    assert V.edge_cost(40, 3.5, "clear") == 40.0, "이전 0.5m 상한을 쓰면 안 된다"
+    # 폭을 모르는 곳(회색)은 ×5 — 판정 어휘와 무관하다
     strict = V.edge_cost(40, None, "unknown")
+    assert strict == 200.0
+    assert V.edge_cost(40, None, "clear") == 200.0
+    # 모르는 곳은 lenient 에서 싸진다
     soft = V.edge_cost(40, None, "unknown", lenient=True)
     assert math.isfinite(strict) and soft < strict, \
         "lenient 가 모르는 곳을 안 열어준다 — 그래프가 끊긴다"
+
+
+@pytest.mark.parametrize("need", [3.0, 3.3])
+@pytest.mark.parametrize("margin, expected", [
+    (-0.01, float("inf")), (0.0, 80.0), (0.3, 80.0),
+    (0.300001, 40.0), (0.31, 40.0), (0.5, 40.0),
+])
+def test_edge_cost_uses_inclusive_caution_margin(monkeypatch, need, margin, expected):
+    """0.3m 포함 경계가 필요폭과 부동소수점 표현에 따라 달라지지 않는다."""
+    from firelane.seg import vehicle as V
+
+    monkeypatch.setattr(V, "required_width", lambda radius_m: need)
+    assert V.CAUTION_MARGIN_M == 0.3
+    assert V.edge_cost(40, need + margin, "clear") == expected
+
+
+def test_demo_status_weights_copy_the_vehicle_ledger_values():
+    """공유 폭 정책의 상태 가중치·노랑 상한이 `seg/vehicle.py` 의 정본과 같은가.
+
+    ★ 2026-10-13. 초록 1·노랑 2·회색 5(DECISIONS §263)를 Python 대장 비용과
+      데모 경로 비용 두 곳에 적용했다. 한쪽만 고치면 발행 대장 경로와
+      웹 경로가 다른 정책으로 갈린다. 기본 GIS와 데모는 공유 모듈을 쓴다.
+    """
+    import re
+
+    from firelane.seg import vehicle as V
+
+    src = (ROOT / "web/js/road-assessment/width-policy.js").read_text(encoding="utf-8")
+    m = re.search(r"STATUS_WEIGHT\s*=\s*Object\.freeze\(\{([^}]*)\}\)", src)
+    assert m, "width-policy.js 에 STATUS_WEIGHT 가 없다"
+    got = {k: float(v) for k, v in re.findall(r"(\w+)\s*:\s*([\d.]+)", m.group(1))}
+    want = {"clear": V.STATUS_WEIGHT["green"], "needs_cv": V.STATUS_WEIGHT["yellow"],
+            "unknown": V.STATUS_WEIGHT["gray"]}
+    assert got == want, f"공유 폭 정책 가중치 {got} 가 정본 {want} 과 다르다"
+    margin = re.search(r"CAUTION_MARGIN_M\s*=\s*([\d.]+)\s*;", src)
+    assert margin, "width-policy.js 에 CAUTION_MARGIN_M 이 없다"
+    assert float(margin.group(1)) == V.CAUTION_MARGIN_M, "공유 폭 정책 노랑 상한이 정본과 다르다"
 
 
 def test_turn_block_requires_a_verified_radius(monkeypatch):
@@ -1820,31 +1905,59 @@ def test_route_usage_is_not_a_passability_claim():
         "route_vehicle 을 segments 컬럼으로 넣었다 — golden 이 깨진다"
 
 
-def test_route_does_not_pass_through_blocked_edges():
-    """차량 경로가 통행 불가 엣지를 지나가지 않는가.
+@pytest.mark.parametrize("with_detour", [False, True])
+def test_route_does_not_pass_through_blocked_edges(with_detour, tmp_path, monkeypatch):
+    """차단 다리를 건너지 않으며 양끝 도달성과 통행 가능을 구분한다.
 
-    ★ 2026-08-24. 처음엔 막힌 엣지에 `BIG = 1e7` 을 주고 그래프에 남겼다.
-      `math.inf` 를 networkx 가 못 다루기 때문이었다. 그러나 **다른 길이
-      없으면 Dijkstra 가 그 엣지를 쓴다.**
-
-          통행 불가 416  ·  경로에 쓰인 구간 996
-
-      "막힌 길로라도 도달" 이라 답이 아니다. 막힌 엣지를 **빼고** 돈다.
-      도달하지 못하면 그것이 사실이다 — `unknown` 352구간을 회색으로
-      남기는 것과 같은 규칙이다.
-
-    ★ `reachable` 은 양 끝 노드가 모두 도달 가능할 때만 1 이다.
-      한쪽만 닿으면 그 구간에 들어갈 수 없다.
+    출발 쪽과 먼 쪽을 잇는 유일한 다리가 차단이면 먼 도로는 도달 불가다.
+    허용 우회가 있을 때는 차단 다리의 양끝도 도달하지만 다리 자체는 쓰지 않는다.
+    비용에 큰 숫자를 주고 남겨 두는 회귀와 한쪽 끝만 보는 회귀를 함께 잡는다.
     """
-    src = (ROOT / "src/firelane/segments.py").read_text(encoding="utf-8")
-    i = src.index("def _write_route")
-    body = src[i:i + 6000]
-    assert "P.remove_edges_from" in body, \
-        "막힌 엣지를 그래프에 남겨둔 채 경로를 돈다"
-    assert 'd["blocked"]]' in body, "무엇을 뺄지 blocked 로 안 고른다"
-    assert "reachable" in body, "도달 가능 여부를 안 낸다"
-    assert 'd["a"] in reach and d["b"] in reach' in body, \
-        "한쪽 끝만 닿아도 도달로 본다 — 그 구간에는 못 들어간다"
+    import csv
+    import math
+
+    import geopandas as gpd
+    from shapely.geometry import Point
+
+    import firelane.segments as segments
+    from firelane.seg import vehicle
+
+    coordinates = [
+        [(0, 0), (10, 0)],
+        [(10, 0), (20, 0)],  # 차단 다리
+        [(20, 0), (30, 0)],
+    ]
+    if with_detour:
+        coordinates.append([(10, 0), (10, 10), (20, 10), (20, 0)])
+    lines = [LineString([(192000 + x, 284000 + y) for x, y in points])
+             for points in coordinates]
+    frame = gpd.GeoDataFrame([
+        {"seg_id": f"S{i}", "seg_uid": f"synthetic-{i}", "length_m": line.length,
+         "width_min_m": 7.2, "verdict": "blocked" if i == 1 else "clear",
+         "geometry": line}
+        for i, line in enumerate(lines)
+    ], crs=5186)
+    source = gpd.GeoSeries([Point(192000, 284000)], crs=5186).to_crs(4326).iloc[0]
+    monkeypatch.setattr(segments.seg_graph, "STATIONS", {"synthetic": (source.x, source.y)})
+    monkeypatch.setattr(vehicle, "spec", lambda: {})
+    monkeypatch.setattr(vehicle, "edge_cost", lambda length, width, verdict, curvature:
+                        math.inf if verdict == "blocked" else length)
+    path = tmp_path / "route.csv"
+    segments._write_route(frame, out_path=path)
+    with path.open(encoding="utf-8-sig", newline="") as stream:
+        rows = {row["seg_id"]: row for row in csv.DictReader(stream)}
+
+    assert rows["S0"]["reachable"] == "1"
+    assert rows["S1"]["passable"] == "0"
+    assert rows["S1"]["route_vehicle"] == "0", "차단 다리를 경로에 사용했다"
+    assert rows["S1"]["reachable"] == str(int(with_detour)), "양끝 도달 조건이 다르다"
+    assert rows["S2"]["passable"] == "1"
+    assert rows["S2"]["reachable"] == str(int(with_detour)), "차단 너머를 도달로 봤다"
+    assert (int(rows["S2"]["route_vehicle"]) > 0) == with_detour
+    if with_detour:
+        assert rows["S3"]["passable"] == "1"
+        assert rows["S3"]["reachable"] == "1"
+        assert int(rows["S3"]["route_vehicle"]) > 0
 
 
 def test_route_graph_snaps_nodes_like_build_graph():
@@ -2257,3 +2370,47 @@ def test_repo_files_are_written_with_an_explicit_newline():
         f"저장소 파일을 개행 명시 없이 쓴다. {len(bad)}곳\n" + "\n".join(bad)
         + '\n\n  `newline=""` 을 붙인다. Windows 에서 조용히 CRLF 가 되고\n'
           "  CI(리눅스)는 그것을 재현하지 못한다.")
+
+
+def test_ci_checks_one_push_once():
+    """파트 push 한 번에 contract 가 두 번 돌지 않는가.
+
+    ★ 2026-10-23. contract 의 push 트리거가 `part/**`·`feat/**` 를 보고
+      pull_request 트리거도 같은 브랜치의 PR 을 봤다. MASTER §12 흐름대로
+      dev 대상 PR 을 열어 두고 파트에 push 하면 **같은 커밋을 push 와
+      synchronize 로 두 번** 검사했고(무거운 잡 넷), 조직의 Actions 월
+      2,000분이 소진됐다는 보고가 있었다(DECISIONS §342).
+
+      검사를 끄는 것이 아니다. dev 로 올라가는 코드는 전부 PR 을 거치므로
+      pull_request 한 번이 검사 범위를 덮는다. push 는 PR 이 없는 main·dev
+      만 본다 — dev push 의 성공 기록은 dev-pages 가 읽는다.
+
+    ★ 연달아 push 하면 이전 PR 실행은 취소한다. main·dev push 는 취소하지
+      않는다 — 성공 기록이 배포 조건이라 빠진 커밋이 생기면 안 된다.
+    """
+    import re
+
+    def trigger(txt, kind):
+        body = "\n".join(x for x in txt.splitlines()
+                         if not x.lstrip().startswith("#"))
+        m = re.search(rf"{kind}:\s*\n\s*branches:\s*\[([^\]]+)\]", body)
+        assert m, f"{kind} 트리거의 branches 를 못 찾았다"
+        return {b.strip().strip("\"'") for b in m.group(1).split(",")}
+
+    ci = (ROOT / ".github/workflows/contract.yml").read_text(encoding="utf-8")
+    assert trigger(ci, "push") == {"main", "dev"}, (
+        "contract 의 push 트리거는 main·dev 만 본다. 파트·feat 는 PR 에서 검사한다.")
+    assert {"main", "dev", "part/**", "feat/**"} <= trigger(ci, "pull_request"), (
+        "pull_request 트리거가 파트·feat 를 안 보면 검사 없이 dev 에 올라간다.")
+
+    m = re.search(r"^concurrency:\n((?:[ \t]+.*\n?)+)", ci, re.M)
+    assert m, "contract.yml 에 워크플로 수준 concurrency 가 없다"
+    block = m.group(1)
+    assert "github.ref" in block, (
+        "concurrency group 이 ref 별이어야 같은 PR 의 실행만 취소한다")
+    assert "github.event_name == 'pull_request'" in block, (
+        "cancel-in-progress 는 pull_request 에만 — main·dev push 는 취소하지 않는다")
+
+    conflict = (ROOT / ".github/workflows/pr-conflict.yml").read_text(encoding="utf-8")
+    assert trigger(conflict, "push") == {"main", "dev"}, (
+        "충돌 기록의 push 는 PR base 가 움직이는 main·dev 만 본다.")

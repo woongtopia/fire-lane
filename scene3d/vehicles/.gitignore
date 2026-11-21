@@ -1,0 +1,10 @@
+/generated/*
+!/generated/model-info.json
+!/generated/sportage-2020.glb
+!/generated/fire-engine-info.json
+!/generated/fire-engine.glb
+!/generated/fire-engine-light-pump-info.json
+!/generated/fire-engine-light-pump.glb
+!/generated/fire-engine-small-ladder-info.json
+!/generated/fire-engine-small-ladder.glb
+__pycache__/

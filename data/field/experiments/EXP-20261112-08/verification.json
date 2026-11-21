@@ -1,0 +1,71 @@
+{
+  "valid": true,
+  "independent_checks": [
+    {
+      "camera": "3-1",
+      "candidate": "whole_half",
+      "metrics_exact": true,
+      "raw_logits_reconstruction_exact": true,
+      "road_probability_max_difference": 0,
+      "acceptance_verified": true
+    },
+    {
+      "camera": "3-1",
+      "candidate": "half_sliding_equal_probability",
+      "metrics_exact": true,
+      "raw_logits_reconstruction_exact": true,
+      "road_probability_max_difference": 0,
+      "acceptance_verified": true
+    },
+    {
+      "camera": "3-1",
+      "candidate": "whole_three_quarter",
+      "metrics_exact": true,
+      "raw_logits_reconstruction_exact": true,
+      "road_probability_max_difference": 0,
+      "acceptance_verified": true
+    },
+    {
+      "camera": "3-1",
+      "candidate": "three_quarter_sliding_equal_probability",
+      "metrics_exact": true,
+      "raw_logits_reconstruction_exact": true,
+      "road_probability_max_difference": 0,
+      "acceptance_verified": true
+    },
+    {
+      "camera": "4-4",
+      "candidate": "whole_half",
+      "metrics_exact": true,
+      "raw_logits_reconstruction_exact": true,
+      "road_probability_max_difference": 0,
+      "acceptance_verified": true
+    },
+    {
+      "camera": "4-4",
+      "candidate": "half_sliding_equal_probability",
+      "metrics_exact": true,
+      "raw_logits_reconstruction_exact": true,
+      "road_probability_max_difference": 0,
+      "acceptance_verified": true
+    },
+    {
+      "camera": "4-4",
+      "candidate": "whole_three_quarter",
+      "metrics_exact": true,
+      "raw_logits_reconstruction_exact": true,
+      "road_probability_max_difference": 0,
+      "acceptance_verified": true
+    },
+    {
+      "camera": "4-4",
+      "candidate": "three_quarter_sliding_equal_probability",
+      "metrics_exact": true,
+      "raw_logits_reconstruction_exact": true,
+      "road_probability_max_difference": 0,
+      "acceptance_verified": true
+    }
+  ],
+  "model_calls": 4,
+  "input_hashes_unchanged": true
+}

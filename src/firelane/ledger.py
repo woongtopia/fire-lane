@@ -14,18 +14,17 @@ ledger.py — 대장 항목 스키마의 정본. **산문을 필드로 바꾼다
 
 ── 항목 스키마 ────────────────────────────────────────────────
     what        한 줄. 무슨 데이터인가                        [필수]
-    provider    제공기관                                       [필수]
     scope       행정 범위. firelane.scope 통제 어휘            [필수]
     authority   관할기관. ★ 행정구역과 경계가 다르다           [선택]
     updated     데이터 갱신일. 다운로드일이 아니다             [필수]
-    acquired    우리가 받은 날                                 [필수]
-    license     이용 조건. TODO 금지                           [필수]
+    kind        ingest 처리 형식                               [필수]
     stem        실물 파일 접두. ext 와 짝을 이룬다              [필수]
     files       stem 으로 못 가르는 항목의 글롭 예외            [선택]
     primary     그중 파이프라인이 읽는 하나                    [단수 kind 필수]
     encoding    선언 인코딩. 실물과 대조된다                   [텍스트 필수]
-    schema      구조 — columns / layers / key                  [필수]
-    feeds       ★ 구조화. 소비자 키의 리스트                   [필수]
+    crs_native  원본 좌표계. 정수 또는 EPSG 문자열             [공간 형식 필수]
+    schema      구조 — columns / layers / key                  [raw_only 제외 필수]
+    feeds       소비자 목록 또는 기존 미투입 사유 산문         [필수]
     grade       활용도. **자동 산출이며 손으로 쓰지 않는다**
     note        산문. 주의사항                                 [선택]
 
@@ -71,6 +70,12 @@ PATHABLE = ("stem", "stems", "files")
 
 # raw_only 는 파이프라인이 읽지 않는다. 구조 선언을 요구할 근거가 없다.
 NO_SCHEMA_KINDS = {"raw_only"}
+
+# ingest가 공간 형식으로 읽는 입력만 좌표계를 필수로 요구한다.
+# raw_only는 별도 공간 처리를 할 수도 있으므로 선언된 CRS는 보존한다.
+# ingest가 지원하는 기존 별칭도 같은 조건으로 검사한다.
+SPATIAL_KINDS = {"shp_zip", "shp_zip_multi", "shp_dir", "ngii1k", "ngii_1k",
+                 "csv_points", "csv_point", "csv_points_in_zip", "json_points"}
 
 # 텍스트 소스는 인코딩 선언이 있어야 한다. 실물과 대조하기 위해서다.
 TEXT_KINDS = {"csv_points", "csv_table", "csv_table_multi",
@@ -129,6 +134,14 @@ def check_entry(key: str, e: dict) -> list[Issue]:
             out.append(Issue(FAIL, key, f"필수 필드 없음: {f}"))
         elif bad(e[f]):
             out.append(Issue(FAIL, key, f"{f} 가 비었거나 TODO 다: {e[f]!r}"))
+
+    if e.get("kind") in SPATIAL_KINDS:
+        crs = e.get("crs_native")
+        if (isinstance(crs, bool) or not isinstance(crs, (int, str))
+                or not re.fullmatch(r"(?:EPSG:)?[1-9]\d*", str(crs).strip(), re.IGNORECASE)):
+            out.append(Issue(FAIL, key,
+                             f"공간 소스의 crs_native 는 양의 EPSG 정수 또는 "
+                             f"EPSG:코드여야 한다: {crs!r}"))
 
     # ── 실물 경로를 낼 수 있는가 ──────────────────────────────
     # ★ 2026-08-31. `files` 를 REQUIRED 에서 뺐다(#46). 빼기만 하면 경로를

@@ -1,0 +1,543 @@
+{
+  "schema": "firelane.road-widths.v2",
+  "running": false,
+  "roads": [
+    {
+      "road_id": "DM-193327-283490-U9HZ",
+      "road_name": "백서로224번길",
+      "observations": [
+        {
+          "photo_id": "photo-4754",
+          "photo_url": "./assets/demo/cctv/photo-4754.jpg",
+          "road_id": "DM-193327-283490-U9HZ",
+          "road_name": "백서로224번길",
+          "label": "인접 백서로224번길 갈림길 방향",
+          "captured_at": "2026-09-23",
+          "site_id": "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8",
+          "mapping_status": "candidate",
+          "reference_width_m": 4.29,
+          "status": "unavailable",
+          "width_m": null,
+          "reason": "가까운 쪽 출발 통로가 불명확해 전체 영역의 최소 폭을 산출하지 않았습니다.",
+          "human_confirmed": false,
+          "ratio": null,
+          "source": {
+            "sha256": "29ccc8a0fd7d383c53dd7e15312d3160b5e8123254d3f1ce0c527d528132bb9a",
+            "width": 1200,
+            "height": 1600
+          },
+          "method": "connected-road-minimum-v1",
+          "measurement_kind": "image_roi_minimum",
+          "selection_policy": "widest_complete_corridor",
+          "scan": {
+            "mask_y_start": 168,
+            "mask_y_end": 347,
+            "rows_checked": 180,
+            "roi_points": [
+              {
+                "x": 500.78125,
+                "y": 262.5
+              },
+              {
+                "x": 592.1875,
+                "y": 262.5
+              },
+              {
+                "x": 1103.125,
+                "y": 543.75
+              },
+              {
+                "x": 271.875,
+                "y": 543.75
+              }
+            ]
+          },
+          "bottleneck": null,
+          "diagnostics": {
+            "branch_rows": 0,
+            "dead_end_runs": 0,
+            "far_endpoint_count": 0,
+            "multiple_complete_paths": false
+          },
+          "source_sha256": "29ccc8a0fd7d383c53dd7e15312d3160b5e8123254d3f1ce0c527d528132bb9a"
+        }
+      ],
+      "status": "unavailable"
+    },
+    {
+      "road_id": "DM-193322-283550-1GLE",
+      "road_name": "백서로",
+      "observations": [
+        {
+          "photo_id": "photo-4757",
+          "photo_url": "./assets/demo/cctv/photo-4757.jpg",
+          "road_id": "DM-193322-283550-1GLE",
+          "road_name": "백서로",
+          "label": "백서로 북쪽 방향",
+          "captured_at": "2026-09-23",
+          "site_id": "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8",
+          "mapping_status": "candidate",
+          "reference_width_m": 5.08,
+          "status": "unavailable",
+          "width_m": null,
+          "reason": "사진 가장자리에서 잘리지 않은 도로 경계 단서가 부족합니다. 전체 도로 영역을 직접 지정해 주세요.",
+          "human_confirmed": false,
+          "ratio": null,
+          "source": {
+            "sha256": "0c2d17054c696d4fc208c277eb76311418d2fa84748f55a30dd431d967920976",
+            "width": 1200,
+            "height": 1600
+          },
+          "method": "connected-road-minimum-v1",
+          "measurement_kind": "image_roi_minimum",
+          "selection_policy": "widest_complete_corridor",
+          "scan": null,
+          "bottleneck": null,
+          "diagnostics": {
+            "branch_rows": 0,
+            "dead_end_runs": 0,
+            "far_endpoint_count": 0,
+            "multiple_complete_paths": false
+          },
+          "source_sha256": "0c2d17054c696d4fc208c277eb76311418d2fa84748f55a30dd431d967920976"
+        },
+        {
+          "photo_id": "photo-4760",
+          "photo_url": "./assets/demo/cctv/photo-4760.jpg",
+          "road_id": "DM-193322-283550-1GLE",
+          "road_name": "백서로",
+          "label": "백서로 북쪽 · 구도 조정",
+          "captured_at": "2026-09-23",
+          "site_id": "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8",
+          "mapping_status": "candidate",
+          "reference_width_m": 5.08,
+          "status": "estimated",
+          "width_m": 1.8462482310193156,
+          "reason": "분기 중 병목이 가장 넓은 완주 통로 후보의 최소 폭입니다. 인접 행 겹침을 포함하며 분기·경계·GIS 단면과 실차 통행은 확인 전입니다.",
+          "human_confirmed": false,
+          "ratio": 0.36343469114553456,
+          "source": {
+            "sha256": "054672de25ed7e8019f73208fedb9c3edf7c2f437bef2fac628f745f3661b68c",
+            "width": 1200,
+            "height": 1600
+          },
+          "method": "connected-road-minimum-v1",
+          "measurement_kind": "image_roi_minimum",
+          "selection_policy": "widest_complete_corridor",
+          "scan": {
+            "mask_y_start": 145,
+            "mask_y_end": 283,
+            "rows_checked": 139,
+            "roi_points": [
+              {
+                "x": 646.875,
+                "y": 227.34375
+              },
+              {
+                "x": 756.25,
+                "y": 227.34375
+              },
+              {
+                "x": 998.4375,
+                "y": 442.96875
+              },
+              {
+                "x": 153.125,
+                "y": 442.96875
+              }
+            ]
+          },
+          "bottleneck": {
+            "kind": "row_overlap",
+            "mask_y": 180,
+            "mask_y_other": 179,
+            "reference_line": [
+              {
+                "x": 521.6485507246377,
+                "y": 282.03125
+              },
+              {
+                "x": 817.6743659420289,
+                "y": 282.03125
+              }
+            ],
+            "free_line": [
+              {
+                "x": 525.2264492753624,
+                "y": 282.03125
+              },
+              {
+                "x": 632.8125,
+                "y": 282.03125
+              }
+            ],
+            "total_px": 296.02581521739114,
+            "free_px": 107.58605072463763,
+            "ratio": 0.36343469114553456
+          },
+          "diagnostics": {
+            "branch_rows": 33,
+            "dead_end_runs": 23,
+            "far_endpoint_count": 1,
+            "multiple_complete_paths": true
+          },
+          "source_sha256": "054672de25ed7e8019f73208fedb9c3edf7c2f437bef2fac628f745f3661b68c"
+        }
+      ],
+      "status": "ready"
+    },
+    {
+      "road_id": "DM-193315-283468-1GLE",
+      "road_name": "백서로",
+      "observations": [
+        {
+          "photo_id": "photo-4763",
+          "photo_url": "./assets/demo/cctv/photo-4763.jpg",
+          "road_id": "DM-193315-283468-1GLE",
+          "road_name": "백서로",
+          "label": "백서로 남쪽 방향",
+          "captured_at": "2026-09-23",
+          "site_id": "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8",
+          "mapping_status": "candidate",
+          "reference_width_m": 5.21,
+          "status": "estimated",
+          "width_m": 1.337233333333333,
+          "reason": "분기 중 병목이 가장 넓은 완주 통로 후보의 최소 폭입니다. 인접 행 겹침을 포함하며 분기·경계·GIS 단면과 실차 통행은 확인 전입니다.",
+          "human_confirmed": false,
+          "ratio": 0.2566666666666666,
+          "source": {
+            "sha256": "92dc3b4d2978de131f84829fcaf581507fa7cbb9d8361ba6102f2dae5782f515",
+            "width": 1200,
+            "height": 1600
+          },
+          "method": "connected-road-minimum-v1",
+          "measurement_kind": "image_roi_minimum",
+          "selection_policy": "widest_complete_corridor",
+          "scan": {
+            "mask_y_start": 225,
+            "mask_y_end": 346,
+            "rows_checked": 122,
+            "roi_points": [
+              {
+                "x": 475,
+                "y": 352.34375
+              },
+              {
+                "x": 506.25,
+                "y": 352.34375
+              },
+              {
+                "x": 934.375,
+                "y": 541.40625
+              },
+              {
+                "x": 318.75,
+                "y": 541.40625
+              }
+            ]
+          },
+          "bottleneck": {
+            "kind": "row_overlap",
+            "mask_y": 245,
+            "mask_y_other": 244,
+            "reference_line": [
+              {
+                "x": 449.1735537190083,
+                "y": 383.59375
+              },
+              {
+                "x": 577.0144628099174,
+                "y": 383.59375
+              }
+            ],
+            "free_line": [
+              {
+                "x": 471.875,
+                "y": 383.59375
+              },
+              {
+                "x": 504.6875,
+                "y": 383.59375
+              }
+            ],
+            "total_px": 127.84090909090912,
+            "free_px": 32.8125,
+            "ratio": 0.2566666666666666
+          },
+          "diagnostics": {
+            "branch_rows": 35,
+            "dead_end_runs": 37,
+            "far_endpoint_count": 1,
+            "multiple_complete_paths": false
+          },
+          "source_sha256": "92dc3b4d2978de131f84829fcaf581507fa7cbb9d8361ba6102f2dae5782f515"
+        }
+      ],
+      "status": "ready"
+    },
+    {
+      "road_id": "DM-193325-283628-1GLE",
+      "road_name": "백서로",
+      "observations": [
+        {
+          "photo_id": "photo-4774",
+          "photo_url": "./assets/demo/cctv/photo-4774.jpg",
+          "road_id": "DM-193325-283628-1GLE",
+          "road_name": "백서로",
+          "label": "백서로 방향",
+          "captured_at": "2026-09-23",
+          "site_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+          "mapping_status": "candidate",
+          "reference_width_m": 6.77,
+          "status": "estimated",
+          "width_m": 4.9924916289147125,
+          "reason": "분기 중 병목이 가장 넓은 완주 통로 후보의 최소 폭입니다. 인접 행 겹침을 포함하며 분기·경계·GIS 단면과 실차 통행은 확인 전입니다.",
+          "human_confirmed": false,
+          "ratio": 0.7374433720701201,
+          "source": {
+            "sha256": "5a97a9ea40d678868762a9fa6a2dbcbf4912fa5e2a3e18fc2899863ef335a38a",
+            "width": 1200,
+            "height": 1600
+          },
+          "method": "connected-road-minimum-v1",
+          "measurement_kind": "image_roi_minimum",
+          "selection_policy": "widest_complete_corridor",
+          "scan": {
+            "mask_y_start": 196,
+            "mask_y_end": 292,
+            "rows_checked": 97,
+            "roi_points": [
+              {
+                "x": 360.9375,
+                "y": 307.03125
+              },
+              {
+                "x": 507.8125,
+                "y": 307.03125
+              },
+              {
+                "x": 775,
+                "y": 457.03125
+              },
+              {
+                "x": 59.375,
+                "y": 457.03125
+              }
+            ]
+          },
+          "bottleneck": {
+            "kind": "row_overlap",
+            "mask_y": 227,
+            "mask_y_other": 226,
+            "reference_line": [
+              {
+                "x": 263.5579427083333,
+                "y": 355.46875
+              },
+              {
+                "x": 594.091796875,
+                "y": 355.46875
+              }
+            ],
+            "free_line": [
+              {
+                "x": 315.625,
+                "y": 355.46875
+              },
+              {
+                "x": 559.375,
+                "y": 355.46875
+              }
+            ],
+            "total_px": 330.5338541666667,
+            "free_px": 243.75,
+            "ratio": 0.7374433720701201
+          },
+          "diagnostics": {
+            "branch_rows": 18,
+            "dead_end_runs": 18,
+            "far_endpoint_count": 1,
+            "multiple_complete_paths": false
+          },
+          "source_sha256": "5a97a9ea40d678868762a9fa6a2dbcbf4912fa5e2a3e18fc2899863ef335a38a"
+        }
+      ],
+      "status": "ready"
+    },
+    {
+      "road_id": "DM-193292-283547-YR44",
+      "road_name": "장동로43번길",
+      "observations": [
+        {
+          "photo_id": "photo-4777",
+          "photo_url": "./assets/demo/cctv/photo-4777.jpg",
+          "road_id": "DM-193292-283547-YR44",
+          "road_name": "장동로43번길",
+          "label": "동계천로 방향",
+          "captured_at": "2026-09-23",
+          "site_id": "CCTV-1198976540e158cf8d32e5a83a5ca80e",
+          "mapping_status": "candidate",
+          "reference_width_m": 4.47,
+          "status": "estimated",
+          "width_m": 2.8605864314509195,
+          "reason": "분기 중 병목이 가장 넓은 완주 통로 후보의 최소 폭입니다. 인접 행 겹침을 포함하며 분기·경계·GIS 단면과 실차 통행은 확인 전입니다.",
+          "human_confirmed": false,
+          "ratio": 0.6399522218011006,
+          "source": {
+            "sha256": "94b4a278a880a0107674e05d128bda0051022c5ef5805a12a760c9ac675af37d",
+            "width": 1200,
+            "height": 1600
+          },
+          "method": "connected-road-minimum-v1",
+          "measurement_kind": "image_roi_minimum",
+          "selection_policy": "widest_complete_corridor",
+          "scan": {
+            "mask_y_start": 196,
+            "mask_y_end": 480,
+            "rows_checked": 285,
+            "roi_points": [
+              {
+                "x": 412.5,
+                "y": 307.03125
+              },
+              {
+                "x": 667.1875,
+                "y": 307.03125
+              },
+              {
+                "x": 985.9375,
+                "y": 750.78125
+              },
+              {
+                "x": 204.6875,
+                "y": 750.78125
+              }
+            ]
+          },
+          "bottleneck": {
+            "kind": "row_overlap",
+            "mask_y": 317,
+            "mask_y_other": 316,
+            "reference_line": [
+              {
+                "x": 323.96016725352115,
+                "y": 496.09375
+              },
+              {
+                "x": 802.9929577464787,
+                "y": 496.09375
+              }
+            ],
+            "free_line": [
+              {
+                "x": 324.6919014084507,
+                "y": 496.09375
+              },
+              {
+                "x": 631.25,
+                "y": 496.09375
+              }
+            ],
+            "total_px": 479.0327904929576,
+            "free_px": 306.5580985915493,
+            "ratio": 0.6399522218011006
+          },
+          "diagnostics": {
+            "branch_rows": 33,
+            "dead_end_runs": 20,
+            "far_endpoint_count": 1,
+            "multiple_complete_paths": true
+          },
+          "source_sha256": "94b4a278a880a0107674e05d128bda0051022c5ef5805a12a760c9ac675af37d"
+        },
+        {
+          "photo_id": "photo-4780",
+          "photo_url": "./assets/demo/cctv/photo-4780.jpg",
+          "road_id": "DM-193292-283547-YR44",
+          "road_name": "장동로43번길",
+          "label": "동계천로 반대 방향",
+          "captured_at": "2026-09-23",
+          "site_id": "CCTV-1198976540e158cf8d32e5a83a5ca80e",
+          "mapping_status": "candidate",
+          "reference_width_m": 4.47,
+          "status": "estimated",
+          "width_m": 3.43524332437643,
+          "reason": "분기 중 병목이 가장 넓은 완주 통로 후보의 최소 폭입니다. 인접 행 겹침을 포함하며 분기·경계·GIS 단면과 실차 통행은 확인 전입니다.",
+          "human_confirmed": false,
+          "ratio": 0.7685108108224676,
+          "source": {
+            "sha256": "67616b249f06b5d404a38f8390f2adc695b0398d7dc61455db4b1b6a1924eafb",
+            "width": 1200,
+            "height": 1600
+          },
+          "method": "connected-road-minimum-v1",
+          "measurement_kind": "image_roi_minimum",
+          "selection_policy": "widest_complete_corridor",
+          "scan": {
+            "mask_y_start": 255,
+            "mask_y_end": 549,
+            "rows_checked": 295,
+            "roi_points": [
+              {
+                "x": 479.6875,
+                "y": 398.4375
+              },
+              {
+                "x": 771.09375,
+                "y": 398.4375
+              },
+              {
+                "x": 1037.5,
+                "y": 859.375
+              },
+              {
+                "x": 204.6875,
+                "y": 859.375
+              }
+            ]
+          },
+          "bottleneck": {
+            "kind": "row_overlap",
+            "mask_y": 263,
+            "mask_y_other": 262,
+            "reference_line": [
+              {
+                "x": 471.76377118644064,
+                "y": 411.71875
+              },
+              {
+                "x": 778.7698622881356,
+                "y": 411.71875
+              }
+            ],
+            "free_line": [
+              {
+                "x": 535.9375,
+                "y": 411.71875
+              },
+              {
+                "x": 771.875,
+                "y": 411.71875
+              }
+            ],
+            "total_px": 307.006091101695,
+            "free_px": 235.9375,
+            "ratio": 0.7685108108224676
+          },
+          "diagnostics": {
+            "branch_rows": 39,
+            "dead_end_runs": 32,
+            "far_endpoint_count": 2,
+            "multiple_complete_paths": true
+          },
+          "source_sha256": "67616b249f06b5d404a38f8390f2adc695b0398d7dc61455db4b1b6a1924eafb"
+        }
+      ],
+      "status": "ready"
+    }
+  ],
+  "snapshot": {
+    "kind": "recorded_demo",
+    "captured_at": "2026-10-23T00:41:14Z"
+  }
+}

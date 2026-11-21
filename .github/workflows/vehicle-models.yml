@@ -1,0 +1,72 @@
+# 운영체제의 부동소수점 계산 차이에도 차량 GLB가 같은 바이트로 생성되는지 확인한다.
+# 기존 필수 검사·승인 정책은 바꾸지 않는 추가 회귀 검사다.
+name: vehicle-models
+
+on:
+  push:
+    branches: [3D_TEST, part/3d]
+    paths:
+      - '.github/workflows/vehicle-models.yml'
+      - '.gitattributes'
+      - 'pyproject.toml'
+      - 'uv.lock'
+      - 'sources.yaml'
+      - 'scene3d/vehicles/**'
+      - 'scene3d/data/building_ledger.csv'
+      - 'scene3d/gis/generated/site.json'
+      - 'scene3d/cctv/generated/cameras.json'
+      - 'tools/encoding_check.py'
+      - 'tests/test_scene3d_preserved_bytes.py'
+  pull_request:
+    branches: [dev]
+    paths:
+      - '.github/workflows/vehicle-models.yml'
+      - '.gitattributes'
+      - 'pyproject.toml'
+      - 'uv.lock'
+      - 'sources.yaml'
+      - 'scene3d/vehicles/**'
+      - 'scene3d/data/building_ledger.csv'
+      - 'scene3d/gis/generated/site.json'
+      - 'scene3d/cctv/generated/cameras.json'
+      - 'tools/encoding_check.py'
+      - 'tests/test_scene3d_preserved_bytes.py'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  vehicle-models:
+    name: vehicle-models (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # 고정 Python 3.12.7 배포본이 제공되는 Linux 환경을 사용한다.
+        os: [ubuntu-24.04, windows-latest]
+    env:
+      # Windows에서 보고된 Python 판을 양쪽에서 그대로 재현한다.
+      UV_PYTHON: '3.12.7'
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.7'
+      - uses: astral-sh/setup-uv@v3
+        with:
+          enable-cache: true
+          cache-dependency-glob: 'uv.lock'
+      - name: 잠금 의존성 설치
+        run: uv sync --locked
+      - name: 차량 생성·치수·저장된 GLB 바이트 일치
+        run: uv run --locked python -m unittest discover -s scene3d/vehicles -p 'test_*.py' -q
+      - name: 인계 원본의 SHA-256 보존
+        run: uv run --locked pytest tests/test_scene3d_preserved_bytes.py -q

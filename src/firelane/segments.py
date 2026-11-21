@@ -44,6 +44,7 @@ from shapely.geometry import LineString, Point
 from shapely.ops import nearest_points, unary_union
 from shapely.strtree import STRtree
 
+from firelane.field_width import FIELD_WIDTH_SRC, load_field_widths, override_width_result
 from firelane.paths import PROCESSED
 
 # ── 파라미터 · 순수 함수 ──────────────────────────────────────
@@ -51,11 +52,12 @@ from firelane.paths import PROCESSED
 from firelane.seg import graph as seg_graph
 from firelane.seg import report as seg_report
 from firelane.seg.basisno import BasisIntervalIndex
+from firelane.seg.cctv import CctvAssessor, team_cctv_points
+from firelane.seg.centerline_addition import apply_approved_centerline_additions
 from firelane.seg.centerline_correction import apply_approved_centerline_corrections
 from firelane.seg.geom import _dirv, _join, _seal, verdict
 from firelane.seg.params import (
     _DBG,
-    CCTV_RANGE,
     DEBUG_SEG,
     DEBUG_XY,
     EMD_CD,
@@ -71,7 +73,7 @@ from firelane.seg.params import (
 from firelane.seg.roadname import RoadNameIndex
 from firelane.seg.scope import display_scope, judgment_scope
 from firelane.seg.width import WidthEngine
-from firelane.segkey import attach_seg_uid, save_uid_map, uid_retention
+from firelane.segkey import attach_seg_uid, make_seg_uid, save_uid_map, uid_retention
 
 OUT = PROCESSED
 CRS_M, CRS_W = "EPSG:5186", "EPSG:4326"
@@ -115,7 +117,7 @@ def endpoint_snap(lines, tol=SNAP_TOL):
 _SAMPLES: dict[str, list] = {}
 
 
-def _write_route(g) -> None:
+def _write_route(g, *, out_path=None) -> None:
     """폭·내륜차를 반영한 2차 경로를 낸다.
 
     ★ 판정을 안 바꾼다. `segments.geojson` 에 컬럼을 더하지 않는다.
@@ -171,15 +173,15 @@ def _write_route(g) -> None:
     from shapely.strtree import STRtree
 
     from firelane.seg.params import NODE_TOL
+    from firelane.seg.route_parts import split_route_parts
 
+    rows = list(g.itertuples())
     _ends = []
-    for r in g.itertuples():
-        geom = r.geometry
-        co = list(geom.coords) if geom.geom_type == "LineString" \
-            else list(max(geom.geoms, key=lambda q: q.length).coords)
-        _ends.append((r, co[0], co[-1]))
+    for part in split_route_parts(r.geometry for r in rows):
+        co = list(part.geometry.coords)
+        _ends.append((rows[part.parent_index], co[0], co[-1], part.length_fraction))
 
-    _pts = [Point(q) for _, a, b in _ends for q in (a, b)]
+    _pts = [Point(q) for _, a, b, _ in _ends for q in (a, b)]
     _tree = STRtree(_pts)
     _par = list(range(len(_pts)))
 
@@ -199,21 +201,27 @@ def _write_route(g) -> None:
 
     H = nx.Graph()
     meta = {}
-    for k, (r, _a, _b) in enumerate(_ends):
-        a, b = _find(2 * k), _find(2 * k + 1)
-        if a == b:
-            continue
-        geom = r.geometry
+    for r in rows:
+        # 나뉜 조각을 따로 판정하면 원래 급커브·좁은 구간이 통과로 바뀔 수 있다.
+        # 부모의 폭·전체 길이·곡률로 비용을 한 번만 평가하고 부분 길이로 배분한다.
         w = getattr(r, "width_min_m", None)
         w = None if w is None or (isinstance(w, float) and w != w) else float(w)
-        c = vehicle.edge_cost(float(r.length_m), w, r.verdict,
-                              _curvature(geom))
-        d = {"cost": BIG if c == math.inf else c, "blocked": c == math.inf,
-             "seg_id": r.seg_id, "length": float(r.length_m), "a": a, "b": b}
+        c = vehicle.edge_cost(float(r.length_m), w, r.verdict, _curvature(r.geometry))
+        meta[r.seg_id] = {"cost": BIG if c == math.inf else c,
+                          "blocked": c == math.inf, "nodes": set()}
+    for k, (r, _a, _b, fraction) in enumerate(_ends):
+        a, b = _find(2 * k), _find(2 * k + 1)
+        parent = meta[r.seg_id]
+        parent["nodes"].update((a, b))
+        if a == b:
+            continue
+        d = {"cost": parent["cost"] * fraction, "blocked": parent["blocked"],
+             "seg_id": r.seg_id, "length": float(r.length_m) * fraction}
         prev = H.get_edge_data(a, b)
-        if prev is None or d["cost"] < prev["cost"]:
+        # 차단 표식 BIG도 부분 길이로 줄어든다. 그 수치가 낮더라도 허용된
+        # 병렬 도로를 밀어내면 안 된다: 차단 여부를 먼저, 같은 상태에서 비용을 비교한다.
+        if prev is None or (d["blocked"], d["cost"]) < (prev["blocked"], prev["cost"]):
             H.add_edge(a, b, **d)
-        meta[r.seg_id] = d
 
     # ★ 2026-08-24 정정. 처음엔 막힌 엣지에 `BIG` 을 주고 그래프에 남겼다.
     #   그러면 **다른 길이 없을 때 Dijkstra 가 그것을 쓴다.**
@@ -243,10 +251,11 @@ def _write_route(g) -> None:
         paths = nx.single_source_dijkstra_path(P, s, weight="cost")
         reach |= set(paths)
         for pp in paths.values():
-            for u2, v2 in zip(pp, pp[1:], strict=False):
-                use[P.edges[u2, v2]["seg_id"]] += 1
+            # 경로가 같은 부모의 여러 조각을 지나도 사용 횟수는 한 번만 센다.
+            use.update({P.edges[u2, v2]["seg_id"]
+                        for u2, v2 in zip(pp, pp[1:], strict=False)})
 
-    dst = PROCESSED / "route_vehicle.csv"
+    dst = out_path if out_path is not None else PROCESSED / "route_vehicle.csv"
     n_blk = sum(1 for d in meta.values() if d["blocked"])
     with dst.open("w", encoding="utf-8-sig", newline="") as f:
         w = csv.writer(f)
@@ -256,12 +265,12 @@ def _write_route(g) -> None:
             d = meta.get(r.seg_id)
             if d is None:
                 continue
-            # 양 끝 노드가 모두 도달 가능해야 그 구간에 갈 수 있다
-            rc = int(d["a"] in reach and d["b"] in reach)
+            # 부모 양끝뿐 아니라 모든 경로 조각 끝점이 도달 가능해야 한다.
+            rc = int(bool(d["nodes"]) and d["nodes"] <= reach)
             w.writerow([r.seg_uid, r.seg_id, use.get(r.seg_id, 0),
                         round(d["cost"], 1), 0 if d["blocked"] else 1, rc])
     n_reach = sum(1 for r in g.itertuples()
-                  if (d := meta.get(r.seg_id)) and d["a"] in reach and d["b"] in reach)
+                  if (d := meta.get(r.seg_id)) and d["nodes"] and d["nodes"] <= reach)
     tot = len(meta)
     print(f"  차량 경로 — 통행 불가 {n_blk:,}/{tot:,} · "
           f"안전센터에서 도달 {n_reach:,} ({n_reach / tot * 100:.0f}%) · "
@@ -377,6 +386,53 @@ def _write_scope(poly, corridors, stations) -> None:
     print(f"스코프 {scope.area / 1e6:.3f}km2 -> {dst.name}")
 
 
+def requires_width_review(result):
+    """측정 불가 단면을 명목폭이나 이웃 폭으로 채우지 않는다."""
+    review_reasons = {"cross_section_intersection", "excluded_surface_alignment"}
+    return result[0] is None and (
+        result[5] in review_reasons
+        or any(row.get("drop") in review_reasons for row in result[6][2])
+    )
+
+
+def classify_width_result(geometry, result, road_name, road_bt, cctv_assessor):
+    """생산과 읽기 전용 폭 검수에서 같은 정적 판정·CCTV 후처리를 쓴다.
+
+    교차부를 관통한 단면과 제외면 정렬 실패는 폭의 증거가 아니다.
+    이 경우 명목폭 단독으로 blocked를 만들거나 fragment로 흡수하지 않는다.
+    공개 사유 어휘는 기존 unknown/width를 유지하고 상세 원인은 표본에 둔다.
+    """
+    wmin, wmax, _, _, _, _, (_, _, _, nreg) = result
+    assessment = cctv_assessor.assess(geometry, road_name)
+    reason = None
+    if requires_width_review(result):
+        value, reason = "unknown", "width"
+    else:
+        value = verdict(wmin, wmax, nreg)
+        if geometry.length < MIN_SEG_LEN and wmin is None:
+            value = "fragment"
+        if (wmax is None and (wmin is None or wmin < TRUCK)
+                and road_bt is not None and road_bt < TRUCK):
+            value = "blocked"
+        if value == "needs_cv" and not assessment.feasible:
+            if assessment.exclusion_reason:
+                reason = assessment.exclusion_reason
+            elif wmin is None:
+                reason = "width"
+            elif wmin >= TRUCK + 2 * PARK:
+                reason = "no_cctv_single"
+            elif wmin < TRUCK:
+                reason = ("no_cctv_narrow" if road_bt is not None and road_bt < TRUCK
+                          else "no_cctv_thin")
+            else:
+                reason = "no_cctv_band"
+            value = "unknown"
+        elif value == "unknown":
+            reason = "width"
+    return dict(verdict=value, unknown_reason=reason,
+                cctv_dist_m=assessment.distance_m, cv_feasible=bool(assessment.feasible))
+
+
 def main():
     emd = load("boundary_emd")
     poly = shapely.make_valid(emd.loc[emd.EMD_CD == EMD_CD, "geometry"].iloc[0])
@@ -419,13 +475,22 @@ def main():
     bld  = load("building")
     ent  = load("building_entrance")
 
+    sidewalks = load("ngii1k_walk")
+    road, addition_reports = apply_approved_centerline_additions(
+        road, ngii_center, bld, non_vehicle=sidewalks,
+    )
+    for report in addition_reports:
+        print(f"  누락 중심선 편입 {report.addition_id}: {report.connected_length_m:.3f}m")
+
     G, _dups = seg_graph.build_graph(road, poly, endpoint_snap)
 
     corr, use = seg_graph.access_corridor(G, ent, poly, out_dir=OUT)
 
     # CCTV 유효 범위. needs_cv 구간이 이 안에 없으면 영상판정 자체가 불가능하다.
     cctv = gpd.read_file(OUT/"cctv_5186.gpkg").to_crs(CRS_M)
-    cctv_u = unary_union(list(cctv.geometry))
+    # 팀 추가 지점도 공공 CCTV와 같은 25m 기준으로 센다(DECISIONS §455). 공공 대장 발행에는 넣지 않는다.
+    cctv_u = unary_union([*cctv.geometry, *team_cctv_points(crs=CRS_M)])
+    cctv_assessor = CctvAssessor(cctv_u)
 
     corridors = [c["geometry"] for c in corr]
     stations = gpd.read_file(PROCESSED / "fire_station.geojson").to_crs(CRS_M)
@@ -471,7 +536,8 @@ def main():
 
     # ── 폭 산출 엔진 ─────────────────────────────────────────
     # 폭 소스 3종 + 건물 + 교차부. 실행 내내 불변이므로 한 번 묶는다.
-    _wx = WidthEngine(ngii1k_u, ngii_u, rw_u, bld_u, xn, xsec_poly)
+    _wx = WidthEngine(ngii1k_u, ngii_u, rw_u, bld_u, xn, xsec_poly,
+                      supplemental_sidewalks=unary_union(sidewalks.geometry.buffer(0)))
     widths = _wx.widths
 
 
@@ -591,7 +657,7 @@ def main():
     _mrg = []
     for _pass in range(0 if NO_MERGE else MERGE_PASS):
         _todo = [uid for uid in list(units)
-                 if uid in W and W[uid][0] is None]
+                 if uid in W and W[uid][0] is None and not requires_width_review(W[uid])]
         if not _todo:
             break
         _n_moved = 0
@@ -607,6 +673,8 @@ def main():
                 for vid in list(node2u.get(nd, ())):
                     if vid == uid or vid not in units or nd not in units[vid]["ends"]:
                         continue
+                    if vid in W and requires_width_review(W[vid]):
+                        continue  # 검토할 단면을 이웃의 정상 폭에 흡수하지 않는다.
                     dv = _dirv(units[vid]["geom"], nd)
                     if dv is None:
                         continue
@@ -649,13 +717,17 @@ def main():
         print("  병합 후 최장 단위:",
               " ".join(f"{l:.0f}m({n})" for l, n, _ in _ml))
 
+    # ★ 2026-10-22. 현장 실측 폭. 키는 attach_seg_uid 와 같은 make_seg_uid 로
+    #   미리 계산해 폭이 판정에 들어가기 전에 바꾼다. 반영되지 않은 키는
+    #   아래에서 멈춘다 — 실측값이 미아가 되면 다음 사람은 모른다.
+    field_widths = load_field_widths()
+    _field_applied: set[str] = set()
     rec = {}
     for i, (uid, u) in enumerate(sorted(units.items())):
         g, (a, b) = u["geom"], u["ends"]
         if not g.intersects(keep):
             continue
         sid = f"DM{i:05d}"
-        short = g.length < MIN_SEG_LEN
         if uid not in W:
             W[uid] = widths(g)          # 병합으로 범위 안에 들어온 단위
         wmin, wmax, fb, wsrc, wdis, wfail, (wcov, wnt, wrows, wneff) = W[uid]
@@ -668,96 +740,20 @@ def main():
         #   `sid`(DM00001)를 쓴다. 그것이 `rec` 의 키이자 `g.seg_id` 다.
         _SAMPLES[sid] = wrows
         _road_nm, _road_side, _road_bt = _rnx.match(g)
-        # ★ 2026-08-24 회수(a64a8c5, 2026-08-19). 종전에는 wnt(**시도**
-        #   표본 수)를 넘겼다. verdict 의 '표본 1개로는 clear 를 주지
-        #   않는다' 규칙은 **값이 나온** 표본을 세야 한다.
-        #
-        #       DM02647 구성로238번길
-        #         시도 18 · 유효 1(width_cov 0.056) · wmin 10.51m
-        #         도로대장 명목폭 2.0m
-        #       근거 하나로 clear 가 나갔다. clear 는 '영상판정조차 필요
-        #       없다' 는 가장 강한 주장이라 근거가 필요하다.
-        #
-        #   ★ 파라미터 이름이 처음부터 `nreg` 였다. 이름이 맞지 않는 것을
-        #     아무도 못 봤다. 이 수정은 2026-08-19 에 이미 있었으나
-        #     feat/audit-eval-wmin 브랜치에 갇혀 있었다(#40 계열).
-        v = verdict(wmin, wmax, wneff)
-        if short and wmin is None:
-            v = "fragment"
-
-        # ── 도로대장 명목폭에 의한 확정 (2026-08-18 적용 범위 확대) ──
-        # verdict() 는 blocked 를 wmax 로만 낸다. wmax 가 없으면 아무리 좁아도
-        # blocked 로 갈 길이 없다. 결손 496건 중 도로 폭 3.0m 미만이 160건이며
-        # 그중 blocked 는 0 이었다(대조군은 24%). 폭 0.38m 짜리가 "CCTV 가 없어
-        # 판정 보류"로 표시됐다. 결손이 관대한 쪽으로 해석되고 있었다.
-        #
-        # 종전에는 아래 `elif v == "unknown"` 가지에만 걸려 적용이 2건이었다.
-        # 그 가지는 wmin 조차 없는 구간만 오는데, 실제로 막힌 것은
-        # **wmin 은 있고 wmax 가 없는** 구간이다.
-        #
-        # 두 근거가 독립적으로 일치할 때만 건다.
-        #     실측 노면폭 < TRUCK   그리고   도로대장 명목폭 < TRUCK
-        # 대장폭 단독으로 실측을 뒤집지 않는다(§3-3 원칙). 실측이 3.0 이상인데
-        # 대장이 미만인 모순 6건은 이 규칙에 걸리지 않는다.
-        #
-        # CCTV 강등보다 앞에 둔다. blocked 는 도면으로 확정되므로 카메라 유무와
-        # 무관하다. 뒤에 두면 needs_cv → no_cctv 로 먼저 내려가 이 규칙을 비껴간다.
-        if (wmax is None
-                and (wmin is None or wmin < TRUCK)
-                and _road_bt is not None and _road_bt < TRUCK):
-            v = "blocked"
-
-        # 영상판정 가능성. 구간에서 가장 가까운 CCTV 까지의 거리로 판단한다.
-        d_cctv = round(g.distance(cctv_u), 1)
-        cv_ok = d_cctv <= CCTV_RANGE
-
-        # needs_cv 인데 CCTV 사각이면 영상판정이 성립하지 않는다.
-        # 도면으로도 확정 못 하고 영상으로도 확정 못 하므로 unknown 이다.
-        # blocked / clear 는 도면만으로 확정되므로 CCTV 와 무관하다.
-        # ★ 2026-08-22. unknown 352구간이 전부 "no_cctv" 하나였다.
-        #   화면에서 회색 한 덩어리로 보이지만 안에는 성격이 다른 넷이 있다.
-        #   판정은 전부 정당하다 — 확인한 결과 오분류는 0건이었다. 다만
-        #   "왜 회색인가" 를 화면이 설명하지 못했다.
-        #
-        #     no_cctv_narrow  62  노면 < 3.0 이고 **대장폭도** < 3.0 이다.
-        #                         두 근거가 일치하는데도 blocked 가 아닌 이유는
-        #                         담~담이 3.0 이상이기 때문이다. 갓길로 지날
-        #                         여지가 있어 도면만으로 확정하지 않는다.
-        #                         (62건 전부 wmax >= 3.0 · 최대 17.26m)
-        #     no_cctv_thin   128  노면만 < 3.0 이고 대장폭은 3.0 이상이거나
-        #                         없다. 근거가 하나뿐이라 더 약하다.
-        #                         §3-3 — 대장폭 단독으로 실측을 뒤집지 않는다.
-        #     no_cctv_band   152  3.0~7.0 대역. 주정차 여부로 갈린다.
-        #                         영상판정의 본래 대상이다.
-        #     no_cctv_single  10  wmin >= 7.0 인데 정규표본이 1개라 clear 를
-        #                         보류했다. DM02825 사고(2.7m 구간이 표본
-        #                         하나로 42.1m → clear)의 방어다.
-        #     width          128  폭 산출 자체가 안 됐거나 근거가 하나다.
-        #
-        #   ★ 색은 바뀌지 않는다. 판정도 바뀌지 않는다. 툴팁만 정확해진다.
-        reason = None
-        if v == "needs_cv" and not cv_ok:
-            if wmin is None:
-                reason = "width"
-            elif wmin >= TRUCK + 2 * PARK:
-                reason = "no_cctv_single"      # 표본 부족으로 clear 보류
-            elif wmin < TRUCK:
-                # 대장폭이 같이 좁으면 근거 2개, 아니면 1개다. 갈라 적는다.
-                reason = ("no_cctv_narrow"
-                          if _road_bt is not None and _road_bt < TRUCK
-                          else "no_cctv_thin")
-            else:
-                reason = "no_cctv_band"        # 3~7m. 주정차로 갈린다
-            v = "unknown"
-        elif v == "unknown":
-            # ROAD_BT 에 의한 확정은 위로 올렸다. 여기 남은 unknown 은
-            # 대장폭도 없거나 3.0m 이상인 구간이다.
-            reason = "width"
+        _field_key = make_seg_uid(g, _road_nm)
+        if _field_key in field_widths:
+            W[uid] = override_width_result(W[uid], field_widths[_field_key])
+            wmin, wmax, fb, wsrc, wdis, wfail, (wcov, wnt, wrows, wneff) = W[uid]
+            _field_applied.add(_field_key)
+        classification = classify_width_result(g, W[uid], _road_nm, _road_bt, cctv_assessor)
+        v, reason = classification["verdict"], classification["unknown_reason"]
+        d_cctv, cv_ok = classification["cctv_dist_m"], classification["cv_feasible"]
 
         rec[sid] = dict(seg_id=sid, width_min_m=wmin, width_max_m=wmax,
                         verdict=v, unknown_reason=reason,
                         cctv_dist_m=d_cctv, cv_feasible=bool(cv_ok),
-                        width_verified=False, midpoint_fallback=fb, inherited=False,
+                        width_verified=(wsrc == FIELD_WIDTH_SRC),
+                        midpoint_fallback=fb, inherited=False,
                         width_src=wsrc,
                         width_disagree_m=wdis,
                         width_fail=wfail,          # ★ 진단용. 저장 전 drop
@@ -797,6 +793,13 @@ def main():
                         width_cov=(wcov.get(wsrc) if wsrc else None),
                         length_m=round(g.length, 1), _n=(a, b), geometry=g)
 
+    _field_missing = sorted(set(field_widths) - _field_applied)
+    if _field_missing:
+        sys.exit("★ 실측 폭의 seg_uid 가 이번 산출 구간에 없다: " + ", ".join(_field_missing)
+                 + " · data/field/width_measurements.csv 의 키와 노딩·도로명 매칭을 확인하라")
+    if field_widths:
+        print(f"  실측 폭 반영 {len(_field_applied)}구간 (width_src=field · width_verified=true)")
+
     bynode = {}
     for sid, r in rec.items():
         for n in r["_n"]:
@@ -804,6 +807,8 @@ def main():
     # 인접 상속은 하지 않는다. 교차로 파편의 이웃은 사방이라 어느 값을
     # 물려받아도 근거가 없다. 편차가 이웃 자체의 두 배였다(-2.00 vs -1.00).
     # 못 잰 것은 못 잰 것으로 둔다.
+
+    cctv_assessor.validate_approved_matches()
 
     # 소방청 지정 기준의 "구간 100m 이상"은 세그먼트 단위가 아니라 연속 구간 단위다.
     # 같은 판정을 가진 인접 세그먼트를 이어붙여 연속 길이를 잰다.
@@ -868,7 +873,9 @@ def main():
         print(f"  → wmin={_r[0]} wmax={_r[1]} src={_r[3]} fail={_r[5]} cov={_r[6]}")
     _write_samples(g)
     _write_route(g)
-    seg_report.write_outputs(g)
+    from dataclasses import asdict
+
+    seg_report.write_outputs(g, centerline_additions=[asdict(r) for r in addition_reports])
     _write_scope(poly, corridors, stations.geometry)
 
 

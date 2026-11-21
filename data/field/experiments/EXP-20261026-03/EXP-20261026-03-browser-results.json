@@ -1,0 +1,2324 @@
+{
+  "commit": "7eea550b81f5c9bf1d2bcc1636adf81103ac2267",
+  "browser": "154.0.8037.57",
+  "environment": "Linux Chromium SwiftShader;1440x1000;production rendering and local capture API; main.js read-only state exposure in harness",
+  "scope": "Common API responses are browser fixtures. No real DB/AI/GIS end-to-end claim.",
+  "cases": [
+    {
+      "case": "actual_gctv4_3_selected",
+      "status": "PASS",
+      "selection": {
+        "siteId": "gis-cctv-site-56",
+        "directionId": "gis-cctv-site-56:DM-193325-283628-1GLE:south",
+        "config": {
+          "height_m": 5,
+          "tilt_deg": 20,
+          "horizontal_fov_deg": 60,
+          "aspect_ratio": 1.7777777777777777,
+          "preview_depth_m": 180,
+          "position": [
+            5.277167153875186,
+            151.871783318073
+          ],
+          "heading_deg": 181.31508143258267
+        }
+      }
+    },
+    {
+      "case": "registered_capture_stable_gis_identity",
+      "status": "PASS",
+      "camera": {
+        "gctv_number": 4,
+        "site_id": "gis-cctv-site-56",
+        "direction_id": "gis-cctv-site-56:DM-193325-283628-1GLE:south",
+        "cctv_site_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+        "source_feature_index": 56,
+        "registration_reason": null,
+        "direction_number": 3,
+        "display_label": "GCTV 4-3",
+        "settings_status": "TRIAL_NOT_FIELD_VERIFIED",
+        "config": {
+          "height_m": 5,
+          "tilt_deg": 20,
+          "horizontal_fov_deg": 60,
+          "aspect_ratio": 1.7777777777777777,
+          "preview_depth_m": 180,
+          "position": [
+            5.277167153875186,
+            151.871783318073
+          ],
+          "heading_deg": 181.31508143258267
+        },
+        "pose": {
+          "position": [
+            5.277167153875186,
+            5,
+            -151.871783318073
+          ],
+          "forward": [
+            -0.021566402044220306,
+            -0.3420201433256687,
+            0.9394451084881735
+          ],
+          "right": [
+            -0.9997366029143361,
+            0,
+            -0.02295048568773832
+          ],
+          "up": [
+            -0.00784952840431397,
+            0.9396926207859084,
+            0.3419300562166784
+          ],
+          "vertical_fov_deg": 35.98339777135764,
+          "near": 0.1,
+          "far": 180,
+          "ground_polygon": [
+            [
+              -76.32105229607215,
+              11.11846930271355
+            ],
+            [
+              80.33041488884882,
+              7.522294825245865
+            ],
+            [
+              9.58948129557492,
+              145.36948123905688
+            ],
+            [
+              0.6710124501378552,
+              145.57421835781105
+            ]
+          ]
+        },
+        "reference_model": "Hanwha Vision XNO-6080RG",
+        "lens_distortion": "NOT_APPLIED_UNCALIBRATED"
+      }
+    },
+    {
+      "case": "synthetic_api_transport_keeps_captured_camera_after_selection_change",
+      "status": "PASS",
+      "source": "synthetic response; no real API/DB/AI",
+      "calls": 4
+    },
+    {
+      "case": "actual_car_capture_same_camera_and_fixed_placement",
+      "status": "PASS",
+      "placements": [
+        {
+          "id": "trial-vehicle-1",
+          "label": "2020 스포티지 더 볼드 QL · 기본형 1",
+          "model_id": "sportage-2020-simplified-v1",
+          "center_m": [
+            5.093562319989255,
+            143.89531006023736
+          ],
+          "heading_deg": 1.3150814325827014,
+          "dimensions_m": {
+            "length": 4.485,
+            "width": 2.1,
+            "height": 1.635
+          },
+          "source_kind": "VEHICLE_TRIAL",
+          "size_basis": "WITH_MIRRORS",
+          "value_status": "TEST",
+          "object_role": "obstruction",
+          "model_source": {
+            "kind": "USER_DOCUMENT",
+            "file_name": "2020년_스포티지_기본형_차량크기_제원표.docx",
+            "sha256": "d0dc166629f9f77cfdfee61f5e7962b83b2a158884a766212be40b9e1396936e",
+            "document_date": "2026-09-18",
+            "claimed_reference": "기아 스포티지 카탈로그 2020년 7월판 제원표, PDF 12쪽",
+            "external_catalog_verified": false,
+            "dimension_status": "USER_DOCUMENT_VALUES",
+            "height_basis": "루프랙 제외",
+            "body_width_basis": "사이드미러 제외"
+          }
+        }
+      ]
+    },
+    {
+      "case": "virtual_selection_blocks_previous_registered_capture",
+      "status": "PASS",
+      "message": "등록 GCTV만 공통 API로 보낼 수 있음"
+    },
+    {
+      "case": "virtual_local_capture_preserved_and_common_api_blocked",
+      "status": "PASS",
+      "camera": {
+        "gctv_number": 105,
+        "site_id": "virtual-cctv-565e6efd-0fe0-4dd6-b6be-c61b3375039b-105",
+        "direction_id": "virtual-cctv-565e6efd-0fe0-4dd6-b6be-c61b3375039b-105-direction-1",
+        "cctv_site_id": null,
+        "source_feature_index": null,
+        "registration_reason": "등록 GCTV만 공통 API로 보낼 수 있음",
+        "settings_status": "TRIAL_NOT_FIELD_VERIFIED",
+        "config": {
+          "height_m": 5,
+          "tilt_deg": 20,
+          "horizontal_fov_deg": 60,
+          "aspect_ratio": 1.7777777777777777,
+          "preview_depth_m": 180,
+          "position": [
+            13.182429772922536,
+            151.6053359623872
+          ],
+          "heading_deg": 1.3150814325827014
+        },
+        "pose": {
+          "position": [
+            13.182429772922536,
+            5,
+            -151.6053359623872
+          ],
+          "forward": [
+            0.021566402044220487,
+            -0.3420201433256687,
+            -0.9394451084881735
+          ],
+          "right": [
+            0.9997366029143361,
+            0,
+            0.022950485687738515
+          ],
+          "up": [
+            0.007849528404314035,
+            0.9396926207859084,
+            -0.3419300562166784
+          ],
+          "vertical_fov_deg": 35.98339777135764,
+          "near": 0.1,
+          "far": 180,
+          "ground_polygon": [
+            [
+              -61.87081796205109,
+              295.9548244552143
+            ],
+            [
+              8.870115631222802,
+              158.10763804140328
+            ],
+            [
+              17.788584476659867,
+              157.90290092264914
+            ],
+            [
+              94.7806492228699,
+              292.3586499777466
+            ]
+          ]
+        },
+        "reference_model": "Hanwha Vision XNO-6080RG",
+        "lens_distortion": "NOT_APPLIED_UNCALIBRATED",
+        "position_status": "USER_PLACED_VIRTUAL",
+        "display_number": 1,
+        "display_name": "가상 CCTV 1",
+        "display_label": "가상 CCTV 1",
+        "installation": {
+          "kind": "USER_PLACED_VIRTUAL",
+          "position_status": "USER_PLACED_VIRTUAL",
+          "session_id": "565e6efd-0fe0-4dd6-b6be-c61b3375039b",
+          "number": 105,
+          "display_number": 1,
+          "display_name": "가상 CCTV 1"
+        }
+      }
+    },
+    {
+      "case": "return_to_registered_does_not_relabel_virtual_photo",
+      "status": "PASS"
+    },
+    {
+      "case": "no_browser_console_or_runtime_errors",
+      "status": "PASS"
+    },
+    {
+      "case": "production_sources_unchanged_during_check",
+      "status": "PASS"
+    }
+  ],
+  "captures": [
+    {
+      "name": "normal",
+      "path": "/tmp/firelane-cctv-id-captures/GCTV4/GCTV4-3_0004.png",
+      "evidence": "/workspace/fire-lane/.review/2026-10-26-cctv-id/browser/captures/normal",
+      "bytes": 2874964,
+      "sha256": "91c2fbc0e0271773e7cd715ba32e6e286c0404e67a68fef0707333228e39b87c",
+      "mask_values": [
+        0,
+        255
+      ],
+      "metadata": {
+        "kind": "VIRTUAL_CCTV_CAPTURE",
+        "version": 2,
+        "source_kind": "simulation",
+        "value_status": "TEST",
+        "captured_at": "2026-10-26T04:59:27.413Z",
+        "image": {
+          "width": 1920,
+          "height": 1080,
+          "mime_type": "image/png",
+          "overlays": "NONE"
+        },
+        "weather": {
+          "schema": "firelane.virtual-weather.v1",
+          "revision": "synthetic-weather-v2",
+          "source_kind": "SIMULATION",
+          "is_mock": true,
+          "is_measured": false,
+          "basis": "ARBITRARY_VISUAL_PRESET_NOT_MEASURED",
+          "mode": "clear",
+          "strength": 0,
+          "phase_s": 0,
+          "seed": 82917,
+          "preset": {
+            "fog_density_per_m": 0,
+            "background_tint": 15134193,
+            "sun_intensity_scale": 1,
+            "sky_intensity_scale": 1,
+            "road_darkening": 0,
+            "road_snow_tint": 0,
+            "road_roughness": null,
+            "precipitation_count": 0,
+            "precipitation_max_alpha": 0
+          },
+          "surface": {
+            "revision": "road-surface-weather-v2",
+            "seed": 82917,
+            "basis": "ARBITRARY_VISUAL_SURFACE_NOT_MEASURED",
+            "snow": {
+              "distribution": "EDGE_INWARD",
+              "strength": 0,
+              "appearance": "LOW_VISUAL_BANKS_WITH_MELTED_EDGES"
+            },
+            "puddles": {
+              "distribution": "FIXED_SEEDED_PATCHES",
+              "strength": 0,
+              "appearance": "WET_RIM_AND_SEEDED_RAIN_RIPPLES",
+              "animation": "WEATHER_PHASE_S"
+            },
+            "parameters": {
+              "snow_edge_fraction_min": 0.02,
+              "snow_edge_fraction_gain": 0.44,
+              "snow_strength_exponent": 1.5,
+              "snow_ragged_min": 0.78,
+              "snow_segment_m": 2,
+              "snow_noise_wavelength_m": 8,
+              "snow_bank_height_m": 0.11,
+              "snow_bank_ridge_fraction": 0.38,
+              "snow_melt_start_fraction": 0.68,
+              "snow_edge_noise_scale_per_m": 3.8,
+              "snow_edge_feather_fraction": 0.14,
+              "visual_elevation_m": 0.078,
+              "puddle_spacing_m": 18,
+              "puddle_lateral_width_fraction": 0.28,
+              "puddle_long_radius_min_m": 1.1,
+              "puddle_long_radius_max_m": 2.8,
+              "puddle_cross_width_fraction": 0.38,
+              "puddle_cross_radius_min_m": 0.45,
+              "puddle_cross_radius_max_m": 1.25,
+              "puddle_strength_exponent": 0.5,
+              "puddle_outline_vertices": 32,
+              "puddle_outline_wobble": 0.08,
+              "puddle_outline_lobes": 3,
+              "puddle_center_alpha": 0.68,
+              "puddle_edge_alpha": 0.08,
+              "puddle_inner_radius_fraction": 0.72,
+              "puddle_wet_outer_scale": 1.22,
+              "puddle_wet_alpha": 0.38,
+              "ripple_cell_m": 0.85,
+              "ripple_period_s": 1.45,
+              "ripple_ring_width_fraction": 0.025,
+              "ripple_height_m": 0.004,
+              "ripple_brightness": 0.085
+            },
+            "changes_gis_geometry": false,
+            "models_drainage": false,
+            "models_snow_depth": false,
+            "mask_semantics": "UNDERLYING_GEOMETRIC_ROAD"
+          },
+          "mask_semantics": "GEOMETRIC_VISIBLE_ROAD_WEATHER_ATTENUATION_IGNORED"
+        },
+        "lighting": {
+          "time_of_day": {
+            "schema": "firelane.time-of-day.v1",
+            "revision": "illustrative-day-cycle-v1",
+            "period": "day",
+            "source_kind": "SIMULATION",
+            "is_measured": false,
+            "basis": "ILLUSTRATIVE_PRESET_NOT_ASTRONOMICAL",
+            "sun": {
+              "azimuth_deg": 145,
+              "elevation_deg": 62,
+              "color": 16773599,
+              "intensity": 3.15
+            },
+            "sky": {
+              "background_color": 15134193,
+              "color": 15331839,
+              "ground_color": 11905428,
+              "intensity": 1.25,
+              "weather_tint_scale": 1
+            },
+            "exposure": 1,
+            "streetlights_enabled": false,
+            "shadow": {
+              "map_size": 2048,
+              "half_extent_m": 70,
+              "bias": -0.0002,
+              "normal_bias": 0.025,
+              "radius": 2,
+              "enabled": true,
+              "focus_m": [
+                4.990234375,
+                138.154296875
+              ],
+              "sun_position_world_m": [
+                146.19952630364554,
+                463.0177176952212,
+                63.51347192636038
+              ],
+              "camera": {
+                "left": -70,
+                "right": 70,
+                "bottom": -70,
+                "top": 182.2,
+                "near": 0.5,
+                "far": 856.6
+              }
+            },
+            "weather": {
+              "mode": "clear",
+              "strength": 0
+            },
+            "atmosphere": {
+              "background_color": 15134193,
+              "fog_color": null,
+              "fog_density_per_m": 0,
+              "sun_intensity": 3.15,
+              "sky_intensity": 1.25,
+              "exposure": 1
+            },
+            "weather_coupling": "TIME_BASELINE_THEN_WEATHER"
+          },
+          "streetlights": {
+            "schema": "firelane.gis-streetlights.v1",
+            "revision": "gis-lightpoles-v1",
+            "source_kind": "GIS_POSITION_WITH_SIMULATED_LIGHTS",
+            "position_status": "GIS_SOURCE_NO_SNAP",
+            "is_measured": false,
+            "period": "day",
+            "enabled": false,
+            "source": {
+              "path": "web/data/lightpoles.geojson",
+              "sha256": "9293409249ba470cb0f2366125bc696b08b8da735b96bae0c3596a8d6c8c2fe3",
+              "count": 1143
+            },
+            "frame": {
+              "metric_crs": "EPSG:5186",
+              "origin": [
+                193319.86059711163,
+                283487.9611762134
+              ],
+              "units": "m",
+              "ground_axes": [
+                "east",
+                "north"
+              ]
+            },
+            "rendered_count": 1143,
+            "outside_count": 0,
+            "active_ids": [],
+            "parameters": {
+              "height_m": 6,
+              "arm_length_m": 0.8,
+              "pole_radius_m": 0.07,
+              "light_intensity_cd": 900,
+              "light_distance_m": 32,
+              "light_angle_rad": 1.0471975511965976,
+              "light_penumbra": 0.8,
+              "light_decay": 2,
+              "max_active_lights": 8,
+              "selection_radius_m": 100,
+              "cast_shadow": false,
+              "orientation_basis": "NEAREST_GIS_ROAD_DISPLAY_CENTERLINE"
+            }
+          }
+        },
+        "fault_simulation": {
+          "site_id": "gis-cctv-site-56",
+          "direction_id": "gis-cctv-site-56:DM-193325-283628-1GLE:south",
+          "mode": "normal",
+          "source_kind": "SIMULATION",
+          "is_mock": true,
+          "is_actual_failure": false,
+          "warning": false,
+          "reason_code": "NO_SIMULATED_FAULT",
+          "reason": "영상 입력이 가능합니다. AI 분석은 실행하지 않았습니다.",
+          "image_available": true,
+          "analysis_input_usable": true,
+          "analysis_status": "NOT_RUN",
+          "passability": null
+        },
+        "road_mask": {
+          "encoding": "PNG_UINT8",
+          "label_space": "firelane.visible-road.binary.v2",
+          "labels": {
+            "nonroad": 0,
+            "road": 255
+          },
+          "visibility": "VISIBLE_ONLY",
+          "includes": [
+            "ROAD_MARKINGS",
+            "ROAD_SHADOWS"
+          ],
+          "excludes": [
+            "SIDEWALKS",
+            "VEHICLES",
+            "OBSTACLES",
+            "BUILDINGS",
+            "OCCLUDED_ROAD"
+          ],
+          "model_mapping": {
+            "dataset": "Cityscapes",
+            "road_train_id": 0,
+            "sidewalk_train_id": 1,
+            "sidewalk_included": false
+          },
+          "width": 1920,
+          "height": 1080,
+          "basis": "DISPLAYED_SCENE_GEOMETRY",
+          "real_world_ground_truth": false
+        },
+        "camera": {
+          "gctv_number": 4,
+          "site_id": "gis-cctv-site-56",
+          "direction_id": "gis-cctv-site-56:DM-193325-283628-1GLE:south",
+          "cctv_site_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+          "source_feature_index": 56,
+          "registration_reason": null,
+          "direction_number": 3,
+          "display_label": "GCTV 4-3",
+          "settings_status": "TRIAL_NOT_FIELD_VERIFIED",
+          "config": {
+            "height_m": 5,
+            "tilt_deg": 20,
+            "horizontal_fov_deg": 60,
+            "aspect_ratio": 1.7777777777777777,
+            "preview_depth_m": 180,
+            "position": [
+              5.277167153875186,
+              151.871783318073
+            ],
+            "heading_deg": 181.31508143258267
+          },
+          "pose": {
+            "position": [
+              5.277167153875186,
+              5,
+              -151.871783318073
+            ],
+            "forward": [
+              -0.021566402044220306,
+              -0.3420201433256687,
+              0.9394451084881735
+            ],
+            "right": [
+              -0.9997366029143361,
+              0,
+              -0.02295048568773832
+            ],
+            "up": [
+              -0.00784952840431397,
+              0.9396926207859084,
+              0.3419300562166784
+            ],
+            "vertical_fov_deg": 35.98339777135764,
+            "near": 0.1,
+            "far": 180,
+            "ground_polygon": [
+              [
+                -76.32105229607215,
+                11.11846930271355
+              ],
+              [
+                80.33041488884882,
+                7.522294825245865
+              ],
+              [
+                9.58948129557492,
+                145.36948123905688
+              ],
+              [
+                0.6710124501378552,
+                145.57421835781105
+              ]
+            ]
+          },
+          "reference_model": "Hanwha Vision XNO-6080RG",
+          "lens_distortion": "NOT_APPLIED_UNCALIBRATED"
+        },
+        "scene": {
+          "kind": "REAL_GIS_REVIEW",
+          "version": 1,
+          "frame": {
+            "source_crs": "EPSG:4326",
+            "metric_crs": "EPSG:5186",
+            "origin": [
+              193319.86059711163,
+              283487.9611762134
+            ],
+            "origin_lonlat": [
+              126.92669160070326,
+              35.14774052254556
+            ],
+            "units": "m",
+            "ground_axes": [
+              "east",
+              "north"
+            ],
+            "height_axis": "up",
+            "coordinate_quantization_m": 0.001,
+            "elevation_status": "unknown; two-dimensional ground plane, source DEM z is not used"
+          },
+          "bounds": [
+            -1410.192,
+            -479.672,
+            1401.618,
+            1076.483
+          ],
+          "sources": [
+            {
+              "path": "data/processed/segments.geojson",
+              "sha256": "8af69c13874f241a5799b13e84672431e5b61b972671702269c472ca1368ca1e",
+              "bytes": 1261803,
+              "role": "roads",
+              "source_crs": "EPSG:4326 (longitude, latitude)",
+              "source_stage": "processed GIS",
+              "license_status": "local review only; redistribution conditions not established by this extract"
+            },
+            {
+              "path": "web/data/buildings.geojson",
+              "sha256": "2d075ba1b031b7598c6c8ef5c16e7d38c1acef19aaefd664bf882071936414ed",
+              "bytes": 3011601,
+              "role": "buildings",
+              "source_crs": "EPSG:4326 (longitude, latitude)",
+              "source_stage": "published GIS derivative",
+              "license_status": "local review only; redistribution conditions not established by this extract"
+            },
+            {
+              "path": "web/data/poi.geojson",
+              "sha256": "1d099ac177ff64e5c4b7296fa432ac632f0040352ef5acb0f1643cd9ac95568c",
+              "bytes": 525100,
+              "role": "poi",
+              "source_crs": "EPSG:4326 (longitude, latitude)",
+              "source_stage": "published GIS derivative",
+              "license_status": "local review only; redistribution conditions not established by this extract"
+            },
+            {
+              "path": "/workspace/fire-lane/scene3d/data/building_ledger.csv",
+              "file_name": "building_ledger.csv",
+              "sha256": "8c8ab97ba1779c019bf2ae2d496874debf4ddf966002477686eaebcbe05e8323",
+              "bytes": 864356,
+              "role": "building_ledger",
+              "source_stage": "user supplied building ledger CSV",
+              "encoding": "utf-8-sig",
+              "record_count": 1989,
+              "row_number_basis": "CSV record including header as row 1; blank physical lines excluded",
+              "license_status": "local review only; redistribution conditions not established by this extract"
+            },
+            {
+              "path": "scene3d/gis/expansion-scope.json",
+              "role": "expansion_scope",
+              "sha256": "9f59724bfc71ff7a945950dada6f7f96348be6356fb418cc157c51363d4f49f4",
+              "bytes": 2257,
+              "source_crs": "EPSG:4326 (longitude, latitude)",
+              "source_stage": "complete available GIS feature collections and display envelope"
+            }
+          ],
+          "appearance_mode": "realistic",
+          "appearance_revision": "weathered-road-v3-gis-surface",
+          "base_site_sha256": "68caf0d434cc689e4fc17acd118a2214562994e276569ad884ddafc348fe28fd",
+          "base_cameras_sha256": "1fd5cb7d40ffacd015a9f49a86c0077f6b69d62ff1d63c7ab57ed8c549b375d2",
+          "gis_expansion_sha256": "4aecccbfc868381ef13edfd3bfc24d122255b25b5b3897b5be61862fa55eaa29",
+          "scope_sha256": "9f59724bfc71ff7a945950dada6f7f96348be6356fb418cc157c51363d4f49f4"
+        },
+        "placement_snapshot": {
+          "placements": [],
+          "source_kind": "VEHICLE_TRIAL",
+          "value_status": "TEST",
+          "storage": "MEMORY_ONLY",
+          "area_basis": "DISPLAY_ROAD_SURFACE",
+          "road_check": "DISPLAY_ROAD_UNION_CONTAINMENT",
+          "bounds": [
+            -1410.192,
+            -479.672,
+            1401.618,
+            1076.483
+          ]
+        },
+        "validation": {
+          "real_camera_match": "NOT_VERIFIED",
+          "ai_analysis": "NOT_RUN",
+          "passability": null,
+          "analysis_input_usable": true,
+          "input_reason_code": "NO_SIMULATED_FAULT",
+          "input_reason": "영상 입력이 가능합니다. AI 분석은 실행하지 않았습니다."
+        }
+      }
+    },
+    {
+      "name": "ordinary-car",
+      "path": "/tmp/firelane-cctv-id-captures/GCTV4/GCTV4-3_0005.png",
+      "evidence": "/workspace/fire-lane/.review/2026-10-26-cctv-id/browser/captures/ordinary-car",
+      "bytes": 2663791,
+      "sha256": "80d47b4350ed372750b36b71b15b8209339081b288377fe02bcba7b9fde17cdf",
+      "mask_values": [
+        0,
+        255
+      ],
+      "metadata": {
+        "kind": "VIRTUAL_CCTV_CAPTURE",
+        "version": 2,
+        "source_kind": "simulation",
+        "value_status": "TEST",
+        "captured_at": "2026-10-26T05:00:20.723Z",
+        "image": {
+          "width": 1920,
+          "height": 1080,
+          "mime_type": "image/png",
+          "overlays": "NONE"
+        },
+        "weather": {
+          "schema": "firelane.virtual-weather.v1",
+          "revision": "synthetic-weather-v2",
+          "source_kind": "SIMULATION",
+          "is_mock": true,
+          "is_measured": false,
+          "basis": "ARBITRARY_VISUAL_PRESET_NOT_MEASURED",
+          "mode": "clear",
+          "strength": 0,
+          "phase_s": 0,
+          "seed": 82917,
+          "preset": {
+            "fog_density_per_m": 0,
+            "background_tint": 15134193,
+            "sun_intensity_scale": 1,
+            "sky_intensity_scale": 1,
+            "road_darkening": 0,
+            "road_snow_tint": 0,
+            "road_roughness": null,
+            "precipitation_count": 0,
+            "precipitation_max_alpha": 0
+          },
+          "surface": {
+            "revision": "road-surface-weather-v2",
+            "seed": 82917,
+            "basis": "ARBITRARY_VISUAL_SURFACE_NOT_MEASURED",
+            "snow": {
+              "distribution": "EDGE_INWARD",
+              "strength": 0,
+              "appearance": "LOW_VISUAL_BANKS_WITH_MELTED_EDGES"
+            },
+            "puddles": {
+              "distribution": "FIXED_SEEDED_PATCHES",
+              "strength": 0,
+              "appearance": "WET_RIM_AND_SEEDED_RAIN_RIPPLES",
+              "animation": "WEATHER_PHASE_S"
+            },
+            "parameters": {
+              "snow_edge_fraction_min": 0.02,
+              "snow_edge_fraction_gain": 0.44,
+              "snow_strength_exponent": 1.5,
+              "snow_ragged_min": 0.78,
+              "snow_segment_m": 2,
+              "snow_noise_wavelength_m": 8,
+              "snow_bank_height_m": 0.11,
+              "snow_bank_ridge_fraction": 0.38,
+              "snow_melt_start_fraction": 0.68,
+              "snow_edge_noise_scale_per_m": 3.8,
+              "snow_edge_feather_fraction": 0.14,
+              "visual_elevation_m": 0.078,
+              "puddle_spacing_m": 18,
+              "puddle_lateral_width_fraction": 0.28,
+              "puddle_long_radius_min_m": 1.1,
+              "puddle_long_radius_max_m": 2.8,
+              "puddle_cross_width_fraction": 0.38,
+              "puddle_cross_radius_min_m": 0.45,
+              "puddle_cross_radius_max_m": 1.25,
+              "puddle_strength_exponent": 0.5,
+              "puddle_outline_vertices": 32,
+              "puddle_outline_wobble": 0.08,
+              "puddle_outline_lobes": 3,
+              "puddle_center_alpha": 0.68,
+              "puddle_edge_alpha": 0.08,
+              "puddle_inner_radius_fraction": 0.72,
+              "puddle_wet_outer_scale": 1.22,
+              "puddle_wet_alpha": 0.38,
+              "ripple_cell_m": 0.85,
+              "ripple_period_s": 1.45,
+              "ripple_ring_width_fraction": 0.025,
+              "ripple_height_m": 0.004,
+              "ripple_brightness": 0.085
+            },
+            "changes_gis_geometry": false,
+            "models_drainage": false,
+            "models_snow_depth": false,
+            "mask_semantics": "UNDERLYING_GEOMETRIC_ROAD"
+          },
+          "mask_semantics": "GEOMETRIC_VISIBLE_ROAD_WEATHER_ATTENUATION_IGNORED"
+        },
+        "lighting": {
+          "time_of_day": {
+            "schema": "firelane.time-of-day.v1",
+            "revision": "illustrative-day-cycle-v1",
+            "period": "day",
+            "source_kind": "SIMULATION",
+            "is_measured": false,
+            "basis": "ILLUSTRATIVE_PRESET_NOT_ASTRONOMICAL",
+            "sun": {
+              "azimuth_deg": 145,
+              "elevation_deg": 62,
+              "color": 16773599,
+              "intensity": 3.15
+            },
+            "sky": {
+              "background_color": 15134193,
+              "color": 15331839,
+              "ground_color": 11905428,
+              "intensity": 1.25,
+              "weather_tint_scale": 1
+            },
+            "exposure": 1,
+            "streetlights_enabled": false,
+            "shadow": {
+              "map_size": 2048,
+              "half_extent_m": 70,
+              "bias": -0.0002,
+              "normal_bias": 0.025,
+              "radius": 2,
+              "enabled": true,
+              "focus_m": [
+                4.990234375,
+                138.154296875
+              ],
+              "sun_position_world_m": [
+                146.19952630364554,
+                463.0177176952212,
+                63.51347192636038
+              ],
+              "camera": {
+                "left": -70,
+                "right": 70,
+                "bottom": -70,
+                "top": 182.2,
+                "near": 0.5,
+                "far": 856.6
+              }
+            },
+            "weather": {
+              "mode": "clear",
+              "strength": 0
+            },
+            "atmosphere": {
+              "background_color": 15134193,
+              "fog_color": null,
+              "fog_density_per_m": 0,
+              "sun_intensity": 3.15,
+              "sky_intensity": 1.25,
+              "exposure": 1
+            },
+            "weather_coupling": "TIME_BASELINE_THEN_WEATHER"
+          },
+          "streetlights": {
+            "schema": "firelane.gis-streetlights.v1",
+            "revision": "gis-lightpoles-v1",
+            "source_kind": "GIS_POSITION_WITH_SIMULATED_LIGHTS",
+            "position_status": "GIS_SOURCE_NO_SNAP",
+            "is_measured": false,
+            "period": "day",
+            "enabled": false,
+            "source": {
+              "path": "web/data/lightpoles.geojson",
+              "sha256": "9293409249ba470cb0f2366125bc696b08b8da735b96bae0c3596a8d6c8c2fe3",
+              "count": 1143
+            },
+            "frame": {
+              "metric_crs": "EPSG:5186",
+              "origin": [
+                193319.86059711163,
+                283487.9611762134
+              ],
+              "units": "m",
+              "ground_axes": [
+                "east",
+                "north"
+              ]
+            },
+            "rendered_count": 1143,
+            "outside_count": 0,
+            "active_ids": [],
+            "parameters": {
+              "height_m": 6,
+              "arm_length_m": 0.8,
+              "pole_radius_m": 0.07,
+              "light_intensity_cd": 900,
+              "light_distance_m": 32,
+              "light_angle_rad": 1.0471975511965976,
+              "light_penumbra": 0.8,
+              "light_decay": 2,
+              "max_active_lights": 8,
+              "selection_radius_m": 100,
+              "cast_shadow": false,
+              "orientation_basis": "NEAREST_GIS_ROAD_DISPLAY_CENTERLINE"
+            }
+          }
+        },
+        "fault_simulation": {
+          "site_id": "gis-cctv-site-56",
+          "direction_id": "gis-cctv-site-56:DM-193325-283628-1GLE:south",
+          "mode": "normal",
+          "source_kind": "SIMULATION",
+          "is_mock": true,
+          "is_actual_failure": false,
+          "warning": false,
+          "reason_code": "NO_SIMULATED_FAULT",
+          "reason": "영상 입력이 가능합니다. AI 분석은 실행하지 않았습니다.",
+          "image_available": true,
+          "analysis_input_usable": true,
+          "analysis_status": "NOT_RUN",
+          "passability": null
+        },
+        "road_mask": {
+          "encoding": "PNG_UINT8",
+          "label_space": "firelane.visible-road.binary.v2",
+          "labels": {
+            "nonroad": 0,
+            "road": 255
+          },
+          "visibility": "VISIBLE_ONLY",
+          "includes": [
+            "ROAD_MARKINGS",
+            "ROAD_SHADOWS"
+          ],
+          "excludes": [
+            "SIDEWALKS",
+            "VEHICLES",
+            "OBSTACLES",
+            "BUILDINGS",
+            "OCCLUDED_ROAD"
+          ],
+          "model_mapping": {
+            "dataset": "Cityscapes",
+            "road_train_id": 0,
+            "sidewalk_train_id": 1,
+            "sidewalk_included": false
+          },
+          "width": 1920,
+          "height": 1080,
+          "basis": "DISPLAYED_SCENE_GEOMETRY",
+          "real_world_ground_truth": false
+        },
+        "camera": {
+          "gctv_number": 4,
+          "site_id": "gis-cctv-site-56",
+          "direction_id": "gis-cctv-site-56:DM-193325-283628-1GLE:south",
+          "cctv_site_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+          "source_feature_index": 56,
+          "registration_reason": null,
+          "direction_number": 3,
+          "display_label": "GCTV 4-3",
+          "settings_status": "TRIAL_NOT_FIELD_VERIFIED",
+          "config": {
+            "height_m": 5,
+            "tilt_deg": 20,
+            "horizontal_fov_deg": 60,
+            "aspect_ratio": 1.7777777777777777,
+            "preview_depth_m": 180,
+            "position": [
+              5.277167153875186,
+              151.871783318073
+            ],
+            "heading_deg": 181.31508143258267
+          },
+          "pose": {
+            "position": [
+              5.277167153875186,
+              5,
+              -151.871783318073
+            ],
+            "forward": [
+              -0.021566402044220306,
+              -0.3420201433256687,
+              0.9394451084881735
+            ],
+            "right": [
+              -0.9997366029143361,
+              0,
+              -0.02295048568773832
+            ],
+            "up": [
+              -0.00784952840431397,
+              0.9396926207859084,
+              0.3419300562166784
+            ],
+            "vertical_fov_deg": 35.98339777135764,
+            "near": 0.1,
+            "far": 180,
+            "ground_polygon": [
+              [
+                -76.32105229607215,
+                11.11846930271355
+              ],
+              [
+                80.33041488884882,
+                7.522294825245865
+              ],
+              [
+                9.58948129557492,
+                145.36948123905688
+              ],
+              [
+                0.6710124501378552,
+                145.57421835781105
+              ]
+            ]
+          },
+          "reference_model": "Hanwha Vision XNO-6080RG",
+          "lens_distortion": "NOT_APPLIED_UNCALIBRATED"
+        },
+        "scene": {
+          "kind": "REAL_GIS_REVIEW",
+          "version": 1,
+          "frame": {
+            "source_crs": "EPSG:4326",
+            "metric_crs": "EPSG:5186",
+            "origin": [
+              193319.86059711163,
+              283487.9611762134
+            ],
+            "origin_lonlat": [
+              126.92669160070326,
+              35.14774052254556
+            ],
+            "units": "m",
+            "ground_axes": [
+              "east",
+              "north"
+            ],
+            "height_axis": "up",
+            "coordinate_quantization_m": 0.001,
+            "elevation_status": "unknown; two-dimensional ground plane, source DEM z is not used"
+          },
+          "bounds": [
+            -1410.192,
+            -479.672,
+            1401.618,
+            1076.483
+          ],
+          "sources": [
+            {
+              "path": "data/processed/segments.geojson",
+              "sha256": "8af69c13874f241a5799b13e84672431e5b61b972671702269c472ca1368ca1e",
+              "bytes": 1261803,
+              "role": "roads",
+              "source_crs": "EPSG:4326 (longitude, latitude)",
+              "source_stage": "processed GIS",
+              "license_status": "local review only; redistribution conditions not established by this extract"
+            },
+            {
+              "path": "web/data/buildings.geojson",
+              "sha256": "2d075ba1b031b7598c6c8ef5c16e7d38c1acef19aaefd664bf882071936414ed",
+              "bytes": 3011601,
+              "role": "buildings",
+              "source_crs": "EPSG:4326 (longitude, latitude)",
+              "source_stage": "published GIS derivative",
+              "license_status": "local review only; redistribution conditions not established by this extract"
+            },
+            {
+              "path": "web/data/poi.geojson",
+              "sha256": "1d099ac177ff64e5c4b7296fa432ac632f0040352ef5acb0f1643cd9ac95568c",
+              "bytes": 525100,
+              "role": "poi",
+              "source_crs": "EPSG:4326 (longitude, latitude)",
+              "source_stage": "published GIS derivative",
+              "license_status": "local review only; redistribution conditions not established by this extract"
+            },
+            {
+              "path": "/workspace/fire-lane/scene3d/data/building_ledger.csv",
+              "file_name": "building_ledger.csv",
+              "sha256": "8c8ab97ba1779c019bf2ae2d496874debf4ddf966002477686eaebcbe05e8323",
+              "bytes": 864356,
+              "role": "building_ledger",
+              "source_stage": "user supplied building ledger CSV",
+              "encoding": "utf-8-sig",
+              "record_count": 1989,
+              "row_number_basis": "CSV record including header as row 1; blank physical lines excluded",
+              "license_status": "local review only; redistribution conditions not established by this extract"
+            },
+            {
+              "path": "scene3d/gis/expansion-scope.json",
+              "role": "expansion_scope",
+              "sha256": "9f59724bfc71ff7a945950dada6f7f96348be6356fb418cc157c51363d4f49f4",
+              "bytes": 2257,
+              "source_crs": "EPSG:4326 (longitude, latitude)",
+              "source_stage": "complete available GIS feature collections and display envelope"
+            }
+          ],
+          "appearance_mode": "realistic",
+          "appearance_revision": "weathered-road-v3-gis-surface",
+          "base_site_sha256": "68caf0d434cc689e4fc17acd118a2214562994e276569ad884ddafc348fe28fd",
+          "base_cameras_sha256": "1fd5cb7d40ffacd015a9f49a86c0077f6b69d62ff1d63c7ab57ed8c549b375d2",
+          "gis_expansion_sha256": "4aecccbfc868381ef13edfd3bfc24d122255b25b5b3897b5be61862fa55eaa29",
+          "scope_sha256": "9f59724bfc71ff7a945950dada6f7f96348be6356fb418cc157c51363d4f49f4"
+        },
+        "placement_snapshot": {
+          "placements": [
+            {
+              "id": "trial-vehicle-1",
+              "label": "2020 스포티지 더 볼드 QL · 기본형 1",
+              "model_id": "sportage-2020-simplified-v1",
+              "center_m": [
+                5.093562319989255,
+                143.89531006023736
+              ],
+              "heading_deg": 1.3150814325827014,
+              "dimensions_m": {
+                "length": 4.485,
+                "width": 2.1,
+                "height": 1.635
+              },
+              "source_kind": "VEHICLE_TRIAL",
+              "size_basis": "WITH_MIRRORS",
+              "value_status": "TEST",
+              "object_role": "obstruction",
+              "model_source": {
+                "kind": "USER_DOCUMENT",
+                "file_name": "2020년_스포티지_기본형_차량크기_제원표.docx",
+                "sha256": "d0dc166629f9f77cfdfee61f5e7962b83b2a158884a766212be40b9e1396936e",
+                "document_date": "2026-09-18",
+                "claimed_reference": "기아 스포티지 카탈로그 2020년 7월판 제원표, PDF 12쪽",
+                "external_catalog_verified": false,
+                "dimension_status": "USER_DOCUMENT_VALUES",
+                "height_basis": "루프랙 제외",
+                "body_width_basis": "사이드미러 제외"
+              }
+            }
+          ],
+          "source_kind": "VEHICLE_TRIAL",
+          "value_status": "TEST",
+          "storage": "MEMORY_ONLY",
+          "area_basis": "DISPLAY_ROAD_SURFACE",
+          "road_check": "DISPLAY_ROAD_UNION_CONTAINMENT",
+          "bounds": [
+            -1410.192,
+            -479.672,
+            1401.618,
+            1076.483
+          ]
+        },
+        "validation": {
+          "real_camera_match": "NOT_VERIFIED",
+          "ai_analysis": "NOT_RUN",
+          "passability": null,
+          "analysis_input_usable": true,
+          "input_reason_code": "NO_SIMULATED_FAULT",
+          "input_reason": "영상 입력이 가능합니다. AI 분석은 실행하지 않았습니다."
+        }
+      }
+    },
+    {
+      "name": "user-placed-virtual",
+      "path": "/tmp/firelane-cctv-id-captures/GCTV105/GCTV105_2.png",
+      "evidence": "/workspace/fire-lane/.review/2026-10-26-cctv-id/browser/captures/user-placed-virtual",
+      "bytes": 3908630,
+      "sha256": "b609b8ef40d648350d515e53d8cb5446bc43b4e559e49b9b7e01c32621b12fc8",
+      "mask_values": [
+        0,
+        255
+      ],
+      "metadata": {
+        "kind": "VIRTUAL_CCTV_CAPTURE",
+        "version": 2,
+        "source_kind": "simulation",
+        "value_status": "TEST",
+        "captured_at": "2026-10-26T05:00:32.155Z",
+        "image": {
+          "width": 1920,
+          "height": 1080,
+          "mime_type": "image/png",
+          "overlays": "NONE"
+        },
+        "weather": {
+          "schema": "firelane.virtual-weather.v1",
+          "revision": "synthetic-weather-v2",
+          "source_kind": "SIMULATION",
+          "is_mock": true,
+          "is_measured": false,
+          "basis": "ARBITRARY_VISUAL_PRESET_NOT_MEASURED",
+          "mode": "clear",
+          "strength": 0,
+          "phase_s": 0,
+          "seed": 82917,
+          "preset": {
+            "fog_density_per_m": 0,
+            "background_tint": 15134193,
+            "sun_intensity_scale": 1,
+            "sky_intensity_scale": 1,
+            "road_darkening": 0,
+            "road_snow_tint": 0,
+            "road_roughness": null,
+            "precipitation_count": 0,
+            "precipitation_max_alpha": 0
+          },
+          "surface": {
+            "revision": "road-surface-weather-v2",
+            "seed": 82917,
+            "basis": "ARBITRARY_VISUAL_SURFACE_NOT_MEASURED",
+            "snow": {
+              "distribution": "EDGE_INWARD",
+              "strength": 0,
+              "appearance": "LOW_VISUAL_BANKS_WITH_MELTED_EDGES"
+            },
+            "puddles": {
+              "distribution": "FIXED_SEEDED_PATCHES",
+              "strength": 0,
+              "appearance": "WET_RIM_AND_SEEDED_RAIN_RIPPLES",
+              "animation": "WEATHER_PHASE_S"
+            },
+            "parameters": {
+              "snow_edge_fraction_min": 0.02,
+              "snow_edge_fraction_gain": 0.44,
+              "snow_strength_exponent": 1.5,
+              "snow_ragged_min": 0.78,
+              "snow_segment_m": 2,
+              "snow_noise_wavelength_m": 8,
+              "snow_bank_height_m": 0.11,
+              "snow_bank_ridge_fraction": 0.38,
+              "snow_melt_start_fraction": 0.68,
+              "snow_edge_noise_scale_per_m": 3.8,
+              "snow_edge_feather_fraction": 0.14,
+              "visual_elevation_m": 0.078,
+              "puddle_spacing_m": 18,
+              "puddle_lateral_width_fraction": 0.28,
+              "puddle_long_radius_min_m": 1.1,
+              "puddle_long_radius_max_m": 2.8,
+              "puddle_cross_width_fraction": 0.38,
+              "puddle_cross_radius_min_m": 0.45,
+              "puddle_cross_radius_max_m": 1.25,
+              "puddle_strength_exponent": 0.5,
+              "puddle_outline_vertices": 32,
+              "puddle_outline_wobble": 0.08,
+              "puddle_outline_lobes": 3,
+              "puddle_center_alpha": 0.68,
+              "puddle_edge_alpha": 0.08,
+              "puddle_inner_radius_fraction": 0.72,
+              "puddle_wet_outer_scale": 1.22,
+              "puddle_wet_alpha": 0.38,
+              "ripple_cell_m": 0.85,
+              "ripple_period_s": 1.45,
+              "ripple_ring_width_fraction": 0.025,
+              "ripple_height_m": 0.004,
+              "ripple_brightness": 0.085
+            },
+            "changes_gis_geometry": false,
+            "models_drainage": false,
+            "models_snow_depth": false,
+            "mask_semantics": "UNDERLYING_GEOMETRIC_ROAD"
+          },
+          "mask_semantics": "GEOMETRIC_VISIBLE_ROAD_WEATHER_ATTENUATION_IGNORED"
+        },
+        "lighting": {
+          "time_of_day": {
+            "schema": "firelane.time-of-day.v1",
+            "revision": "illustrative-day-cycle-v1",
+            "period": "day",
+            "source_kind": "SIMULATION",
+            "is_measured": false,
+            "basis": "ILLUSTRATIVE_PRESET_NOT_ASTRONOMICAL",
+            "sun": {
+              "azimuth_deg": 145,
+              "elevation_deg": 62,
+              "color": 16773599,
+              "intensity": 3.15
+            },
+            "sky": {
+              "background_color": 15134193,
+              "color": 15331839,
+              "ground_color": 11905428,
+              "intensity": 1.25,
+              "weather_tint_scale": 1
+            },
+            "exposure": 1,
+            "streetlights_enabled": false,
+            "shadow": {
+              "map_size": 2048,
+              "half_extent_m": 70,
+              "bias": -0.0002,
+              "normal_bias": 0.025,
+              "radius": 2,
+              "enabled": true,
+              "focus_m": [
+                13.466796875,
+                165.361328125
+              ],
+              "sun_position_world_m": [
+                154.67608880364554,
+                463.0177176952212,
+                36.30644067636038
+              ],
+              "camera": {
+                "left": -70,
+                "right": 70,
+                "bottom": -70,
+                "top": 182.2,
+                "near": 0.5,
+                "far": 856.6
+              }
+            },
+            "weather": {
+              "mode": "clear",
+              "strength": 0
+            },
+            "atmosphere": {
+              "background_color": 15134193,
+              "fog_color": null,
+              "fog_density_per_m": 0,
+              "sun_intensity": 3.15,
+              "sky_intensity": 1.25,
+              "exposure": 1
+            },
+            "weather_coupling": "TIME_BASELINE_THEN_WEATHER"
+          },
+          "streetlights": {
+            "schema": "firelane.gis-streetlights.v1",
+            "revision": "gis-lightpoles-v1",
+            "source_kind": "GIS_POSITION_WITH_SIMULATED_LIGHTS",
+            "position_status": "GIS_SOURCE_NO_SNAP",
+            "is_measured": false,
+            "period": "day",
+            "enabled": false,
+            "source": {
+              "path": "web/data/lightpoles.geojson",
+              "sha256": "9293409249ba470cb0f2366125bc696b08b8da735b96bae0c3596a8d6c8c2fe3",
+              "count": 1143
+            },
+            "frame": {
+              "metric_crs": "EPSG:5186",
+              "origin": [
+                193319.86059711163,
+                283487.9611762134
+              ],
+              "units": "m",
+              "ground_axes": [
+                "east",
+                "north"
+              ]
+            },
+            "rendered_count": 1143,
+            "outside_count": 0,
+            "active_ids": [],
+            "parameters": {
+              "height_m": 6,
+              "arm_length_m": 0.8,
+              "pole_radius_m": 0.07,
+              "light_intensity_cd": 900,
+              "light_distance_m": 32,
+              "light_angle_rad": 1.0471975511965976,
+              "light_penumbra": 0.8,
+              "light_decay": 2,
+              "max_active_lights": 8,
+              "selection_radius_m": 100,
+              "cast_shadow": false,
+              "orientation_basis": "NEAREST_GIS_ROAD_DISPLAY_CENTERLINE"
+            }
+          }
+        },
+        "fault_simulation": {
+          "site_id": "virtual-cctv-565e6efd-0fe0-4dd6-b6be-c61b3375039b-105",
+          "direction_id": "virtual-cctv-565e6efd-0fe0-4dd6-b6be-c61b3375039b-105-direction-1",
+          "mode": "normal",
+          "source_kind": "SIMULATION",
+          "is_mock": true,
+          "is_actual_failure": false,
+          "warning": false,
+          "reason_code": "NO_SIMULATED_FAULT",
+          "reason": "영상 입력이 가능합니다. AI 분석은 실행하지 않았습니다.",
+          "image_available": true,
+          "analysis_input_usable": true,
+          "analysis_status": "NOT_RUN",
+          "passability": null
+        },
+        "road_mask": {
+          "encoding": "PNG_UINT8",
+          "label_space": "firelane.visible-road.binary.v2",
+          "labels": {
+            "nonroad": 0,
+            "road": 255
+          },
+          "visibility": "VISIBLE_ONLY",
+          "includes": [
+            "ROAD_MARKINGS",
+            "ROAD_SHADOWS"
+          ],
+          "excludes": [
+            "SIDEWALKS",
+            "VEHICLES",
+            "OBSTACLES",
+            "BUILDINGS",
+            "OCCLUDED_ROAD"
+          ],
+          "model_mapping": {
+            "dataset": "Cityscapes",
+            "road_train_id": 0,
+            "sidewalk_train_id": 1,
+            "sidewalk_included": false
+          },
+          "width": 1920,
+          "height": 1080,
+          "basis": "DISPLAYED_SCENE_GEOMETRY",
+          "real_world_ground_truth": false
+        },
+        "camera": {
+          "gctv_number": 105,
+          "site_id": "virtual-cctv-565e6efd-0fe0-4dd6-b6be-c61b3375039b-105",
+          "direction_id": "virtual-cctv-565e6efd-0fe0-4dd6-b6be-c61b3375039b-105-direction-1",
+          "cctv_site_id": null,
+          "source_feature_index": null,
+          "registration_reason": "등록 GCTV만 공통 API로 보낼 수 있음",
+          "settings_status": "TRIAL_NOT_FIELD_VERIFIED",
+          "config": {
+            "height_m": 5,
+            "tilt_deg": 20,
+            "horizontal_fov_deg": 60,
+            "aspect_ratio": 1.7777777777777777,
+            "preview_depth_m": 180,
+            "position": [
+              13.182429772922536,
+              151.6053359623872
+            ],
+            "heading_deg": 1.3150814325827014
+          },
+          "pose": {
+            "position": [
+              13.182429772922536,
+              5,
+              -151.6053359623872
+            ],
+            "forward": [
+              0.021566402044220487,
+              -0.3420201433256687,
+              -0.9394451084881735
+            ],
+            "right": [
+              0.9997366029143361,
+              0,
+              0.022950485687738515
+            ],
+            "up": [
+              0.007849528404314035,
+              0.9396926207859084,
+              -0.3419300562166784
+            ],
+            "vertical_fov_deg": 35.98339777135764,
+            "near": 0.1,
+            "far": 180,
+            "ground_polygon": [
+              [
+                -61.87081796205109,
+                295.9548244552143
+              ],
+              [
+                8.870115631222802,
+                158.10763804140328
+              ],
+              [
+                17.788584476659867,
+                157.90290092264914
+              ],
+              [
+                94.7806492228699,
+                292.3586499777466
+              ]
+            ]
+          },
+          "reference_model": "Hanwha Vision XNO-6080RG",
+          "lens_distortion": "NOT_APPLIED_UNCALIBRATED",
+          "position_status": "USER_PLACED_VIRTUAL",
+          "display_number": 1,
+          "display_name": "가상 CCTV 1",
+          "display_label": "가상 CCTV 1",
+          "installation": {
+            "kind": "USER_PLACED_VIRTUAL",
+            "position_status": "USER_PLACED_VIRTUAL",
+            "session_id": "565e6efd-0fe0-4dd6-b6be-c61b3375039b",
+            "number": 105,
+            "display_number": 1,
+            "display_name": "가상 CCTV 1"
+          }
+        },
+        "scene": {
+          "kind": "REAL_GIS_REVIEW",
+          "version": 1,
+          "frame": {
+            "source_crs": "EPSG:4326",
+            "metric_crs": "EPSG:5186",
+            "origin": [
+              193319.86059711163,
+              283487.9611762134
+            ],
+            "origin_lonlat": [
+              126.92669160070326,
+              35.14774052254556
+            ],
+            "units": "m",
+            "ground_axes": [
+              "east",
+              "north"
+            ],
+            "height_axis": "up",
+            "coordinate_quantization_m": 0.001,
+            "elevation_status": "unknown; two-dimensional ground plane, source DEM z is not used"
+          },
+          "bounds": [
+            -1410.192,
+            -479.672,
+            1401.618,
+            1076.483
+          ],
+          "sources": [
+            {
+              "path": "data/processed/segments.geojson",
+              "sha256": "8af69c13874f241a5799b13e84672431e5b61b972671702269c472ca1368ca1e",
+              "bytes": 1261803,
+              "role": "roads",
+              "source_crs": "EPSG:4326 (longitude, latitude)",
+              "source_stage": "processed GIS",
+              "license_status": "local review only; redistribution conditions not established by this extract"
+            },
+            {
+              "path": "web/data/buildings.geojson",
+              "sha256": "2d075ba1b031b7598c6c8ef5c16e7d38c1acef19aaefd664bf882071936414ed",
+              "bytes": 3011601,
+              "role": "buildings",
+              "source_crs": "EPSG:4326 (longitude, latitude)",
+              "source_stage": "published GIS derivative",
+              "license_status": "local review only; redistribution conditions not established by this extract"
+            },
+            {
+              "path": "web/data/poi.geojson",
+              "sha256": "1d099ac177ff64e5c4b7296fa432ac632f0040352ef5acb0f1643cd9ac95568c",
+              "bytes": 525100,
+              "role": "poi",
+              "source_crs": "EPSG:4326 (longitude, latitude)",
+              "source_stage": "published GIS derivative",
+              "license_status": "local review only; redistribution conditions not established by this extract"
+            },
+            {
+              "path": "/workspace/fire-lane/scene3d/data/building_ledger.csv",
+              "file_name": "building_ledger.csv",
+              "sha256": "8c8ab97ba1779c019bf2ae2d496874debf4ddf966002477686eaebcbe05e8323",
+              "bytes": 864356,
+              "role": "building_ledger",
+              "source_stage": "user supplied building ledger CSV",
+              "encoding": "utf-8-sig",
+              "record_count": 1989,
+              "row_number_basis": "CSV record including header as row 1; blank physical lines excluded",
+              "license_status": "local review only; redistribution conditions not established by this extract"
+            },
+            {
+              "path": "scene3d/gis/expansion-scope.json",
+              "role": "expansion_scope",
+              "sha256": "9f59724bfc71ff7a945950dada6f7f96348be6356fb418cc157c51363d4f49f4",
+              "bytes": 2257,
+              "source_crs": "EPSG:4326 (longitude, latitude)",
+              "source_stage": "complete available GIS feature collections and display envelope"
+            }
+          ],
+          "appearance_mode": "realistic",
+          "appearance_revision": "weathered-road-v3-gis-surface",
+          "base_site_sha256": "68caf0d434cc689e4fc17acd118a2214562994e276569ad884ddafc348fe28fd",
+          "base_cameras_sha256": "1fd5cb7d40ffacd015a9f49a86c0077f6b69d62ff1d63c7ab57ed8c549b375d2",
+          "gis_expansion_sha256": "4aecccbfc868381ef13edfd3bfc24d122255b25b5b3897b5be61862fa55eaa29",
+          "scope_sha256": "9f59724bfc71ff7a945950dada6f7f96348be6356fb418cc157c51363d4f49f4"
+        },
+        "placement_snapshot": {
+          "placements": [
+            {
+              "id": "trial-vehicle-1",
+              "label": "2020 스포티지 더 볼드 QL · 기본형 1",
+              "model_id": "sportage-2020-simplified-v1",
+              "center_m": [
+                5.093562319989255,
+                143.89531006023736
+              ],
+              "heading_deg": 1.3150814325827014,
+              "dimensions_m": {
+                "length": 4.485,
+                "width": 2.1,
+                "height": 1.635
+              },
+              "source_kind": "VEHICLE_TRIAL",
+              "size_basis": "WITH_MIRRORS",
+              "value_status": "TEST",
+              "object_role": "obstruction",
+              "model_source": {
+                "kind": "USER_DOCUMENT",
+                "file_name": "2020년_스포티지_기본형_차량크기_제원표.docx",
+                "sha256": "d0dc166629f9f77cfdfee61f5e7962b83b2a158884a766212be40b9e1396936e",
+                "document_date": "2026-09-18",
+                "claimed_reference": "기아 스포티지 카탈로그 2020년 7월판 제원표, PDF 12쪽",
+                "external_catalog_verified": false,
+                "dimension_status": "USER_DOCUMENT_VALUES",
+                "height_basis": "루프랙 제외",
+                "body_width_basis": "사이드미러 제외"
+              }
+            }
+          ],
+          "source_kind": "VEHICLE_TRIAL",
+          "value_status": "TEST",
+          "storage": "MEMORY_ONLY",
+          "area_basis": "DISPLAY_ROAD_SURFACE",
+          "road_check": "DISPLAY_ROAD_UNION_CONTAINMENT",
+          "bounds": [
+            -1410.192,
+            -479.672,
+            1401.618,
+            1076.483
+          ]
+        },
+        "validation": {
+          "real_camera_match": "NOT_VERIFIED",
+          "ai_analysis": "NOT_RUN",
+          "passability": null,
+          "analysis_input_usable": true,
+          "input_reason_code": "NO_SIMULATED_FAULT",
+          "input_reason": "영상 입력이 가능합니다. AI 분석은 실행하지 않았습니다."
+        }
+      }
+    }
+  ],
+  "synthetic_api_calls": [
+    {
+      "method": "POST",
+      "path": "/photos",
+      "source": "BROWSER_SYNTHETIC_RESPONSE_NOT_REAL_API",
+      "dataset": "simulation",
+      "authorization_present": true,
+      "metadata": {
+        "road_segment_id": "DM-193325-283628-1GLE",
+        "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+        "source_kind": "simulation",
+        "captured_at": "2026-10-26T04:59:27.413Z",
+        "masking_status": "not_required",
+        "privacy_review_ref": "simulation-test",
+        "scenario_id": "browser-cctv-id-normal",
+        "scene_version": "capture-20261026045927413"
+      },
+      "manifest": {
+        "format": "firelane.scene3d-experiment/2",
+        "format_status": "LOCAL_CLIENT_MANIFEST",
+        "schema_agreement": "PENDING_GAYEON_AGREEMENT",
+        "source_kind": "simulation",
+        "scenario_id": "browser-cctv-id-normal",
+        "scene_version": "capture-20261026045927413",
+        "capture_filename": "GCTV4-3_0004.png",
+        "capture": {
+          "kind": "VIRTUAL_CCTV_CAPTURE",
+          "version": 2,
+          "source_kind": "simulation",
+          "value_status": "TEST",
+          "captured_at": "2026-10-26T04:59:27.413Z",
+          "image": {
+            "width": 1920,
+            "height": 1080,
+            "mime_type": "image/png",
+            "overlays": "NONE"
+          },
+          "camera": {
+            "gctv_number": 4,
+            "site_id": "gis-cctv-site-56",
+            "direction_id": "gis-cctv-site-56:DM-193325-283628-1GLE:south",
+            "cctv_site_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+            "source_feature_index": 56,
+            "registration_reason": null,
+            "direction_number": 3,
+            "display_label": "GCTV 4-3",
+            "settings_status": "TRIAL_NOT_FIELD_VERIFIED",
+            "config": {
+              "height_m": 5,
+              "tilt_deg": 20,
+              "horizontal_fov_deg": 60,
+              "aspect_ratio": 1.7777777777777777,
+              "preview_depth_m": 180,
+              "position": [
+                5.277167153875186,
+                151.871783318073
+              ],
+              "heading_deg": 181.31508143258267
+            },
+            "pose": {
+              "position": [
+                5.277167153875186,
+                5,
+                -151.871783318073
+              ],
+              "forward": [
+                -0.021566402044220306,
+                -0.3420201433256687,
+                0.9394451084881735
+              ],
+              "right": [
+                -0.9997366029143361,
+                0,
+                -0.02295048568773832
+              ],
+              "up": [
+                -0.00784952840431397,
+                0.9396926207859084,
+                0.3419300562166784
+              ],
+              "vertical_fov_deg": 35.98339777135764,
+              "near": 0.1,
+              "far": 180,
+              "ground_polygon": [
+                [
+                  -76.32105229607215,
+                  11.11846930271355
+                ],
+                [
+                  80.33041488884882,
+                  7.522294825245865
+                ],
+                [
+                  9.58948129557492,
+                  145.36948123905688
+                ],
+                [
+                  0.6710124501378552,
+                  145.57421835781105
+                ]
+              ]
+            },
+            "reference_model": "Hanwha Vision XNO-6080RG",
+            "lens_distortion": "NOT_APPLIED_UNCALIBRATED"
+          },
+          "scene": {
+            "kind": "REAL_GIS_REVIEW",
+            "version": 1,
+            "frame": {
+              "source_crs": "EPSG:4326",
+              "metric_crs": "EPSG:5186",
+              "origin": [
+                193319.86059711163,
+                283487.9611762134
+              ],
+              "origin_lonlat": [
+                126.92669160070326,
+                35.14774052254556
+              ],
+              "units": "m",
+              "ground_axes": [
+                "east",
+                "north"
+              ],
+              "height_axis": "up",
+              "coordinate_quantization_m": 0.001,
+              "elevation_status": "unknown; two-dimensional ground plane, source DEM z is not used"
+            },
+            "bounds": [
+              -1410.192,
+              -479.672,
+              1401.618,
+              1076.483
+            ],
+            "sources": [
+              {
+                "path": "data/processed/segments.geojson",
+                "sha256": "8af69c13874f241a5799b13e84672431e5b61b972671702269c472ca1368ca1e",
+                "bytes": 1261803,
+                "role": "roads",
+                "source_crs": "EPSG:4326 (longitude, latitude)",
+                "source_stage": "processed GIS",
+                "license_status": "local review only; redistribution conditions not established by this extract"
+              },
+              {
+                "path": "web/data/buildings.geojson",
+                "sha256": "2d075ba1b031b7598c6c8ef5c16e7d38c1acef19aaefd664bf882071936414ed",
+                "bytes": 3011601,
+                "role": "buildings",
+                "source_crs": "EPSG:4326 (longitude, latitude)",
+                "source_stage": "published GIS derivative",
+                "license_status": "local review only; redistribution conditions not established by this extract"
+              },
+              {
+                "path": "web/data/poi.geojson",
+                "sha256": "1d099ac177ff64e5c4b7296fa432ac632f0040352ef5acb0f1643cd9ac95568c",
+                "bytes": 525100,
+                "role": "poi",
+                "source_crs": "EPSG:4326 (longitude, latitude)",
+                "source_stage": "published GIS derivative",
+                "license_status": "local review only; redistribution conditions not established by this extract"
+              },
+              {
+                "path": "/workspace/fire-lane/scene3d/data/building_ledger.csv",
+                "file_name": "building_ledger.csv",
+                "sha256": "8c8ab97ba1779c019bf2ae2d496874debf4ddf966002477686eaebcbe05e8323",
+                "bytes": 864356,
+                "role": "building_ledger",
+                "source_stage": "user supplied building ledger CSV",
+                "encoding": "utf-8-sig",
+                "record_count": 1989,
+                "row_number_basis": "CSV record including header as row 1; blank physical lines excluded",
+                "license_status": "local review only; redistribution conditions not established by this extract"
+              },
+              {
+                "path": "scene3d/gis/expansion-scope.json",
+                "role": "expansion_scope",
+                "sha256": "9f59724bfc71ff7a945950dada6f7f96348be6356fb418cc157c51363d4f49f4",
+                "bytes": 2257,
+                "source_crs": "EPSG:4326 (longitude, latitude)",
+                "source_stage": "complete available GIS feature collections and display envelope"
+              }
+            ],
+            "appearance_mode": "realistic",
+            "appearance_revision": "weathered-road-v3-gis-surface",
+            "base_site_sha256": "68caf0d434cc689e4fc17acd118a2214562994e276569ad884ddafc348fe28fd",
+            "base_cameras_sha256": "1fd5cb7d40ffacd015a9f49a86c0077f6b69d62ff1d63c7ab57ed8c549b375d2",
+            "gis_expansion_sha256": "4aecccbfc868381ef13edfd3bfc24d122255b25b5b3897b5be61862fa55eaa29",
+            "scope_sha256": "9f59724bfc71ff7a945950dada6f7f96348be6356fb418cc157c51363d4f49f4"
+          },
+          "placement_snapshot": {
+            "placements": [],
+            "source_kind": "VEHICLE_TRIAL",
+            "value_status": "TEST",
+            "storage": "MEMORY_ONLY",
+            "area_basis": "DISPLAY_ROAD_SURFACE",
+            "road_check": "DISPLAY_ROAD_UNION_CONTAINMENT",
+            "bounds": [
+              -1410.192,
+              -479.672,
+              1401.618,
+              1076.483
+            ]
+          },
+          "weather": {
+            "schema": "firelane.virtual-weather.v1",
+            "revision": "synthetic-weather-v2",
+            "source_kind": "SIMULATION",
+            "is_mock": true,
+            "is_measured": false,
+            "basis": "ARBITRARY_VISUAL_PRESET_NOT_MEASURED",
+            "mode": "clear",
+            "strength": 0,
+            "phase_s": 0,
+            "seed": 82917,
+            "preset": {
+              "fog_density_per_m": 0,
+              "background_tint": 15134193,
+              "sun_intensity_scale": 1,
+              "sky_intensity_scale": 1,
+              "road_darkening": 0,
+              "road_snow_tint": 0,
+              "road_roughness": null,
+              "precipitation_count": 0,
+              "precipitation_max_alpha": 0
+            },
+            "surface": {
+              "revision": "road-surface-weather-v2",
+              "seed": 82917,
+              "basis": "ARBITRARY_VISUAL_SURFACE_NOT_MEASURED",
+              "snow": {
+                "distribution": "EDGE_INWARD",
+                "strength": 0,
+                "appearance": "LOW_VISUAL_BANKS_WITH_MELTED_EDGES"
+              },
+              "puddles": {
+                "distribution": "FIXED_SEEDED_PATCHES",
+                "strength": 0,
+                "appearance": "WET_RIM_AND_SEEDED_RAIN_RIPPLES",
+                "animation": "WEATHER_PHASE_S"
+              },
+              "parameters": {
+                "snow_edge_fraction_min": 0.02,
+                "snow_edge_fraction_gain": 0.44,
+                "snow_strength_exponent": 1.5,
+                "snow_ragged_min": 0.78,
+                "snow_segment_m": 2,
+                "snow_noise_wavelength_m": 8,
+                "snow_bank_height_m": 0.11,
+                "snow_bank_ridge_fraction": 0.38,
+                "snow_melt_start_fraction": 0.68,
+                "snow_edge_noise_scale_per_m": 3.8,
+                "snow_edge_feather_fraction": 0.14,
+                "visual_elevation_m": 0.078,
+                "puddle_spacing_m": 18,
+                "puddle_lateral_width_fraction": 0.28,
+                "puddle_long_radius_min_m": 1.1,
+                "puddle_long_radius_max_m": 2.8,
+                "puddle_cross_width_fraction": 0.38,
+                "puddle_cross_radius_min_m": 0.45,
+                "puddle_cross_radius_max_m": 1.25,
+                "puddle_strength_exponent": 0.5,
+                "puddle_outline_vertices": 32,
+                "puddle_outline_wobble": 0.08,
+                "puddle_outline_lobes": 3,
+                "puddle_center_alpha": 0.68,
+                "puddle_edge_alpha": 0.08,
+                "puddle_inner_radius_fraction": 0.72,
+                "puddle_wet_outer_scale": 1.22,
+                "puddle_wet_alpha": 0.38,
+                "ripple_cell_m": 0.85,
+                "ripple_period_s": 1.45,
+                "ripple_ring_width_fraction": 0.025,
+                "ripple_height_m": 0.004,
+                "ripple_brightness": 0.085
+              },
+              "changes_gis_geometry": false,
+              "models_drainage": false,
+              "models_snow_depth": false,
+              "mask_semantics": "UNDERLYING_GEOMETRIC_ROAD"
+            },
+            "mask_semantics": "GEOMETRIC_VISIBLE_ROAD_WEATHER_ATTENUATION_IGNORED"
+          },
+          "lighting": {
+            "time_of_day": {
+              "schema": "firelane.time-of-day.v1",
+              "revision": "illustrative-day-cycle-v1",
+              "period": "day",
+              "source_kind": "SIMULATION",
+              "is_measured": false,
+              "basis": "ILLUSTRATIVE_PRESET_NOT_ASTRONOMICAL",
+              "sun": {
+                "azimuth_deg": 145,
+                "elevation_deg": 62,
+                "color": 16773599,
+                "intensity": 3.15
+              },
+              "sky": {
+                "background_color": 15134193,
+                "color": 15331839,
+                "ground_color": 11905428,
+                "intensity": 1.25,
+                "weather_tint_scale": 1
+              },
+              "exposure": 1,
+              "streetlights_enabled": false,
+              "shadow": {
+                "map_size": 2048,
+                "half_extent_m": 70,
+                "bias": -0.0002,
+                "normal_bias": 0.025,
+                "radius": 2,
+                "enabled": true,
+                "focus_m": [
+                  4.990234375,
+                  138.154296875
+                ],
+                "sun_position_world_m": [
+                  146.19952630364554,
+                  463.0177176952212,
+                  63.51347192636038
+                ],
+                "camera": {
+                  "left": -70,
+                  "right": 70,
+                  "bottom": -70,
+                  "top": 182.2,
+                  "near": 0.5,
+                  "far": 856.6
+                }
+              },
+              "weather": {
+                "mode": "clear",
+                "strength": 0
+              },
+              "atmosphere": {
+                "background_color": 15134193,
+                "fog_color": null,
+                "fog_density_per_m": 0,
+                "sun_intensity": 3.15,
+                "sky_intensity": 1.25,
+                "exposure": 1
+              },
+              "weather_coupling": "TIME_BASELINE_THEN_WEATHER"
+            },
+            "streetlights": {
+              "schema": "firelane.gis-streetlights.v1",
+              "revision": "gis-lightpoles-v1",
+              "source_kind": "GIS_POSITION_WITH_SIMULATED_LIGHTS",
+              "position_status": "GIS_SOURCE_NO_SNAP",
+              "is_measured": false,
+              "period": "day",
+              "enabled": false,
+              "source": {
+                "path": "web/data/lightpoles.geojson",
+                "sha256": "9293409249ba470cb0f2366125bc696b08b8da735b96bae0c3596a8d6c8c2fe3",
+                "count": 1143
+              },
+              "frame": {
+                "metric_crs": "EPSG:5186",
+                "origin": [
+                  193319.86059711163,
+                  283487.9611762134
+                ],
+                "units": "m",
+                "ground_axes": [
+                  "east",
+                  "north"
+                ]
+              },
+              "rendered_count": 1143,
+              "outside_count": 0,
+              "active_ids": [],
+              "parameters": {
+                "height_m": 6,
+                "arm_length_m": 0.8,
+                "pole_radius_m": 0.07,
+                "light_intensity_cd": 900,
+                "light_distance_m": 32,
+                "light_angle_rad": 1.0471975511965976,
+                "light_penumbra": 0.8,
+                "light_decay": 2,
+                "max_active_lights": 8,
+                "selection_radius_m": 100,
+                "cast_shadow": false,
+                "orientation_basis": "NEAREST_GIS_ROAD_DISPLAY_CENTERLINE"
+              }
+            }
+          },
+          "fault_simulation": {
+            "site_id": "gis-cctv-site-56",
+            "direction_id": "gis-cctv-site-56:DM-193325-283628-1GLE:south",
+            "mode": "normal",
+            "source_kind": "SIMULATION",
+            "is_mock": true,
+            "is_actual_failure": false,
+            "warning": false,
+            "reason_code": "NO_SIMULATED_FAULT",
+            "reason": "영상 입력이 가능합니다. AI 분석은 실행하지 않았습니다.",
+            "image_available": true,
+            "analysis_input_usable": true,
+            "analysis_status": "NOT_RUN",
+            "passability": null
+          },
+          "road_mask": {
+            "encoding": "PNG_UINT8",
+            "label_space": "firelane.visible-road.binary.v2",
+            "labels": {
+              "nonroad": 0,
+              "road": 255
+            },
+            "visibility": "VISIBLE_ONLY",
+            "includes": [
+              "ROAD_MARKINGS",
+              "ROAD_SHADOWS"
+            ],
+            "excludes": [
+              "SIDEWALKS",
+              "VEHICLES",
+              "OBSTACLES",
+              "BUILDINGS",
+              "OCCLUDED_ROAD"
+            ],
+            "model_mapping": {
+              "dataset": "Cityscapes",
+              "road_train_id": 0,
+              "sidewalk_train_id": 1,
+              "sidewalk_included": false
+            },
+            "width": 1920,
+            "height": 1080,
+            "basis": "DISPLAYED_SCENE_GEOMETRY",
+            "real_world_ground_truth": false
+          },
+          "validation": {
+            "real_camera_match": "NOT_VERIFIED",
+            "ai_analysis": "NOT_RUN",
+            "passability": null,
+            "analysis_input_usable": true,
+            "input_reason_code": "NO_SIMULATED_FAULT",
+            "input_reason": "영상 입력이 가능합니다. AI 분석은 실행하지 않았습니다."
+          }
+        },
+        "road": {
+          "road_segment_id": "DM-193325-283628-1GLE",
+          "source_path": "data/processed/segments.geojson",
+          "source_sha256": "8af69c13874f241a5799b13e84672431e5b61b972671702269c472ca1368ca1e",
+          "source_properties": {
+            "seg_id": "DM00248",
+            "width_min_m": 6.77,
+            "width_max_m": null,
+            "verdict": "needs_cv",
+            "unknown_reason": null,
+            "cctv_dist_m": 2.3,
+            "cv_feasible": true,
+            "width_verified": false,
+            "midpoint_fallback": false,
+            "inherited": false,
+            "width_src": "ngii1k",
+            "width_disagree_m": 0.65,
+            "road_name": "백서로",
+            "road_side": "0",
+            "road_bt_m": 16,
+            "seg_label": "백서로 159-239",
+            "light_count": 16,
+            "in_emd": true,
+            "route_usage": 11,
+            "merged_n": 1,
+            "merge_why": null,
+            "cov_ngii1k": 0.917,
+            "cov_ngii": 0.917,
+            "cov_silpok": 0.917,
+            "n_sample": 11,
+            "n_try": 12,
+            "width_cov": 0.917,
+            "length_m": 32.7,
+            "run_length_m": 246.2,
+            "nfa_designated": true,
+            "seg_uid": "DM-193325-283628-1GLE",
+            "z": 21.3
+          }
+        },
+        "analysis_request": {
+          "config_id": "cfg-segformer-b0-corridor-v1",
+          "vehicle_profile_id": "vehicle-midsize-pumper-team-v1"
+        },
+        "expected_result": {
+          "scenario": "normal",
+          "expected_free_width_m": null,
+          "basis": "Registration transport regression only; synthetic API responses; not a width or passability experiment.",
+          "declared_before_analysis": true,
+          "basis_kind": "USER_DEFINED_SCENARIO_NOT_MODEL_OUTPUT"
+        },
+        "vehicle_width_context": {
+          "vehicle_profile_id": "vehicle-midsize-pumper-team-v1",
+          "decision_width_m": 2.5,
+          "scene_model_width_m": 2.31,
+          "status": "TEMPORARY_PROFILE_MODEL_WIDTH_MISMATCH",
+          "scene_model_modified": false
+        }
+      },
+      "idempotency_key_present": true,
+      "png_matches_fixed_capture": true
+    },
+    {
+      "method": "POST",
+      "path": "/analysis-jobs",
+      "source": "BROWSER_SYNTHETIC_RESPONSE_NOT_REAL_API",
+      "dataset": "simulation",
+      "authorization_present": true,
+      "body": {
+        "client_run_id": "3d-run-12ce8fa8-5e34-47df-ae8d-8feb0cbc3b6c",
+        "photo_id": "synthetic-photo-1",
+        "config_id": "cfg-segformer-b0-corridor-v1",
+        "vehicle_profile_id": "vehicle-midsize-pumper-team-v1"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/analysis-jobs/synthetic-job-1",
+      "source": "BROWSER_SYNTHETIC_RESPONSE_NOT_REAL_API",
+      "dataset": "simulation",
+      "authorization_present": true
+    },
+    {
+      "method": "GET",
+      "path": "/roads/status",
+      "source": "BROWSER_SYNTHETIC_RESPONSE_NOT_REAL_API",
+      "dataset": "simulation",
+      "authorization_present": true
+    }
+  ],
+  "page_errors": [],
+  "console_errors": [],
+  "source_hashes": {
+    "scene3d/app/main.js": "d6ccf5e02c2641b90cd6ec016d204f1125d2ec50f6e8f36bcf4de8f093c379b9",
+    "scene3d/app/press.js": "7ed813aeaf3b17b1fdcce6f4776ef3671bf786d1c194af39d10700b4c66712a4",
+    "scene3d/app/recover.js": "bfd905835f65f86b5e31ae4fa10bc65bd15b3d581f86aa20c70e328292600223",
+    "scene3d/app/request.js": "cf3c090a400c9ce86590bd61fd070490f4bc8e8cfedfe15d34f2fcf840ee9aa3",
+    "scene3d/app/status-text.js": "61ae9dbaaa56e0d0658c4f311a3eaa012a913cc089115079d46d98603f3aa7be",
+    "scene3d/cctv/camera-math.js": "c3c248a1bccbf9c4b320052fad8a5cc8fbf626707ebd51172993ac951e60f46b",
+    "scene3d/cctv/camera-search.js": "5123c7d46a66517b8925488acd7ecbfa4e772173c68161c7a6e4f6f40c91b5df",
+    "scene3d/cctv/direction-selection.js": "9c70bbc68461012b19915e766020116d76eb28162da9fa0107268a7c70c2cb9c",
+    "scene3d/cctv/direction-shortcuts.js": "05c5c186b01e3c5afa709a125feeff9da7f3b7ef4ec3436cd9f5abb18b5fc384",
+    "scene3d/cctv/display.js": "7327c0fb57d41e826a869ecc39f9711ce0d4645d1cdbe2a1c932378b5bf5480d",
+    "scene3d/cctv/expansion-review.js": "6bde13aac92906404ef895e139c0da69d25dbb18e323e296f2601797b6e87dff",
+    "scene3d/cctv/main.js": "e72c9169240e522d722fbe3f4db6cee545eb956c7f1886ec4b23509cb80b1e93",
+    "scene3d/cctv/preview-layout.js": "709db66419e8e20dd17092e8d5109984b2dbc4f9ca280ba4125b6ba8d6bd2076",
+    "scene3d/cctv/preview-resize.js": "fcc29f51e33a005ef4612de74c8388811c4ec2e430188102b9cd299be78f94fe",
+    "scene3d/cctv/registered-directions.js": "84ab7bbd9c1dd9c3cf164395fa8b3c8ca28c7001c7643b7d681b7bb608f9e638",
+    "scene3d/cctv/review-data.js": "11c14d062ade598de0cc574420a9130480d660edec501254599a32f7004b58fe",
+    "scene3d/cctv/road-directions.js": "755f87ccd8f38960ca3ddd8f5de11e38fc6f45d7a6d035ad8ab440b894b2d7de",
+    "scene3d/cctv/road-placement.js": "62dad07b19e4b88aac1a9c9f200a25043e86249ed40f6c859dac27cc4290b065",
+    "scene3d/cctv/capture-client.js": "8a663e3a207bbb4afbc950e37e0abcef8e33505bbe37c2dfb4857182f23a507f",
+    "scene3d/cctv/analysis-api.js": "74064c9894bedf6bad9201fc966f1a99c8b43bc5b473796920f0c30bb9e2c4c7",
+    "scene3d/cctv/analysis-input.js": "df0e8d5effe795de7ba4a0eb04f02324aa378befc273c1960bc36d3a7beb0345",
+    "scene3d/cctv/camera-registration.js": "65b48171c856bffdc94d88b052c10709670ad66b4ccfcfd86627386cf347bc63",
+    "scene3d/cctv/virtual-camera-state.js": "33921af9cdf9dc8baaa8426509b9f6d593d3a20982adf732069dd29dcdd6210d",
+    "scene3d/cctv/capture-frame.js": "1aa84a9a47472bf28ba7964d4351d480f769c5afd280b310cd2dfbc20111b25d",
+    "scene3d/cctv/fault-simulation.js": "f80192edba9bef67bb9af4cc3a123b7112ac6dac4b9ffdb0b992791f38005dcc",
+    "scene3d/core/editor.js": "ae57503b8b4be341ecf6e8de4a22b94dc76d9a60c3e65c41253f808ce4d6a513",
+    "scene3d/core/events.js": "793c5a2aa4e2b2f06d147a3cb98a625873e7d0cab57b7462d12bcae7fcb3dc45",
+    "scene3d/core/exact-polygon.js": "246a22b14752de02b44b6e6115d36990e1fbc5ac34572926458ba295d143a97e",
+    "scene3d/core/geometry.js": "273797556a0fcff41ff3af29c40c32222080d7224374d3d5483611a4f484ee51",
+    "scene3d/core/history.js": "8a169336329fcbf84dfd2629d628ebc681c17a82f9cbdd95e746752b166e6733",
+    "scene3d/core/numeric-interval.js": "c1186c08870673dd8e909a612cd40867154d24915925c8b1c4e9526b0685c036",
+    "scene3d/core/placement-certainty.js": "8a9f7db68ecc56ada87af0a7d84da948e733fc4b415c76d0ece8831ff6baa978",
+    "scene3d/core/placement.js": "aa7590d5b047787982c8186d7327b7e1f645b9e9a29dffd7fd1a51117a541b6c",
+    "scene3d/core/policy.js": "6b58232406ec144cf12dcd851d521eb82baef50353c3ac03e039044011cbaa04",
+    "scene3d/core/readiness.js": "66bf0110004e64106cc9c32a9c5004a16019d6a1bdf2eee8c42e87d46a112a02",
+    "scene3d/core/scene-package.js": "6f38e228c9897b46b6b4cc6cb68c01fd89cbe2e0b76f255cb030af3fb051681a",
+    "scene3d/fixtures/trial-road.js": "3664f6ecc82d43fa1fc2da09e17860f09c03029b749b4b3641889ba288f42a51",
+    "scene3d/gis/appearance-controls.js": "258a9671b79302dae9b6d50c52d6a066e864cc9f950c13cce2cad1f13d39f623",
+    "scene3d/gis/appearance.js": "4e68d0068fd9b4f4af23051e782e7dbda2ea118d994acafc6d668e9950f56a46",
+    "scene3d/gis/building-adjustments.js": "72733e7e6c1fbadfebe14d10952ebadbd4c10da8f50ba6fff3c85a6534371a2a",
+    "scene3d/gis/daylight.js": "0c2b78b59c30863a44f463fcc58b30166595d98a5efdc61fb6c46de90b5db7d7",
+    "scene3d/gis/expansion.js": "70fe868d304566e9e7fd7cf06b7829b33bf5bf97e602f27991173e47717a6e87",
+    "scene3d/gis/main.js": "e1fb558037d0b19d66c184fecc29ff05f8741ba8c947265bdea27589b92ebf62",
+    "scene3d/gis/objects.js": "8ec356408cf0e209e2154e7b10ae31a9f63bcd3c848e2870d51b91f9577c9a45",
+    "scene3d/gis/photo-reference-data.js": "f910d7e9bac41127812dff1f99cce02f255a49aea7b01f84aaaa33afae35b707",
+    "scene3d/gis/photo-reference.js": "e7e51e61512b50f5aef5575755df35c89ef743599ddb1bd1fe6bf0536bd1830d",
+    "scene3d/gis/road-boundaries.js": "f9b8d510b463534a3139f30ca7843ca8f6edf5eafb93e392fc325e54200b8367",
+    "scene3d/gis/road-markings.js": "e0593181de76b7a2914517e9a82e65b4859fc9247899dafdf2dbbddea599b07b",
+    "scene3d/gis/road-width-review.js": "083fc957b4b98ebfdfb1e34226d123cece8c340d7a6cd801cae4c338abd3abea",
+    "scene3d/gis/roadview-details.js": "0740ec4d9e27e1391ed3d15173b2569a2421bfd2c9544d813e024267c6b3a3d2",
+    "scene3d/gis/roadview-materials.js": "379a960667795917f870d73da967958eebd74bad85e8aeda23212086cbd5a267",
+    "scene3d/gis/roadview-reference.js": "d0e8a35f3d175103d5a67450e84e12ac737eaa51cd3500da4fb4c50370f4b0de",
+    "scene3d/gis/roof-details.js": "2953f794401bbd14764b46e979c4a65f59cd4026c625541f1a27ea2be5e332d9",
+    "scene3d/gis/roof-reference.js": "82eda39c6eb1f67c96fb1ee861a446d066ec59b68d4fa89f3a6278f03c77bf96",
+    "scene3d/gis/surface-materials.js": "58e5dfab75c7294da8bad0691b65f3d899a4a896b181f1671f467890dfdb4bb6",
+    "scene3d/gis/junction-display.js": "78dbb914cca40967472ca687208f7ec4756548b7ccad20437233bd683102fab3",
+    "scene3d/integrated/camera-picker.js": "3228a3bb27f568736c328111cca9443c003fee2f2f2c6286dfa1a9c6ef656427",
+    "scene3d/integrated/preview-card.js": "fd3ef37c381ed8fd284d949f6c66c07b14fef25fb0a9e71d6300c52966cb689b",
+    "scene3d/integrated/virtual-camera-editor.js": "cc56ffbf4f3698a2c43814eaa8217b5d4477d20b89c57cdb019863a43f276304",
+    "scene3d/integrated/cctv-fault-controls.js": "6ee2bd77e0a70f9d564340ec705dde678d448a31dc8363e6589de3c06106e0d5",
+    "scene3d/integrated/time-controls.js": "888ff93547b3d4d29b8de09e7a476ab701a063bc0c10ca9a37e23e8273f0ca4b",
+    "scene3d/integrated/weather-controls.js": "d8f493bb67ee2121a670bfa21c2af78083ed2af29824a9c8e13e905e7ea5b5a0",
+    "scene3d/integrated/analysis-panel.js": "bc0c4c294a220778d9a6b9d9c53e2a17e1bcd9abafaae69257d78041aaed513d",
+    "scene3d/integrated/place-picker.js": "5436afcafe8e68bbf80dcfd4914ac1b9b30d4ea611a9c9112817e3c22e1698a8",
+    "scene3d/integrated/place-search.js": "2dc43bde2c2d36bf1de3ca82677dcf76dbf48f5d849bb3a1008fbdef00f4c001",
+    "scene3d/vehicles/display-units.js": "85d8cf116d0e05cc1ab7c46481c444e3c23f272acf760c4ecbc02025ebafcb92",
+    "scene3d/vehicles/main.js": "734bd7ba5cafe4ec5f5ad7d73a9acbac7ab926254c5325722d172a83eb59e690",
+    "scene3d/vehicles/catalog.js": "57959249da92e402e9672611ee470ef158db4d0f1653f5a508dbd6a7e5a4300e",
+    "scene3d/view/fit-points.js": "a380262aa57a9fca5e9627e0b6508eb6c540f2995b368dae7ab5c5b851198cd5",
+    "scene3d/view/ground-frame.js": "d73b2278c9482df5939208315e67739c911b65b3daf087335a2618585c2fe216",
+    "scene3d/view/interim-view.js": "d0e8d3e53c0e6a60e467fd00087bd68b473bf2f9d6be394fab0f7a0b337e23dc",
+    "scene3d/view/model-loader.js": "c5855cffb741a6614be5d7d421e4e1dc9b933bc4cc1a06f26498482306c358d7",
+    "scene3d/view/rotate-handle.js": "2046d6a1bc53e58f4583130588a843eb41de46334059345e5334d62616c5aebf",
+    "scene3d/lighting/time-of-day.js": "3cbb7ab4214d0cf070ae3c84b17ba2f9c9e7fab78475defd4b471e806c87044f",
+    "scene3d/lighting/capture-contract.js": "b69bc95b6bbda7d4ccc2197cce15286152da92afe4be91be933ff690be0fc69a",
+    "scene3d/lighting/streetlights.js": "d2e12ddd645b33dd73fd6c004585bbd20d17e870b5cb296faa35451f53678f7e",
+    "scene3d/weather/surface-culling.js": "7def20f1abd3727a93b4ffca25a5f30b99e8c96fed414f8c16002e9b08028a37",
+    "scene3d/weather/road-surface.js": "7771992d1269731d79383ed9bcf8787c50742c32ecfeccd83a1db1231b5fd725",
+    "scene3d/weather/surface-spec.js": "da60d14a29fe39731bfdb9bc66e65a86fdeca8b3cf746c216115409af9341cd5",
+    "scene3d/weather/surface-material.js": "f3143b88b762120157c7ada4c5a7dcbb712273c8c977116fbcf7015fc984fb96",
+    "scene3d/weather/weather.js": "f2d6aced8106f841de4abd692738a81d04882bc1d1030cc54717f5ca6d20cd3e",
+    "scene3d/data/junction-display/geometry.generated.js": "0997dfac8fb5b49934b981e72bff1583317340efe2b45a2cc4ef25c889c854f8",
+    "scene3d/vehicles/playground/main.js": "54abe387f762d269eb945f930f652de19912ef80412cb128be627dd6374da19a",
+    "scene3d/vehicles/playground/model-layer.js": "b466022c7c26e7be9c47bc14534f48aef172f7271dead656b76cccac0fb969eb",
+    "scene3d/vehicles/playground/state.js": "0e3d6a5a2f0edfa5e564cb1501a9d689d44e157924822295afa16b73b5548f04",
+    "scene3d/vehicles/playground/view.js": "201a8a0ecf6df0fd9b716f86ebfebb7c1a1ec5b431774cf035cf6d5df4740b61",
+    "scene3d/vehicles/playground/road-placement.js": "2adcb9bace44460e14d7209521371eb1ec415b4d9eebb0f555404dbbb8d8e8c6",
+    "scene3d/vehicles/playground/pan-scale.js": "dc83426c1d56a716b71f7807522fafb8f71452739bb4797936568ffa1425ca75",
+    "scene3d/vehicles/playground/navigation.js": "1d56ae1f0389802f243010051a5bce1821ec59aa68d1d58bd31368234e5fca70",
+    "scene3d/vehicles/playground/obstacle-resize-drag.js": "65904c366b50e1002cca386efd94d0e89642375b03cf942909b77cd733c19eed",
+    "scene3d/vehicles/playground/label-zoom.js": "7beaa00f4bcc737dbce068fa171eb9c1fba3d951eb559e6ea27ccd017834ae20",
+    "scene3d/vehicles/playground/obstacle-drag.js": "23ba42e8919932b55a1b02cad5d7f40cb0a6bd3f56b6ba98917160ba84f7ec13"
+  },
+  "source_hashes_before": {
+    "scene3d/app/main.js": "d6ccf5e02c2641b90cd6ec016d204f1125d2ec50f6e8f36bcf4de8f093c379b9",
+    "scene3d/app/press.js": "7ed813aeaf3b17b1fdcce6f4776ef3671bf786d1c194af39d10700b4c66712a4",
+    "scene3d/app/recover.js": "bfd905835f65f86b5e31ae4fa10bc65bd15b3d581f86aa20c70e328292600223",
+    "scene3d/app/request.js": "cf3c090a400c9ce86590bd61fd070490f4bc8e8cfedfe15d34f2fcf840ee9aa3",
+    "scene3d/app/status-text.js": "61ae9dbaaa56e0d0658c4f311a3eaa012a913cc089115079d46d98603f3aa7be",
+    "scene3d/cctv/camera-math.js": "c3c248a1bccbf9c4b320052fad8a5cc8fbf626707ebd51172993ac951e60f46b",
+    "scene3d/cctv/camera-search.js": "5123c7d46a66517b8925488acd7ecbfa4e772173c68161c7a6e4f6f40c91b5df",
+    "scene3d/cctv/direction-selection.js": "9c70bbc68461012b19915e766020116d76eb28162da9fa0107268a7c70c2cb9c",
+    "scene3d/cctv/direction-shortcuts.js": "05c5c186b01e3c5afa709a125feeff9da7f3b7ef4ec3436cd9f5abb18b5fc384",
+    "scene3d/cctv/display.js": "7327c0fb57d41e826a869ecc39f9711ce0d4645d1cdbe2a1c932378b5bf5480d",
+    "scene3d/cctv/expansion-review.js": "6bde13aac92906404ef895e139c0da69d25dbb18e323e296f2601797b6e87dff",
+    "scene3d/cctv/main.js": "e72c9169240e522d722fbe3f4db6cee545eb956c7f1886ec4b23509cb80b1e93",
+    "scene3d/cctv/preview-layout.js": "709db66419e8e20dd17092e8d5109984b2dbc4f9ca280ba4125b6ba8d6bd2076",
+    "scene3d/cctv/preview-resize.js": "fcc29f51e33a005ef4612de74c8388811c4ec2e430188102b9cd299be78f94fe",
+    "scene3d/cctv/registered-directions.js": "84ab7bbd9c1dd9c3cf164395fa8b3c8ca28c7001c7643b7d681b7bb608f9e638",
+    "scene3d/cctv/review-data.js": "11c14d062ade598de0cc574420a9130480d660edec501254599a32f7004b58fe",
+    "scene3d/cctv/road-directions.js": "755f87ccd8f38960ca3ddd8f5de11e38fc6f45d7a6d035ad8ab440b894b2d7de",
+    "scene3d/cctv/road-placement.js": "62dad07b19e4b88aac1a9c9f200a25043e86249ed40f6c859dac27cc4290b065",
+    "scene3d/cctv/capture-client.js": "8a663e3a207bbb4afbc950e37e0abcef8e33505bbe37c2dfb4857182f23a507f",
+    "scene3d/cctv/analysis-api.js": "74064c9894bedf6bad9201fc966f1a99c8b43bc5b473796920f0c30bb9e2c4c7",
+    "scene3d/cctv/analysis-input.js": "df0e8d5effe795de7ba4a0eb04f02324aa378befc273c1960bc36d3a7beb0345",
+    "scene3d/cctv/camera-registration.js": "65b48171c856bffdc94d88b052c10709670ad66b4ccfcfd86627386cf347bc63",
+    "scene3d/cctv/virtual-camera-state.js": "33921af9cdf9dc8baaa8426509b9f6d593d3a20982adf732069dd29dcdd6210d",
+    "scene3d/cctv/capture-frame.js": "1aa84a9a47472bf28ba7964d4351d480f769c5afd280b310cd2dfbc20111b25d",
+    "scene3d/cctv/fault-simulation.js": "f80192edba9bef67bb9af4cc3a123b7112ac6dac4b9ffdb0b992791f38005dcc",
+    "scene3d/core/editor.js": "ae57503b8b4be341ecf6e8de4a22b94dc76d9a60c3e65c41253f808ce4d6a513",
+    "scene3d/core/events.js": "793c5a2aa4e2b2f06d147a3cb98a625873e7d0cab57b7462d12bcae7fcb3dc45",
+    "scene3d/core/exact-polygon.js": "246a22b14752de02b44b6e6115d36990e1fbc5ac34572926458ba295d143a97e",
+    "scene3d/core/geometry.js": "273797556a0fcff41ff3af29c40c32222080d7224374d3d5483611a4f484ee51",
+    "scene3d/core/history.js": "8a169336329fcbf84dfd2629d628ebc681c17a82f9cbdd95e746752b166e6733",
+    "scene3d/core/numeric-interval.js": "c1186c08870673dd8e909a612cd40867154d24915925c8b1c4e9526b0685c036",
+    "scene3d/core/placement-certainty.js": "8a9f7db68ecc56ada87af0a7d84da948e733fc4b415c76d0ece8831ff6baa978",
+    "scene3d/core/placement.js": "aa7590d5b047787982c8186d7327b7e1f645b9e9a29dffd7fd1a51117a541b6c",
+    "scene3d/core/policy.js": "6b58232406ec144cf12dcd851d521eb82baef50353c3ac03e039044011cbaa04",
+    "scene3d/core/readiness.js": "66bf0110004e64106cc9c32a9c5004a16019d6a1bdf2eee8c42e87d46a112a02",
+    "scene3d/core/scene-package.js": "6f38e228c9897b46b6b4cc6cb68c01fd89cbe2e0b76f255cb030af3fb051681a",
+    "scene3d/fixtures/trial-road.js": "3664f6ecc82d43fa1fc2da09e17860f09c03029b749b4b3641889ba288f42a51",
+    "scene3d/gis/appearance-controls.js": "258a9671b79302dae9b6d50c52d6a066e864cc9f950c13cce2cad1f13d39f623",
+    "scene3d/gis/appearance.js": "4e68d0068fd9b4f4af23051e782e7dbda2ea118d994acafc6d668e9950f56a46",
+    "scene3d/gis/building-adjustments.js": "72733e7e6c1fbadfebe14d10952ebadbd4c10da8f50ba6fff3c85a6534371a2a",
+    "scene3d/gis/daylight.js": "0c2b78b59c30863a44f463fcc58b30166595d98a5efdc61fb6c46de90b5db7d7",
+    "scene3d/gis/expansion.js": "70fe868d304566e9e7fd7cf06b7829b33bf5bf97e602f27991173e47717a6e87",
+    "scene3d/gis/main.js": "e1fb558037d0b19d66c184fecc29ff05f8741ba8c947265bdea27589b92ebf62",
+    "scene3d/gis/objects.js": "8ec356408cf0e209e2154e7b10ae31a9f63bcd3c848e2870d51b91f9577c9a45",
+    "scene3d/gis/photo-reference-data.js": "f910d7e9bac41127812dff1f99cce02f255a49aea7b01f84aaaa33afae35b707",
+    "scene3d/gis/photo-reference.js": "e7e51e61512b50f5aef5575755df35c89ef743599ddb1bd1fe6bf0536bd1830d",
+    "scene3d/gis/road-boundaries.js": "f9b8d510b463534a3139f30ca7843ca8f6edf5eafb93e392fc325e54200b8367",
+    "scene3d/gis/road-markings.js": "e0593181de76b7a2914517e9a82e65b4859fc9247899dafdf2dbbddea599b07b",
+    "scene3d/gis/road-width-review.js": "083fc957b4b98ebfdfb1e34226d123cece8c340d7a6cd801cae4c338abd3abea",
+    "scene3d/gis/roadview-details.js": "0740ec4d9e27e1391ed3d15173b2569a2421bfd2c9544d813e024267c6b3a3d2",
+    "scene3d/gis/roadview-materials.js": "379a960667795917f870d73da967958eebd74bad85e8aeda23212086cbd5a267",
+    "scene3d/gis/roadview-reference.js": "d0e8a35f3d175103d5a67450e84e12ac737eaa51cd3500da4fb4c50370f4b0de",
+    "scene3d/gis/roof-details.js": "2953f794401bbd14764b46e979c4a65f59cd4026c625541f1a27ea2be5e332d9",
+    "scene3d/gis/roof-reference.js": "82eda39c6eb1f67c96fb1ee861a446d066ec59b68d4fa89f3a6278f03c77bf96",
+    "scene3d/gis/surface-materials.js": "58e5dfab75c7294da8bad0691b65f3d899a4a896b181f1671f467890dfdb4bb6",
+    "scene3d/gis/junction-display.js": "78dbb914cca40967472ca687208f7ec4756548b7ccad20437233bd683102fab3",
+    "scene3d/integrated/camera-picker.js": "3228a3bb27f568736c328111cca9443c003fee2f2f2c6286dfa1a9c6ef656427",
+    "scene3d/integrated/preview-card.js": "fd3ef37c381ed8fd284d949f6c66c07b14fef25fb0a9e71d6300c52966cb689b",
+    "scene3d/integrated/virtual-camera-editor.js": "cc56ffbf4f3698a2c43814eaa8217b5d4477d20b89c57cdb019863a43f276304",
+    "scene3d/integrated/cctv-fault-controls.js": "6ee2bd77e0a70f9d564340ec705dde678d448a31dc8363e6589de3c06106e0d5",
+    "scene3d/integrated/time-controls.js": "888ff93547b3d4d29b8de09e7a476ab701a063bc0c10ca9a37e23e8273f0ca4b",
+    "scene3d/integrated/weather-controls.js": "d8f493bb67ee2121a670bfa21c2af78083ed2af29824a9c8e13e905e7ea5b5a0",
+    "scene3d/integrated/analysis-panel.js": "bc0c4c294a220778d9a6b9d9c53e2a17e1bcd9abafaae69257d78041aaed513d",
+    "scene3d/integrated/place-picker.js": "5436afcafe8e68bbf80dcfd4914ac1b9b30d4ea611a9c9112817e3c22e1698a8",
+    "scene3d/integrated/place-search.js": "2dc43bde2c2d36bf1de3ca82677dcf76dbf48f5d849bb3a1008fbdef00f4c001",
+    "scene3d/vehicles/display-units.js": "85d8cf116d0e05cc1ab7c46481c444e3c23f272acf760c4ecbc02025ebafcb92",
+    "scene3d/vehicles/main.js": "734bd7ba5cafe4ec5f5ad7d73a9acbac7ab926254c5325722d172a83eb59e690",
+    "scene3d/vehicles/catalog.js": "57959249da92e402e9672611ee470ef158db4d0f1653f5a508dbd6a7e5a4300e",
+    "scene3d/view/fit-points.js": "a380262aa57a9fca5e9627e0b6508eb6c540f2995b368dae7ab5c5b851198cd5",
+    "scene3d/view/ground-frame.js": "d73b2278c9482df5939208315e67739c911b65b3daf087335a2618585c2fe216",
+    "scene3d/view/interim-view.js": "d0e8d3e53c0e6a60e467fd00087bd68b473bf2f9d6be394fab0f7a0b337e23dc",
+    "scene3d/view/model-loader.js": "c5855cffb741a6614be5d7d421e4e1dc9b933bc4cc1a06f26498482306c358d7",
+    "scene3d/view/rotate-handle.js": "2046d6a1bc53e58f4583130588a843eb41de46334059345e5334d62616c5aebf",
+    "scene3d/lighting/time-of-day.js": "3cbb7ab4214d0cf070ae3c84b17ba2f9c9e7fab78475defd4b471e806c87044f",
+    "scene3d/lighting/capture-contract.js": "b69bc95b6bbda7d4ccc2197cce15286152da92afe4be91be933ff690be0fc69a",
+    "scene3d/lighting/streetlights.js": "d2e12ddd645b33dd73fd6c004585bbd20d17e870b5cb296faa35451f53678f7e",
+    "scene3d/weather/surface-culling.js": "7def20f1abd3727a93b4ffca25a5f30b99e8c96fed414f8c16002e9b08028a37",
+    "scene3d/weather/road-surface.js": "7771992d1269731d79383ed9bcf8787c50742c32ecfeccd83a1db1231b5fd725",
+    "scene3d/weather/surface-spec.js": "da60d14a29fe39731bfdb9bc66e65a86fdeca8b3cf746c216115409af9341cd5",
+    "scene3d/weather/surface-material.js": "f3143b88b762120157c7ada4c5a7dcbb712273c8c977116fbcf7015fc984fb96",
+    "scene3d/weather/weather.js": "f2d6aced8106f841de4abd692738a81d04882bc1d1030cc54717f5ca6d20cd3e",
+    "scene3d/data/junction-display/geometry.generated.js": "0997dfac8fb5b49934b981e72bff1583317340efe2b45a2cc4ef25c889c854f8",
+    "scene3d/vehicles/playground/main.js": "54abe387f762d269eb945f930f652de19912ef80412cb128be627dd6374da19a",
+    "scene3d/vehicles/playground/model-layer.js": "b466022c7c26e7be9c47bc14534f48aef172f7271dead656b76cccac0fb969eb",
+    "scene3d/vehicles/playground/state.js": "0e3d6a5a2f0edfa5e564cb1501a9d689d44e157924822295afa16b73b5548f04",
+    "scene3d/vehicles/playground/view.js": "201a8a0ecf6df0fd9b716f86ebfebb7c1a1ec5b431774cf035cf6d5df4740b61",
+    "scene3d/vehicles/playground/road-placement.js": "2adcb9bace44460e14d7209521371eb1ec415b4d9eebb0f555404dbbb8d8e8c6",
+    "scene3d/vehicles/playground/pan-scale.js": "dc83426c1d56a716b71f7807522fafb8f71452739bb4797936568ffa1425ca75",
+    "scene3d/vehicles/playground/navigation.js": "1d56ae1f0389802f243010051a5bce1821ec59aa68d1d58bd31368234e5fca70",
+    "scene3d/vehicles/playground/obstacle-resize-drag.js": "65904c366b50e1002cca386efd94d0e89642375b03cf942909b77cd733c19eed",
+    "scene3d/vehicles/playground/label-zoom.js": "7beaa00f4bcc737dbce068fa171eb9c1fba3d951eb559e6ea27ccd017834ae20",
+    "scene3d/vehicles/playground/obstacle-drag.js": "23ba42e8919932b55a1b02cad5d7f40cb0a6bd3f56b6ba98917160ba84f7ec13"
+  }
+}

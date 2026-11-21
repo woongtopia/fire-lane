@@ -2,7 +2,7 @@
 /* tools/web_boot_check.mjs — web/js 부팅 스모크 테스트
    ════════════════════════════════════════════════════════════
    maplibre 를 스텁으로 갈아끼우고 main.js 를 실제로 import 해서
-   map.on("load") 까지 돌린다. 문법·그래프 검사가 못 잡는 것을 잡는다.
+   style.load → load 순서로 돌린다. 문법·그래프 검사가 못 잡는 것을 잡는다.
 
    ★ 실제로 잡은 것 2건 (2026-08-21, app.js → web/js 분리 중):
      1. layers/signs.js 최상단에 `placeSigns();` 가 딸려 들어왔다.
@@ -16,20 +16,23 @@
    ★ 한계 — 이걸로 "지도가 제대로 그려진다"는 보장은 안 된다.
      WebGL 이 없어 렌더링 결과는 못 본다. 확인하는 것은
      "모듈 배선이 성립하고 레이어 호출이 전부 나가는가" 까지다.
-     화면은 사람이 봐야 한다:  cd web && python -m http.server 8000
+     화면은 사람이 봐야 한다:  uv run python tools/serve.py 8000
 
-   실행:  node tools/web_boot_check.mjs      (jsdom 필요)
+   실행:  node tools/web_boot_check.mjs          (기본 GIS · jsdom 필요)
+          node tools/web_boot_check.mjs --roi-photo (옛 사진 분석 주소에서도 기본 GIS 유지)
    ════════════════════════════════════════════════════════════ */
 import { resolve, dirname } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const LEGACY_PHOTO_URL = process.argv.includes("--roi-photo");
+const entry = {html:"index.html",module:"js/main.js"};
 
 import { JSDOM } from "jsdom";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
-const dom = new JSDOM(readFileSync(ROOT + "/web/index.html", "utf8"),
-                      { runScripts: "outside-only", url: "http://localhost:8000/" });
+const dom = new JSDOM(readFileSync(ROOT + "/web/" + entry.html, "utf8"),
+                      { runScripts: "outside-only", url: "http://localhost:8000/" + entry.html + (LEGACY_PHOTO_URL ? "?roi-photo=1&road=DM-193327-283490-U9HZ" : "") });
 const w = dom.window;
 
 /* config.js 를 실행한다.
@@ -42,29 +45,48 @@ const w = dom.window;
      못 보므로 그 경로는 여기서 재현 불가능하다. */
 w.eval(readFileSync(ROOT + "/web/config.js", "utf8") + "\n; globalThis.__CFG = CONFIG;");
 
-const calls = { addSource: [], addLayer: [], on: [], addImage: [], addControl: 0, loadCbs: [] };
+const calls = { addSource: [], addLayer: [], on: [], addImage: [], addControl: 0 };
 function stubMap(){
+  const sources = new Map(), events = new Map();
   const m = {
-    on: (ev, a, b) => { calls.on.push(typeof a === "string" ? `${ev}:${a}` : ev);
-                        const cb = typeof a === "function" ? a : b;
-                        if (ev === "load") calls.loadCbs.push(cb); },
-    addSource: (id) => calls.addSource.push(id),
+    on(ev, a, b){
+      const key = typeof a === "string" ? `${ev}:${a}` : ev, cb = typeof a === "function" ? a : b;
+      calls.on.push(key);
+      if(!events.has(key)) events.set(key,[]);
+      events.get(key).push(cb);
+      return this;
+    },
+    off(ev, a, b){
+      const key = typeof a === "string" ? `${ev}:${a}` : ev, cb = typeof a === "function" ? a : b;
+      events.set(key,(events.get(key)||[]).filter(item=>item!==cb));
+      return this;
+    },
+    once(ev, cb){
+      const once=(...args)=>{this.off(ev,once);cb(...args);};
+      return this.on(ev,once);
+    },
+    fire(ev, data){for(const cb of [...(events.get(ev)||[])]) cb(data);return this;},
+    addSource: (id, spec) => {
+      calls.addSource.push(id);
+      sources.set(id, {...spec, setData(data){ this.data = data; }});
+    },
     addLayer: (spec) => calls.addLayer.push(spec.id),
     addImage: (id) => calls.addImage.push(id),
-    hasImage: () => false, getLayer: () => null, getSource: () => null,
+    hasImage: () => false, getLayer: () => null, getSource: id => sources.get(id),
     setPaintProperty(){}, setLayoutProperty(){}, setFilter(){}, moveLayer(){},
     setTerrain(){}, addControl: () => calls.addControl++,
     getCanvas: () => ({ clientWidth: 1200, clientHeight: 800, style: {} }),
     getZoom: () => 16, getPitch: () => 45, getBearing: () => -18,
     getCenter: () => ({ lat: 35.15, lng: 126.92, distanceTo: () => 500 }),
     unproject: () => ({ distanceTo: () => 100, lat: 35.15, lng: 126.92 }),
-    flyTo(){}, transform: { cameraToCenterDistance: 1200 },
+    flyTo(){}, fitBounds(){}, transform: { cameraToCenterDistance: 1200 },
   };
   Object.assign(this, m);
   globalThis.__maps = (globalThis.__maps||[]).concat(this);
   return this;
 }
 w.maplibregl = { Map: stubMap, NavigationControl: class {}, ScaleControl: class {},
+                 LngLat: class { distanceTo(){ return 100; } },
                  Popup: class { setLngLat(){return this;} setHTML(){return this;} addTo(){return this;} } };
 w.requestAnimationFrame = () => 0;
 Object.defineProperty(w, "performance", { value: { now: () => 0 }, configurable: true });
@@ -92,10 +114,10 @@ w.HTMLCanvasElement.prototype.getContext = function () {
       ? () => ({ data: new Uint8ClampedArray(4), width: 192, height: 192 }) : noop });
 };
 
-await import(pathToFileURL(ROOT + "/web/js/main.js").href);
-/* map.on("load") 콜백을 실제로 실행시킨다 — 여기가 원본 880줄의 자리다. */
-if (!calls.loadCbs.length) { console.error("★ load 핸들러가 등록되지 않았다"); process.exit(1); }
-for (const cb of calls.loadCbs) await cb();
+await import(pathToFileURL(ROOT + "/web/" + entry.module).href);
+/* 외부 타일 완료(load) 전에 업무 레이어가 준비되어야 한다. */
+if (!calls.on.includes("style.load")) { console.error("★ style.load 핸들러가 등록되지 않았다"); process.exit(1); }
+for (const map of globalThis.__maps) map.fire("style.load");
 
 console.log("addSource :", calls.addSource.length, calls.addSource.join(" "));
 console.log("addLayer  :", calls.addLayer.length);
@@ -108,17 +130,46 @@ console.log("addControl:", calls.addControl);
    그 핀 레이어도 같이 사라졌다(사용자 결정). 대신 그 자리를 이어받은
    출발·도착 핀과 경로선을 넣는다. 목록을 줄이기만 하면 검사가 약해지므로
    **없앤 만큼 새로 생긴 것을 적는다.** */
-const MUST_LAYERS = ["seg-l","bld-3d","bnd-l","mask-l","mask-soft-l",
+const MUST_LAYERS = ["seg-l","seg-label","bld-3d","bnd-l","mask-l",
                      "hyd-pulse","hyd-pulse2","mk-3d","poi-dot","poi-label",
-                     "od-pin","od-dot","od-route-l",
-                     "mbnd-l","mroute-l","mview-f","mview-halo","mview-l"];
-const missing = MUST_LAYERS.filter(l => !calls.addLayer.includes(l));
+                     "od-pin","od-dot","od-route-l"];
+const expectedLayers = MUST_LAYERS;
+const missing = expectedLayers.filter(l => !calls.addLayer.includes(l));
 if (missing.length) {
   console.error("\n★ 레이어 누락:", missing.join(" "));
   process.exit(1);
 }
-if (!calls.loadCbs.length || calls.addSource.length < 12) {
+if (calls.addLayer.includes("mask-soft-l") || calls.addSource.includes("mask-soft")) {
+  console.error("\n★ 지도 내부를 어둡게 하는 가리개가 생성됐다");
+  process.exit(1);
+}
+if (calls.addSource.length < 12) {
   console.error("\n★ 초기화가 끝까지 안 갔다");
   process.exit(1);
 }
-console.log("\nOK  부팅 · 필수 레이어 " + MUST_LAYERS.length + "개 전부 생성");
+const layerCountBeforeLoad=calls.addLayer.length;
+for (const map of globalThis.__maps){map.fire("load");map.fire("style.load");}
+if(calls.addLayer.length!==layerCountBeforeLoad){
+  console.error("\n★ 늦은 load 또는 중복 style.load가 레이어를 다시 초기화했다");
+  process.exit(1);
+}
+if (globalThis.__maps.length !== 1 || document.querySelector("#minimap,#poi-legend,[data-t=terrain],[data-t=poi]")) {
+  console.error("\n★ 제거한 지도 보조 UI 또는 추가 지도 인스턴스가 생성됐다");
+  process.exit(1);
+}
+/* 발표 비교 페이지(demo.html)는 제거했다. 기본 GIS에 그 잔재가 섞이지 않는지만 본다. */
+const leaked = calls.addLayer.filter(id => id.startsWith("demo-") || id.startsWith("compare-") || id.startsWith("mcompare-"));
+if (leaked.length || document.querySelector("#compare-map-key,.mini-detail-title,[data-act=demo],[data-act=compare]")) {
+  console.error("\n★ 기본 GIS에 제거한 데모 전용 레이어·UI가 섞였다", leaked.join(" "));
+  process.exit(1);
+}
+if (document.querySelector('#roi-photo-panel,.roi-photo-entry,link[href*="roi-photo.css"]') ||
+    document.body.classList.contains("roi-photo-mode") ||
+    calls.addSource.includes("roi-photo-candidate") ||
+    calls.addLayer.some(id => id.startsWith("roi-photo-"))) {
+  console.error("\n★ GIS에 제거한 사진 분석 메뉴·화면·후보 레이어가 생성됐다");
+  process.exit(1);
+}
+// 지도를 닫을 때 등록된 정리 핸들러가 탭 통신 채널과 구독을 해제한다.
+globalThis.__maps[0].fire("remove");
+console.log(`\nOK  ${LEGACY_PHOTO_URL ? "기본 GIS (옛 사진 분석 주소)" : "기본 GIS"} 부팅 · 필수 레이어 ${expectedLayers.length}개 전부 생성`);

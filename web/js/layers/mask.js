@@ -1,21 +1,10 @@
-/* Fire-Lane · 3단 마스크
-   ────────────────────────────────────────────────────────────
-   동명동      원본 밝기      — 판정 대상
-   접근 회랑   살짝 어둡게    — 119안전센터에서 오는 길. 보이되 주역은 아니다
-   그 밖       덮는다         — 스코프 밖
-
-   안전센터는 동명동 밖에 있다(대인 서 1.0km / 지산 동 1.2km).
-   동 경계만 잠그면 출동 경로가 화면에서 잘린다.
-
-   마스크 = 세계에서 동명동을 도려낸 폴리곤. 동 밖을 덮어 스코프를 눈으로
-   못박는다. UI 작업 범위가 동명동을 넘지 않는다는 걸 화면 자체가 말해준다.
-   ──────────────────────────────────────────────────────────── */
+/* Fire-Lane · 지도 범위 밖 가리개
+   mask.geojson은 전체 세계에서 지도 스코프를 뺀 영역이다.
+   동명동과 안전센터 접근 회랑을 포함한 지도 내부에는 음영을 더하지 않는다. */
 import { S } from "../state.js";
+import { addBuildingPlaces } from "./building-places.js";
 
-export function addMask(mask, maskSoft){
-  S.map.addSource("mask-soft",{type:"geojson",data:maskSoft});
-  S.map.addLayer({id:"mask-soft-l",type:"fill",source:"mask-soft",
-    paint:{"fill-color":"#05070b","fill-opacity":.42}});
+export function addMask(mask){
   S.map.addSource("mask",{type:"geojson",data:mask});
   S.map.addLayer({id:"mask-l",type:"fill",source:"mask",
     paint:{"fill-color":"#05070b","fill-opacity":.9}});
@@ -38,4 +27,5 @@ export function addBuildings(bld){
       "fill-extrusion-height":["interpolate",["linear"],["zoom"],13.6,0,14.4,["get","h"]],
       "fill-extrusion-opacity":.88,
       "fill-extrusion-vertical-gradient":true}});
+  addBuildingPlaces(bld);
 }

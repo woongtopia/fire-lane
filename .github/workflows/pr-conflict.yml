@@ -1,0 +1,66 @@
+# 충돌 중에는 pull_request CI가 실행되지 않으므로 별도로 기록한다.
+# 쓰기 토큰으로 PR의 코드를 실행하지 않는다. 도구는 기본 브랜치에서만 받는다.
+# push는 PR의 base가 움직이는 main·dev만 본다. 파트 push는 열린 PR의
+# synchronize가 같은 확인을 돌려 중복이었다(2026-10-23, DECISIONS §342).
+name: PR 충돌 기록
+
+on:
+  pull_request_target:
+    branches: [main, dev, 'part/**', 'feat/**']
+    types: [opened, synchronize, reopened, edited, closed]
+  push:
+    branches: [main, dev]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: '다시 확인할 PR 번호. 비우면 열린 PR과 기존 충돌 이력'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  pull-requests: read
+  issues: write
+
+concurrency:
+  group: pr-conflict-record
+  queue: max
+  cancel-in-progress: false
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: astral-sh/setup-uv@v3
+        with:
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+      - name: 기본 브랜치 설치 확인
+        id: installation
+        shell: uv run --frozen python {0}
+        run: |
+          import os
+          from pathlib import Path
+
+          ready = all(Path(name).is_file() for name in (
+              "tools/pr_conflict.py", ".github/workflows/pr-conflict.yml"))
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"ready={str(ready).lower()}\n")
+          if not ready:
+              message = "기본 브랜치에 충돌 기록 도구·워크플로가 아직 없어 자동 기록을 실행하지 않았습니다. 기본 브랜치 반영 전에는 충돌을 수동으로 기록합니다."
+              print(f"::notice::{message}")
+              with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+                  summary.write(message + "\n")
+      - name: 충돌 이슈와 해결 기록 동기화
+        if: steps.installation.outputs.ready == 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: uv run --frozen python tools/pr_conflict.py sync

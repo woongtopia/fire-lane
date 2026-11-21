@@ -1,32 +1,73 @@
 # 경로별 리뷰 대상과 엄격 검사 범위의 정본. 마지막 매치가 이긴다.
-# 2026-09-21: nav 우지혜, ROI 이가연, 3D 김재웅·백진욱.
-# 개인 핸들은 경로별 검토 담당이다. 조직의 nav·roi·3d 팀 구성은 MASTER §8·§12-1a를 따른다.
+# 2026-10-08: nav 우지혜, ROI 이가연, infra 김재웅, 3D 백진욱.
+# 개인 핸들은 경로별 검토 담당이다. 조직의 nav·roi·infra·3d 팀 구성은 MASTER §8·§12-1a를 따른다.
 # PR/승인 의무는 룰셋이 정한다. # !strict 태그는 기존 검사 강도를 유지한다.
-# 새 3D 경로는 공동 기본 소유를 적용하고 실제 파일 경계 확정 후 세분한다.
-*                        @diyon13 @wlsdnr052475
+# 기본 * 는 연락 담당이다. 명시적인 경로 담당을 확인하고 지정 승인은 MASTER §12-6b를 따른다.
+*                        @diyon13
+
+/scene3d/                @wlsdnr052475
 
 /sources.yaml            @gayeoniii          # !strict
 /src/firelane/           @gayeoniii          # !strict
 /data/                   @gayeoniii          # !strict
-/docs/MASTER.md             @diyon13 @wlsdnr052475  # !strict
-/docs/PLAN.md               @diyon13 @wlsdnr052475  # !strict
-/docs/DECISIONS.md          @diyon13 @wlsdnr052475  # !strict
+/docs/MASTER.md             @diyon13  # !strict
+/docs/PLAN.md               @diyon13  # !strict
+/docs/DECISIONS.md          @diyon13  # !strict
+/docs/ROI_PROGRESS.md       @diyon13
+/docs/PRD.md                @diyon13
+/docs/figures/deploy.svg     @diyon13 @wlsdnr052475  # !strict
+/docs/figures/.lock.json     @diyon13 @wlsdnr052475  # !strict
+# 2026-10-26 전달 문서(outputs/)는 범위 정리·현황 갱신을 재웅이 맡으므로 폴더 전체를 재웅 담당으로 명시한다(개별 파일 줄은 유지).
+/outputs/                   @diyon13
+/outputs/02_요구사항정의서.md @diyon13
+/outputs/03_데이터베이스설계서.md @diyon13
+/outputs/05_시스템및연동설계서.md @diyon13
+/outputs/06_화면설계서.md @diyon13
+/outputs/08_일정및역할계획서.md @diyon13
+/outputs/09_API명세서.md      @diyon13
+/outputs/README.md           @diyon13
 /src/firelane/seg/graph.py   @marscoolcat @gayeoniii  # !strict
 /src/firelane/seg/vehicle.py @marscoolcat @gayeoniii  # !strict
-/Dockerfile              @diyon13 @gayeoniii
-/docker-compose.yml      @diyon13 @gayeoniii
+/Dockerfile              @diyon13
+/docker-compose.yml      @diyon13
 /src/contracts/             @marscoolcat @gayeoniii @diyon13 @wlsdnr052475  # !strict
 /web/style.css           @marscoolcat
 /web/index.html          @marscoolcat @gayeoniii
+/web/roi-photo.css       @marscoolcat @gayeoniii
+/web/cctv-photos.css     @marscoolcat @gayeoniii
+/web/vehicle-assessment.css @marscoolcat @gayeoniii
+/web/demo-photo-sites.json @marscoolcat @gayeoniii
+/web/real-cctv-sites.geojson @marscoolcat @gayeoniii
+/web/demo-road-photos.json @marscoolcat @gayeoniii
+/web/demo-road-widths.json @marscoolcat @gayeoniii
+/web/js/demo/            @marscoolcat @gayeoniii
+/web/js/road-assessment/ @marscoolcat @gayeoniii
+/web/js/shared-incident.js @marscoolcat @gayeoniii
+/web/js/shared-manual-judgments.js @marscoolcat @gayeoniii
+/web/js/segmentation-preview.js @marscoolcat @gayeoniii
+/web/js/segmentation-line.js @marscoolcat @gayeoniii
+/web/js/road-roi.js       @marscoolcat @gayeoniii
+/web/js/road-minimum.js   @marscoolcat @gayeoniii
+/web/js/package.json        @marscoolcat @gayeoniii  # !strict
+/web/js/app.js           @gayeoniii          # !strict
 /web/README.md           @marscoolcat @gayeoniii
 /web/config.js           @marscoolcat @gayeoniii  # !strict
 /web/js/main.js          @gayeoniii          # !strict
 /web/js/data.js          @gayeoniii          # !strict
+/web/js/apartment-candidates.js @marscoolcat @gayeoniii
+/web/js/building-places.js @marscoolcat @gayeoniii
+/web/js/terrain.js       @gayeoniii          # !strict
 /web/js/state.js         @gayeoniii          # !strict
 /web/js/map.js           @gayeoniii          # !strict
 /web/js/basemap.js       @gayeoniii          # !strict
 /web/js/verdict.js       @gayeoniii          # !strict
 /web/js/config-access.js @gayeoniii          # !strict
+/web/js/road-roi.js      @gayeoniii          # !strict
+/web/js/road-minimum.js  @gayeoniii          # !strict
+/web/js/segmentation-line.js @gayeoniii      # !strict
+/web/js/segmentation-preview.js @gayeoniii   # !strict
+/web/js/vehicle-width.js @gayeoniii          # !strict
+/web/js/vehicle-width-catalog.js @gayeoniii  # !strict
 /web/js/dom.js           @marscoolcat @gayeoniii
 /web/js/layers/          @gayeoniii          # !strict
 /web/js/icons/           @marscoolcat @gayeoniii
@@ -38,16 +79,86 @@
 /web/data/route_vehicle.json @marscoolcat @gayeoniii
 /pyproject.toml             @marscoolcat @gayeoniii @diyon13 @wlsdnr052475
 /uv.lock                    @marscoolcat @gayeoniii @diyon13 @wlsdnr052475
-/.github/                   @diyon13 @wlsdnr052475  # !strict
-/.githooks/                 @diyon13 @wlsdnr052475  # !strict
-/.gitignore                 @diyon13 @wlsdnr052475  # !strict
-/.gitattributes             @diyon13 @wlsdnr052475  # !strict
+/.github/                   @diyon13  # !strict
+/.githooks/                 @diyon13  # !strict
+/.gitignore                 @diyon13  # !strict
+/.gitattributes             @diyon13  # !strict
 /.devcontainer/          @gayeoniii @diyon13
 /.env.example            @gayeoniii @diyon13
 /tests/                     @diyon13 @wlsdnr052475  # !strict
 /tools/                     @diyon13 @wlsdnr052475  # !strict
+/tests/scene3d_*.test.mjs    @wlsdnr052475  # !strict
+/tests/test_scene3d_*.py     @wlsdnr052475  # !strict
+/tools/ruleset_check.py     @diyon13  # !strict
+/tests/test_ruleset_check.py @diyon13  # !strict
 /tests/test_route_*.py    @marscoolcat @gayeoniii  # !strict
 /tools/route_probe.py    @marscoolcat @gayeoniii  # !strict
 /tests/test_contract.py     @marscoolcat @gayeoniii @diyon13 @wlsdnr052475  # !strict
-/web/workflow.html          @diyon13 @wlsdnr052475  # !strict
-/web/playbook.html          @diyon13 @wlsdnr052475  # !strict
+/web/workflow.html          @diyon13  # !strict
+/web/playbook.html          @diyon13  # !strict
+
+# 인프라·DB 기반·승인 자동화: 파일 위치가 기능 모듈 안이어도 운영 책임은 재웅.
+/AGENTS.md                  @diyon13
+/CLAUDE.md                  @diyon13
+/README.md                  @diyon13
+/.dockerignore              @diyon13
+/alembic.ini                @diyon13
+/migrations/                @diyon13  # !strict
+/infra/                     @diyon13
+/src/firelane/db_config.py  @diyon13  # !strict
+/src/firelane_api/          @diyon13  # !strict
+/web/js/api-client.js       @diyon13
+/tests/test_api_*.py        @diyon13  # !strict
+/tools/test_api_postgres.py @diyon13  # !strict
+/tools/db_bootstrap.py      @diyon13  # !strict
+/tools/db_check_privileges.py @diyon13  # !strict
+/tools/db_backup.py         @diyon13  # !strict
+/tests/test_db_backup.py    @diyon13  # !strict
+/tools/db_load_roads.py     @diyon13  # !strict
+/tests/test_db_load_roads.py @diyon13  # !strict
+/tools/api_tokens.py        @diyon13  # !strict
+/tools/infra_preflight.py   @diyon13  # !strict
+/tests/test_infra_preflight.py @diyon13  # !strict
+/tools/storage_reconcile.py @diyon13  # !strict
+/tests/test_storage_reconcile.py @diyon13  # !strict
+/tests/test_ec2_ai_test.py  @diyon13  # !strict
+/tests/test_db_tools.py     @diyon13  # !strict
+/tests/test_tools_are_wired.py @diyon13  # !strict
+/tools/dev_review_check.cjs @diyon13  # !strict
+/tests/dev_review_check.test.cjs @diyon13  # !strict
+/tools/owned_paths.py       @diyon13  # !strict
+/tests/test_owned_paths_review.py @diyon13  # !strict
+/tests/test_ownership.py    @diyon13  # !strict
+/tools/render_workflow.py   @diyon13  # !strict
+
+# 내비 내부 구현과 해당 테스트. 공통 그래프·차량·계약 경계의 공동 소유는 유지한다.
+/web/js/ui/route.js          @marscoolcat
+/web/js/route-junctions.js    @marscoolcat
+/web/js/route-cctv-directions.js @marscoolcat
+/tests/web_route*.test.mjs   @marscoolcat  # !strict
+
+# 2026-10-24 파트 연결 한 장(CONNECT)과 인프라 CI·문서 구조 검사·개발 지도 배포 도구는 재웅 담당(DECISIONS §344·§345).
+# CCTV 분석 UI 자료는 UI 담당(가연·지혜). 포괄 * 규칙만으로 새 경로의 승인 범위를 판단하지 않는다.
+/docs/CONNECT.md            @diyon13
+/tests/test_guards.py       @diyon13  # !strict
+/tests/test_pr_conflict_workflow.py @diyon13  # !strict
+/tests/test_reproducibility.py @diyon13  # !strict
+/tests/test_stage_dev_pages.py @diyon13  # !strict
+/tools/ship.py              @diyon13  # !strict
+/tools/stage_dev_pages.py   @diyon13  # !strict
+
+# 2026-10-26 AI 도구 작업 지침(.claude/)은 실험 기록 절차를 담으므로 재웅 담당(DECISIONS §346 뒤 실험 기록 agent).
+/.claude/                   @diyon13
+
+# 기존 EC2의 dev 자동 배포와 배포 회귀는 인프라 담당이다.
+/tools/package_ec2_team.py @diyon13 # !strict
+/tools/dispatch_ec2_deploy.py @diyon13 # !strict
+/tools/deploy_ec2_release.py @diyon13 # !strict
+/tools/fetch_dev_release.py @diyon13 # !strict
+/tests/test_package_ec2_team.py @diyon13 # !strict
+/tests/test_api_compose_https.py @diyon13 # !strict
+/tests/test_ec2_team_site.py @diyon13 # !strict
+/tests/test_ec2_dev_workflow.py @diyon13 # !strict
+/tests/test_deploy_ec2_release.py @diyon13 # !strict
+/tests/test_dev_deploy_iam.py @diyon13 # !strict
+/tests/test_reproducibility.py @diyon13 # !strict

@@ -1,0 +1,89 @@
+{
+  "items": [
+    {
+      "scenario_id": "scenario-18962a5d5e934c7584e4910e7f5c28fb",
+      "name": "시나리오 7",
+      "created_at": "2026-11-19T03:54:37.400916Z",
+      "scene_fingerprint": "643f76be2697ebdf2835415ba5962cb4262799f153585444014b9c749557d3ab",
+      "summary": {
+        "object_count": 2,
+        "virtual_camera_count": 0,
+        "period": "day",
+        "weather": "clear"
+      },
+      "content_path": "/api/v1/scenarios/scenario-18962a5d5e934c7584e4910e7f5c28fb/content",
+      "thumbnail_path": "/api/v1/scenarios/scenario-18962a5d5e934c7584e4910e7f5c28fb/thumbnail"
+    },
+    {
+      "scenario_id": "scenario-5d36fdc54e164c359f7983d4274e3675",
+      "name": "시나리오 5",
+      "created_at": "2026-11-19T00:22:19.630963Z",
+      "scene_fingerprint": "643f76be2697ebdf2835415ba5962cb4262799f153585444014b9c749557d3ab",
+      "summary": {
+        "object_count": 891,
+        "virtual_camera_count": 0,
+        "period": "day",
+        "weather": "clear"
+      },
+      "content_path": "/api/v1/scenarios/scenario-5d36fdc54e164c359f7983d4274e3675/content",
+      "thumbnail_path": "/api/v1/scenarios/scenario-5d36fdc54e164c359f7983d4274e3675/thumbnail"
+    },
+    {
+      "scenario_id": "scenario-34407464fad74aed8f0acd523fe34f53",
+      "name": "시나리오 4",
+      "created_at": "2026-11-13T00:49:18.120401Z",
+      "scene_fingerprint": "4e518ae786bf886d796a2c7432690c6d2af883011ff381d04cf5f910742ec74c",
+      "summary": {
+        "object_count": 891,
+        "virtual_camera_count": 0,
+        "period": "day",
+        "weather": "clear"
+      },
+      "content_path": "/api/v1/scenarios/scenario-34407464fad74aed8f0acd523fe34f53/content",
+      "thumbnail_path": "/api/v1/scenarios/scenario-34407464fad74aed8f0acd523fe34f53/thumbnail"
+    },
+    {
+      "scenario_id": "scenario-bfd72ddc861e42d4807801821297bdd3",
+      "name": "시나리오 3",
+      "created_at": "2026-11-12T05:23:57.981653Z",
+      "scene_fingerprint": "4e518ae786bf886d796a2c7432690c6d2af883011ff381d04cf5f910742ec74c",
+      "summary": {
+        "object_count": 0,
+        "virtual_camera_count": 0,
+        "period": "day",
+        "weather": "clear"
+      },
+      "content_path": "/api/v1/scenarios/scenario-bfd72ddc861e42d4807801821297bdd3/content",
+      "thumbnail_path": "/api/v1/scenarios/scenario-bfd72ddc861e42d4807801821297bdd3/thumbnail"
+    },
+    {
+      "scenario_id": "scenario-0dc7e9bd957f41948e0ac3dedd7c125c",
+      "name": "시나리오 2",
+      "created_at": "2026-11-06T01:24:49.717881Z",
+      "scene_fingerprint": "aa6dff0c1ba18e520f05b17687feb94d74cd0f9865aa85ea28208479f536e0c4",
+      "summary": {
+        "object_count": 1,
+        "virtual_camera_count": 0,
+        "period": "day",
+        "weather": "clear"
+      },
+      "content_path": "/api/v1/scenarios/scenario-0dc7e9bd957f41948e0ac3dedd7c125c/content",
+      "thumbnail_path": "/api/v1/scenarios/scenario-0dc7e9bd957f41948e0ac3dedd7c125c/thumbnail"
+    },
+    {
+      "scenario_id": "scenario-b80eb52abd6b49958d3e3bfcebe1c8f0",
+      "name": "시나리오 1",
+      "created_at": "2026-11-03T08:52:54.034267Z",
+      "scene_fingerprint": "4d778b63061450dd5343185fc4f5e0078380794a3691fd5b6226764dcf170d37",
+      "summary": {
+        "object_count": 0,
+        "virtual_camera_count": 0,
+        "period": "day",
+        "weather": "clear"
+      },
+      "content_path": "/api/v1/scenarios/scenario-b80eb52abd6b49958d3e3bfcebe1c8f0/content",
+      "thumbnail_path": "/api/v1/scenarios/scenario-b80eb52abd6b49958d3e3bfcebe1c8f0/thumbnail"
+    }
+  ],
+  "next_cursor": null
+}

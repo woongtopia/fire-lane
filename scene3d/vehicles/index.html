@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f3ef">
+  <title>FireLane · 차량 모델</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="importmap">
+  {"imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.0/examples/jsm/"
+  }}
+  </script>
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="./" aria-label="FireLane 차량 모델 미리보기"><span class="brand-mark" aria-hidden="true">F</span><span>FireLane <b>3D</b></span></a>
+    <a class="header-note" href="./playground/">차량 배치 테스트 →</a>
+    <a class="export-link" href="./generated/sportage-2020.glb" download="sportage-2020.glb">모델 내려받기 <span aria-hidden="true">↗</span></a>
+  </header>
+  <main>
+    <section class="intro" aria-labelledby="page-title">
+      <div><p class="eyebrow">VEHICLE STUDY / SPORTAGE</p><h1 id="page-title">스포티지 <span>2020</span></h1><p class="intro-copy">더 볼드 QL 참고 외관 · 문서 기준 치수</p></div>
+      <p class="preview-badge"><span aria-hidden="true"></span>모델 단독 미리보기</p>
+    </section>
+    <label class="vehicle-picker" for="vehicle-model"><span>미리볼 차량</span><select id="vehicle-model"></select></label>
+    <div class="workspace">
+      <section class="viewer" aria-label="차량 3D 미리보기">
+        <div class="stage-heading"><span class="stage-name">차량 형상</span><span class="scale-note">1칸 = 1,000 mm</span></div>
+        <div id="stage" class="stage" role="img" aria-label="첨부 문서 치수에 맞춘 차량 3D 모델. 아래 시점 버튼으로 정면, 측면, 위쪽을 볼 수 있습니다.">
+          <div id="loading" class="loading"><span class="loading-ring" aria-hidden="true"></span><p>차량 모델을 불러오는 중입니다.</p></div>
+          <div id="labels" class="labels" aria-hidden="true"></div>
+        </div>
+        <div class="stage-footer">
+          <p id="view-label">입체 보기</p>
+          <label class="dimension-toggle"><input id="show-dimensions" type="checkbox" checked disabled><span>치수 표시</span></label>
+        </div>
+        <div class="view-controls" role="group" aria-label="관찰 시점 선택">
+          <button type="button" data-view="perspective" aria-pressed="true" disabled><span aria-hidden="true">◇</span>입체</button>
+          <button type="button" data-view="front" aria-pressed="false" disabled><span aria-hidden="true">▱</span>정면</button>
+          <button type="button" data-view="side" aria-pressed="false" disabled><span aria-hidden="true">▭</span>측면</button>
+          <button type="button" data-view="top" aria-pressed="false" disabled><span aria-hidden="true">⊞</span>위에서</button>
+        </div>
+        <p class="interaction-note">드래그로 시점 회전 · 휠 또는 두 손가락으로 확대</p>
+      </section>
+      <aside class="details" aria-label="차량 모델 정보">
+        <section class="dimensions-card" aria-labelledby="dimensions-title">
+          <p class="card-kicker">문서 기준 치수</p><h2 id="dimensions-title">실제 크기에 맞춘 비율</h2>
+          <dl class="dimensions-list">
+            <div><dt>전장 <span>길이</span></dt><dd><strong id="length-value">4,485</strong><span>mm</span></dd></div>
+            <div><dt>전폭 <span id="width-basis">미러 제외</span></dt><dd><strong id="width-value">1,855</strong><span>mm</span></dd></div>
+            <div><dt>전고 <span id="height-basis">루프랙 제외</span></dt><dd><strong id="height-value">1,635</strong><span>mm</span></dd></div>
+          </dl>
+          <p class="source-note">사용자 첨부 제원표 기준입니다.<br>제조사 원본 카탈로그와의 대조는 미완료입니다.</p>
+        </section>
+        <section class="mirror-note" aria-labelledby="mirror-title"><span class="trial-badge">임시 모델 값</span><h2 id="mirror-title"><span id="mirror-heading">미러 포함</span> <strong id="mirror-value">2,100 mm</strong></h2><p>양쪽 사이드미러를 펼친 모델의 최대 폭입니다. 확인된 차량 제원과 구분하며, 실제 최대 폭은 확인이 필요합니다.</p></section>
+        <section class="model-note" aria-labelledby="model-title"><h2 id="model-title">형상과 기준점</h2><p>차체·유리창·바퀴·미러를 단순화했습니다. 세부 윤곽과 부품 치수는 실제 차량과 다를 수 있습니다.</p><dl class="frame-list"><div><dt>모델 앞 방향</dt><dd>+X</dd></div><div><dt>바닥 기준점</dt><dd>차량 중심 · 지면 높이 0</dd></div></dl><p class="integration-note">방향·기준점은 이번 모델의 제안 기준입니다. <a href="./playground/">별도 테스트 화면에서 생성·이동·삭제</a>를 시험할 수 있습니다. 실제 통행 판정과 본 편집기 연동은 미적용입니다.</p></section>
+      </aside>
+    </div>
+    <footer class="page-footer"><p id="status" role="status" aria-live="polite">모델 준비 중</p><p>출처 · 2020년 스포티지 기본형 차량크기 제원표</p></footer>
+  </main>
+  <noscript><p class="noscript">차량 미리보기를 보려면 JavaScript를 켜 주세요.</p></noscript>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

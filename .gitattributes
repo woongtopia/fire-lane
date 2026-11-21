@@ -40,3 +40,13 @@
 *.shp    binary
 *.dbf    binary
 *.shx    binary
+
+# 3D 인계 원본 5개는 해시로 검증하므로 checkout/add 때 바이트를 바꾸지 않는다.
+# 정확한 경로만 허용하며 tools/encoding_check.py가 SHA-256을 대조한다.
+scene3d/data/building_ledger.csv -text -eol whitespace=cr-at-eol
+scene3d/gis/generated/site.json -text -eol
+scene3d/cctv/generated/cameras.json -text -eol
+scene3d/vehicles/generated/model-info.json -text -eol
+scene3d/vehicles/generated/sportage-2020.glb binary
+scene3d/vehicles/generated/fire-engine.glb binary
+scene3d/vehicles/generated/fire-engine-small-ladder.glb binary

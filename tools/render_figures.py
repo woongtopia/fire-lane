@@ -181,11 +181,12 @@ def fig_unknown() -> str:
     rs = g["unknown_reason"]
     tot = sum(rs.values())
     ko = {"no_cctv_band": "대역 밖", "no_cctv_thin": "폭 부족",
-          "no_cctv_narrow": "각도 부족", "no_cctv_single": "단일 관측"}
+          "no_cctv_narrow": "각도 부족", "no_cctv_single": "단일 관측",
+          "no_cctv_side_road": "별도 골목"}
     body = [f'<text x="12" y="30" font-size="15" font-weight="700" '
             f'fill="#0f172a">영상판정 불가 {tot}구간의 사유</text>',
             '<text x="12" y="50" font-size="11" fill="#64748b">'
-            '정본 data/golden — 전부 CCTV 사각이며 폭 산출 불가는 0이다</text>']
+            '정본 data/golden/segments.fingerprint.json</text>']
     x = 60
     for i, (k, c) in enumerate(sorted(rs.items(), key=lambda kv: -kv[1])):
         wd = round(560 * c / tot, 1)
@@ -195,7 +196,7 @@ def fig_unknown() -> str:
                     f'fill="#0f172a">{c}</text>')
         body.append(f'<text x="{x - 48}" y="{100 + i * 44}" font-size="11" '
                     f'fill="#475569">{ko.get(k, k)}</text>')
-    return _svg("".join(body), h=80 + 4 * 44 + 16)
+    return _svg("".join(body), h=80 + len(rs) * 44 + 16)
 
 
 def _rulesets() -> list[tuple[str, str, str]]:
@@ -253,24 +254,25 @@ def fig_branch() -> str:
     for i, p in enumerate(parts):
         part_center = (i + 0.5) * column_width
         x = part_center - box_width / 2
-        direct = p in rs and rs[p][1] == f"refs/heads/part/{p}"
-        policy = "직접 push · 삭제/강제 금지" if direct else f"PR · 승인 {pt[2]}"
+        direct = any(row[1] == f"refs/heads/part/{p}" for row in rs.values())
+        policy = "담당자만 직접 push · CI 알림" if direct else f"PR · 승인 {pt[2]}"
         body.append(box(x, 210, box_width, f"part/{p}", policy, "#dcfce7", "#22c55e"))
         body.append(arrow(part_center, 210, center, 180))
-        body.append(box(x, 285, box_width, f"feat/{p}-*", "당일 · 룰셋 밖", "#f1f5f9", "#cbd5e1"))
+        body.append(box(x, 285, box_width, f"feat/{p}-*", "선택 · 룰셋 밖", "#f1f5f9", "#cbd5e1"))
         body.append(arrow(part_center, 285, part_center, 260))
     body.append('<text x="12" y="352" font-size="11" fill="#64748b">'
-                  'nav·roi는 직접 push 가능. dev·main 통합은 PR. '
+                  '파트는 담당자만 직접 push, CI는 알림. dev·main은 PR·필수 검사.</text>')
+    body.append('<text x="12" y="368" font-size="11" fill="#64748b">'
                   '모든 상시 브랜치는 삭제·강제 push 금지(§12-4).</text>')
-    return _svg("".join(body), w=width, h=372)
+    return _svg("".join(body), w=width, h=388)
 
 
 def fig_deploy() -> str:
     """배포. `MASTER §12-8` · `workflows/*.yml` · `docker-compose.yml` 이 정본."""
     wf = sorted(p.stem for p in (ROOT / ".github/workflows").glob("*.yml"))
     workflow_height = max(90, 50 + 15 * (len(wf) - 1))
-    svcs = re.findall(r"^  (\w+):", (ROOT / "docker-compose.yml")
-                      .read_text(encoding="utf-8"), re.M)
+    compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
+    svcs = re.findall(r"^  (\w+):", compose.split("\nvolumes:", 1)[0], re.M)
 
     def box(x, y, w, h, label, sub_, fill, stroke):
         out = (f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="6" '
@@ -291,22 +293,20 @@ def fig_deploy() -> str:
             box(230, 55, 150, 90, "GitHub Pages",
                 ["정식 지도 · 개발 지도", "협업 방침 · 플레이북", "기획서 · 정적 파일"],
                 "#dbeafe", "#3b82f6"),
-            box(420, 55, 150, 90, "ECR", ["이미지 태그 =", "커밋 해시"],
+            box(420, 55, 150, 90, "OIDC · SSM", ["검사 성공 dev SHA", "기존 S3 임시 전송"],
                 "#fef3c7", "#f59e0b"),
             box(610, 55, 90, 90, "EC2 한 대", ["Compose"], "#dcfce7", "#22c55e"),
             box(420, 175, 280, 80, "docker compose",
-                [" · ".join(svcs) or "web · etl", "restart: unless-stopped"],
+                [" · ".join(svcs) or "web · etl", "EC2: API · DB · 팀 HTTPS"],
                 "#f8fafc", "#cbd5e1"),
             '<path d="M190 100 L228 100" stroke="#94a3b8" marker-end="url(#b)"/>',
-            '<path d="M380 100 L418 100" stroke="#94a3b8" marker-end="url(#b)"/>',
+            '<path d="M190 165 L400 165 L400 100 L418 100" fill="none" stroke="#94a3b8" marker-end="url(#b)"/>',
             '<path d="M570 100 L608 100" stroke="#94a3b8" marker-end="url(#b)"/>',
             '<path d="M655 145 L600 173" stroke="#94a3b8" marker-end="url(#b)"/>',
             '<text x="20" y="285" font-size="11" fill="#64748b">'
-            '★ ECS 가 아니다. 상시 서비스가 API 하나이고 ETL 은 배치이며 DB 가 '
-            '없다. 되돌릴 조건은 DECISIONS §93-4 가 든다.</text>',
+            '★ 기존 EC2·DB·모델을 보존한다. DB 구조 변경은 자동 배포 전에 멈춘다.</text>',
             '<text x="20" y="305" font-size="11" fill="#64748b">'
-            '★ 한 대는 단일 장애점이다. 자동 복구는 restart 하나이고 '
-            '인스턴스가 죽으면 사람이 띄운다.</text>']
+            '★ 코드 교체 실패는 이전 릴리스로 복구한다. EC2 장애 복구·자동 증설은 별도다.</text>']
     return _svg("".join(body), h=325)
 
 

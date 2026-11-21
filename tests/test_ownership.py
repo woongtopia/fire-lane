@@ -167,3 +167,71 @@ def test_route_ownership_preserves_gis_review_and_strict_checks():
     assert "@marscoolcat" in owners_of("tests/test_contract.py")
     assert is_strict("tests/test_contract.py")
     assert owners_of("src/firelane/width.py") == {"@gayeoniii"}
+
+
+def test_readme_and_api_have_explicit_review_ownership():
+    """포괄 연락 담당만으로 새 API 경로의 승인 범위를 판단하지 않는다."""
+    from owned_paths import is_strict, resolve_paths
+
+    api_paths = [
+        path for path in tracked()
+        if path.startswith("src/firelane_api/")
+        or (path.startswith("tests/test_api_") and path.endswith(".py"))
+        or path == "tools/test_api_postgres.py"
+    ]
+    assert api_paths
+    result = resolve_paths(["README.md", *api_paths])
+    for path in ["README.md", *api_paths]:
+        assert result["owners"][path] == ["@diyon13"], path
+        assert result["matched_patterns"][path] not in (None, "*"), path
+    assert all(is_strict(path) for path in api_paths)
+
+
+def test_infra_and_scene3d_ownership_preserve_contract_review():
+    """전용 작업은 담당자가 맡고 공통 계약 검토와 기존 검사 강도를 보존한다."""
+    from owned_paths import is_strict
+
+    assert owners_of("README.md") == {"@diyon13"}
+    for path in (
+        "scene3d/index.html", "scene3d/integrated/style.css",
+        "scene3d/vehicles/playground/main.js",
+    ):
+        assert owners_of(path) == {"@wlsdnr052475"}, path
+        assert not is_strict(path), path
+
+    for path in (
+        ".github/CODEOWNERS", ".github/workflows/contract.yml",
+        ".githooks/pre-commit", ".gitignore", ".gitattributes",
+        "tools/ruleset_check.py", "tests/test_ruleset_check.py",
+    ):
+        assert owners_of(path) == {"@diyon13"}, path
+        assert is_strict(path), path
+
+    for path in (
+        "tests/scene3d_scene_package.test.mjs",
+        "tests/scene3d_route_parity.test.mjs",
+        "tests/test_scene3d_preserved_bytes.py",
+    ):
+        assert owners_of(path) == {"@wlsdnr052475"}, path
+        assert is_strict(path), path
+
+    for path in (
+        "docs/MASTER.md", "docs/PLAN.md", "docs/DECISIONS.md",
+        "tests/test_ownership.py", "tools/owned_paths.py",
+    ):
+        assert owners_of(path) == {"@diyon13"}, path
+        assert is_strict(path), path
+    assert owners_of("src/contracts/__init__.py") == {
+        "@marscoolcat", "@gayeoniii", "@diyon13", "@wlsdnr052475",
+    }
+    assert is_strict("src/contracts/__init__.py")
+    assert owners_of("Dockerfile") == {"@diyon13"}
+    assert owners_of("docker-compose.yml") == {"@diyon13"}
+    for path in ("src/firelane/db_config.py", "tools/db_bootstrap.py",
+                 "tools/db_check_privileges.py", "tests/test_db_tools.py",
+                 "tools/dev_review_check.cjs", "tests/dev_review_check.test.cjs"):
+        assert owners_of(path) == {"@diyon13"}, path
+        assert is_strict(path), path
+    for path in ("web/js/ui/route.js", "tests/web_route.test.mjs"):
+        assert owners_of(path) == {"@marscoolcat"}, path
+    assert is_strict("tests/web_route.test.mjs")

@@ -1,0 +1,6 @@
+# 루트 → compose.ec2.yml → compose.ai.yml 뒤에 추가하는 시험 이미지 선택.
+# manifest로 확인한 로컬 이미지를 사용하며 실행 시 --no-build를 함께 지정한다.
+services:
+  api:
+    image: ${FIRELANE_API_AI_IMAGE:?Set the verified trial image tag}
+    pull_policy: never

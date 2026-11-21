@@ -1,0 +1,70 @@
+{
+ "graph_sha256": "093d75299652ecf8b5203ecf5f8dabbbc98a80a0f522c9e1c16e112b36d280a1",
+ "cases": {
+  "normal": {
+   "blocked": [],
+   "status": "available",
+   "reason": null,
+   "distance_m": 1536.3,
+   "last_roads": [
+    "DM-193308-283672-JFYG",
+    "DM-193314-283654-JFYG",
+    "DM-193321-283644-JFYG",
+    "DM-193325-283628-1GLE",
+    "DM-193322-283550-1GLE",
+    "DM-193327-283490-U9HZ"
+   ]
+  },
+  "block_193296": {
+   "blocked": [
+    "DM-193296-283454-GO22"
+   ],
+   "status": "available",
+   "reason": null,
+   "distance_m": 1536.3,
+   "last_roads": [
+    "DM-193308-283672-JFYG",
+    "DM-193314-283654-JFYG",
+    "DM-193321-283644-JFYG",
+    "DM-193325-283628-1GLE",
+    "DM-193322-283550-1GLE",
+    "DM-193327-283490-U9HZ"
+   ]
+  },
+  "block_193315": {
+   "blocked": [
+    "DM-193315-283468-1GLE"
+   ],
+   "status": "available",
+   "reason": null,
+   "distance_m": 1536.3,
+   "last_roads": [
+    "DM-193308-283672-JFYG",
+    "DM-193314-283654-JFYG",
+    "DM-193321-283644-JFYG",
+    "DM-193325-283628-1GLE",
+    "DM-193322-283550-1GLE",
+    "DM-193327-283490-U9HZ"
+   ]
+  },
+  "block_193315_193325": {
+   "blocked": [
+    "DM-193315-283468-1GLE",
+    "DM-193325-283628-1GLE"
+   ],
+   "status": "unreachable",
+   "reason": "no_passable_route",
+   "distance_m": null,
+   "last_roads": []
+  },
+  "block_U9HZ": {
+   "blocked": [
+    "DM-193327-283490-U9HZ"
+   ],
+   "status": "unreachable",
+   "reason": "no_passable_route",
+   "distance_m": null,
+   "last_roads": []
+  }
+ }
+}

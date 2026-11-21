@@ -3,16 +3,18 @@
 # 값(폭·판정)은 실측 후 바뀐다. 구조는 안 바뀐다. 그 경계를 여기서 지킨다.
 #
 # 브랜치 운영과 원격 적용 상태의 정본은 MASTER §12다.
-# nav·roi는 직접 push, 3D는 feat → part/3d PR을 사용한다.
-# 직접 push 허용과 CI 실행 여부는 별개이므로
-# part/** 트리거는 세 파트 모두에 유지한다.
+# nav·roi·3d·infra는 각 담당자만 자기 파트에 직접 push한다.
+# push 트리거는 main·dev만 본다. part/**·feat/** 는 dev 대상 PR(Draft 포함)의
+# pull_request 트리거에서 검사한다. 2026-10-23까지는 push와 PR 양쪽에 걸려
+# PR이 열린 파트 push 한 번에 같은 커밋을 두 번 검사했고, 조직의 Actions
+# 월 2,000분을 두 배 속도로 썼다(DECISIONS §342). 검사를 끄는 것이 아니라 중복을 뺀다.
 #
 # contract-shared: 전 경로의 공통 검사.
 # contract-strict: CODEOWNERS의 # !strict 태그가 붙은 경로의 엄격 검사.
 # 소유자 수로 검사 강도를 추론하지 않으며 tools/owned_paths.py가 태그를 읽는다.
 #
-# 원격 필수 체크는 main에 shared·strict, dev와 part/3d에 shared다.
-# nav·roi는 검사·PR을 push 차단 조건으로 두지 않되 CI는 계속 실행한다.
+# 원격 필수 체크는 main에 shared·strict, dev에 shared·strict·dev-designated-review다.
+# 네 파트는 검사·PR을 push 차단 조건으로 두지 않되 CI 실패는 그대로 알린다.
 # 정식 Pages의 소스는 main이고 검증된 dev 지도는 별도 /dev/ 경로에 게시한다.
 name: contract
 
@@ -21,10 +23,17 @@ name: contract
 permissions:
   contents: read
   pull-requests: write
+  issues: read
+
+# ★ 같은 PR에 연달아 push하면 이전 실행을 취소한다. main·dev push는
+#   dev-pages가 성공 기록을 읽으므로 취소하지 않고 순서대로 돈다.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 on:
   push:
-    branches: [main, dev, 'part/**', 'feat/**']
+    branches: [main, dev]
   pull_request:
     branches: [main, dev, 'part/**', 'feat/**']
     # ★ edited 가 없으면 본문을 고쳐도 검사가 다시 돌지 않는다.
@@ -36,11 +45,26 @@ jobs:
   contract-shared:
     name: contract-shared
     runs-on: ubuntu-latest
+    services:
+      # 실제 자료가 없는 일회성 CI DB. 아래 비밀번호는 시험 전용 합성 값이다.
+      postgres:
+        image: postgres:18.6-bookworm
+        env:
+          POSTGRES_DB: firelane_api_test_ci
+          POSTGRES_USER: firelane_admin
+          POSTGRES_PASSWORD: synthetic-ci-admin-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U firelane_admin -d firelane_api_test_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.12"
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -48,6 +72,9 @@ jobs:
         with:
           enable-cache: true
           cache-dependency-glob: "uv.lock"
+
+      - name: dev 지정 승인 정책 회귀
+        run: node --test tests/dev_review_check.test.cjs
 
       - name: 의존성 — uv.lock 이 정본이다
         run: uv sync --frozen --all-extras
@@ -135,7 +162,9 @@ jobs:
         #   모든 PR 이 "Waiting for status to be reported" 로 영구 대기한다.
         #   2026-08-27 에 실제로 그 데드락을 겪었다. 스텝으로 붙인다.
         if: github.event_name == 'pull_request'
-        run: uv run python tools/pr_body_check.py
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: uv run python tools/pr_body_check.py --check-conflicts
 
       - name: 커밋 정책
         run: uv run python tools/commit_policy.py --tracked
@@ -156,12 +185,51 @@ jobs:
         run: |
           npm install --no-save jsdom
           node tools/web_boot_check.mjs
+          node tools/web_boot_check.mjs --roi-photo
 
       - name: 출발·도착 경로 및 패널 회귀
-        run: node --test tests/web_route.test.mjs tests/web_od_state.test.mjs tests/web_tools.test.mjs
+        run: node --test tests/web_route.test.mjs tests/web_route_connection.test.mjs tests/web_route_junctions.test.mjs tests/web_route_photos.test.mjs tests/web_od_state.test.mjs tests/web_apartment_candidates.test.mjs tests/web_building_places.test.mjs tests/web_building_info_data.test.mjs tests/web_places.test.mjs tests/web_route_choices.test.mjs tests/web_route_layering.test.mjs tests/web_map_startup.test.mjs tests/web_segment_layering.test.mjs tests/web_tools.test.mjs tests/web_toggles.test.mjs tests/web_cctv_photos.test.mjs tests/web_cctv_photo_support.test.mjs tests/web_photo_road.test.mjs tests/web_photo_zoom.test.mjs tests/web_marker_photos.test.mjs tests/web_ai_routing.test.mjs tests/web_panel_resize.test.mjs tests/web_panel_collapse.test.mjs
+
+      - name: 공통 API 호출 도우미 회귀
+        run: node --test tests/web_api_client.test.mjs
+
+      - name: 도착지 촬영·예시 JSON·회차 근거 회귀
+        run: node --test tests/web_destination_capture.test.mjs tests/web_capture_results.test.mjs tests/web_capture_example.test.mjs tests/web_capture_panel.test.mjs tests/web_scene_version.test.mjs tests/web_capture_executor.test.mjs tests/web_real_dispatch_analysis.test.mjs
+
+      - name: CCTV 사진 저장·로컬 분석 연결 회귀
+        run: node --test tests/web_cctv_photo_api.test.mjs tests/web_cctv_photo_local.test.mjs tests/web_cctv_photo_access.test.mjs tests/web_cctv_photo_editor.test.mjs tests/web_shared_photo_widths.test.mjs tests/web_original_cctv_entry.test.mjs tests/web_vehicle_assessment.test.mjs
+
+      - name: 사진 통행 판단 임시 저장·경로 회귀
+        run: node --test tests/web_manual_judgments.test.mjs tests/web_photo_review.test.mjs tests/web_photo_judgment_ui.test.mjs tests/web_manual_review_routing.test.mjs tests/web_route_review.test.mjs
+
+      - name: 신고 공유·CCTV 재검토·경로 비교 회귀
+        run: node --test tests/web_shared_incident.test.mjs tests/web_real_cctv_sites.test.mjs tests/web_shared_manual_judgments.test.mjs tests/web_judgment_frame_policy.test.mjs tests/web_route_cctv_directions.test.mjs tests/web_virtual_cameras.test.mjs tests/web_jisan_comparison.test.mjs tests/web_map_assessment.test.mjs
+
+      - name: DaCUP 마스크·사진 분석 근거 회귀
+        run: node --test tests/dacup_mask.test.mjs tests/web_photo_evidence.test.mjs
+
+      - name: 사진 AI·ROI·참고 폭 회귀
+        run: node --test tests/web_road_roi.test.mjs tests/web_road_roi_ui.test.mjs tests/web_roi_photo.test.mjs tests/web_segmentation_line.test.mjs tests/web_segmentation_line_ui.test.mjs tests/web_segmentation_preview.test.mjs tests/web_segmentation_preview_ui.test.mjs tests/web_vehicle_width.test.mjs tests/web_vehicle_width_ui.test.mjs tests/road_minimum.test.mjs tests/width_pipeline.test.mjs tests/web_road_widths.test.mjs
 
       - name: JS 모듈 그래프 검사
         run: node tools/js_graph_check.mjs
+
+      - name: 현장 관측 입력·저장 회귀
+        run: node --test tests/parking_observation_view.test.mjs
+
+      # 3D 편집 골격(scene3d/)은 web/js 밖이라 위 두 검사가 보지 않는다.
+      # 필수 체크 이름을 새로 만들지 않도록 같은 job 의 스텝으로 붙인다.
+      - name: 3D 모듈 그래프 검사
+        run: node tools/js_graph_check.mjs scene3d
+
+      - name: 3D 촬영 탭 자동 연결·시나리오 복원·기대 결과 회귀
+        run: node --test scene3d/integrated/live-view.test.mjs scene3d/integrated/live-capture.test.mjs scene3d/integrated/capture-executor.test.mjs scene3d/integrated/capture-connection.test.mjs scene3d/integrated/scenario-session.test.mjs scene3d/integrated/capture-request-worker.test.mjs scene3d/integrated/automatic-capture.test.mjs scene3d/cctv/analysis-input.test.mjs tests/build_scene_version.test.mjs
+
+      - name: 3D 도로·창문 외벽 재질과 자원 해제 회귀
+        run: node --test scene3d/gis/roadside-walls.test.mjs scene3d/gis/surface-materials.test.mjs scene3d/gis/appearance.test.mjs scene3d/gis/roadview-materials.test.mjs
+
+      - name: 3D 입력 검증·차량 편집·화면 오류·수치 회귀
+        run: node --test tests/scene3d_scene_package.test.mjs tests/scene3d_placement.test.mjs tests/scene3d_view_fault.test.mjs tests/scene3d_numeric.test.mjs
 
       - name: web/data 용량 검사
         run: |
@@ -179,6 +247,43 @@ jobs:
       - name: 전체 테스트
         run: uv run pytest -q
 
+      - name: PostgreSQL 시험용 실행 계정 준비
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: "5432"
+          PGDATABASE: firelane_api_test_ci
+          PGUSER: firelane_admin
+          PGPASSWORD: synthetic-ci-admin-only
+        run: |
+          uv run python - <<'PY'
+          import psycopg
+          from psycopg import sql
+
+          try:
+              with psycopg.connect("") as connection:
+                  for role, password in (
+                      ("firelane_api", "synthetic-ci-api-only"),
+                      ("firelane_readonly", "synthetic-ci-readonly-only"),
+                  ):
+                      connection.execute(sql.SQL(
+                          "CREATE ROLE {} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE "
+                          "NOREPLICATION PASSWORD {}"
+                      ).format(sql.Identifier(role), sql.Literal(password)))
+                  connection.execute("REVOKE CREATE ON SCHEMA public FROM PUBLIC")
+                  connection.execute("REVOKE CREATE ON DATABASE firelane_api_test_ci FROM PUBLIC")
+          except psycopg.Error:
+              raise SystemExit("CI 시험용 DB 계정 준비 실패: 연결 정보는 출력하지 않습니다.") from None
+          PY
+
+      - name: API 실제 PostgreSQL 동시 요청·복구·권한 검사
+        # 시험 fixture가 별도 DB에 실제 migration 권한을 적용한다.
+        # 일반 전체 테스트에는 DSN을 주입하지 않아 DB 검사를 중복 실행하지 않는다.
+        env:
+          FIRELANE_API_TEST_ADMIN_DSN: postgresql://firelane_admin:synthetic-ci-admin-only@127.0.0.1:5432/firelane_api_test_ci
+          FIRELANE_API_TEST_API_DSN: postgresql://firelane_api:synthetic-ci-api-only@127.0.0.1:5432/firelane_api_test_ci
+          FIRELANE_API_TEST_READONLY_DSN: postgresql://firelane_readonly:synthetic-ci-readonly-only@127.0.0.1:5432/firelane_api_test_ci
+        run: uv run pytest tests/test_api_postgres.py tests/test_api_photos_postgres.py tests/test_api_photo_analysis.py tests/test_api_navigation_photo_db.py tests/test_api_capture_requests.py tests/test_api_incidents.py tests/test_api_scenarios_postgres.py tests/test_api_migration_graph.py tests/test_api_manual_judgments.py -q
+
   # ── CODEOWNERS의 !strict 경로. 소유자 수와는 별개다 ──────────
   contract-strict:
     name: contract-strict
@@ -187,7 +292,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.12"
       - uses: astral-sh/setup-uv@v3
         with:
           enable-cache: true

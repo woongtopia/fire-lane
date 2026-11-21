@@ -1,0 +1,1 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="0" skipped="0" tests="1" time="4.881" timestamp="2026-11-18T13:23:25.854559+09:00" hostname="AICA_HRD"><testcase classname="tests.test_api_postgres" name="test_route_query_runs_on_db_and_keeps_snapshot_evidence" time="2.392" /></testsuite></testsuites>

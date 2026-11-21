@@ -4,12 +4,21 @@
 The Pages site is assembled from ``main``.  This tool receives a separate
 checkout of ``dev``, copies only the map runtime into ``web/dev/``, adds a
 conspicuous review banner, and records the exact reviewed commit.
+
+JavaScript is staged one level deeper (``js/<commit>/``) so every module URL
+changes per commit.  A relative import that leaves ``js/`` (for example
+``../../data/x.js``) would therefore resolve to ``js/<path>`` on the site.  In
+the staged copy of the importing module that specifier is rewritten to the
+target's real staged location with ``?v=<commit>`` appended, so the target too
+gets a new URL per commit.  A missing target or an import that leaves the map
+source stops staging instead of deploying a map that cannot start.
 """
 from __future__ import annotations
 
 import argparse
 import json
 import os
+import re
 import shutil
 from datetime import UTC, datetime
 from pathlib import Path
@@ -18,7 +27,74 @@ ROOT = Path(__file__).resolve().parents[1]
 FILES = ("index.html", "style.css", "config.js")
 DIRECTORIES = ("js", "data", "assets")
 MARKER = "<body>"
-MODULE_ENTRY = "./js/main.js?v=BUILD"
+# Keep older snapshots without photo screens supported. Known runtime assets
+# present in the checkout are copied; a missing referenced asset stops staging.
+PHOTO_ASSETS = {
+    "roi-photo.css": ("index.html",),
+    "vehicle-assessment.css": ("index.html",),
+    "cctv-photos.css": ("index.html",),
+    "demo-photo-sites.json": ("js/ui/cctv-photo-support.js",),
+    "demo-road-photos.json": ("js/demo/road-widths.js", "js/ui/cctv-photo-support.js"),
+    "demo-road-widths.json": ("js/demo/road-widths.js",),
+    "real-cctv-sites.geojson": ("js/layers/real-cctv-sites.js",),
+}
+# Relative specifiers of static import/export and string-literal import().
+IMPORT_SPECIFIER = re.compile(
+    r"""\b(?:import|export)\b[^'";]*?\bfrom\s*["']([^"']+)["']"""
+    r"""|\bimport\s*\(\s*["']([^"']+)["']\s*\)"""
+    r"""|\bimport\s*["']([^"']+)["']"""
+)
+_BLOCK_COMMENT = re.compile(r"/\*.*?\*/", re.S)
+_LINE_COMMENT = re.compile(r"(?m)^\s*//.*$")
+
+
+def _relative_specifiers(text: str) -> list[str]:
+    """Relative module specifiers as written, comments removed."""
+    code = _LINE_COMMENT.sub("", _BLOCK_COMMENT.sub("", text))
+    specifiers = (next(group for group in match.groups() if group)
+                  for match in IMPORT_SPECIFIER.finditer(code))
+    return [spec for spec in specifiers if spec.startswith(("./", "../"))]
+
+
+def _specifier_path(spec: str) -> str:
+    return spec.split("?", 1)[0].split("#", 1)[0]
+
+
+def module_specifiers(text: str) -> list[str]:
+    """Relative module paths imported by one JavaScript file (query/hash removed)."""
+    return [_specifier_path(spec) for spec in _relative_specifiers(text)]
+
+
+def _imports_outside_js(source: Path) -> dict[str, dict[str, str]]:
+    """Imports from ``js/`` modules whose target is stored elsewhere in the source.
+
+    Keys are module paths relative to ``js/``; values map each specifier as
+    written to its target path relative to the source.
+    """
+    js_root = source / "js"
+    found: dict[str, dict[str, str]] = {}
+    for module in sorted(js_root.rglob("*.js")):
+        for spec in _relative_specifiers(module.read_text(encoding="utf-8")):
+            target = (module.parent / _specifier_path(spec)).resolve()
+            if target == js_root or js_root in target.parents:
+                continue
+            label = f"{module.relative_to(source).as_posix()} -> {spec}"
+            if source not in target.parents:
+                raise ValueError(f"module import leaves the map source: {label}")
+            if not target.is_file():
+                raise ValueError(f"module import target is missing: {label}")
+            key = module.relative_to(js_root).as_posix()
+            found.setdefault(key, {})[spec] = target.relative_to(source).as_posix()
+    return found
+
+
+def _rewrite_specifier(code: str, old: str, new: str) -> str:
+    """Replace one import specifier, leaving every other string alone."""
+    def replace(match: re.Match[str]) -> str:
+        if next(group for group in match.groups() if group) != old:
+            return match.group(0)
+        return match.group(0).replace(f'"{old}"', f'"{new}"').replace(f"'{old}'", f"'{new}'")
+    return IMPORT_SPECIFIER.sub(replace, code)
 
 
 def _parse_time(value: str | None) -> datetime:
@@ -64,12 +140,26 @@ def stage(source: Path, output: Path, commit: str, deployed_at: datetime) -> Non
         raise ValueError("--commit must be a Git commit hash")
     revision = commit.lower()
     short = revision[:8]
+    files = FILES
+    page_entries = {"index.html": "main.js"}
+
+    for asset, consumers in PHOTO_ASSETS.items():
+        referenced = any(
+            (source / consumer).is_file()
+            and asset in (source / consumer).read_text(encoding="utf-8")
+            for consumer in consumers
+        )
+        if referenced and not (source / asset).is_file():
+            raise ValueError(f"required photo asset is missing: {asset}")
+        if (source / asset).is_file():
+            files += (asset,)
+    outside_imports = _imports_outside_js(source)
 
     if output.exists():
         shutil.rmtree(output)
     output.mkdir(parents=True)
 
-    for name in FILES:
+    for name in files:
         src = source / name
         _reject_symlinks(src)
         if not src.is_file():
@@ -82,15 +172,22 @@ def stage(source: Path, output: Path, commit: str, deployed_at: datetime) -> Non
             raise ValueError(f"required map directory is missing: {src}")
         destination = output / name / revision if name == "js" else output / name
         shutil.copytree(src, destination)
+    # From js/<revision>/ an import that leaves js/ would land on js/<path>.
+    # Point the staged module at the target's real staged location and give
+    # the target a per-commit URL too, so a redeploy cannot reuse a cached copy.
+    for module_path, specifiers in outside_imports.items():
+        staged_module = output / "js" / revision / module_path
+        code = staged_module.read_bytes().decode("utf-8")
+        for spec, target_path in specifiers.items():
+            staged_target = output / target_path
+            if not staged_target.is_file():
+                staged_target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(source / target_path, staged_target)
+            relative = Path(os.path.relpath(staged_target, staged_module.parent)).as_posix()
+            code = _rewrite_specifier(code, spec, f"{relative}?v={revision}")
+        staged_module.write_bytes(code.encode("utf-8"))
 
     stamp = deployed_at.strftime("%Y-%m-%d %H:%M UTC")
-    index_path = output / "index.html"
-    index = index_path.read_text(encoding="utf-8")
-    if MARKER not in index:
-        raise ValueError("web/index.html has no <body> marker")
-    if MODULE_ENTRY not in index:
-        raise ValueError("web/index.html has no versioned JavaScript module entry")
-
     banner = f"""{MARKER}
 <div id=\"dev-review-banner\" role=\"status\" aria-label=\"개발 검수 배포 정보\">
   <strong>개발·검수용</strong><span>배포 {stamp}</span><code>{short}</code>
@@ -117,10 +214,18 @@ def stage(source: Path, output: Path, commit: str, deployed_at: datetime) -> Non
   #dev-review-banner span {{ grid-column: 1 / -1; grid-row: 2; font-size: 10px; }}
 }}
 </style>"""
-    index = index.replace(MARKER, banner, 1)
-    index = index.replace(MODULE_ENTRY, f"./js/{revision}/main.js", 1)
-    index = index.replace("?v=BUILD", f"?v={revision}")
-    index_path.write_text(index, encoding="utf-8")
+    for page, entry in page_entries.items():
+        page_path = output / page
+        html = page_path.read_text(encoding="utf-8")
+        module_entry = f"./js/{entry}?v=BUILD"
+        if MARKER not in html:
+            raise ValueError(f"web/{page} has no <body> marker")
+        if module_entry not in html:
+            raise ValueError(f"web/{page} has no versioned JavaScript module entry")
+        html = html.replace(MARKER, banner, 1)
+        html = html.replace(module_entry, f"./js/{revision}/{entry}", 1)
+        html = html.replace("?v=BUILD", f"?v={revision}")
+        page_path.write_text(html, encoding="utf-8")
 
     metadata = {
         "channel": "dev",

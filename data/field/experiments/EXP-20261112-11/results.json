@@ -1,0 +1,362 @@
+{
+  "experiment": "EXP-20261112-11",
+  "model_calls": 0,
+  "inputs": {
+    "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV4\\GCTV4-4_0003.png": "3754e056dc911d51ab08d3590869a0e55a77059e8b1fc33fee1d199bbdabd15c",
+    "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV4\\GCTV4-4_0003_road_mask.png": "778a3d806f73af2d424d87af5a940c52fd11de6dce88ff5b0508ceb32fb578a7",
+    "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV4\\GCTV4-4_0003.json": "f7d19c827cd951664c23bcbd51ab706abfef7670b5794bb1e6c5f239b18f7d33",
+    "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV3\\GCTV3-1_0003.png": "32f6aa880d3184248e0c264fb39d9edcd91786897b3ab26ebd62e7422cd81ce7",
+    "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV3\\GCTV3-1_0003_road_mask.png": "b130a591628e4d1537b530ebc76fc9d4f4dc18d3ae3c26c8829449685ee39150",
+    "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV3\\GCTV3-1_0003.json": "184dc6f031b5922c216a8756f3c76da4d36fb0906dd3b7f5825cfb66d1779c13"
+  },
+  "geometry_hashes": {
+    "scene3d/gis/generated/site.json": "5895d4ed9ebb672b59b5daf830bae13025daf9cfeb572620bcde99dde371202b",
+    "scene3d/gis/generated/expansion.json": "4a7c0d5779106f268cf96ec0e0a78cb175003656fc8459e799646da14775ad83",
+    "scene3d/gis/expansion.js": "70fe868d304566e9e7fd7cf06b7829b33bf5bf97e602f27991173e47717a6e87",
+    "scene3d/gis/junction-display.js": "78dbb914cca40967472ca687208f7ec4756548b7ccad20437233bd683102fab3",
+    "scene3d/gis/road-width-review.js": "083fc957b4b98ebfdfb1e34226d123cece8c340d7a6cd801cae4c338abd3abea",
+    "scene3d/gis/objects.js": "8ec356408cf0e209e2154e7b10ae31a9f63bcd3c848e2870d51b91f9577c9a45",
+    "scene3d/gis/appearance.js": "4e68d0068fd9b4f4af23051e782e7dbda2ea118d994acafc6d668e9950f56a46",
+    "scene3d/cctv/capture-frame.js": "1aa84a9a47472bf28ba7964d4351d480f769c5afd280b310cd2dfbc20111b25d",
+    "scene3d/data/junction-display/geometry.generated.js": "5cc7aad4715c93218a7710464b51798ef33e1d671b3da748510eb98637dbef62"
+  },
+  "probes_4_4": [
+    {
+      "pixel": [
+        1100,
+        1070
+      ],
+      "rgb": [
+        115,
+        112,
+        104
+      ],
+      "gt": 0,
+      "ground_local": [
+        -1.2144407761790852,
+        151.48469305952892
+      ],
+      "junction_hits": [
+        "abio"
+      ],
+      "road_hits": []
+    },
+    {
+      "pixel": [
+        1400,
+        1060
+      ],
+      "rgb": [
+        122,
+        120,
+        111
+      ],
+      "gt": 0,
+      "ground_local": [
+        -1.515279975439821,
+        152.87822152508804
+      ],
+      "junction_hits": [
+        "abio"
+      ],
+      "road_hits": []
+    },
+    {
+      "pixel": [
+        1600,
+        1040
+      ],
+      "rgb": [
+        114,
+        112,
+        104
+      ],
+      "gt": 0,
+      "ground_local": [
+        -1.8248487814953318,
+        153.8410668279755
+      ],
+      "junction_hits": [
+        "abio"
+      ],
+      "road_hits": []
+    },
+    {
+      "pixel": [
+        1800,
+        1020
+      ],
+      "rgb": [
+        114,
+        111,
+        103
+      ],
+      "gt": 0,
+      "ground_local": [
+        -2.1458229215910913,
+        154.83938589984004
+      ],
+      "junction_hits": [
+        "abio"
+      ],
+      "road_hits": []
+    },
+    {
+      "pixel": [
+        1880,
+        1000
+      ],
+      "rgb": [
+        114,
+        112,
+        103
+      ],
+      "gt": 0,
+      "ground_local": [
+        -2.382841157775422,
+        155.2838342766971
+      ],
+      "junction_hits": [
+        "abio"
+      ],
+      "road_hits": []
+    },
+    {
+      "pixel": [
+        1100,
+        970
+      ],
+      "rgb": [
+        112,
+        109,
+        101
+      ],
+      "gt": 255,
+      "ground_local": [
+        -2.014650658077632,
+        151.41916309678044
+      ],
+      "junction_hits": [],
+      "road_hits": [
+        "DM-193304-283639-JFYG"
+      ]
+    },
+    {
+      "pixel": [
+        1400,
+        970
+      ],
+      "rgb": [
+        109,
+        107,
+        99
+      ],
+      "gt": 255,
+      "ground_local": [
+        -2.2616111606540725,
+        152.94033924128027
+      ],
+      "junction_hits": [],
+      "road_hits": [
+        "DM-193304-283639-JFYG"
+      ]
+    },
+    {
+      "pixel": [
+        1600,
+        950
+      ],
+      "rgb": [
+        114,
+        112,
+        103
+      ],
+      "gt": 255,
+      "ground_local": [
+        -2.6133064668093153,
+        153.98972444293952
+      ],
+      "junction_hits": [],
+      "road_hits": [
+        "DM-193304-283639-JFYG"
+      ]
+    },
+    {
+      "pixel": [
+        1800,
+        930
+      ],
+      "rgb": [
+        120,
+        118,
+        109
+      ],
+      "gt": 255,
+      "ground_local": [
+        -2.9791303615859084,
+        155.08126639665116
+      ],
+      "junction_hits": [],
+      "road_hits": [
+        "DM-193304-283639-JFYG"
+      ]
+    }
+  ],
+  "bottom_roi": {
+    "bounds_xyxy": [
+      1000,
+      940,
+      1920,
+      1080
+    ],
+    "pixels": 128800,
+    "gt_nonroad_pixels": 53040,
+    "gt_nonroad_inside_abio_outside_confirmed_road": 52974,
+    "gt_road_inside_abio_outside_confirmed_road": 0,
+    "unexplained_gt_nonroad_pixels": 66,
+    "note": "Ground-only ROI; polygon-edge/rasterization differences retained; no KPI or GT rewrite."
+  },
+  "control_3_1": [
+    {
+      "pixel": [
+        960,
+        1000
+      ],
+      "gt": 255,
+      "junction_hits": []
+    },
+    {
+      "pixel": [
+        900,
+        800
+      ],
+      "gt": 255,
+      "junction_hits": []
+    }
+  ],
+  "identified_patch": {
+    "id": "abio",
+    "source_id": "DM-193321-283644-JFYG",
+    "label": "아비오 사거리",
+    "polygons": [
+      [
+        [
+          [
+            -1.1471044741920196,
+            162.03630791575415
+          ],
+          [
+            -0.6485971116344444,
+            161.15982378658373
+          ],
+          [
+            4.926559403626015,
+            162.70949911460048
+          ],
+          [
+            5.838739403610816,
+            149.46272332960507
+          ],
+          [
+            -0.4527783273078967,
+            149.36362709029345
+          ],
+          [
+            -4.936415895965183,
+            161.502020482847
+          ],
+          [
+            -1.1471044741920196,
+            162.03630791575415
+          ]
+        ]
+      ]
+    ],
+    "width_status": "UNKNOWN",
+    "display_only": true,
+    "sources": [
+      {
+        "path": "data/processed/segments_5186.gpkg",
+        "sha256": "a8e65d4d1a58b3ec58b2324df4eda3a7f73202002cf1246e6d3fb0afc4bd9b9c"
+      },
+      {
+        "path": "data/processed/ngii1k_5186.gpkg",
+        "sha256": "f8705a9f36294d1780f3531d507276f94ab5ee8ac60774eb33c43699cf43a7f3"
+      },
+      {
+        "path": "data/processed/road_rw_5186.gpkg",
+        "sha256": "c4ecdb5578a696cd80be7162b4af796da870978ed3cee7e41b949192f3f3714f"
+      },
+      {
+        "path": "data/processed/ngii1k_xsec_5186.gpkg",
+        "sha256": "7d6272f2ca26257def008bb475b1a9f77df5866f12d4e9f97197f0cd8caba1e9"
+      },
+      {
+        "path": "data/processed/building_5186.gpkg",
+        "sha256": "1383b60fd5853800e2afaef22cf49341e1ee56cc6b0ba16cc2b3d8855ac85ed7"
+      },
+      {
+        "path": "web/data/segments.geojson",
+        "sha256": "093d75299652ecf8b5203ecf5f8dabbbc98a80a0f522c9e1c16e112b36d280a1"
+      },
+      {
+        "path": "tools/build_junction_display.py",
+        "sha256": "b0299c6533264918051b64673d0a02fb4453ffc895edef1ef07ccd0387c17920"
+      },
+      {
+        "path": "tools/junction_display_geometry.py",
+        "sha256": "d000c6da6a27588c15d5c19e106f519f91bbec0b99e4e033e827ac81caf0e0fe"
+      }
+    ]
+  },
+  "source_road": {
+    "id": "DM-193321-283644-JFYG",
+    "source_id": "DM-193321-283644-JFYG",
+    "selected": false,
+    "lift": 0.001,
+    "width": {
+      "status": "MISSING_WIDTH",
+      "width_m": null,
+      "source_field": "width_min_m",
+      "source": null,
+      "field_verified": false,
+      "polygons": [],
+      "reason": "구간 최소폭 값이 없어 폭에 따른 면을 표시하지 않는다."
+    },
+    "source_properties": {
+      "seg_id": "DM00250",
+      "width_min_m": null,
+      "width_max_m": null,
+      "verdict": "unknown",
+      "unknown_reason": "width",
+      "cctv_dist_m": 4.9,
+      "cv_feasible": true,
+      "width_verified": false,
+      "midpoint_fallback": false,
+      "inherited": false,
+      "width_src": null,
+      "width_disagree_m": null,
+      "road_name": "동계천로",
+      "road_side": "0",
+      "road_bt_m": 15,
+      "seg_label": "동계천로 159-239",
+      "light_count": 16,
+      "in_emd": true,
+      "route_usage": 94,
+      "merged_n": 1,
+      "merge_why": null,
+      "cov_ngii1k": 0,
+      "cov_ngii": 0,
+      "cov_silpok": 0,
+      "n_sample": 0,
+      "n_try": 1,
+      "width_cov": null,
+      "length_m": 8.1,
+      "run_length_m": null,
+      "nfa_designated": false,
+      "seg_uid": "DM-193321-283644-JFYG",
+      "z": 21.4
+    }
+  },
+  "limitation": "Pixel ray/ground polygon identification only; no GPU renderer rerun, no field boundary validation."
+}

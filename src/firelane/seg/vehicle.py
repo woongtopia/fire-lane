@@ -69,6 +69,8 @@ from pathlib import Path
 
 import yaml
 
+from contracts.route_policy import STATUS_WEIGHT
+
 _ROOT = Path(__file__).resolve().parents[3]
 
 
@@ -216,12 +218,63 @@ def can_turn(radius_m: float | None) -> bool:
     return radius_m is None or radius_m >= float(spec()["turn_radius_m"])
 
 
+# ── 상태 가중치 ──────────────────────────────────────────────────
+# 2026-10-11 합의한 초기 가중치(DECISIONS §263 · PRD FL 04 · GitHub #242).
+# 경로 점수 = Σ(실제 거리 × 상태 가중치). 화면 표시는 실제 거리다.
+# 위험 확률이나 주행시간의 배수가 아니라 거리와 상태를 절충하는 실험
+# 초기값이다 — 거리 기준·다른 후보와 비교한 뒤 최종값을 고정한다(PLAN #89·#98).
+# ★ 정본은 contracts/route_policy.py이며 이 모듈에서 계속 가져올 수 있다.
+#   브라우저 사본은 tests/test_guards.py가 이 값과 대조한다.
+# 노랑 상한. 잔여 여유 0~0.3m 는 양끝을 포함해 노랑이다(PRD FL 04·DECISIONS §261).
+# AI 추정 폭의 0.3m 단회 차감과 별개다. 데모 사본은 test_guards.py 가 대조한다.
+CAUTION_MARGIN_M = 0.3
+
+
+def edge_status(length_m: float,
+                width_m: float | None,
+                verdict: str | None = None,
+                radius_m: float | None = None) -> str:
+    """엣지 하나의 경로 상태 — ``"green"`` · ``"yellow"`` · ``"gray"`` · ``"blocked"``.
+
+    `edge_cost()` 와 `tools/route_weight_compare.py` 가 같은 분류를 쓴다.
+    분류 규칙은 여기 한 곳이다(PRD FL 04 · DECISIONS §263).
+
+        blocked 판정 · 회전 불가 · 길이 0        blocked
+        폭 모름                                 gray
+        필요폭 미만                              blocked (AI 빨강)
+        여유 0~0.3m                             yellow
+        여유 > 0.3m                             green
+
+    ★ 기본 GIS 의 `unknown` 판정은 CCTV 로 확인하지 못했다는 뜻이고 폭은
+      도면에 있다. 여기서는 **폭이 없을 때만** 회색이다 — CCTV 미보유 자체에
+      감점을 더하지 않는다는 합의(PRD FL 04)를 따른다. 데모의 GIS 모드는
+      `unknown` 판정을 회색 후보로 두므로 두 정의의 차이는 #242 비교에서 본다.
+    """
+    if length_m is None or length_m <= 0:
+        return "blocked"
+    if verdict == "blocked":
+        return "blocked"
+    if not can_turn(radius_m):
+        return "blocked"
+    if width_m is None:
+        return "gray"
+    need = required_width(radius_m)
+    if width_m < need:
+        return "blocked"
+    # 데모와 같은 정밀도로 이진 부동소수점 오차만 정리한다(3.6 - 3.3 > 0.3).
+    margin = round(width_m - need, 9)
+    if margin <= CAUTION_MARGIN_M:
+        return "yellow"
+    return "green"
+
+
 def edge_cost(length_m: float,
               width_m: float | None,
               verdict: str | None = None,
               radius_m: float | None = None,
               *,
-              lenient: bool = False) -> float:
+              lenient: bool = False,
+              weights: dict[str, float] | None = None) -> float:
     """엣지 하나의 통행 비용. `math.inf` 면 못 간다.
 
     ── 왜 거리만으로는 안 되나 ──────────────────────────────────
@@ -239,32 +292,34 @@ def edge_cost(length_m: float,
     ★ 어느 쪽이든 **`blocked` 는 막는다.** 그것만은 판정이 확정이다.
 
     ── 비용 ────────────────────────────────────────────────────
-    거리에 배수를 곱한다. 소방차는 좁은 길에서 실제로 느리다.
+    실제 거리에 `edge_status()` 의 4색 상태 가중치를 곱한다. 배수는
+    `STATUS_WEIGHT` 한 곳에서 가져온다(2026-10-11 합의 초기값 · DECISIONS §263·§273).
 
-        여유 충분        ×1.0
-        여유 0~0.5m      ×1.8      서행 · 접이식 미러
-        필요폭 미만      막힘
+        여유 > 0.3m      초록 ×1
+        여유 0~0.3m      노랑 ×2
+        필요폭 미만      빨강 막힘
         회전 불가        막힘
-        모름             ×2.5 (lenient 면 ×1.2)
+        폭 모름          회색 ×5 (lenient 면 ×1.2 · 판정 어휘 없으면 ×1.5)
+
+    ── weights ─────────────────────────────────────────────────
+    `#242` 가중치 비교 전용이다. `{"green":…, "yellow":…, "gray":…}` 를
+    주면 그 후보로 계산하고, 안 주면 정본 `STATUS_WEIGHT` 다. 운영 경로는
+    이 인자를 쓰지 않는다 — 후보를 코드에 상수로 박지 않기 위한 통로다.
+
+    ★ 2026-10-13 이전에는 ×1.8 · ×2.5 · ×3.0 이었고 여유 0.5m 는 초록이었다.
+      그 값은 폭 여유에 따른 서행 추정이었다. 합의한 1·2·5 는 위험 확률이나
+      주행시간의 배수가 아니라 거리와 상태를 절충하는 실험 초기값이며,
+      노랑 경계는 현재 화면 색(0~0.3m 포함)과 맞춘다. 가중치 최종값은 비교 뒤 고정한다.
     """
-    if length_m is None or length_m <= 0:
+    status = edge_status(length_m, width_m, verdict, radius_m)
+    if status == "blocked":
         return math.inf
-    if verdict == "blocked":
+    if status == "gray" and lenient:
+        # 폭을 모른다 — 화면의 회색이다. lenient 는 연결성 확인용이라
+        # 판정 어휘가 있는 곳(needs_cv·unknown)만 조금 더 싸게 둔다.
+        return length_m * (1.2 if verdict in ("needs_cv", "unknown") else 1.5)
+    table = STATUS_WEIGHT if weights is None else weights
+    w = float(table[status])
+    if math.isinf(w):
         return math.inf
-    if not can_turn(radius_m):
-        return math.inf
-
-    need = required_width(radius_m)
-
-    if width_m is None:
-        # 폭을 모른다. 판정 어휘가 남은 정보다.
-        if verdict in ("needs_cv", "unknown"):
-            return length_m * (1.2 if lenient else 2.5)
-        return length_m * (1.5 if lenient else 3.0)
-
-    if width_m < need:
-        return math.inf
-    margin = width_m - need
-    if margin < 0.5:
-        return length_m * 1.8
-    return float(length_m)
+    return length_m * w

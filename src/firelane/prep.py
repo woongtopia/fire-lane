@@ -104,15 +104,17 @@ def _load_state() -> dict:
 
 
 def _targets() -> list[tuple[str, str, dict]]:
-    """(key, 상대경로, 대장항목). 텍스트 파일만."""
+    """(key, 상대경로, 대장항목). raw_only 참고 자료를 제외한 텍스트 파일만."""
     out = []
     for key, e in (_sources().get("datasets") or {}).items():
+        if e.get("kind") == "raw_only":
+            continue
         files = _led.globs(e)
         for pat in files:
             if any(c in pat for c in "*?["):
                 for p in sorted(RAW.glob(pat)):
                     if p.suffix.lower() in TEXT_EXT:
-                        out.append((key, str(p.relative_to(RAW)), e))
+                        out.append((key, p.relative_to(RAW).as_posix(), e))
             elif Path(pat).suffix.lower() in TEXT_EXT:
                 out.append((key, pat, e))
     return out
@@ -160,8 +162,10 @@ def run(*, apply: bool) -> int:
 
     if apply:
         st["at"] = datetime.now(KST).isoformat(timespec="seconds")
+        # ★ 2026-10-12. newline="" 이 없으면 Windows 가 \n 을 \r\n 으로 쓴다.
+        #   acquire.save_ledger 와 같은 규칙(UTF-8 · LF · 끝 개행)을 지킨다.
         STATE.write_text(json.dumps(st, ensure_ascii=False, indent=1) + "\n",
-                         encoding="utf-8")
+                         encoding="utf-8", newline="")
     print(f"\n{'정규화' if apply else '대상'} {done} · 최신 {skip} · 결손 {miss}")
     if not apply and done:
         print("  실제로 쓰려면 --apply")

@@ -1,0 +1,8 @@
+# terraform.tfvars에 복사한 뒤 현재 PC의 공인 IPv4/32를 지정한다.
+# 실제 IP가 담긴 terraform.tfvars는 Git에 넣지 않는다.
+# null이면 SSH 수신 규칙이 없다. 접속 위치가 바뀌면 새 /32로 plan을 검토한다.
+ssh_source_cidr = null
+
+# Set an existing private bucket name to enable API S3 access and container IMDSv2.
+# No bucket is created; null keeps the current EC2 role and metadata hop limit.
+storage_bucket_name = null

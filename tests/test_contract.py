@@ -6,6 +6,7 @@ UI(web/index.html)가 의존해도 되는 것만 여기서 고정한다.
 
 깨지면: GIS 쪽이 UI를 말없이 부순 것이다. 머지하기 전에 UI 담당과 합의할 것.
 """
+import hashlib
 import json
 from pathlib import Path
 
@@ -82,6 +83,15 @@ def test_schema_matches_data(seg):
     assert set(s["fields"]) >= set(REQUIRED)
 
 
+def test_segment_schemas_identify_final_processed_data():
+    """웹 스키마도 고도 처리가 끝난 processed 원본의 해시를 보존한다."""
+    processed = ROOT / "data" / "processed"
+    expected = hashlib.sha256((processed / "segments.geojson").read_bytes()).hexdigest()
+    for directory in (processed, WEB):
+        schema = json.loads((directory / "segments.schema.json").read_text(encoding="utf-8"))
+        assert schema["sha256"] == expected, f"{directory}: 최종 원본과 스키마 해시 불일치"
+
+
 def test_buildings_have_height():
     """3D extrusion 재료. h 가 없거나 0이면 건물이 납작해진다."""
     b = json.loads((WEB / "buildings.geojson").read_text(encoding="utf-8"))
@@ -130,15 +140,61 @@ def _js():
                       for p in sorted((WEBDIR / "js").rglob("*.js")))
 
 
-def test_web_dom_refs_exist():
-    """app.js 가 참조하는 DOM id 가 index.html 에 전부 있어야 한다."""
+def _page_dom_missing(webdir, page):
+    """각 HTML이 불러오는 상대 JS 모듈 그래프의 DOM 참조를 검사한다."""
     import re
-    html, js = _read("index.html"), _js()
-    ids = set(re.findall(r'id="([^"]+)"', html))
-    used = (set(re.findall(r'\$\("#([^"]+)"\)', js))
-            | set(re.findall(r'getElementById\("([^"]+)"\)', js)))
-    missing = used - ids
-    assert not missing, f"index.html 에 없는 id 를 web/js 가 참조한다: {sorted(missing)}"
+    from urllib.parse import urlsplit
+
+    html = (webdir / page).read_text(encoding="utf-8")
+    ids = set(re.findall(r"id=[\"']([^\"']+)[\"']", html))
+    visited, used = set(), set()
+
+    def visit(path):
+        path = path.resolve()
+        if path in visited:
+            return
+        visited.add(path)
+        code = path.read_text(encoding="utf-8")
+        used.update(re.findall(r"\$\([\"']#([^\"']+)[\"']\)", code))
+        used.update(re.findall(r"getElementById\([\"']([^\"']+)[\"']\)", code))
+        imports = r"\b(?:from\s*|import\s*(?:\(\s*)?)[\"'](\.[^\"']+)[\"']"
+        for specifier in re.findall(imports, code):
+            visit(path.parent / urlsplit(specifier).path)
+
+    for source in re.findall(r"<script\b[^>]*\bsrc=[\"']([^\"']+)[\"']", html):
+        url = urlsplit(source)
+        if not url.scheme and not url.netloc:
+            visit(webdir / url.path.lstrip("/"))
+    assert visited, f"{page}: 검사할 스크립트가 없다"
+    return used - ids
+
+
+@pytest.mark.parametrize("page", ["index.html"])
+def test_web_dom_refs_exist(page):
+    missing = _page_dom_missing(WEBDIR, page)
+    assert not missing, f"{page}에 없는 DOM id: {sorted(missing)}"
+
+
+def test_page_dom_graph_keeps_pages_separate_and_checks_shared_imports(tmp_path):
+    files = {
+        "index.html": '<div id="shared"></div><script src="./main.js?v=BUILD"></script>',
+        "demo.html": '<div id="shared"></div><div id="demo"></div><script src="./demo.js"></script>',
+        "main.js": 'import "./shared.js";',
+        "demo.js": 'import "./shared.js"; document.getElementById("demo");',
+        "shared.js": 'import "./main.js"; document.getElementById("shared");',
+    }
+    for name, content in files.items():
+        (tmp_path / name).write_text(content, encoding="utf-8", newline="\n")
+    assert not _page_dom_missing(tmp_path, "index.html")
+    assert not _page_dom_missing(tmp_path, "demo.html")
+    (tmp_path / "demo.html").write_text(files["demo.html"].replace('id="demo"', 'id="other"'),
+                                      encoding="utf-8", newline="\n")
+    assert _page_dom_missing(tmp_path, "demo.html") == {"demo"}
+    assert not _page_dom_missing(tmp_path, "index.html")
+    (tmp_path / "shared.js").write_text('document.getElementById("missing-shared");',
+                                      encoding="utf-8", newline="\n")
+    assert _page_dom_missing(tmp_path, "index.html") == {"missing-shared"}
+    assert _page_dom_missing(tmp_path, "demo.html") == {"demo", "missing-shared"}
 
 
 def test_web_toggle_targets_handled():
@@ -202,7 +258,8 @@ def test_marker_spec_self_contained():
     assert "const POPUP={" not in js, "POPUP 손딕셔너리가 되살아났다. spec.popup 을 쓸 것"
     assert 'spec.id === "m-' not in js, "마커 id 특수분기가 생겼다. 선언으로 뺄 것"
     ids = re.findall(r'\bid\s*:\s*"(m-[\w-]+)"', cfg)
-    assert len(ids) >= 5, f"마커 스펙이 부족하다: {ids}"
+    # 2026-11-17: 가로등을 화면에서 빼 CCTV·소화전·소방서·119안전센터 4종이 됐다.
+    assert len(ids) >= 4, f"마커 스펙이 부족하다: {ids}"
     for i in ids:
         assert f'"{i}"' not in _read("index.html"), \
             f"index.html 에 {i} 토글이 손으로 박혀 있다. ui/toggles.js 가 생성한다"
@@ -305,7 +362,23 @@ def test_web_uses_stable_segment_key():
     #   금지의 뜻은 "내부 키를 관제사에게 보이지 마라" 이지 "데이터를 잇지
     #   마라" 가 아니다. 그래서 **표출 금지는 그대로 두고** 그 파일이
     #   seg_uid 를 화면 문자열에 넣지 않는지 아래에서 따로 본다.
-    JOIN_OK = {"route.js"}
+    # 2026-09-29: 사진 결과와 시연 구간도 같은 안정 키로 연결한다.
+    # 파일명만 허용하면 다른 폴더의 동명 파일까지 열리므로 정확한 경로로 제한한다.
+    JOIN_OK = {
+        "apartment-candidates.js",  # 후보 접속 구간에 기존 공공도로 비용·판정 조인
+        "ui/route.js",              # route_vehicle.json과 구간·경로 결과 조인
+        "ui/roi-photo.js",          # 사진·선택 도형 조인; 화면에는 도로명·길이 표시
+        "ui/cctv-photo-support.js", # 사진 연결 구간과 도로 원자료 조인; 도로명·길이 표시
+        "ui/cctv-photo-editor.js",  # 사진 등록의 도로 선택 값 조인; 선택 문구는 도로명만 표시
+        "ui/cctv-photo-local.js",   # 로컬 사진의 도로 기준 폭·버전 검증; 내부 키 표출 없음
+        "ui/route-review.js",       # 노랑 구간과 근거 사진 조인; 화면은 도로명 표시
+        "layers/photo-road.js",    # 사진에 연결된 도로를 안정 키 필터로 강조
+        "layers/junction-display.js",  # 검토한 교차부 표시 면을 원본 결측 구간에 조인
+        "ui/route-photos.js",       # 경로 UID로 사진 조인·중복 제거; 화면은 도로 순서·이름과 CCTV명
+        "demo/photo-review.js",     # 임시 판단의 도로 근거 검증·복원에 사용; 화면은 도로명 표시
+        "road-assessment/width-policy.js",  # 두 지도의 공유 폭 정책에서 사진·판단을 도로와 조인
+        "ui/tooltip.js",            # 열린 도로 설명을 최신 평가와 조인; 화면에는 도로명만 표시
+    }
     SHOWS = ("innerHTML", "textContent", "`", "text-field", "setHTML")
 
     def strip(src):
@@ -326,7 +399,8 @@ def test_web_uses_stable_segment_key():
             "호버에는 road_name을 표시한다")
         if "seg_uid" not in code:
             continue
-        assert f.name in JOIN_OK, (
+        relative = f.relative_to(WEBDIR / "js").as_posix()
+        assert relative in JOIN_OK, (
             f"{f.name} 이 seg_uid 를 쓴다 — 내부 키다. 화면에 띄우지 마라. "
             "호버에는 road_name을 표시한다. 데이터 조인이 필요하면 이 테스트의 "
             "JOIN_OK 에 근거와 함께 적어라")
@@ -334,6 +408,48 @@ def test_web_uses_stable_segment_key():
             if "seg_uid" in line:
                 assert not any(t in line for t in SHOWS), (
                     f"{f.name} 이 seg_uid 를 화면 문자열에 넣는다: {line.strip()[:70]}")
+
+
+@pytest.mark.parametrize("relative,display", [
+    ("apartment-candidates.js", True),
+    ("other/apartment-candidates.js", False),
+    ("ui/route.js", True),
+    ("ui/roi-photo.js", True),
+    ("ui/cctv-photo-support.js", True),
+    ("ui/cctv-photo-editor.js", True),
+    ("ui/cctv-photo-local.js", True),
+    ("ui/route-review.js", True),
+    ("layers/photo-road.js", True),
+    ("layers/junction-display.js", True),
+    ("ui/route-photos.js", True),
+    ("demo/photo-review.js", True),
+    ("road-assessment/width-policy.js", True),
+    ("other/width-policy.js", False),
+    ("other/route.js", False),
+    ("other/roi-photo.js", False),
+    ("other/cctv-photo-support.js", False),
+    ("other/cctv-photo-editor.js", False),
+    ("other/cctv-photo-local.js", False),
+    ("other/route-review.js", False),
+    ("other/photo-road.js", False),
+    ("other/junction-display.js", False),
+    ("other/route-photos.js", False),
+    ("other/photo-review.js", False),
+])
+def test_segment_key_guard_rejects_display_and_unregistered_paths(tmp_path, monkeypatch,
+                                                                relative, display):
+    """조인 허용이 내부 키 표출이나 다른 폴더의 동명 파일까지 허용하지 않는다."""
+    web = tmp_path / "web"
+    tooltip = web / "js/ui/tooltip.js"
+    tooltip.parent.mkdir(parents=True)
+    tooltip.write_text("tip.textContent = p.road_name;\n", encoding="utf-8")
+    target = web / "js" / relative
+    target.parent.mkdir(parents=True, exist_ok=True)
+    code = "tip.textContent = p.seg_uid;" if display else "const road = records[p.seg_uid];"
+    target.write_text(code + "\n", encoding="utf-8")
+    monkeypatch.setitem(globals(), "WEBDIR", web)
+    with pytest.raises(AssertionError, match="화면 문자열" if display else "JOIN_OK"):
+        test_web_uses_stable_segment_key()
 
 
 def test_web_css_has_no_dead_tip_rules():
@@ -359,6 +475,7 @@ def test_verdict_matches_rules_for_every_segment():
 
     여기서 재현하는 규칙 — 정본은 seg/geom.py verdict() 와 segments.py 다.
 
+      0. min/max 없음 · unknown_reason=width  unknown   단면 검토 보류
       1. wmax < 3.0                        blocked   담이 소방차보다 좁다
       2. wmax 없음 · wmin < 3.0 ·
          road_bt < 3.0                     blocked   ★ 두 근거 독립 일치
@@ -390,7 +507,7 @@ def test_verdict_matches_rules_for_every_segment():
     #   "표본 1개 방어" 18구간이 규칙 위반으로 잡혔다. 판정은 멀쩡했고
     #   검사가 못 읽은 것이었다. 없으면 통과가 아니라 실패해야 한다.
     need = {"width_min_m", "width_max_m", "road_bt_m", "n_sample",
-            "cv_feasible", "verdict"}
+            "cv_feasible", "verdict", "unknown_reason"}
     missing = need - set(feats[0]["properties"])
     assert not missing, (
         f"segments.geojson 에 컬럼이 없다: {sorted(missing)}\n"
@@ -405,7 +522,10 @@ def test_verdict_matches_rules_for_every_segment():
         ns = x.get("n_sample")
         ns = int(ns) if ns not in (None, "") else None
 
-        if wmax is not None and wmax < TRUCK:
+        if wmin is None and wmax is None and x.get("unknown_reason") == "width":
+            # 측정 불가 사유는 명목폭 단독 판정보다 먼저 보존한다(결정 268).
+            exp = "unknown"
+        elif wmax is not None and wmax < TRUCK:
             exp = "blocked"
         elif (wmax is None and (wmin is None or wmin < TRUCK)
               and bt is not None and bt < TRUCK):
@@ -428,6 +548,31 @@ def test_verdict_matches_rules_for_every_segment():
     assert not bad, (
         f"판정이 규칙과 어긋난 구간 {len(bad)}개\n  "
         + "\n  ".join(bad[:15]))
+
+
+
+@pytest.mark.parametrize("wmin,wmax,reason,value,valid", [
+    (None, None, "width", "unknown", True),
+    (None, None, None, "unknown", False),
+    (None, None, "width", "blocked", False),
+    (1.87, 2.25, "width", "unknown", False),
+])
+def test_review_contract_requires_missing_width_and_explicit_reason(
+        tmp_path, monkeypatch, wmin, wmax, reason, value, valid):
+    """단면 보류를 허용하되 사유 누락과 실제 좁은 폭의 오분류를 잡는다."""
+    output = tmp_path / "web" / "data"
+    output.mkdir(parents=True)
+    properties = dict(seg_id="SYNTHETIC", road_name="합성도로", width_min_m=wmin,
+                      width_max_m=wmax, road_bt_m=2.0, n_sample=0,
+                      cv_feasible=False, verdict=value, unknown_reason=reason)
+    (output / "segments.geojson").write_text(
+        json.dumps({"features": [{"properties": properties}]}), encoding="utf-8")
+    monkeypatch.setitem(globals(), "ROOT", tmp_path)
+    if valid:
+        test_verdict_matches_rules_for_every_segment()
+    else:
+        with pytest.raises(AssertionError, match="판정이 규칙과 어긋난"):
+            test_verdict_matches_rules_for_every_segment()
 
 
 def test_marker_popup_declaration_is_used():
@@ -475,15 +620,15 @@ def test_unknown_reason_vocabulary_is_declared_in_three_places():
 
     ★ 산출물이 아니라 **코드**를 본다. 스키마 JSON 은 생성물이라 파이프라인을
       다시 돌려야 갱신되는데, 그러면 이 검사가 재실행 시점에 의존한다.
-      어휘를 정하는 곳은 `segments.py` 이므로 거기서 읽는다.
+      어휘를 정하는 `segments.py`와 승인 CCTV 제외 모듈에서 읽는다.
     """
     import re
     # ★ 주석을 먼저 걷어낸다. segments.py 는 이 어휘를 주석에서도 잔뜩
     #   설명하므로, 안 걷으면 "설명만 있고 코드에는 없는" 값까지 잡는다.
     seg_src = "\n".join(
         re.sub(r"#.*$", "", ln)
-        for ln in (ROOT / "src/firelane/segments.py")
-        .read_text(encoding="utf-8").splitlines())
+        for rel in ("src/firelane/segments.py", "src/firelane/seg/cctv.py")
+        for ln in (ROOT / rel).read_text(encoding="utf-8").splitlines())
     # ★ `reason = "..."` 만 보면 안 된다. 실제 코드에는 여러 줄 삼항이 있어
     #   (`("no_cctv_narrow" if ... else "no_cctv_thin")`) 그 방식으로는
     #   넷 중 둘을 놓친다. 값 자체를 찾는다.
@@ -528,7 +673,10 @@ def test_web_data_has_no_unintended_orphan():
     #   화이트리스트가 비는 것이 정상 상태다. 여기에 뭔가 있으면
     #   "발행은 하는데 아무도 안 쓴다" 는 뜻이고, 그건 web/data 40MB
     #   상한을 갉아먹는다.
-    INTENDED: set[str] = set()
+    # 2026-10-07: 지도 내부 음영을 제거해 현재 웹에서는 읽지 않는다.
+    # 기존 발행 데이터·계보는 재생성하지 않고 보존한다(DECISIONS §209).
+    # 2026-11-17: 사용자 요청으로 가로등을 화면에서 뺐다. 발행 자료·계보는 재생성하지 않고 보존한다.
+    INTENDED: set[str] = {"mask_soft.geojson", "lightpoles.geojson", "streetlights.geojson"}
 
     js = _read("js/data.js")
     cfg = _read("config.js")
@@ -595,11 +743,18 @@ def test_segment_fields_are_internally_consistent(seg):
         # 표본이 없으면 폭도 없다
         if ns == 0:
             chk(wmin is None, "n_sample 0 인데 폭이 있다", p)
-        # cv_feasible 은 cctv_dist_m 의 함수다(CCTV_RANGE)
+        # 가까워도 검토 승인된 별도 골목은 관측 후보에서 제외한다.
         if dist is not None:
+            from shapely.geometry import shape
+
+            from firelane.seg.cctv import SIDE_ROAD_REASON, approved_exclusion
             from firelane.seg.params import CCTV_RANGE
-            chk(bool(p.get("cv_feasible")) == (dist <= CCTV_RANGE),
+            excluded = approved_exclusion(shape(f["geometry"]), p.get("road_name"), published=True)
+            candidate = dist <= CCTV_RANGE and excluded is None
+            chk(bool(p.get("cv_feasible")) == candidate,
                 f"cv_feasible={p.get('cv_feasible')} 인데 cctv_dist_m={dist}", p)
+            if p.get("unknown_reason") == SIDE_ROAD_REASON:
+                chk(excluded is not None, "승인하지 않은 기하에 별도 골목 사유가 붙었습니다", p)
         # 회색이면 사유가 있고, 회색이 아니면 사유가 없다
         chk((p["verdict"] == "unknown") == bool(p.get("unknown_reason")),
             f"verdict={p['verdict']} · reason={p.get('unknown_reason')!r}", p)
@@ -613,7 +768,8 @@ def test_segment_fields_are_internally_consistent(seg):
         # 폐기된 필드는 항상 거짓이다
         chk(p.get("inherited") in (False, "false", None),
             "inherited 가 참이다 — 상속은 08-12 에 폐기했다", p)
-        chk(p.get("width_verified") in (False, "false", None),
-            "width_verified 가 참이다 — D-25 실측 전이다", p)
+        # 실측 반영 구간만 참이다. 소스 표기 없이 검증 표시만 붙지 않는다
+        chk((p.get("width_verified") is True) == (p.get("width_src") == "field"),
+            f"width_verified={p.get('width_verified')} 인데 width_src={p.get('width_src')!r}", p)
 
     assert not bad, (f"필드 간 모순 {len(bad)}건\n  " + "\n  ".join(bad[:15]))

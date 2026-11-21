@@ -208,7 +208,7 @@ def diagnostics(g):
           f" · 100m초과 {(g.length_m > 100).sum()}")
 
 
-def write_outputs(g):
+def write_outputs(g, *, centerline_additions=()):
     """gpkg · geojson · schema 를 쓰고 sha 를 돌려준다."""
 
     # 진단 컬럼은 산출물에 넣지 않는다. 스키마·sha 를 바꾸면 안 된다.
@@ -216,16 +216,38 @@ def write_outputs(g):
 
     g.to_file(OUT / "segments_5186.gpkg", driver="GPKG", layer="segments")
     g.to_crs(CRS_W).to_file(OUT / "segments.geojson", driver="GeoJSON")
-    h = hashlib.sha256((OUT / "segments.geojson").read_bytes()).hexdigest()
-    (OUT / "segments.schema.json").write_text(json.dumps({
-        "crs": CRS_W, "sha256": h, "count": len(g), "width_verified": False,
-        "note": "width_* 는 D-25 레이저 실측 전 미검증 값. verdict 문자열만 참조하고 임계값을 하드코딩하지 말 것.",
+    h = write_schema(g, OUT / "segments.geojson", OUT / "segments.schema.json",
+                     centerline_additions=list(centerline_additions))
+    print(g.verdict.value_counts().to_string())
+    print(f"\n→ segments {len(g)} · 경로사용 {(g.route_usage>0).sum()} · sha {h[:16]}")
+
+
+def write_schema(g, geojson_path, schema_path, *, centerline_additions=None):
+    """일반 산출과 승인 검토 갱신이 같은 스키마를 기록한다."""
+    h = hashlib.sha256(geojson_path.read_bytes()).hexdigest()
+    # terrain·검토 갱신은 출처를 새로 만들지 않고 직전 생성 기록을 보존한다.
+    # 전체 segments 생성은 빈 목록도 명시해 오래된 편입 기록이 남지 않게 한다.
+    if centerline_additions is None:
+        previous = json.loads(schema_path.read_text(encoding="utf-8")) if schema_path.exists() else {}
+        centerline_additions = previous.get("centerline_additions", [])
+    # 전건 실측 완료 여부. 구간별 반영은 width_verified_count 로 센다.
+    # 합성 프레임(검사)에는 열이 없을 수 있다 — 그때는 0건이다.
+    _verified = (g["width_verified"].fillna(False).astype(bool)
+                 if "width_verified" in g.columns else None)
+    _n_verified = int(_verified.sum()) if _verified is not None else 0
+    schema_path.write_text(json.dumps({
+        "crs": CRS_W, "sha256": h, "count": len(g),
+        "width_verified": bool(len(g)) and _n_verified == len(g),
+        "width_verified_count": _n_verified,
+        "centerline_additions": centerline_additions,
+        "note": "width_* 는 width_src=field(현장 실측, data/field/width_measurements.csv) 구간을 빼면 "
+                "미검증 GIS 값. verdict 문자열만 참조하고 임계값을 하드코딩하지 말 것.",
         "fields": {
             "seg_uid": "str, 실행 간 유지되는 키. {지역}-{중점X}-{중점Y}-{도로명해시}. 실측·관측점·영상판정·DB PK 는 전부 이 키를 쓴다",
             "seg_id": "str, 실행 내 표시용 일련번호. ★불변이 아니다. 노딩 규칙이 바뀌면 번호가 전부 밀린다. 외부 참조 금지",
             "width_min_m": "float|null 노면폭(하한). 트랜섹트 최솟값",
-            "width_src": "null|ngii|silpok 채택된 폭 소스 (결정 63/64)",
-            "width_disagree_m": "float|null 두 폭 소스의 차이. 실측 우선순위",
+            "width_src": "null|ngii1k|ngii|silpok|field 채택된 폭 소스 (결정 63/64). field 는 현장 실측 대체(width_verified=true)",
+            "width_disagree_m": "float|null 공공자료 대표 최소폭을 정한 단면에서 원천별 폭의 최대−최소(m). 원천이 2개 미만이면 null. 실측 우선순위",
             "road_name": "str|null 도로명. 겹침길이 최대 매칭",
             # ★ 2026-08-23 추가. seg_label 은 2026-08-21 에 만들고 08-22 에
             #   툴팁 정본으로 승격시켰는데 스키마에 없었다(R7 위반).
@@ -243,15 +265,15 @@ def write_outputs(g):
             "light_count": "int|null 반경 50m 가로등 수. 지번 단위 집계라 근사다",
             "width_max_m": "float|null 담~담(상한). building 트랜섹트. 대로는 null(건물이 40m 밖)",
             "verdict": "clear|needs_cv|blocked|unknown",
-            "width_verified": "bool",
+            "width_verified": "bool 현장 실측 폭으로 대체된 구간. width_src=field 와 동치",
             "midpoint_fallback": "bool 교차로 제외로 샘플 0 → 중점 측정",
             "inherited": "bool 사용하지 않는다. 항상 false",
             "merged_n": "★ processed 전용(web 미발행) int 이 산출단위가 묶은 그래프 엣지 수. 1 이면 병합 없음",
             "cov_ngii1k": "★ processed 전용(web 미발행) float|null 정규표본 중 1:1,000 이 값을 낸 비율",
             "cov_ngii": "★ processed 전용(web 미발행) float|null 정규표본 중 1:5,000 이 값을 낸 비율",
             "cov_silpok": "★ processed 전용(web 미발행) float|null 정규표본 중 실폭도로가 값을 낸 비율",
-            "n_sample": "int 정규표본 수(교차로 제외 후). verdict 가 이것을 본다",
-            "n_try": "int 시도한 표본 수. n_sample/n_try 가 곧 커버율이다",
+            "n_sample": "int 정적 판정용 유효 표본 수. 보조 격자를 채택하면 그 격자의 유효 단면 수이며, 원래 격자의 병목 폭도 최소폭에 포함한다",
+            "n_try": "int 교차점 안의 표본을 제외한 시도 수. 보조 격자를 채택하면 두 격자의 시도를 합산한다",
             "width_cov": "float|null 채택 소스가 이 구간 표본을 덮은 비율. "
                          "1 미만이면 못 잰 구간이 있다. D-25 실측 우선순위",
             "merge_why": "★ processed 전용(web 미발행) str|null 병합을 유발한 최초 폭 미산출 사유",
@@ -260,23 +282,23 @@ def write_outputs(g):
             "run_length_m": "float|null 같은 판정이 이어지는 연속 구간장(m)",
             "nfa_designated": "bool 소방청 지정 기준(연속 100m 이상) 충족",
             "cctv_dist_m": "float 가장 가까운 CCTV 까지의 거리(m)",
-            "cv_feasible": "bool CCTV 유효범위(25m) 안. 영상판정 성립 여부",
+            "cv_feasible": "bool CCTV 위치 25m 후보이며 승인된 별도 골목 제외 대상이 아님. 실제 시야 검증값은 아님",
             # ★ 2026-08-23 정정. 08-22 에 no_cctv 를 넷으로 쪼갰는데 스키마는
             #   옛 어휘를 그대로 적고 있었다(R7 위반). UI 가 이 표를 보고
             #   분기하면 없는 키로 분기한다 — web/config.js 의 reason 표는
             #   이미 넷을 갖고 있어 화면은 멀쩡했고, 그래서 아무도 몰랐다.
             "unknown_reason": ("null|no_cctv_narrow|no_cctv_thin|no_cctv_band"
-                               "|no_cctv_single|width — 회색(unknown)이 된 이유. "
+                               "|no_cctv_single|no_cctv_side_road|width — 회색(unknown)이 된 이유. "
                                "narrow=노면·대장폭 둘 다 3m 미만이나 담~담은 여유 있음 / "
                                "thin=노면만 3m 미만(근거 하나) / "
                                "band=3~7m 대역, 주정차로 갈림 / "
-                               "single=7m 이상이나 정규표본 1개라 clear 보류 / "
-                               "width=폭 산출 불가(현재 0건)")},
+                               "single=7m 이상이나 판정용 유효 표본 1개라 clear 보류 / "
+                               "side_road=검토 승인된 별도 골목으로 CCTV 관측 후보 제외 / "
+                               "width=유효 폭 산출 불가 또는 단면 검토 필요")},
         "standard": "소방청 2025 화재현장 골든타임 확보 종합대책 (구간 100m) + 2026-08-06 현장 답사 (통과 하한 3.0m)",
         "params": {"truck_width_m": TRUCK, "park_occupancy_m": PARK, "nfa_run_m": NFA_RUN_M, "cctv_range_m": CCTV_RANGE,
                    "intersection_exclusion_m": XSEC_EXCL, "wmax_cap_m": WMAX_CAP,
                    "min_seg_len_m": MIN_SEG_LEN, "snap_tol_m": SNAP_TOL},
         "verdict_rule": list(VERDICT_RULE),
     }, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(g.verdict.value_counts().to_string())
-    print(f"\n→ segments {len(g)} · 경로사용 {(g.route_usage>0).sum()} · sha {h[:16]}")
+    return h

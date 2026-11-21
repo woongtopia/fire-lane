@@ -9,18 +9,19 @@
    ════════════════════════════════════════════════════════════ */
 import { CONFIG } from "../config-access.js";
 import { S } from "../state.js";
+import { makePressable } from "../dom.js";
 import { restyleSegments } from "../layers/segments.js";
 import { setOrthoValidation } from "./ortho-validation.js";
 import { setTheme, syncOrthoView } from "./theme.js";
-import { styleMiniRoute } from "./minimap.js";
 import { initVehicleSelect } from "./vehicle.js";
+import { apartmentImageryLayers } from "../layers/apartments.js";
+import { applyMarkerFilter } from "../layers/dispatch-scope.js";
 
 let orthoMaskAutoHidden = false;
 
 function setMaskVisible(on){
-  ["mask-l","mask-soft-l"].forEach(l=>{
-    if(S.map.getLayer(l)) S.map.setLayoutProperty(l,"visibility",on?"visible":"none");
-  });
+  if(S.map.getLayer("mask-l"))
+    S.map.setLayoutProperty("mask-l","visibility",on?"visible":"none");
   document.querySelector('.row[data-t="mask"] .tg')?.classList.toggle("on", on);
 }
 
@@ -34,29 +35,19 @@ function setLayersVisible(ids, on){
 /* 반경·오차 원은 하위 토글이 켜져 있어도 부모 마커가 꺼져 있으면 보이면 안 된다. */
 function setCoverVisible(spec, requestedOn){
   const parentOn = !S.markerOff.has(spec.id);
-  setLayersVisible([spec.id + "-cov-f", spec.id + "-cov-l"], requestedOn && parentOn);
+  setLayersVisible([spec.id + "-cov-f", spec.id + "-cov-l"], requestedOn && parentOn && spec.cover?.display !== false);
 }
 
-/* ── CCTV 표지판은 평시에 끈다 ────────────────────────────────
-   기여: @marscoolcat · 2026-09-01
-
-   ★ 왜 끄나. CCTV 지점이 104곳이라 표지판이 상시로 켜져 있으면 노랑 아이콘
-     104개가 판정 4색 위를 덮는다. 평시 화면의 주인공은 구간 판정이다.
-     반면 출동 모드에서는 CCTV 가 "이 구간 판정을 무엇으로 했는가"의 근거라
-     그때는 보이는 편이 낫다.
-   ★ 3D 지주는 그대로 둔다. 끄는 것은 꼭대기 표지판뿐이다. 시설이 거기
-     있다는 사실 자체는 평시에도 알아야 한다.
-   ★ 마커 토글과 출동 모드가 둘 다 이 레이어를 건드리므로 한 함수로 모은다.
-     양쪽에서 setLayoutProperty 를 따로 부르면 "출동 모드인데 표지판이 없는"
-     상태가 생긴다 — 실제로 그렇게 짰다가 되돌렸다.
-   ★ 다른 마커의 표지판(소화전·119)은 평시에도 켜 둔다. 개수가 적고
-     인터뷰에서 직접 요청받은 시설이다.
-   ──────────────────────────────────────────────────────────── */
-export function syncCctvSign(){
-  const l = "m-cctv-sign";
-  if (!S.map || !S.map.getLayer(l)) return;
-  const on = S.dispatchMode && !S.markerOff.has("m-cctv");
-  S.map.setLayoutProperty(l, "visibility", on ? "visible" : "none");
+/* CCTV 표지판은 두 모드에서 보여 주고 출동 모드에는 소화전도 추가한다.
+   기존 표지판 토글 기여: @marscoolcat · 2026-09-01.
+   시설 좌표·3D 지주·119 표지판은 유지하고 개별 마커의 숨김도 존중한다.
+   초기 로드·마커 토글·출동 전환이 같은 표시 규칙을 사용한다. */
+export function syncFacilitySigns(){
+  if(!S.map) return;
+  for(const [id,modeOn] of [["m-cctv",true],["m-hyd",S.dispatchMode]]){
+    const on = modeOn && !S.markerOff.has(id) && !S.orthoValidation;
+    setLayersVisible([id+"-sign"],on);
+  }
 }
 
 export function buildToggleRows(){
@@ -70,7 +61,7 @@ export function buildToggleRows(){
     /* cover 선언이 있으면 반경 원 하위 토글을 같이 만든다.
        ★ 원의 뜻이 마커마다 달라서(CCTV "이 범위를 본다" / 가로등 "이 안에 있다")
          마커와 따로 켜고 끌 수 있어야 한다. */
-    if (m.cover){
+    if (m.cover && m.cover.display !== false){
       const c = document.createElement("div");
       c.className = "row sub"; c.dataset.t = m.id + "-cov";
       const what = m.cover.radius ? `유효범위 ${m.cover.radius}m` : "위치 오차";
@@ -90,17 +81,18 @@ export function bindToggles(){
        되면 옮길 것. */
   initVehicleSelect();
 
-  /* CCTV 표지판 초기 상태(평시 = 꺼짐).
-     ★ main.js 의 map.on("load") 가 먼저 등록돼 있으므로 addSigns() 다음에
+  /* 표지판 초기 상태(일반 = CCTV, 출동 = CCTV + 소화전).
+     ★ app.js 의 style.load 초기화가 먼저 등록돼 있으므로 addSigns() 다음에
        실행된다. 등록 순서가 곧 실행 순서다. 이 줄을 위로 옮기면 아직 없는
        레이어를 건드려 아무 일도 안 일어난다. */
-  map.on("load", syncCctvSign);
-/* 토글 */
-document.querySelectorAll(".row").forEach(r => r.onclick = () => {
+  map.once("style.load", syncFacilitySigns);
+/* 토글. 줄마다 키보드 초점과 Enter·Space 를 붙인다(dom.js makePressable). */
+document.querySelectorAll(".row").forEach(r => { makePressable(r); r.onclick = () => {
   const t = r.dataset.t, tg = r.querySelector(".tg");
   const on = !tg.classList.contains("on");
   tg.classList.toggle("on", on);
-  if(t==="buildings") S.map.setLayoutProperty("bld-3d","visibility",on?"visible":"none");
+  if(t==="buildings")
+    setLayersVisible(["bld-3d", "building-place-dot", "building-place-label"], on);
   /* 하위 원 토글(m-light-cov 등)은 m- 로 시작하지만 마커가 아니다.
      CONFIG 에 정확히 등록된 id 만 부모 마커로 처리해야 markerOff가 오염되지 않는다. */
   const spec = CONFIG.markers.find(m => m.id === t);
@@ -110,8 +102,8 @@ document.querySelectorAll(".row").forEach(r => r.onclick = () => {
        그런 값은 데이터에 없으므로 필터가 아무것도 못 걸렀다. 그래서 토글을 꺼도
        3D 마커가 그대로 남고 간판만 사라졌다. t 를 그대로 쓰는 것이 맞다. */
     on ? S.markerOff.delete(t) : S.markerOff.add(t);
-    S.map.setFilter("mk-3d", S.markerOff.size
-      ? ["!",["in",["get","kind"],["literal",[...S.markerOff]]]] : null);
+    /* 숨긴 마커 + 출동 범위(도착지 150m)를 한 필터로 만든다. layers/dispatch-scope.js 가 정본이다. */
+    applyMarkerFilter();
     /* 마커를 끄면 딸린 것들도 같이 숨긴다. 안 그러면 간판만 공중에 남는다.
        ★ 손딕셔너리를 두지 않는다. 무엇이 딸려 있는지는 선언에서 읽는다. */
     [ ...(spec.sign  ? [t + "-sign"] : []),
@@ -124,9 +116,8 @@ document.querySelectorAll(".row").forEach(r => r.onclick = () => {
       /* 부모를 다시 켜도 하위 토글이 꺼져 있으면 원은 되살리지 않는다. */
       setCoverVisible(spec, Boolean(on && coverToggle?.classList.contains("on")));
     }
-    /* ★ 위 forEach 가 표지판을 마커와 같이 켜 버린다. CCTV 만 평시 규칙으로
-       다시 덮는다. 순서가 중요하다 — 앞에 두면 forEach 가 도로 켠다. */
-    syncCctvSign();
+    /* 위에서 켠 표지판에 현재 모드의 표시 조건을 마지막으로 적용한다. */
+    syncFacilitySigns();
   }
   /* 반경 원 하위 토글. m-cctv-cov / m-light-cov 처럼 마커 id + "-cov" 다. */
   if(t.endsWith("-cov")){
@@ -140,6 +131,7 @@ document.querySelectorAll(".row").forEach(r => r.onclick = () => {
   }
   if(t==="ortho"){
     S.map.setLayoutProperty("ortho","visibility",on?"visible":"none");
+    setLayersVisible(apartmentImageryLayers(S.DATA.apartments), on);
     /* 스코프 마스크가 영상을 검게 덮지 않게 하고, 빈 타일에는
        기존 배경이 남도록 한다. */
     syncOrthoView(on);
@@ -152,15 +144,15 @@ document.querySelectorAll(".row").forEach(r => r.onclick = () => {
       setOrthoValidation(true);
     } else {
       /* 검증 모드가 저장한 레이어를 먼저 복원한 뒤, 자동으로 내린 마스크를
-         마지막에 올린다. 순서를 바꾸면 저장된 "숨김"이 마스크를 다시 끈다. */
+         복원하거나 검증 중 사용자가 고른 외곽 표시 상태를 적용한다. */
+      const maskOn = orthoMaskAutoHidden || Boolean(
+        document.querySelector('.row[data-t="mask"] .tg')?.classList.contains("on"));
       setOrthoValidation(false);
-      if(orthoMaskAutoHidden){
-        setMaskVisible(true);
-        orthoMaskAutoHidden = false;
-      }
+      syncFacilitySigns();
+      setMaskVisible(maskOn);
+      orthoMaskAutoHidden = false;
     }
   }
-  if(t==="poi"){ ["poi-dot","poi-label"].forEach(l=>S.map.setLayoutProperty(l,"visibility",on?"visible":"none")); }
   if(t==="mask"){
     setMaskVisible(on);
     /* 항공 모드 중 사용자가 직접 바꾼 상태는 종료 시 덮어쓰지 않는다. */
@@ -168,33 +160,53 @@ document.querySelectorAll(".row").forEach(r => r.onclick = () => {
       orthoMaskAutoHidden = false;
   }
   if(t==="theme"){ setTheme(on?"light":"dark"); }
-  if(t==="terrain"){
-    try {
-      S.map.setTerrain(on ? {source:"dem", exaggeration:CONFIG.terrain.exaggeration} : null);
-      /* 지형을 켜고 끄면 MapLibre 가 레이어를 다시 올린다.
-         그 과정에서 페인트 표현식이 초기화될 수 있어 다시 칠한다. */
-      restyleSegments();
-    } catch(e){ console.warn("지형 전환 실패", e); }
-  }
   if(t==="dispatch"){
-    S.dispatchMode = on;
-    document.getElementById("dispatch-fab")?.classList.toggle("on", on);
-    CONFIG.markers.filter(m=>m.cover).forEach(m=>{
-      const coverOn = on && !S.markerOff.has(m.id);
-      setCoverVisible(m, coverOn);
-      /* 패널의 하위 토글 표시도 같이 맞춘다. 화면과 스위치가 어긋나면 안 된다. */
-      document.querySelector(`.row[data-t="${m.id}-cov"] .tg`)?.classList.toggle("on", coverOn);
-    });
-    /* CCTV 표지판을 함께 켠다. 출동 모드에서는 판정 근거가 보여야 한다. */
-    syncCctvSign();
-    restyleSegments();
-    styleMiniRoute();
+    if(dispatchHandler){
+      /* 상황 스위치 모드(2026-10-30). 켜고 끄는 결정은 main.js 의 상황 상태가 한다.
+         여기서는 방금 바꾼 .tg 를 되돌리고 요청만 넘긴다. */
+      tg.classList.toggle("on", !on);
+      dispatchHandler();
+      return;
+    }
+    setDispatchMode(on);
   }
-});
+}; });
 }
 
-/* 우하단 플로팅 버튼 — 좌측 출동 모드 토글과 연동. 기여: @marscoolcat */
-export function bindDispatchFab(){
-  document.getElementById("dispatch-fab")?.addEventListener("click",
-    () => document.querySelector(".row.dispatch")?.click());
+/* 출동 모드 표시를 켜고 끈다. 통행 불가 도로 흐리기·소화전 표지판·반경 원을 한 규칙으로 맞춘다.
+   패널 출동 버튼은 .tg 를 감추므로 행 자체에 .on 을 붙여 켜짐을 그린다. */
+export function setDispatchMode(on){
+  S.dispatchMode = Boolean(on);
+  const r = document.querySelector('.row[data-t="dispatch"]');
+  r?.classList.toggle("on", S.dispatchMode);
+  r?.querySelector(".tg")?.classList.toggle("on", S.dispatchMode);
+  CONFIG.markers.filter(m=>m.cover).forEach(m=>{
+    const coverOn = S.dispatchMode && !S.markerOff.has(m.id) && m.cover.display !== false;
+    setCoverVisible(m, coverOn);
+    /* 패널의 하위 토글 표시도 같이 맞춘다. 화면과 스위치가 어긋나면 안 된다. */
+    document.querySelector(`.row[data-t="${m.id}-cov"] .tg`)?.classList.toggle("on", coverOn);
+  });
+  syncFacilitySigns();
+  restyleSegments();
+  S.map.fire?.("firelane:dispatch",{on:S.dispatchMode});
+}
+
+/* 출동 버튼 클릭을 가로챌 처리기. main.js 가 상황 상태(대기·출동 중·종료)로 켜고 끔을 정할 때 등록한다.
+   등록하지 않으면 종전처럼 화면 표시 모드 토글로 동작한다. */
+let dispatchHandler = null;
+export function setDispatchHandler(handler){ dispatchHandler = typeof handler === "function" ? handler : null; }
+
+/* 출동 버튼의 상황 표시. 화면에 글자를 더 적지 않고(2026-10-30 사용자 요청으로 아래 설명 문구를 뺐다)
+   버튼 모양(data-situation)과 도움말·접근성 라벨로만 알린다. 라벨은 눌렀을 때의 결과를 적는다. */
+export function setDispatchSituation(state){
+  const r = document.querySelector('.row[data-t="dispatch"]');
+  if(!r) return;
+  const text = {
+    idle:["출동 대기","출발지와 도착지를 정하면 자동으로 출동이 시작됩니다"],
+    active:["출동 중 · 누르면 상황 종료","상황 종료: 사진·도로 상태의 자동 갱신을 멈추고 마지막 사진·경로·판단을 남깁니다"],
+    ended:["상황 종료 · 누르면 관제 재개","관제 재개: 같은 출발지·도착지로 사진·도로 상태 갱신을 다시 시작합니다"],
+  }[state] || ["출동 모드 켜기/끄기","출동 모드 켜기/끄기"];
+  r.dataset.situation = state;
+  r.title = text[1]; r.setAttribute("aria-label", text[0]);
+  r.setAttribute("aria-disabled", state === "idle" ? "true" : "false");
 }

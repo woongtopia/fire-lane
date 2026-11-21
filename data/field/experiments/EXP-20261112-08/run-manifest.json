@@ -1,0 +1,126 @@
+{
+  "dev_commit": "1c20c7f729f8445886e8a31bc1c7029dc57492e1",
+  "source_worktree": "C:/Users/aica_/AppData/Local/Temp/firelane-exp440-ground-20261112",
+  "python": "C:/Users/aica_/AppData/Local/FireLane/photo-ai-venv/Scripts/python.exe",
+  "model": "C:/Users/aica_/AppData/Local/FireLane/models/segformer-b2-cityscapes",
+  "weights_sha256": "9da37afadcec53d31c5f5c5c8a4eedd6b9d04f89bd1a31c7794c56599a97a550",
+  "cpu_threads": 4,
+  "cases": [
+    {
+      "camera": "3-1",
+      "photo": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV3\\GCTV3-1_0003.png",
+      "gt": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV3\\GCTV3-1_0003_road_mask.png",
+      "metadata": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV3\\GCTV3-1_0003.json",
+      "photo_sha256": "32f6aa880d3184248e0c264fb39d9edcd91786897b3ab26ebd62e7422cd81ce7",
+      "gt_sha256": "b130a591628e4d1537b530ebc76fc9d4f4dc18d3ae3c26c8829449685ee39150",
+      "metadata_sha256": "184dc6f031b5922c216a8756f3c76da4d36fb0906dd3b7f5825cfb66d1779c13",
+      "baseline_preview": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\3-1_grass.preview.json",
+      "baseline_preview_sha256": "b345a98ad348104d18bafbf435dbb68a5e54f5ed0d1bf5432f0598af9664d5f8"
+    },
+    {
+      "camera": "4-4",
+      "photo": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV4\\GCTV4-4_0003.png",
+      "gt": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV4\\GCTV4-4_0003_road_mask.png",
+      "metadata": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\captures\\GCTV4\\GCTV4-4_0003.json",
+      "photo_sha256": "3754e056dc911d51ab08d3590869a0e55a77059e8b1fc33fee1d199bbdabd15c",
+      "gt_sha256": "778a3d806f73af2d424d87af5a940c52fd11de6dce88ff5b0508ceb32fb578a7",
+      "metadata_sha256": "f7d19c827cd951664c23bcbd51ab706abfef7670b5794bb1e6c5f239b18f7d33",
+      "baseline_preview": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-14\\4-4_grass.preview.json",
+      "baseline_preview_sha256": "edc8b9402edfa3c8dc080f06a87f1d36b6c91dce9912316816dc85021dd0e92e"
+    }
+  ],
+  "criteria": {
+    "3-1": {
+      "min_iou": 0.9810104459622339,
+      "min_recall": 0.9886953758948203,
+      "fp_less_than": 144457
+    },
+    "4-4": {
+      "min_iou": 0.9363090057360809,
+      "min_recall": 0.9746892074688926,
+      "fp_less_than": 16540
+    }
+  },
+  "experiment": "EXP-20261112-08",
+  "status": "completed",
+  "registered_at": "2026-11-12T15:10:37.464505+09:00",
+  "classification": "진단·튜닝용·KPI 없음",
+  "scales": [
+    {
+      "name": "half",
+      "resize_wh": [
+        910,
+        512
+      ]
+    },
+    {
+      "name": "three_quarter",
+      "resize_wh": [
+        1365,
+        768
+      ]
+    }
+  ],
+  "candidates": [
+    "whole_half",
+    "half_sliding_equal_probability",
+    "whole_three_quarter",
+    "three_quarter_sliding_equal_probability"
+  ],
+  "expected_forward_calls": 4,
+  "inference_repeats": 1,
+  "warmup_repeats": 0,
+  "recipe": {
+    "resize_backend": "PIL BILINEAR from unchanged source RGB; aspect ratio held fixed",
+    "output_wh": [
+      1024,
+      576
+    ],
+    "whole_output_interpolation": "low logits -> native resized image -> 576x1024 common grid; bilinear align_corners=False",
+    "original_function_verification": "hook low logits directly to returned mask_size for original-function equality",
+    "ensemble": "19-class softmax at common grid; whole scale and EXP16 sliding each 0.5"
+  },
+  "ground_truth_use": "scoring_only",
+  "width_analysis": false,
+  "limits": [
+    "Same two reused empty synthetic images; tuning, not independent evaluation.",
+    "Scales and equal probability weights fixed before execution; no camera-specific selection or GT/RGB rules.",
+    "Whole scale comparison with EXP17 holds aspect and scene fixed; interpolation/native model grids necessarily change with scale."
+  ],
+  "comparison_references": {
+    "EXP15_results": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-15\\results.json",
+    "EXP16_results": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-16\\results.json",
+    "EXP17_results": "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-17\\results.json"
+  },
+  "reference_sha256": {
+    "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-15\\results.json": "303fabe82f762c6c652adfe6a94e5d76e716b1adbb5a3e01dfd141e5da61df62",
+    "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-16\\results.json": "959f5636be4d51070b583078188af98f2ba1a10cd4b5703a225d8f9635ba8459",
+    "C:\\workspaces\\fire-lane\\data\\field\\experiments\\EXP-20261112-17\\results.json": "fd74c3d857d491342a6c63a7c06bfbc3c56cc1217902d1afa5662367d24bccff"
+  },
+  "finished_at": "2026-11-12T15:13:56+09:00",
+  "diagnostic_expectation_met": false,
+  "independent_verification": "verification.json",
+  "artifacts": {
+    "3-1_half_sliding_equal_probability.labels.json": "64a5f069f9957d832c11f5f0f036e947e95fc37b4f937bf66f5408e563a8959c",
+    "3-1_half_sliding_equal_probability.scores.npz": "b0f8356bca939a728eb330fcf5efa7504e08c45a22665701382e32cfda1f7b3c",
+    "3-1_three_quarter_sliding_equal_probability.labels.json": "26ce5ecaa1d55c32c18482290ebe3859ea44226f56f6a55caab74dae9ba28577",
+    "3-1_three_quarter_sliding_equal_probability.scores.npz": "d3534ccd9b10e6a1d5c83c24bb3129ac841619a29675b6e49a159a406be44948",
+    "3-1_whole_half.labels.json": "33b9d00422df55ffc62846f03b3d0fe5ecdc395e603b4bda7b6109ac6817d308",
+    "3-1_whole_half.scores.npz": "ef8e412a313a31b99bd73606f81d5991d8d28a79fc55fb54cdb4b09fa7af8da0",
+    "3-1_whole_three_quarter.labels.json": "8a8947e1f65f56c5bffb03274f9bec0828ee3b40f1aa38b841918b3dcede9951",
+    "3-1_whole_three_quarter.scores.npz": "86a049f995f3597af488676e74933453d1d9cf7d09d41a9ede5e293cd0dd6d2b",
+    "4-4_half_sliding_equal_probability.labels.json": "dac861e737e37fe0d903160f1b6c3dbfa1ebab738db296cce19f7ed96a864f1b",
+    "4-4_half_sliding_equal_probability.scores.npz": "11b8fc33d1ff48e65018aeb4cc2b4947287fe4935da979c3a412f1cb4717379a",
+    "4-4_three_quarter_sliding_equal_probability.labels.json": "c058660465310cf7d468f897c0d42c9c5cccf38540ed9554c2fad0cee52cc81d",
+    "4-4_three_quarter_sliding_equal_probability.scores.npz": "773a5c2f51895b5e5cda7e8cb1f9779affabaf416079e7fe0ae5cc662dd4cf56",
+    "4-4_whole_half.labels.json": "a4eb2635e079e16f36b8acb80e4007197429f67579cbbcf1689c3180a887e896",
+    "4-4_whole_half.scores.npz": "bcc4736cafd235eee521d7791067486ff2bc6d327f78380be63189e8b2374ea1",
+    "4-4_whole_three_quarter.labels.json": "9eaaca6728be1d137752b77a297cb30fb416d6bde0d95d40256401e4e3a29858",
+    "4-4_whole_three_quarter.scores.npz": "b0cc18b2b53ef23a31c716a31fc6acdd40cb4c92edbc95a2111b2732af1a22bf",
+    "EXP-20261112-08-segment.py": "b1e1a3c435526f7ac976a854439d095accb0f5d4da9defc04c5e70b870e9a261",
+    "infer-label-batch-shape-only.patch": "3ef2bd2cc40e00d34e30090bd9bf73560ae8b0de8cd18a6c79954ca054e36612",
+    "inputs.md": "b807ff2e744385fe0389a3d7917978fdd3ebd89b6e7d7fb55476eac6bb32c200",
+    "results.json": "09516a708d657b91a3992b948787bb98c7f24f6258428649ab29351ecdf146f5",
+    "verification.json": "089309635215a150ec64fd81fe32092bb47f76fe116ef1922f2419c03c861440"
+  }
+}

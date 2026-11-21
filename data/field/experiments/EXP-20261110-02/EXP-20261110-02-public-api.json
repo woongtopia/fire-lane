@@ -1,0 +1,29 @@
+{
+  "commit": "b43ad672064c6ef3b2be9d824807c08c85b47ae2",
+  "catalogs": [
+    {
+      "dataset": "real",
+      "active_config_ids": [
+        "cfg-segformer-b2-corridor-v1"
+      ]
+    },
+    {
+      "dataset": "simulation",
+      "active_config_ids": [
+        "cfg-segformer-b2-corridor-v1"
+      ]
+    }
+  ],
+  "health_http_status": 503,
+  "health": {
+    "status": "unavailable",
+    "checked_at": "2026-11-10T05:55:10.568873Z",
+    "dependencies": {
+      "api": "ready",
+      "db": "ready",
+      "storage": "ready",
+      "worker": "unknown",
+      "model": "ready"
+    }
+  }
+}

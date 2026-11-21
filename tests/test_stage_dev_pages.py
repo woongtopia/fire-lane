@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -10,7 +11,13 @@ from pathlib import Path
 
 import pytest
 import yaml
-from stage_dev_pages import DIRECTORIES, FILES, stage
+from stage_dev_pages import (
+    DIRECTORIES,
+    FILES,
+    _relative_specifiers,
+    module_specifiers,
+    stage,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -85,6 +92,23 @@ def test_stage_copies_only_map_runtime_and_adds_review_identity(tmp_path: Path):
     }
 
 
+def test_stage_does_not_modify_the_source_entry(tmp_path: Path):
+    source = _source(tmp_path)
+    before = (source / "index.html").read_bytes()
+    deployed = datetime(2026, 9, 22, 1, 2, 3, tzinfo=UTC)
+
+    for revision in ("a" * 40, "b" * 40):
+        output = tmp_path / f"site-{revision[0]}"
+        stage(source, output, revision, deployed)
+        index = (output / "index.html").read_text(encoding="utf-8")
+        assert f"./js/{revision}/main.js" in index
+        assert "?v=BUILD" not in index
+        assert "2026-09-22 01:02 UTC" in index
+        assert (output / "js" / revision / "data.js").is_file()
+
+    assert (source / "index.html").read_bytes() == before
+
+
 def test_stage_refuses_to_replace_the_source(tmp_path: Path):
     source = _source(tmp_path)
     with pytest.raises(ValueError, match="must not contain"):
@@ -119,6 +143,84 @@ def test_stage_changes_the_entire_module_graph_path_per_commit(tmp_path: Path):
         assert (output / "js" / revision / "data.js").is_file()
         assert (output / "js" / revision / "ui" / "theme.js").is_file()
         assert not (output / "js" / "data.js").exists()
+
+
+def _staged_imports_resolve(output: Path, revision: str) -> list[str]:
+    """Relative imports of the staged modules whose target is missing on the site."""
+    missing = []
+    for module in sorted((output / "js" / revision).rglob("*.js")):
+        for spec in module_specifiers(module.read_text(encoding="utf-8")):
+            if not (module.parent / spec).resolve().is_file():
+                missing.append(f"{module.relative_to(output).as_posix()} -> {spec}")
+    return missing
+
+
+def test_stage_links_modules_imported_from_outside_js_per_commit(tmp_path: Path):
+    """js/<revision>/ is one level deeper, so ../../data/x.js would resolve to js/data/x.js.
+
+    The staged module must point at the real staged target, and that URL must
+    change per commit like every module inside js/<revision>/.
+    """
+    source = _source(tmp_path)
+    (source / "js" / "layers").mkdir()
+    (source / "js" / "layers" / "display.js").write_text(
+        'import { DISPLAY } from "../../data/display.generated.js";\n'
+        "import shared from '../../shared/helper.js';\n"
+        'const label = "../../data/display.generated.js";\n'
+        "export { DISPLAY, shared, label };\n",
+        encoding="utf-8",
+    )
+    (source / "data" / "display.generated.js").write_text(
+        "export const DISPLAY = [];\n", encoding="utf-8"
+    )
+    (source / "shared").mkdir()
+    (source / "shared" / "helper.js").write_text("export default 1;\n", encoding="utf-8")
+    deployed = datetime(2026, 10, 23, 2, 0, tzinfo=UTC)
+    urls = {}
+    for revision in ("a" * 40, "b" * 40):
+        output = tmp_path / f"site-{revision[0]}"
+        stage(source, output, revision, deployed)
+        staged = output / "js" / revision / "layers" / "display.js"
+        code = staged.read_text(encoding="utf-8")
+        assert f'"../../../data/display.generated.js?v={revision}"' in code
+        assert f"'../../../shared/helper.js?v={revision}'" in code
+        # Only import specifiers change; other strings keep their text.
+        assert 'const label = "../../data/display.generated.js";' in code
+        assert (output / "shared" / "helper.js").is_file()
+        assert (output / "data" / "display.generated.js").read_bytes() == (
+            source / "data" / "display.generated.js"
+        ).read_bytes()
+        assert not (output / "js" / "data").exists()
+        assert _staged_imports_resolve(output, revision) == []
+        urls[revision] = {
+            (staged.parent / spec.split("?")[0]).resolve().relative_to(output).as_posix()
+            + "?" + spec.split("?")[1]
+            for spec in _relative_specifiers(code)
+        }
+    assert urls["a" * 40] != urls["b" * 40]
+    assert {url.split("?")[0] for url in urls["a" * 40]} == {
+        "data/display.generated.js", "shared/helper.js"
+    }
+
+
+@pytest.mark.parametrize("spec,message", [
+    ("../../data/missing.js", "module import target is missing"),
+    ("../../../outside.js", "module import leaves the map source"),
+])
+def test_stage_rejects_imports_that_would_break_the_site(tmp_path: Path, spec: str, message: str):
+    source = _source(tmp_path)
+    (source / "js" / "layers").mkdir()
+    (source / "js" / "layers" / "display.js").write_text(
+        f'import "{spec}";\n', encoding="utf-8"
+    )
+    (tmp_path / "outside.js").write_text("export {};\n", encoding="utf-8")
+    output = tmp_path / "site"
+    output.mkdir()
+    sentinel = output / "keep.txt"
+    sentinel.write_text("previous deployment", encoding="utf-8")
+    with pytest.raises(ValueError, match=message):
+        stage(source, output, "abcdef1", datetime.now(UTC))
+    assert sentinel.read_text(encoding="utf-8") == "previous deployment"
 
 
 def test_stage_keeps_production_bytes_and_isolates_the_dev_map(tmp_path: Path):
@@ -420,3 +522,55 @@ curl() {
     else:
         assert result.returncode != 0
         assert not output.exists()
+
+
+def test_current_site_runtime_references_survive_staging(tmp_path: Path):
+    source = ROOT / "web"
+    output = tmp_path / "dev"
+    stage(source, output, "abcdef1234567890", datetime.now(UTC))
+    html = (output / "index.html").read_text(encoding="utf-8")
+    for ref in re.findall(r'(?:href|src)="(\./[^"?#]+)(?:[?#][^"]*)?"', html):
+        assert (output / ref).exists(), f"index.html: missing {ref}"
+    for asset in ("roi-photo.css", "vehicle-assessment.css", "cctv-photos.css", "demo-photo-sites.json",
+                  "demo-road-photos.json", "demo-road-widths.json"):
+        assert (output / asset).read_bytes() == (source / asset).read_bytes()
+    photos = json.loads((output / "demo-photo-sites.json").read_text(encoding="utf-8"))
+    for group in photos["groups"]:
+        for photo in group["photos"]:
+            assert (output / photo["url"]).is_file()
+    roads = json.loads((output / "demo-road-photos.json").read_text(encoding="utf-8"))
+    for association in roads["associations"]:
+        assert (output / association["photo_url"]).is_file()
+    for module in ("demo/road-widths.js", "road-minimum.js", "segmentation-preview.js",
+                   "ui/cctv-photo-support.js", "ui/cctv-photos.js", "ui/photo-zoom.js",
+                   "ui/vehicle-assessment.js", "road-assessment/width-policy.js"):
+        assert (output / "js" / "abcdef1234567890" / module).is_file()
+    # One failed static import stops the whole map, so every staged import must resolve.
+    assert _staged_imports_resolve(output, "abcdef1234567890") == []
+
+
+@pytest.mark.parametrize("asset,consumer", [
+    ("roi-photo.css", "index.html"),
+    ("vehicle-assessment.css", "index.html"),
+    ("cctv-photos.css", "index.html"),
+    ("demo-photo-sites.json", "js/ui/cctv-photo-support.js"),
+    ("demo-road-photos.json", "js/demo/road-widths.js"),
+    ("demo-road-photos.json", "js/ui/cctv-photo-support.js"),
+    ("demo-road-widths.json", "js/demo/road-widths.js"),
+])
+def test_stage_rejects_referenced_photo_asset_missing_from_source(tmp_path, asset, consumer):
+    source = _source(tmp_path)
+    path = source / consumer
+    path.parent.mkdir(parents=True, exist_ok=True)
+    reference = f'\n<link href="./{asset}" rel="stylesheet">' if asset.endswith(".css") else (
+        f'\nfetch("./{asset}");'
+    )
+    previous = path.read_text(encoding="utf-8") if path.exists() else ""
+    path.write_text(previous + reference, encoding="utf-8")
+    output = tmp_path / "site"
+    output.mkdir()
+    sentinel = output / "keep.txt"
+    sentinel.write_text("previous deployment", encoding="utf-8")
+    with pytest.raises(ValueError, match=f"required photo asset is missing: {asset}"):
+        stage(source, output, "abcdef1", datetime.now(UTC))
+    assert sentinel.read_text(encoding="utf-8") == "previous deployment"

@@ -1,0 +1,8 @@
+# 사용자 요청의 건물대장과 기존 GIS 가로등 좌표 묶음을 추적한다.
+*
+!.gitignore
+!building_ledger.csv
+!lightpoles.generated.json
+# 폭 미확정 교차로 두 곳의 검토된 표시 면만 전달한다.
+!junction-display/
+!junction-display/geometry.generated.js

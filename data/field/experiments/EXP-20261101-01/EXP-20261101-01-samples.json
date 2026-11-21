@@ -1,0 +1,6313 @@
+{
+ "metadata": {
+  "grid_m": 0.25,
+  "segment_end_margin": "unchanged from production 2m grid",
+  "representative_source": "published, or pre-crossing baseline if null",
+  "classification": "exploratory only, independent physical measurement not obtained",
+  "crs": "EPSG:5186",
+  "count": 34
+ },
+ "rows": [
+  {
+   "seg_uid": "DM-192468-284389-PF48",
+   "seg_id": "DM00166",
+   "label": "구성로238번길 1-237",
+   "unknown_reason": "no_cctv_single",
+   "length_m": 12.25,
+   "wmin_m": 13.32,
+   "nominal_m": 11.0,
+   "original_source": "ngii1k",
+   "source_before_intersection_filter_wmin": 9.81,
+   "baseline_reproduced": true,
+   "buffer90_baseline_match": true,
+   "cctv_distance_m": 101.8,
+   "dense_total_positions": 41,
+   "dense_attempts": 13,
+   "dense_valid": 11,
+   "additional_valid": 10,
+   "distinguishable_at_2m": 2,
+   "accepted_span_m": 2.5,
+   "dense_min_m": 10.1741,
+   "dense_max_m": 14.8264,
+   "alternative_min_at_same_position_m": 7.5,
+   "alternative_under7_at_positions": 0,
+   "max_sidewalk_overlap_m": 0.0,
+   "max_building_overlap_m": 1.0979,
+   "dense_engine_selected_source": "ngii1k",
+   "dense_engine_min": 10.17,
+   "dense_engine_status": "clear",
+   "drops": {
+    "xsec": 28,
+    "cross_section_intersection": 2
+   }
+  },
+  {
+   "seg_uid": "DM-193321-283644-JFYG",
+   "seg_id": "DM00250",
+   "label": "동계천로 159-239",
+   "unknown_reason": "width",
+   "length_m": 8.13,
+   "wmin_m": null,
+   "nominal_m": 15.0,
+   "original_source": "ngii1k",
+   "source_before_intersection_filter_wmin": 49.88,
+   "baseline_reproduced": true,
+   "buffer90_baseline_match": true,
+   "cctv_distance_m": 4.9,
+   "dense_total_positions": 25,
+   "dense_attempts": 2,
+   "dense_valid": 0,
+   "additional_valid": 0,
+   "distinguishable_at_2m": 0,
+   "accepted_span_m": null,
+   "dense_min_m": null,
+   "dense_max_m": null,
+   "alternative_min_at_same_position_m": null,
+   "alternative_under7_at_positions": 0,
+   "max_sidewalk_overlap_m": null,
+   "max_building_overlap_m": null,
+   "dense_engine_selected_source": null,
+   "dense_engine_min": null,
+   "dense_engine_status": "unknown",
+   "drops": {
+    "xsec": 23,
+    "cross_section_intersection": 2
+   }
+  },
+  {
+   "seg_uid": "DM-194244-283493-1AOQ",
+   "seg_id": "DM00252",
+   "label": "밤실로 1-73",
+   "unknown_reason": "width",
+   "length_m": 34.09,
+   "wmin_m": null,
+   "nominal_m": 20.0,
+   "original_source": "silpok",
+   "source_before_intersection_filter_wmin": 15.68,
+   "baseline_reproduced": true,
+   "buffer90_baseline_match": true,
+   "cctv_distance_m": 26.7,
+   "dense_total_positions": 129,
+   "dense_attempts": 63,
+   "dense_valid": 0,
+   "additional_valid": 0,
+   "distinguishable_at_2m": 0,
+   "accepted_span_m": null,
+   "dense_min_m": null,
+   "dense_max_m": null,
+   "alternative_min_at_same_position_m": null,
+   "alternative_under7_at_positions": 0,
+   "max_sidewalk_overlap_m": null,
+   "max_building_overlap_m": null,
+   "dense_engine_selected_source": null,
+   "dense_engine_min": null,
+   "dense_engine_status": "unknown",
+   "drops": {
+    "1k:range|ng:absent|rw:range": 1,
+    "cross_section_intersection": 62,
+    "xsec": 66
+   }
+  },
+  {
+   "seg_uid": "DM-194249-283477-6ZG7",
+   "seg_id": "DM00254",
+   "label": "지호로 71-73",
+   "unknown_reason": "width",
+   "length_m": 13.26,
+   "wmin_m": null,
+   "nominal_m": 12.0,
+   "original_source": "ngii1k",
+   "source_before_intersection_filter_wmin": 42.26,
+   "baseline_reproduced": true,
+   "buffer90_baseline_match": true,
+   "cctv_distance_m": 36.0,
+   "dense_total_positions": 46,
+   "dense_attempts": 46,
+   "dense_valid": 0,
+   "additional_valid": 0,
+   "distinguishable_at_2m": 0,
+   "accepted_span_m": null,
+   "dense_min_m": null,
+   "dense_max_m": null,
+   "alternative_min_at_same_position_m": null,
+   "alternative_under7_at_positions": 0,
+   "max_sidewalk_overlap_m": null,
+   "max_building_overlap_m": null,
+   "dense_engine_selected_source": "silpok",
+   "dense_engine_min": 11.9,
+   "dense_engine_status": "clear",
+   "drops": {
+    "cross_section_intersection": 21,
+    "1k:range|ng:absent|rw:range": 12
+   }
+  },
+  {
+   "seg_uid": "DM-192702-284165-X9DQ",
+   "seg_id": "DM00387",
+   "label": "중앙로 33-245",
+   "unknown_reason": "no_cctv_single",
+   "length_m": 7.26,
+   "wmin_m": 24.92,
+   "nominal_m": 25.0,
+   "original_source": "ngii1k",
+   "source_before_intersection_filter_wmin": 24.92,
+   "baseline_reproduced": true,
+   "buffer90_baseline_match": true,
+   "cctv_distance_m": 65.1,
+   "dense_total_positions": 22,
+   "dense_attempts": 11,
+   "dense_valid": 8,
+   "additional_valid": 7,
+   "distinguishable_at_2m": 1,
+   "accepted_span_m": 1.75,
+   "dense_min_m": 24.9056,
+   "dense_max_m": 24.9217,
+   "alternative_min_at_same_position_m": 23.8588,
+   "alternative_under7_at_positions": 0,
+   "max_sidewalk_overlap_m": 0.0,
+   "max_building_overlap_m": 0.0829,
+   "dense_engine_selected_source": "ngii1k",
+   "dense_engine_min": 24.91,
+   "dense_engine_status": "clear",
+   "drops": {
+    "1k:cap|ng:absent|rw:cap": 3,
+    "xsec": 11
+   }
+  },
+  {
+   "seg_uid": "DM-192743-284207-X9DQ",
+   "seg_id": "DM00392",
+   "label": "중앙로 251",
+   "unknown_reason": "no_cctv_single",
+   "length_m": 9.71,
+   "wmin_m": 28.32,
+   "nominal_m": 25.0,
+   "original_source": "ngii1k",
+   "source_before_intersection_filter_wmin": 27.71,
+   "baseline_reproduced": true,
+   "buffer90_baseline_match": true,
+   "cctv_distance_m": 88.1,
+   "dense_total_positions": 31,
+   "dense_attempts": 15,
+   "dense_valid": 13,
+   "additional_valid": 12,
+   "distinguishable_at_2m": 2,
+   "accepted_span_m": 3.0,
+   "dense_min_m": 27.7937,
+   "dense_max_m": 28.8503,
+   "alternative_min_at_same_position_m": 31.1004,
+   "alternative_under7_at_positions": 0,
+   "max_sidewalk_overlap_m": 0.0,
+   "max_building_overlap_m": 0.0,
+   "dense_engine_selected_source": "ngii1k",
+   "dense_engine_min": 27.79,
+   "dense_engine_status": "clear",
+   "drops": {
+    "xsec": 16,
+    "cross_section_intersection": 2
+   }
+  },
+  {
+   "seg_uid": "DM-192771-284307-X9DQ",
+   "seg_id": "DM00399",
+   "label": "중앙로 261-263",
+   "unknown_reason": "no_cctv_single",
+   "length_m": 8.13,
+   "wmin_m": 25.21,
+   "nominal_m": 25.0,
+   "original_source": "ngii1k",
+   "source_before_intersection_filter_wmin": 25.21,
+   "baseline_reproduced": true,
+   "buffer90_baseline_match": true,
+   "cctv_distance_m": 53.8,
+   "dense_total_positions": 25,
+   "dense_attempts": 9,
+   "dense_valid": 6,
+   "additional_valid": 5,
+   "distinguishable_at_2m": 1,
+   "accepted_span_m": 1.25,
+   "dense_min_m": 25.2058,
+   "dense_max_m": 32.0415,
+   "alternative_min_at_same_position_m": 25.6832,
+   "alternative_under7_at_positions": 0,
+   "max_sidewalk_overlap_m": 0.0,
+   "max_building_overlap_m": 0.0,
+   "dense_engine_selected_source": "ngii1k",
+   "dense_engine_min": 25.21,
+   "dense_engine_status": "clear",
+   "drops": {
+    "xsec": 16,
+    "cross_section_intersection": 3
+   }
+  },
+  {
+   "seg_uid": "DM-192529-284222-JTSZ",
+   "seg_id": "DM00564",
+   "label": "동계천로53번길 1-59",
+   "unknown_reason": "no_cctv_single",
+   "length_m": 2.6,
+   "wmin_m": 7.3,
+   "nominal_m": 8.0,
+   "original_source": "ngii1k",
+   "source_before_intersection_filter_wmin": 7.3,
+   "baseline_reproduced": true,
+   "buffer90_baseline_match": true,
+   "cctv_distance_m": 83.0,
+   "dense_total_positions": 6,
+   "dense_attempts": 6,
+   "dense_valid": 6,
+   "additional_valid": 5,
+   "distinguishable_at_2m": 1,
+   "accepted_span_m": 1.25,
+   "dense_min_m": 7.2743,
+   "dense_max_m": 7.3048,
+   "alternative_min_at_same_position_m": 8.4638,
+   "alternative_under7_at_positions": 0,
+   "max_sidewalk_overlap_m": 0.0,
+   "max_building_overlap_m": 0.0,
+   "dense_engine_selected_source": "ngii1k",
+   "dense_engine_min": 7.27,
+   "dense_engine_status": "clear",
+   "drops": {}
+  },
+  {
+   "seg_uid": "DM-192436-284285-D6CG",
+   "seg_id": "DM00589",
+   "label": "동계천로43번길 1",
+   "unknown_reason": "width",
+   "length_m": 5.08,
+   "wmin_m": null,
+   "nominal_m": 2.0,
+   "original_source": "ngii1k",
+   "source_before_intersection_filter_wmin": 9.13,
+   "baseline_reproduced": true,
+   "buffer90_baseline_match": true,
+   "cctv_distance_m": 76.8,
+   "dense_total_positions": 13,
+   "dense_attempts": 10,
+   "dense_valid": 0,
+   "additional_valid": 0,
+   "distinguishable_at_2m": 0,
+   "accepted_span_m": null,
+   "dense_min_m": null,
+   "dense_max_m": null,
+   "alternative_min_at_same_position_m": null,
+   "alternative_under7_at_positions": 0,
+   "max_sidewalk_overlap_m": null,
+   "max_building_overlap_m": null,
+   "dense_engine_selected_source": null,
+   "dense_engine_min": null,
+   "dense_engine_status": "unknown",
+   "drops": {
+    "cross_section_intersection": 10,
+    "xsec": 3
+   }
+  },
+  {
+   "seg_uid": "DM-192678-284193-PF48",
+   "seg_id": "DM00686",
+   "label": "구성로238번길 29-249",
+   "unknown_reason": "no_cctv_single",
+   "length_m": 2.54,
+   "wmin_m": 7.38,
+   "nominal_m": 11.0,
+   "original_source": "ngii1k",
+   "source_before_intersection_filter_wmin": 7.38,
+   "baseline_reproduced": true,
+   "buffer90_baseline_match": true,
+   "cctv_distance_m": 53.9,
+   "dense_total_positions": 6,
+   "dense_attempts": 6,
+   "dense_valid": 6,
+   "additional_valid": 5,
+   "distinguishable_at_2m": 1,
+   "accepted_span_m": 1.25,
+   "dense_min_m": 7.3809,
+   "dense_max_m": 7.5879,
+   "alternative_min_at_same_position_m": 10.3398,
+   "alternative_under7_at_positions": 0,
+   "max_sidewalk_overlap_m": 0.0,
+   "max_building_overlap_m": 0.0,
+   "dense_engine_selected_source": "ngii1k",
+   "dense_engine_min": 7.38,
+   "dense_engine_status": "clear",
+   "drops": {}
+  },
+  {
+   "seg_uid": "DM-192788-284234-52VO",
+   "seg_id": "DM00778",
+   "label": "경양로 27-289",
+   "unknown_reason": "no_cctv_single",
+   "length_m": 27.32,
+   "wmin_m": 27.39,
+   "nominal_m": 15.0,
+   "original_source": "ngii1k",
+   "source_before_intersection_filter_wmin": 27.39,
+   "baseline_reproduced": true,
+   "buffer90_baseline_match": true,
+   "cctv_distance_m": 68.8,
+   "dense_total_positions": 102,
+   "dense_attempts": 27,
+   "dense_valid": 1,
+   "additional_valid": 0,
+   "distinguishable_at_2m": 1,
+   "accepted_span_m": 0.0,
+   "dense_min_m": 27.3926,
+   "dense_max_m": 27.3926,
+   "alternative_min_at_same_position_m": 24.5806,
+   "alternative_under7_at_positions": 0,
+   "max_sidewalk_overlap_m": 0.0,
+   "max_building_overlap_m": 2.0789,
+   "dense_engine_selected_source": "ngii1k",
+   "dense_engine_min": 27.39,
+   "dense_engine_status": "unknown",
+   "drops": {
+    "xsec": 75,
+    "cross_section_intersection": 26
+   }
+  },
+  {
+   "seg_uid": "DM-192874-283944-N2AV",
+   "seg_id": "DM00823",
+   "label": "동계천로95번길 5-17",
+   "unknown_reason": "no_cctv_single",
+   "length_m": 1.89,
+   "wmin_m": 7.06,
+   "nominal_m": 6.0,
+   "original_source": "ngii1k",
+   "source_before_intersection_filter_wmin": 7.06,
+   "baseline_reproduced": true,
+   "buffer90_baseline_match": true,
+   "cctv_distance_m": 49.9,
+   "dense_total_positions": 4,
+   "dense_attempts": 4,
+   "dense_valid": 4,
+   "additional_valid": 3,
+   "distinguishable_at_2m": 1,
+   "accepted_span_m": 0.75,
+   "dense_min_m": 7.055,
+   "dense_max_m": 7.0578,
+   "alternative_min_at_same_position_m": null,
+   "alternative_under7_at_positions": 0,
+   "max_sidewalk_overlap_m": 0.0,
+   "max_building_overlap_m": 0.0,
+   "dense_engine_selected_source": "ngii1k",
+   "dense_engine_min": 7.06,
+   "dense_engine_status": "clear",
+   "drops": {}
+  },
+  {
+   "seg_uid": "DM-192912-283989-SZY4",
+   "seg_id": "DM00836",
+   "label": "동계로1번길 11-17",
+   "unknown_reason": "width",
+   "length_m": 0.85,
+   "wmin_m": null,
+   "nominal_m": 7.0,
+   "original_source": "ngii1k",
+   "source_before_intersection_filter_wmin": 22.7,
+   "baseline_reproduced": true,
+   "buffer90_baseline_match": true,
+   "cctv_distance_m": 8.0,
+   "dense_total_positions": 2,
+   "dense_attempts": 2,
+   "dense_valid": 0,
+   "additional_valid": 0,
+   "distinguishable_at_2m": 0,
+   "accepted_span_m": null,
+   "dense_min_m": null,
+   "dense_max_m": null,
+   "alternative_min_at_same_position_m": null,
+   "alternative_under7_at_positions": 0,
+   "max_sidewalk_overlap_m": null,
+   "max_building_overlap_m": null,
+   "dense_engine_selected_source": null,
+   "dense_engine_min": null,
+   "dense_engine_status": "unknown",
+   "drops": {
+    "cross_section_intersection": 2
+   }
+  },
+  {
+   "seg_uid": "DM-192950-284234-52VO",
+   "seg_id": "DM00949",
+   "label": "경양로 20-305",
+   "unknown_reason": "width",
+   "length_m": 9.87,
+   "wmin_m": null,
+   "nominal_m": 15.0,
+   "original_source": "ngii1k",
+   "source_before_intersection_filter_wmin": 29.84,
+   "baseline_reproduced": true,
+   "buffer90_baseline_match": true,
+   "cctv_distance_m": 54.0,
+   "dense_total_positions": 32,
+   "dense_attempts": 16,
+   "dense_valid": 0,
+   "additional_valid": 0,
+   "distinguishable_at_2m": 0,
+   "accepted_span_m": null,
+   "dense_min_m": null,
+   "dense_max_m": null,
+   "alternative_min_at_same_position_m": null,
+   "alternative_under7_at_positions": 0,
+   "max_sidewalk_overlap_m": null,
+   "max_building_overlap_m": null,
+   "dense_engine_selected_source": null,
+   "dense_engine_min": null,
+   "dense_engine_status": "unknown",
+   "drops": {
+    "xsec": 16,
+    "cross_section_intersection": 16
+   }
+  },
+  {
+   "seg_uid": "DM-193575-283843-6Z8Q",
+   "seg_id": "DM01062",
+   "label": "동명로 81",
+   "unknown_reason": "width",
+   "length_m": 4.74,
+   "wmin_m": null,
+   "nominal_m": 20.0,
+   "original_source": "ngii1k",
+   "source_before_intersection_filter_wmin": 18.99,
+   "baseline_reproduced": true,
+   "buffer90_baseline_match": true,
+   "cctv_distance_m": 71.2,
+   "dense_total_positions": 11,
+   "dense_attempts": 6,
+   "dense_valid": 0,
+   "additional_valid": 0,
+   "distinguishable_at_2m": 0,
+   "accepted_span_m": null,
+   "dense_min_m": null,
+   "dense_max_m": null,
+   "alternative_min_at_same_position_m": null,
+   "alternative_under7_at_positions": 0,
+   "max_sidewalk_overlap_m": null,
+   "max_building_overlap_m": null,
+   "dense_engine_selected_source": null,
+   "dense_engine_min": null,
+   "dense_engine_status": "unknown",
+   "drops": {
+    "cross_section_intersection": 6,
+    "xsec": 5
+   }
+  },
+  {
+   "seg_uid": "DM-193799-283424-S9D5",
+   "seg_id": "DM01442",
+   "label": "지산로 1-37",
+   "unknown_reason": "width",
+   "length_m": 4.49,
+   "wmin_m": null,
+   "nominal_m": 10.0,
+   "original_source": "ngii1k",
+   "source_before_intersection_filter_wmin": 13.8,
+   "baseline_reproduced": true,
+   "buffer90_baseline_match": true,
+   "cctv_distance_m": 13.2,
+   "dense_total_positions": 10,
+   "dense_attempts": 2,
+   "dense_valid": 0,
+   "additional_valid": 0,
+   "distinguishable_at_2m": 0,
+   "accepted_span_m": null,
+   "dense_min_m": null,
+   "dense_max_m": null,
+   "alternative_min_at_same_position_m": null,
+   "alternative_under7_at_positions": 0,
+   "max_sidewalk_overlap_m": null,
+   "max_building_overlap_m": null,
+   "dense_engine_selected_source": null,
+   "dense_engine_min": null,
+   "dense_engine_status": "unknown",
+   "drops": {
+    "xsec": 8,
+    "cross_section_intersection": 2
+   }
+  },
+  {
+   "seg_uid": "DM-193971-283956-6RMT",
+   "seg_id": "DM01521",
+   "label": "필문대로205번길 21-25",
+   "unknown_reason": "no_cctv_single",
+   "length_m": 12.63,
+   "wmin_m": 8.34,
+   "nominal_m": 8.0,
+   "original_source": "ngii1k",
+   "source_before_intersection_filter_wmin": 8.34,
+   "baseline_reproduced": true,
+   "buffer90_baseline_match": true,
+   "cctv_distance_m": 30.7,
+   "dense_total_positions": 43,
+   "dense_attempts": 9,
+   "dense_valid": 5,
+   "additional_valid": 4,
+   "distinguishable_at_2m": 1,
+   "accepted_span_m": 1.0,
+   "dense_min_m": 8.342,
+   "dense_max_m": 8.3422,
+   "alternative_min_at_same_position_m": 8.1341,
+   "alternative_under7_at_positions": 0,
+   "max_sidewalk_overlap_m": 0.0,
+   "max_building_overlap_m": 0.0,
+   "dense_engine_selected_source": "ngii1k",
+   "dense_engine_min": 8.34,
+   "dense_engine_status": "clear",
+   "drops": {
+    "xsec": 34,
+    "cross_section_intersection": 4
+   }
+  },
+  {
+   "seg_uid": "DM-193687-283675-RXXI",
+   "seg_id": "DM01575",
+   "label": "필문대로241번길 6-17",
+   "unknown_reason": "width",
+   "length_m": 5.78,
+   "wmin_m": null,
+   "nominal_m": 2.0,
+   "original_source": "ngii1k",
+   "source_before_intersection_filter_wmin": 2.75,
+   "baseline_reproduced": true,
+   "buffer90_baseline_match": true,
+   "cctv_distance_m": 24.7,
+   "dense_total_positions": 16,
+   "dense_attempts": 16,
+   "dense_valid": 0,
+   "additional_valid": 0,
+   "distinguishable_at_2m": 0,
+   "accepted_span_m": null,
+   "dense_min_m": null,
+   "dense_max_m": null,
+   "alternative_min_at_same_position_m": null,
+   "alternative_under7_at_positions": 0,
+   "max_sidewalk_overlap_m": null,
+   "max_building_overlap_m": null,
+   "dense_engine_selected_source": null,
+   "dense_engine_min": null,
+   "dense_engine_status": "unknown",
+   "drops": {
+    "cross_section_intersection": 11,
+    "1k:range|ng:absent|rw:range": 3,
+    "1k:cap|ng:absent|rw:cap": 2
+   }
+  },
+  {
+   "seg_uid": "DM-192881-284096-N2AV",
+   "seg_id": "DM01711",
+   "label": "동계천로95번길 15-23",
+   "unknown_reason": "width",
+   "length_m": 3.32,
+   "wmin_m": null,
+   "nominal_m": 6.0,
+   "original_source": "ngii1k",
+   "source_before_intersection_filter_wmin": 15.35,
+   "baseline_reproduced": true,
+   "buffer90_baseline_match": true,
+   "cctv_distance_m": 5.8,
+   "dense_total_positions": 7,
+   "dense_attempts": 3,
+   "dense_valid": 0,
+   "additional_valid": 0,
+   "distinguishable_at_2m": 0,
+   "accepted_span_m": null,
+   "dense_min_m": null,
+   "dense_max_m": null,
+   "alternative_min_at_same_position_m": null,
+   "alternative_under7_at_positions": 0,
+   "max_sidewalk_overlap_m": null,
+   "max_building_overlap_m": null,
+   "dense_engine_selected_source": null,
+   "dense_engine_min": null,
+   "dense_engine_status": "unknown",
+   "drops": {
+    "cross_section_intersection": 3,
+    "xsec": 4
+   }
+  },
+  {
+   "seg_uid": "DM-193341-283261-VXVD",
+   "seg_id": "DM01878",
+   "label": "필문대로289번길",
+   "unknown_reason": "width",
+   "length_m": 23.66,
+   "wmin_m": null,
+   "nominal_m": 4.0,
+   "original_source": "ngii1k",
+   "source_before_intersection_filter_wmin": 52.2,
+   "baseline_reproduced": true,
+   "buffer90_baseline_match": true,
+   "cctv_distance_m": 71.2,
+   "dense_total_positions": 87,
+   "dense_attempts": 56,
+   "dense_valid": 0,
+   "additional_valid": 0,
+   "distinguishable_at_2m": 0,
+   "accepted_span_m": null,
+   "dense_min_m": null,
+   "dense_max_m": null,
+   "alternative_min_at_same_position_m": null,
+   "alternative_under7_at_positions": 0,
+   "max_sidewalk_overlap_m": null,
+   "max_building_overlap_m": null,
+   "dense_engine_selected_source": null,
+   "dense_engine_min": null,
+   "dense_engine_status": "unknown",
+   "drops": {
+    "cross_section_intersection": 56,
+    "xsec": 31
+   }
+  },
+  {
+   "seg_uid": "DM-193233-283909-6Z8Q",
+   "seg_id": "DM02049",
+   "label": "동명로 15-47",
+   "unknown_reason": "width",
+   "length_m": 16.55,
+   "wmin_m": null,
+   "nominal_m": 20.0,
+   "original_source": "ngii1k",
+   "source_before_intersection_filter_wmin": 32.5,
+   "baseline_reproduced": true,
+   "buffer90_baseline_match": true,
+   "cctv_distance_m": 102.4,
+   "dense_total_positions": 59,
+   "dense_attempts": 25,
+   "dense_valid": 0,
+   "additional_valid": 0,
+   "distinguishable_at_2m": 0,
+   "accepted_span_m": null,
+   "dense_min_m": null,
+   "dense_max_m": null,
+   "alternative_min_at_same_position_m": null,
+   "alternative_under7_at_positions": 0,
+   "max_sidewalk_overlap_m": null,
+   "max_building_overlap_m": null,
+   "dense_engine_selected_source": null,
+   "dense_engine_min": null,
+   "dense_engine_status": "unknown",
+   "drops": {
+    "1k:cap|ng:cap|rw:cap": 5,
+    "1k:range|ng:range|rw:range": 1,
+    "cross_section_intersection": 19,
+    "xsec": 34
+   }
+  },
+  {
+   "seg_uid": "DM-193810-283826-6Z8Q",
+   "seg_id": "DM02077",
+   "label": "동명로 105",
+   "unknown_reason": "width",
+   "length_m": 6.7,
+   "wmin_m": null,
+   "nominal_m": 20.0,
+   "original_source": "ngii1k",
+   "source_before_intersection_filter_wmin": 44.35,
+   "baseline_reproduced": true,
+   "buffer90_baseline_match": true,
+   "cctv_distance_m": 91.7,
+   "dense_total_positions": 19,
+   "dense_attempts": 5,
+   "dense_valid": 0,
+   "additional_valid": 0,
+   "distinguishable_at_2m": 0,
+   "accepted_span_m": null,
+   "dense_min_m": null,
+   "dense_max_m": null,
+   "alternative_min_at_same_position_m": null,
+   "alternative_under7_at_positions": 0,
+   "max_sidewalk_overlap_m": null,
+   "max_building_overlap_m": null,
+   "dense_engine_selected_source": null,
+   "dense_engine_min": null,
+   "dense_engine_status": "unknown",
+   "drops": {
+    "cross_section_intersection": 5,
+    "xsec": 14
+   }
+  },
+  {
+   "seg_uid": "DM-193115-284087-5UT1",
+   "seg_id": "DM02088",
+   "label": "동계로15번길 15",
+   "unknown_reason": "width",
+   "length_m": 1.63,
+   "wmin_m": null,
+   "nominal_m": 6.0,
+   "original_source": "ngii1k",
+   "source_before_intersection_filter_wmin": 34.91,
+   "baseline_reproduced": true,
+   "buffer90_baseline_match": true,
+   "cctv_distance_m": 73.1,
+   "dense_total_positions": 4,
+   "dense_attempts": 4,
+   "dense_valid": 0,
+   "additional_valid": 0,
+   "distinguishable_at_2m": 0,
+   "accepted_span_m": null,
+   "dense_min_m": null,
+   "dense_max_m": null,
+   "alternative_min_at_same_position_m": null,
+   "alternative_under7_at_positions": 0,
+   "max_sidewalk_overlap_m": null,
+   "max_building_overlap_m": null,
+   "dense_engine_selected_source": null,
+   "dense_engine_min": null,
+   "dense_engine_status": "unknown",
+   "drops": {
+    "cross_section_intersection": 4
+   }
+  },
+  {
+   "seg_uid": "DM-193391-283637-JFYG",
+   "seg_id": "DM02483",
+   "label": "동계천로 165-167",
+   "unknown_reason": "no_cctv_single",
+   "length_m": 3.7,
+   "wmin_m": 14.26,
+   "nominal_m": 15.0,
+   "original_source": "ngii1k",
+   "source_before_intersection_filter_wmin": 14.26,
+   "baseline_reproduced": true,
+   "buffer90_baseline_match": true,
+   "cctv_distance_m": 50.9,
+   "dense_total_positions": 8,
+   "dense_attempts": 7,
+   "dense_valid": 7,
+   "additional_valid": 6,
+   "distinguishable_at_2m": 1,
+   "accepted_span_m": 1.5,
+   "dense_min_m": 14.2609,
+   "dense_max_m": 14.3525,
+   "alternative_min_at_same_position_m": 13.5988,
+   "alternative_under7_at_positions": 0,
+   "max_sidewalk_overlap_m": 8.2729,
+   "max_building_overlap_m": 0.0,
+   "dense_engine_selected_source": "ngii1k",
+   "dense_engine_min": 14.26,
+   "dense_engine_status": "clear",
+   "drops": {
+    "xsec": 1
+   }
+  },
+  {
+   "seg_uid": "DM-192655-284231-PF48",
+   "seg_id": "DM02680",
+   "label": "구성로238번길 23",
+   "unknown_reason": "width",
+   "length_m": 9.91,
+   "wmin_m": null,
+   "nominal_m": 2.0,
+   "original_source": "ngii1k",
+   "source_before_intersection_filter_wmin": 22.94,
+   "baseline_reproduced": true,
+   "buffer90_baseline_match": true,
+   "cctv_distance_m": 11.5,
+   "dense_total_positions": 32,
+   "dense_attempts": 32,
+   "dense_valid": 0,
+   "additional_valid": 0,
+   "distinguishable_at_2m": 0,
+   "accepted_span_m": null,
+   "dense_min_m": null,
+   "dense_max_m": null,
+   "alternative_min_at_same_position_m": null,
+   "alternative_under7_at_positions": 0,
+   "max_sidewalk_overlap_m": null,
+   "max_building_overlap_m": null,
+   "dense_engine_selected_source": "silpok",
+   "dense_engine_min": 0.59,
+   "dense_engine_status": "needs_cv",
+   "drops": {
+    "cross_section_intersection": 28
+   }
+  },
+  {
+   "seg_uid": "DM-192868-284153-DX27",
+   "seg_id": "DM02886",
+   "label": "동계로13번길 18-29",
+   "unknown_reason": "width",
+   "length_m": 4.55,
+   "wmin_m": null,
+   "nominal_m": 4.0,
+   "original_source": "ngii1k",
+   "source_before_intersection_filter_wmin": 13.82,
+   "baseline_reproduced": true,
+   "buffer90_baseline_match": true,
+   "cctv_distance_m": 31.6,
+   "dense_total_positions": 11,
+   "dense_attempts": 3,
+   "dense_valid": 0,
+   "additional_valid": 0,
+   "distinguishable_at_2m": 0,
+   "accepted_span_m": null,
+   "dense_min_m": null,
+   "dense_max_m": null,
+   "alternative_min_at_same_position_m": null,
+   "alternative_under7_at_positions": 0,
+   "max_sidewalk_overlap_m": null,
+   "max_building_overlap_m": null,
+   "dense_engine_selected_source": null,
+   "dense_engine_min": null,
+   "dense_engine_status": "unknown",
+   "drops": {
+    "xsec": 8,
+    "cross_section_intersection": 3
+   }
+  },
+  {
+   "seg_uid": "DM-193435-283271-VXVD",
+   "seg_id": "DM02926",
+   "label": "필문대로289번길 6",
+   "unknown_reason": "width",
+   "length_m": 13.29,
+   "wmin_m": null,
+   "nominal_m": 2.0,
+   "original_source": "ngii1k",
+   "source_before_intersection_filter_wmin": 29.91,
+   "baseline_reproduced": true,
+   "buffer90_baseline_match": true,
+   "cctv_distance_m": 89.5,
+   "dense_total_positions": 46,
+   "dense_attempts": 30,
+   "dense_valid": 0,
+   "additional_valid": 0,
+   "distinguishable_at_2m": 0,
+   "accepted_span_m": null,
+   "dense_min_m": null,
+   "dense_max_m": null,
+   "alternative_min_at_same_position_m": null,
+   "alternative_under7_at_positions": 0,
+   "max_sidewalk_overlap_m": null,
+   "max_building_overlap_m": null,
+   "dense_engine_selected_source": "silpok",
+   "dense_engine_min": 1.4,
+   "dense_engine_status": "unknown",
+   "drops": {
+    "xsec": 16,
+    "cross_section_intersection": 21
+   }
+  },
+  {
+   "seg_uid": "DM-192009-284093-LMYC",
+   "seg_id": "DM02929",
+   "label": "금남로 6-163",
+   "unknown_reason": "width",
+   "length_m": 1.24,
+   "wmin_m": null,
+   "nominal_m": 8.0,
+   "original_source": "ngii1k",
+   "source_before_intersection_filter_wmin": 12.18,
+   "baseline_reproduced": true,
+   "buffer90_baseline_match": true,
+   "cctv_distance_m": 40.1,
+   "dense_total_positions": 3,
+   "dense_attempts": 1,
+   "dense_valid": 0,
+   "additional_valid": 0,
+   "distinguishable_at_2m": 0,
+   "accepted_span_m": null,
+   "dense_min_m": null,
+   "dense_max_m": null,
+   "alternative_min_at_same_position_m": null,
+   "alternative_under7_at_positions": 0,
+   "max_sidewalk_overlap_m": null,
+   "max_building_overlap_m": null,
+   "dense_engine_selected_source": null,
+   "dense_engine_min": null,
+   "dense_engine_status": "unknown",
+   "drops": {
+    "cross_section_intersection": 1,
+    "xsec": 2
+   }
+  },
+  {
+   "seg_uid": "DM-193505-283424-VXVD",
+   "seg_id": "DM02954",
+   "label": "필문대로289번길 6-23",
+   "unknown_reason": "no_cctv_single",
+   "length_m": 1.42,
+   "wmin_m": 16.44,
+   "nominal_m": 2.0,
+   "original_source": "ngii1k",
+   "source_before_intersection_filter_wmin": 16.44,
+   "baseline_reproduced": true,
+   "buffer90_baseline_match": true,
+   "cctv_distance_m": 76.6,
+   "dense_total_positions": 3,
+   "dense_attempts": 3,
+   "dense_valid": 3,
+   "additional_valid": 2,
+   "distinguishable_at_2m": 1,
+   "accepted_span_m": 0.5,
+   "dense_min_m": 16.417,
+   "dense_max_m": 16.4403,
+   "alternative_min_at_same_position_m": 4.362,
+   "alternative_under7_at_positions": 3,
+   "max_sidewalk_overlap_m": 0.0,
+   "max_building_overlap_m": 0.0,
+   "dense_engine_selected_source": "ngii1k",
+   "dense_engine_min": 16.42,
+   "dense_engine_status": "clear",
+   "drops": {}
+  },
+  {
+   "seg_uid": "DM-193490-283404-VXVD",
+   "seg_id": "DM02956",
+   "label": "필문대로289번길 6-19",
+   "unknown_reason": "no_cctv_single",
+   "length_m": 13.06,
+   "wmin_m": 27.4,
+   "nominal_m": 2.0,
+   "original_source": "ngii1k",
+   "source_before_intersection_filter_wmin": 27.4,
+   "baseline_reproduced": true,
+   "buffer90_baseline_match": true,
+   "cctv_distance_m": 47.4,
+   "dense_total_positions": 45,
+   "dense_attempts": 29,
+   "dense_valid": 4,
+   "additional_valid": 3,
+   "distinguishable_at_2m": 1,
+   "accepted_span_m": 1.0,
+   "dense_min_m": 11.2768,
+   "dense_max_m": 27.4046,
+   "alternative_min_at_same_position_m": 0.7517,
+   "alternative_under7_at_positions": 4,
+   "max_sidewalk_overlap_m": 0.0,
+   "max_building_overlap_m": 0.0,
+   "dense_engine_selected_source": "silpok",
+   "dense_engine_min": 0.72,
+   "dense_engine_status": "unknown",
+   "drops": {
+    "xsec": 16,
+    "cross_section_intersection": 1,
+    "no_value": 21
+   }
+  },
+  {
+   "seg_uid": "DM-194300-283713-1AOQ",
+   "seg_id": "DM03017",
+   "label": "밤실로 3-24",
+   "unknown_reason": "width",
+   "length_m": 8.57,
+   "wmin_m": null,
+   "nominal_m": 3.0,
+   "original_source": "ngii1k",
+   "source_before_intersection_filter_wmin": 12.8,
+   "baseline_reproduced": true,
+   "buffer90_baseline_match": true,
+   "cctv_distance_m": 50.6,
+   "dense_total_positions": 27,
+   "dense_attempts": 7,
+   "dense_valid": 0,
+   "additional_valid": 0,
+   "distinguishable_at_2m": 0,
+   "accepted_span_m": null,
+   "dense_min_m": null,
+   "dense_max_m": null,
+   "alternative_min_at_same_position_m": null,
+   "alternative_under7_at_positions": 0,
+   "max_sidewalk_overlap_m": null,
+   "max_building_overlap_m": null,
+   "dense_engine_selected_source": null,
+   "dense_engine_min": null,
+   "dense_engine_status": "unknown",
+   "drops": {
+    "xsec": 20,
+    "cross_section_intersection": 7
+   }
+  },
+  {
+   "seg_uid": "DM-193590-283891-6Z8Q",
+   "seg_id": "DM03206",
+   "label": "동명로 81",
+   "unknown_reason": "no_cctv_single",
+   "length_m": 11.86,
+   "wmin_m": 9.12,
+   "nominal_m": 9.0,
+   "original_source": "ngii1k",
+   "source_before_intersection_filter_wmin": 9.12,
+   "baseline_reproduced": true,
+   "buffer90_baseline_match": true,
+   "cctv_distance_m": 50.8,
+   "dense_total_positions": 40,
+   "dense_attempts": 13,
+   "dense_valid": 13,
+   "additional_valid": 12,
+   "distinguishable_at_2m": 2,
+   "accepted_span_m": 5.75,
+   "dense_min_m": 9.12,
+   "dense_max_m": 9.2459,
+   "alternative_min_at_same_position_m": 9.1672,
+   "alternative_under7_at_positions": 0,
+   "max_sidewalk_overlap_m": 0.0,
+   "max_building_overlap_m": 0.0,
+   "dense_engine_selected_source": "ngii1k",
+   "dense_engine_min": 9.12,
+   "dense_engine_status": "clear",
+   "drops": {
+    "xsec": 27
+   }
+  },
+  {
+   "seg_uid": "DM-193189-283705-JFYG",
+   "seg_id": "DM03260",
+   "label": "동계천로 137-143",
+   "unknown_reason": "width",
+   "length_m": 15.52,
+   "wmin_m": null,
+   "nominal_m": 8.0,
+   "original_source": "ngii1k",
+   "source_before_intersection_filter_wmin": 6.4,
+   "baseline_reproduced": true,
+   "buffer90_baseline_match": true,
+   "cctv_distance_m": 90.2,
+   "dense_total_positions": 55,
+   "dense_attempts": 6,
+   "dense_valid": 5,
+   "additional_valid": 5,
+   "distinguishable_at_2m": 1,
+   "accepted_span_m": 1.0,
+   "dense_min_m": 6.4362,
+   "dense_max_m": 6.6306,
+   "alternative_min_at_same_position_m": 4.9925,
+   "alternative_under7_at_positions": 5,
+   "max_sidewalk_overlap_m": 0.0,
+   "max_building_overlap_m": 0.0,
+   "dense_engine_selected_source": "ngii1k",
+   "dense_engine_min": 6.44,
+   "dense_engine_status": "unknown",
+   "drops": {
+    "cross_section_intersection": 1,
+    "xsec": 49
+   }
+  },
+  {
+   "seg_uid": "DM-192953-284155-DX27",
+   "seg_id": "DM03321",
+   "label": "동계로13번길 13-22",
+   "unknown_reason": "no_cctv_single",
+   "length_m": 6.14,
+   "wmin_m": 7.1,
+   "nominal_m": 9.0,
+   "original_source": "ngii1k",
+   "source_before_intersection_filter_wmin": 7.1,
+   "baseline_reproduced": true,
+   "buffer90_baseline_match": true,
+   "cctv_distance_m": 59.0,
+   "dense_total_positions": 17,
+   "dense_attempts": 10,
+   "dense_valid": 1,
+   "additional_valid": 0,
+   "distinguishable_at_2m": 1,
+   "accepted_span_m": 0.0,
+   "dense_min_m": 7.0999,
+   "dense_max_m": 7.0999,
+   "alternative_min_at_same_position_m": 7.1336,
+   "alternative_under7_at_positions": 0,
+   "max_sidewalk_overlap_m": 0.0,
+   "max_building_overlap_m": 0.0,
+   "dense_engine_selected_source": "ngii1k",
+   "dense_engine_min": 7.1,
+   "dense_engine_status": "unknown",
+   "drops": {
+    "cross_section_intersection": 9,
+    "xsec": 7
+   }
+  }
+ ],
+ "traces": {
+  "DM-192468-284389-PF48": {
+   "regular": [
+    {
+     "s": 1.0,
+     "s_exact": 1.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    },
+    {
+     "s": 3.0,
+     "s_exact": 3.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    },
+    {
+     "s": 5.0,
+     "s_exact": 5.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    },
+    {
+     "s": 7.0,
+     "s_exact": 7.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    },
+    {
+     "s": 9.0,
+     "s_exact": 9.0,
+     "w": 13.316,
+     "src": "ngii1k",
+     "drop": null
+    },
+    {
+     "s": 11.0,
+     "s_exact": 11.0,
+     "w": null,
+     "src": null,
+     "drop": "cross_section_intersection"
+    }
+   ],
+   "dense_attempts": [
+    {
+     "s": 8.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 8.25,
+     "widths": {
+      "ngii1k": 14.8264,
+      "silpok": 7.5
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       192464.53993004267,
+       284382.1847316584
+      ],
+      [
+       192474.7878452948,
+       284392.89928249625
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.9523
+    },
+    {
+     "s": 8.5,
+     "widths": {
+      "ngii1k": 14.3229,
+      "silpok": 7.5
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       192464.86602264614,
+       284382.1639803424
+      ],
+      [
+       192474.76595885225,
+       284392.5147070182
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.9467
+    },
+    {
+     "s": 8.75,
+     "widths": {
+      "ngii1k": 13.8195,
+      "silpok": 7.5
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       192465.19211525007,
+       284382.1432290264
+      ],
+      [
+       192474.7440724097,
+       284392.1301315405
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.9411
+    },
+    {
+     "s": 9.0,
+     "widths": {
+      "ngii1k": 13.316,
+      "silpok": 7.5
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       192465.51820785317,
+       284382.1224777104
+      ],
+      [
+       192474.7221859671,
+       284391.74555606203
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.9355
+    },
+    {
+     "s": 9.25,
+     "widths": {
+      "ngii1k": 12.8126,
+      "silpok": 7.5
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       192465.84430045704,
+       284382.10172639444
+      ],
+      [
+       192474.70029952456,
+       284391.3609805844
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.9298
+    },
+    {
+     "s": 9.5,
+     "widths": {
+      "ngii1k": 12.3091,
+      "silpok": 7.5
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       192466.17039306037,
+       284382.08097507845
+      ],
+      [
+       192474.678413082,
+       284390.9764051061
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.9242
+    },
+    {
+     "s": 9.75,
+     "widths": {
+      "ngii1k": 11.8057,
+      "silpok": 7.5
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       192466.4964856637,
+       284382.06022376247
+      ],
+      [
+       192474.6565266394,
+       284390.5918296278
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.9186
+    },
+    {
+     "s": 10.0,
+     "widths": {
+      "ngii1k": 11.397,
+      "silpok": 7.5
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       192466.75706610992,
+       284381.9709772132
+      ],
+      [
+       192474.63464019686,
+       284390.20725415024
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 1.0077
+    },
+    {
+     "s": 10.25,
+     "widths": {
+      "ngii1k": 10.9894,
+      "silpok": 7.5
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       192467.0169328738,
+       284381.8809844855
+      ],
+      [
+       192474.61275375428,
+       284389.8226786717
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 1.0979
+    },
+    {
+     "s": 10.5,
+     "widths": {
+      "ngii1k": 10.5818,
+      "silpok": 7.5
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       192467.27679963838,
+       284381.79099175753
+      ],
+      [
+       192474.59086731172,
+       284389.43810319394
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 1.039
+    },
+    {
+     "s": 10.75,
+     "widths": {
+      "ngii1k": 10.1741,
+      "silpok": 7.5
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       192467.5366664027,
+       284381.7009990297
+      ],
+      [
+       192474.56898086917,
+       284389.05352771585
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.9628
+    },
+    {
+     "s": 11.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    }
+   ]
+  },
+  "DM-193321-283644-JFYG": {
+   "regular": [
+    {
+     "s": 1.0,
+     "s_exact": 1.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    },
+    {
+     "s": 3.0,
+     "s_exact": 3.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    },
+    {
+     "s": 5.0,
+     "s_exact": 5.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    },
+    {
+     "s": 7.0,
+     "s_exact": 7.0,
+     "w": null,
+     "src": null,
+     "drop": "cross_section_intersection"
+    }
+   ],
+   "dense_attempts": [
+    {
+     "s": 6.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 7.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    }
+   ]
+  },
+  "DM-194244-283493-1AOQ": {
+   "regular": [
+    {
+     "s": 1.0,
+     "s_exact": 1.0,
+     "w": null,
+     "src": null,
+     "drop": "1k:range|ng:far|rw:range"
+    },
+    {
+     "s": 3.0,
+     "s_exact": 3.0,
+     "w": null,
+     "src": null,
+     "drop": "cross_section_intersection"
+    },
+    {
+     "s": 5.0,
+     "s_exact": 5.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    },
+    {
+     "s": 7.0,
+     "s_exact": 7.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    },
+    {
+     "s": 9.0,
+     "s_exact": 9.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    },
+    {
+     "s": 11.0,
+     "s_exact": 11.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    },
+    {
+     "s": 13.0,
+     "s_exact": 13.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    },
+    {
+     "s": 15.0,
+     "s_exact": 15.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    },
+    {
+     "s": 17.0,
+     "s_exact": 17.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    },
+    {
+     "s": 19.0,
+     "s_exact": 19.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    },
+    {
+     "s": 21.0,
+     "s_exact": 21.0,
+     "w": null,
+     "src": null,
+     "drop": "cross_section_intersection"
+    },
+    {
+     "s": 23.0,
+     "s_exact": 23.0,
+     "w": null,
+     "src": null,
+     "drop": "cross_section_intersection"
+    },
+    {
+     "s": 25.0,
+     "s_exact": 25.0,
+     "w": null,
+     "src": null,
+     "drop": "cross_section_intersection"
+    },
+    {
+     "s": 27.0,
+     "s_exact": 27.0,
+     "w": null,
+     "src": null,
+     "drop": "cross_section_intersection"
+    },
+    {
+     "s": 29.0,
+     "s_exact": 29.0,
+     "w": null,
+     "src": null,
+     "drop": "cross_section_intersection"
+    },
+    {
+     "s": 31.0,
+     "s_exact": 31.0,
+     "w": null,
+     "src": null,
+     "drop": "cross_section_intersection"
+    },
+    {
+     "s": 33.0,
+     "s_exact": 33.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    }
+   ],
+   "dense_attempts": [
+    {
+     "s": 1.0,
+     "widths": {},
+     "reason": "1k:range|ng:absent|rw:range"
+    },
+    {
+     "s": 1.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 1.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 1.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 2.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 2.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 2.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 2.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 3.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 3.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 3.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 3.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 4.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 4.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 19.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 19.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 19.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 20.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 20.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 20.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 20.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 21.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 21.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 21.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 21.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 22.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 22.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 22.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 22.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 23.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 23.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 23.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 23.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 24.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 24.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 24.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 24.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 25.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 25.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 25.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 25.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 26.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 26.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 26.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 26.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 27.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 27.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 27.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 27.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 28.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 28.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 28.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 28.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 29.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 29.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 29.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 29.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 30.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 30.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 30.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 30.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 31.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 31.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    }
+   ]
+  },
+  "DM-194249-283477-6ZG7": {
+   "regular": [
+    {
+     "s": 1.0,
+     "s_exact": 1.0,
+     "w": null,
+     "src": null,
+     "drop": "cross_section_intersection"
+    },
+    {
+     "s": 3.0,
+     "s_exact": 3.0,
+     "w": null,
+     "src": null,
+     "drop": "cross_section_intersection"
+    },
+    {
+     "s": 5.0,
+     "s_exact": 5.0,
+     "w": null,
+     "src": null,
+     "drop": "cross_section_intersection"
+    },
+    {
+     "s": 7.0,
+     "s_exact": 7.0,
+     "w": null,
+     "src": null,
+     "drop": "1k:range|ng:far|rw:range"
+    },
+    {
+     "s": 9.0,
+     "s_exact": 9.0,
+     "w": 15.692,
+     "src": "silpok",
+     "drop": null
+    },
+    {
+     "s": 11.0,
+     "s_exact": 11.0,
+     "w": 13.161,
+     "src": "silpok",
+     "drop": null
+    }
+   ],
+   "dense_attempts": [
+    {
+     "s": 1.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 1.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 1.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 1.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 2.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 2.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 2.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 2.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 3.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 3.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 3.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 3.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 4.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 4.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 4.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 4.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 5.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 5.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 5.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 5.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 6.0,
+     "widths": {},
+     "reason": "1k:range|ng:absent|rw:range"
+    },
+    {
+     "s": 6.25,
+     "widths": {},
+     "reason": "1k:range|ng:absent|rw:range"
+    },
+    {
+     "s": 6.5,
+     "widths": {},
+     "reason": "1k:range|ng:absent|rw:range"
+    },
+    {
+     "s": 6.75,
+     "widths": {},
+     "reason": "1k:range|ng:absent|rw:range"
+    },
+    {
+     "s": 7.0,
+     "widths": {},
+     "reason": "1k:range|ng:absent|rw:range"
+    },
+    {
+     "s": 7.25,
+     "widths": {},
+     "reason": "1k:range|ng:absent|rw:range"
+    },
+    {
+     "s": 7.5,
+     "widths": {},
+     "reason": "1k:range|ng:absent|rw:range"
+    },
+    {
+     "s": 7.75,
+     "widths": {},
+     "reason": "1k:range|ng:absent|rw:range"
+    },
+    {
+     "s": 8.0,
+     "widths": {},
+     "reason": "1k:range|ng:absent|rw:range"
+    },
+    {
+     "s": 8.25,
+     "widths": {},
+     "reason": "1k:range|ng:absent|rw:range"
+    },
+    {
+     "s": 8.5,
+     "widths": {},
+     "reason": "1k:range|ng:absent|rw:range"
+    },
+    {
+     "s": 8.75,
+     "widths": {},
+     "reason": "1k:range|ng:absent|rw:range"
+    },
+    {
+     "s": 9.0,
+     "widths": {
+      "silpok": 15.6922
+     },
+     "reason": null
+    },
+    {
+     "s": 9.25,
+     "widths": {
+      "silpok": 15.3758
+     },
+     "reason": null
+    },
+    {
+     "s": 9.5,
+     "widths": {
+      "silpok": 15.0594
+     },
+     "reason": null
+    },
+    {
+     "s": 9.75,
+     "widths": {
+      "silpok": 14.743
+     },
+     "reason": null
+    },
+    {
+     "s": 10.0,
+     "widths": {
+      "silpok": 14.4266
+     },
+     "reason": null
+    },
+    {
+     "s": 10.25,
+     "widths": {
+      "silpok": 14.1102
+     },
+     "reason": null
+    },
+    {
+     "s": 10.5,
+     "widths": {
+      "silpok": 13.7938
+     },
+     "reason": null
+    },
+    {
+     "s": 10.75,
+     "widths": {
+      "silpok": 13.4774
+     },
+     "reason": null
+    },
+    {
+     "s": 11.0,
+     "widths": {
+      "silpok": 13.161
+     },
+     "reason": null
+    },
+    {
+     "s": 11.25,
+     "widths": {
+      "silpok": 12.8446
+     },
+     "reason": null
+    },
+    {
+     "s": 11.5,
+     "widths": {
+      "silpok": 12.5283
+     },
+     "reason": null
+    },
+    {
+     "s": 11.75,
+     "widths": {
+      "silpok": 12.2119
+     },
+     "reason": null
+    },
+    {
+     "s": 12.0,
+     "widths": {
+      "silpok": 11.8955
+     },
+     "reason": null
+    },
+    {
+     "s": 12.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    }
+   ]
+  },
+  "DM-192702-284165-X9DQ": {
+   "regular": [
+    {
+     "s": 1.0,
+     "s_exact": 1.0,
+     "w": 24.922,
+     "src": "ngii1k",
+     "drop": null
+    },
+    {
+     "s": 3.0,
+     "s_exact": 3.0,
+     "w": null,
+     "src": null,
+     "drop": "1k:cap|ng:far|rw:cap"
+    },
+    {
+     "s": 5.0,
+     "s_exact": 5.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    }
+   ],
+   "dense_attempts": [
+    {
+     "s": 1.0,
+     "widths": {
+      "ngii1k": 24.9217,
+      "silpok": 23.8613
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       192709.09473257433,
+       284154.6947326087
+      ],
+      [
+       192691.47215253246,
+       284172.3168085118
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0829
+    },
+    {
+     "s": 1.25,
+     "widths": {
+      "ngii1k": 24.9194,
+      "silpok": 23.8601
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       192709.27150927,
+       284154.8715093044
+      ],
+      [
+       192691.65056099198,
+       284172.49195348885
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0781
+    },
+    {
+     "s": 1.5,
+     "widths": {
+      "ngii1k": 24.9171,
+      "silpok": 23.8588
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       192709.4482859653,
+       284155.0482859997
+      ],
+      [
+       192691.8289694519,
+       284172.66709846625
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0732
+    },
+    {
+     "s": 1.75,
+     "widths": {
+      "ngii1k": 24.9148,
+      "silpok": 55.6528
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       192709.62506266063,
+       284155.225062695
+      ],
+      [
+       192692.00737791177,
+       284172.84224344365
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0683
+    },
+    {
+     "s": 2.0,
+     "widths": {
+      "ngii1k": 24.9125
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       192709.8018393558,
+       284155.4018393901
+      ],
+      [
+       192692.18578637185,
+       284173.0173884213
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0635
+    },
+    {
+     "s": 2.25,
+     "widths": {
+      "ngii1k": 24.9102
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       192709.97861605108,
+       284155.57861608546
+      ],
+      [
+       192692.36419483175,
+       284173.1925333987
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0184
+    },
+    {
+     "s": 2.5,
+     "widths": {
+      "ngii1k": 24.9079
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       192710.15539274606,
+       284155.7553927804
+      ],
+      [
+       192692.542603292,
+       284173.3676783765
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 2.75,
+     "widths": {
+      "ngii1k": 24.9056
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       192710.3321694414,
+       284155.9321694757
+      ],
+      [
+       192692.7210117519,
+       284173.5428233539
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 3.0,
+     "widths": {},
+     "reason": "1k:cap|ng:absent|rw:cap"
+    },
+    {
+     "s": 3.25,
+     "widths": {},
+     "reason": "1k:cap|ng:absent|rw:cap"
+    },
+    {
+     "s": 3.5,
+     "widths": {},
+     "reason": "1k:cap|ng:absent|rw:cap"
+    }
+   ]
+  },
+  "DM-192743-284207-X9DQ": {
+   "regular": [
+    {
+     "s": 1.0,
+     "s_exact": 1.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    },
+    {
+     "s": 3.0,
+     "s_exact": 3.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    },
+    {
+     "s": 5.0,
+     "s_exact": 5.0,
+     "w": null,
+     "src": null,
+     "drop": "cross_section_intersection"
+    },
+    {
+     "s": 7.0,
+     "s_exact": 7.0,
+     "w": 28.322,
+     "src": "ngii1k",
+     "drop": null
+    }
+   ],
+   "dense_attempts": [
+    {
+     "s": 5.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 5.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 5.5,
+     "widths": {
+      "ngii1k": 27.7937,
+      "silpok": 31.1004
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       192752.2025039749,
+       284199.2235778907
+      ],
+      [
+       192731.5857468661,
+       284217.86334649444
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 5.75,
+     "widths": {
+      "ngii1k": 27.8818,
+      "silpok": 31.2517
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       192752.37934701476,
+       284199.40072117833
+      ],
+      [
+       192731.6972808822,
+       284218.09953617404
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 6.0,
+     "widths": {
+      "ngii1k": 27.9698,
+      "silpok": 43.5699
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       192752.5561900553,
+       284199.57786446664
+      ],
+      [
+       192731.8088148977,
+       284218.33572585246
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 6.25,
+     "widths": {
+      "ngii1k": 28.0579,
+      "silpok": 42.2245
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       192752.73303309517,
+       284199.7550077542
+      ],
+      [
+       192731.9203489138,
+       284218.571915532
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 6.5,
+     "widths": {
+      "ngii1k": 28.1459,
+      "silpok": 40.8791
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       192752.90987613538,
+       284199.93215104216
+      ],
+      [
+       192732.03188292962,
+       284218.808105211
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 6.75,
+     "widths": {
+      "ngii1k": 28.234,
+      "silpok": 39.5337
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       192753.0867191759,
+       284200.1092943304
+      ],
+      [
+       192732.14341694512,
+       284219.0442948894
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 7.0,
+     "widths": {
+      "ngii1k": 28.322,
+      "silpok": 38.1883
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       192753.26356221596,
+       284200.2864376182
+      ],
+      [
+       192732.25495096107,
+       284219.2804845686
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 7.25,
+     "widths": {
+      "ngii1k": 28.41,
+      "silpok": 36.8428
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       192753.44040525635,
+       284200.4635809063
+      ],
+      [
+       192732.36648497675,
+       284219.51667424734
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 7.5,
+     "widths": {
+      "ngii1k": 28.4981,
+      "silpok": 35.4974
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       192753.61724829653,
+       284200.6407241942
+      ],
+      [
+       192732.47801899255,
+       284219.7528639263
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 7.75,
+     "widths": {
+      "ngii1k": 28.5861,
+      "silpok": 34.152
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       192753.7940913364,
+       284200.8178674818
+      ],
+      [
+       192732.58955300864,
+       284219.98905360594
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 8.0,
+     "widths": {
+      "ngii1k": 28.6742,
+      "silpok": 32.8062
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       192753.97093437696,
+       284200.99501077004
+      ],
+      [
+       192732.70108702418,
+       284220.2252432843
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 8.25,
+     "widths": {
+      "ngii1k": 28.7622,
+      "silpok": 32.5128
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       192754.14777741698,
+       284201.17215405783
+      ],
+      [
+       192732.8126210401,
+       284220.46143296355
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 8.5,
+     "widths": {
+      "ngii1k": 28.8503,
+      "silpok": 32.6353
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       192754.32462045702,
+       284201.34929734556
+      ],
+      [
+       192732.92415505607,
+       284220.69762264285
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    }
+   ]
+  },
+  "DM-192771-284307-X9DQ": {
+   "regular": [
+    {
+     "s": 1.0,
+     "s_exact": 1.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    },
+    {
+     "s": 3.0,
+     "s_exact": 3.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    },
+    {
+     "s": 5.0,
+     "s_exact": 5.0,
+     "w": null,
+     "src": null,
+     "drop": "cross_section_intersection"
+    },
+    {
+     "s": 7.0,
+     "s_exact": 7.0,
+     "w": 25.206,
+     "src": "ngii1k",
+     "drop": null
+    }
+   ],
+   "dense_attempts": [
+    {
+     "s": 5.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 5.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 5.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 5.75,
+     "widths": {
+      "ngii1k": 32.0415,
+      "silpok": 25.7798
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       192784.28963135343,
+       284309.095580616
+      ],
+      [
+       192752.25005858325,
+       284308.7447132995
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 6.0,
+     "widths": {
+      "ngii1k": 25.3796,
+      "silpok": 25.7604
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       192784.2816718444,
+       284309.3455084412
+      ],
+      [
+       192758.90359599653,
+       284309.067591584
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 6.25,
+     "widths": {
+      "ngii1k": 25.3361,
+      "silpok": 25.7411
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       192784.27371233536,
+       284309.595436266
+      ],
+      [
+       192758.93908624983,
+       284309.3179952305
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 6.5,
+     "widths": {
+      "ngii1k": 25.2927,
+      "silpok": 25.7218
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       192784.2657528263,
+       284309.8453640916
+      ],
+      [
+       192758.97457650304,
+       284309.5683988764
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 6.75,
+     "widths": {
+      "ngii1k": 25.2492,
+      "silpok": 25.7025
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       192784.25779331723,
+       284310.09529191675
+      ],
+      [
+       192759.01006675628,
+       284309.81880252255
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 7.0,
+     "widths": {
+      "ngii1k": 25.2058,
+      "silpok": 25.6832
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       192784.2498338082,
+       284310.3452197416
+      ],
+      [
+       192759.0455570096,
+       284310.0692061691
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    }
+   ]
+  },
+  "DM-192529-284222-JTSZ": {
+   "regular": [
+    {
+     "s": 0.65,
+     "s_exact": 0.6509301997911766,
+     "w": 7.305,
+     "src": "ngii1k",
+     "drop": null
+    }
+   ],
+   "dense_attempts": [
+    {
+     "s": 0.65093,
+     "widths": {
+      "ngii1k": 7.3048,
+      "silpok": 8.4638
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       192530.0677837885,
+       284219.7565748872
+      ],
+      [
+       192524.95893551398,
+       284224.97764388163
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 0.90093,
+     "widths": {
+      "ngii1k": 7.2987,
+      "silpok": 8.4641
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       192530.24307334886,
+       284219.9348924752
+      ],
+      [
+       192525.1384905025,
+       284225.1516023475
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 1.15093,
+     "widths": {
+      "ngii1k": 7.2926,
+      "silpok": 8.4645
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       192530.4183629094,
+       284220.1132100633
+      ],
+      [
+       192525.31804549083,
+       284225.3255608132
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 1.40093,
+     "widths": {
+      "ngii1k": 7.2865,
+      "silpok": 9.7204
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       192530.59365246978,
+       284220.2915276513
+      ],
+      [
+       192525.49760047934,
+       284225.49951927905
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 1.65093,
+     "widths": {
+      "ngii1k": 7.2804,
+      "silpok": 13.2999
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       192530.76894203023,
+       284220.46984523936
+      ],
+      [
+       192525.6771554678,
+       284225.6734777449
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 1.90093,
+     "widths": {
+      "ngii1k": 7.2743,
+      "silpok": 19.1327
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       192530.94423159066,
+       284220.6481628274
+      ],
+      [
+       192525.85671045628,
+       284225.8474362107
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    }
+   ]
+  },
+  "DM-192436-284285-D6CG": {
+   "regular": [
+    {
+     "s": 1.0,
+     "s_exact": 1.0,
+     "w": null,
+     "src": null,
+     "drop": "cross_section_intersection"
+    },
+    {
+     "s": 3.0,
+     "s_exact": 3.0,
+     "w": null,
+     "src": null,
+     "drop": "cross_section_intersection"
+    }
+   ],
+   "dense_attempts": [
+    {
+     "s": 1.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 1.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 1.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 1.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 2.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 2.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 2.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 2.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 3.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 3.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    }
+   ]
+  },
+  "DM-192678-284193-PF48": {
+   "regular": [
+    {
+     "s": 0.64,
+     "s_exact": 0.6360147895246464,
+     "w": 7.381,
+     "src": "ngii1k",
+     "drop": null
+    }
+   ],
+   "dense_attempts": [
+    {
+     "s": 0.636015,
+     "widths": {
+      "ngii1k": 7.3809,
+      "silpok": 10.3398
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       192674.78408500453,
+       284191.01808494964
+      ],
+      [
+       192679.79161673915,
+       284196.4404933
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 0.886015,
+     "widths": {
+      "ngii1k": 7.4845,
+      "silpok": 10.7281
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       192674.89088784435,
+       284190.7652458526
+      ],
+      [
+       192679.96869036916,
+       284196.2637469643
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 1.136015,
+     "widths": {
+      "ngii1k": 7.5879,
+      "silpok": 11.1165
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       192674.99780538512,
+       284190.5125309592
+      ],
+      [
+       192680.14576399903,
+       284196.08700062876
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 1.386015,
+     "widths": {
+      "ngii1k": 7.5826,
+      "silpok": 11.5049
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       192675.17845677963,
+       284190.3396588078
+      ],
+      [
+       192680.32283762898,
+       284195.9102542932
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 1.636015,
+     "widths": {
+      "ngii1k": 7.5774,
+      "silpok": 11.8932
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       192675.35910817402,
+       284190.1667866566
+      ],
+      [
+       192680.49991125902,
+       284195.7335079575
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 1.886015,
+     "widths": {
+      "ngii1k": 7.5721,
+      "silpok": 12.2816
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       192675.53975956858,
+       284189.9939145051
+      ],
+      [
+       192680.6769848888,
+       284195.556761622
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    }
+   ]
+  },
+  "DM-192788-284234-52VO": {
+   "regular": [
+    {
+     "s": 1.0,
+     "s_exact": 1.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    },
+    {
+     "s": 3.0,
+     "s_exact": 3.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    },
+    {
+     "s": 5.0,
+     "s_exact": 5.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    },
+    {
+     "s": 7.0,
+     "s_exact": 7.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    },
+    {
+     "s": 9.0,
+     "s_exact": 9.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    },
+    {
+     "s": 11.0,
+     "s_exact": 11.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    },
+    {
+     "s": 13.0,
+     "s_exact": 13.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    },
+    {
+     "s": 15.0,
+     "s_exact": 15.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    },
+    {
+     "s": 17.0,
+     "s_exact": 17.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    },
+    {
+     "s": 19.0,
+     "s_exact": 19.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    },
+    {
+     "s": 21.0,
+     "s_exact": 21.0,
+     "w": null,
+     "src": null,
+     "drop": "cross_section_intersection"
+    },
+    {
+     "s": 23.0,
+     "s_exact": 23.0,
+     "w": 27.393,
+     "src": "ngii1k",
+     "drop": null
+    },
+    {
+     "s": 25.0,
+     "s_exact": 25.0,
+     "w": null,
+     "src": null,
+     "drop": "cross_section_intersection"
+    }
+   ],
+   "dense_attempts": [
+    {
+     "s": 19.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 20.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 20.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 20.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 20.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 21.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 21.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 21.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 21.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 22.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 22.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 22.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 22.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 23.0,
+     "widths": {
+      "ngii1k": 27.3926,
+      "silpok": 24.5806
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       192792.9245053518,
+       284218.1795357608
+      ],
+      [
+       192800.6385400966,
+       284244.46357171144
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 2.0789
+    },
+    {
+     "s": 23.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 23.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 23.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 24.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 24.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 24.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 24.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 25.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 25.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 25.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 25.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 26.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 26.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    }
+   ]
+  },
+  "DM-192874-283944-N2AV": {
+   "regular": [
+    {
+     "s": 0.47,
+     "s_exact": 0.4714224485477712,
+     "w": 7.055,
+     "src": "ngii1k",
+     "drop": null
+    }
+   ],
+   "dense_attempts": [
+    {
+     "s": 0.471422,
+     "widths": {
+      "ngii1k": 7.055
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       192875.39950895862,
+       283942.2694356429
+      ],
+      [
+       192870.53201525673,
+       283947.3763756148
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 0.721422,
+     "widths": {
+      "ngii1k": 7.0559
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       192875.56156824704,
+       283942.4617581025
+      ],
+      [
+       192870.69344000742,
+       283947.5693638266
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 0.971422,
+     "widths": {
+      "ngii1k": 7.0569
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       192875.7236275354,
+       283942.6540805621
+      ],
+      [
+       192870.85486475815,
+       283947.7623520386
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 1.221422,
+     "widths": {
+      "ngii1k": 7.0578
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       192875.88568682378,
+       283942.8464030217
+      ],
+      [
+       192871.01628950893,
+       283947.95534025057
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    }
+   ]
+  },
+  "DM-192912-283989-SZY4": {
+   "regular": [
+    {
+     "s": 0.21,
+     "s_exact": 0.21236245548911928,
+     "w": null,
+     "src": null,
+     "drop": "cross_section_intersection"
+    }
+   ],
+   "dense_attempts": [
+    {
+     "s": 0.212362,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 0.462362,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    }
+   ]
+  },
+  "DM-192950-284234-52VO": {
+   "regular": [
+    {
+     "s": 1.0,
+     "s_exact": 1.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    },
+    {
+     "s": 3.0,
+     "s_exact": 3.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    },
+    {
+     "s": 5.0,
+     "s_exact": 5.0,
+     "w": null,
+     "src": null,
+     "drop": "cross_section_intersection"
+    },
+    {
+     "s": 7.0,
+     "s_exact": 7.0,
+     "w": null,
+     "src": null,
+     "drop": "cross_section_intersection"
+    }
+   ],
+   "dense_attempts": [
+    {
+     "s": 3.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 3.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 3.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 4.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 4.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 4.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 4.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 5.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 5.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 5.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 5.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 6.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 6.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 6.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 6.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 7.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    }
+   ]
+  },
+  "DM-193575-283843-6Z8Q": {
+   "regular": [
+    {
+     "s": 1.0,
+     "s_exact": 1.0,
+     "w": null,
+     "src": null,
+     "drop": "cross_section_intersection"
+    },
+    {
+     "s": 3.0,
+     "s_exact": 3.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    }
+   ],
+   "dense_attempts": [
+    {
+     "s": 1.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 1.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 1.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 1.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 2.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 2.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    }
+   ]
+  },
+  "DM-193799-283424-S9D5": {
+   "regular": [
+    {
+     "s": 1.0,
+     "s_exact": 1.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    },
+    {
+     "s": 3.0,
+     "s_exact": 3.0,
+     "w": null,
+     "src": null,
+     "drop": "cross_section_intersection"
+    }
+   ],
+   "dense_attempts": [
+    {
+     "s": 3.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 3.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    }
+   ]
+  },
+  "DM-193971-283956-6RMT": {
+   "regular": [
+    {
+     "s": 1.0,
+     "s_exact": 1.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    },
+    {
+     "s": 3.0,
+     "s_exact": 3.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    },
+    {
+     "s": 5.0,
+     "s_exact": 5.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    },
+    {
+     "s": 7.0,
+     "s_exact": 7.0,
+     "w": 8.342,
+     "src": "ngii1k",
+     "drop": null
+    },
+    {
+     "s": 9.0,
+     "s_exact": 9.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    },
+    {
+     "s": 11.0,
+     "s_exact": 11.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    }
+   ],
+   "dense_attempts": [
+    {
+     "s": 6.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 6.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 7.0,
+     "widths": {
+      "ngii1k": 8.3422,
+      "silpok": 8.1521
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       193971.19242614758,
+       283951.6667829852
+      ],
+      [
+       193971.93066375228,
+       283959.9762481172
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 7.25,
+     "widths": {
+      "ngii1k": 8.3421,
+      "silpok": 8.1476
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       193971.44254368285,
+       283951.6570223958
+      ],
+      [
+       193972.18077704357,
+       283959.9664397588
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 7.5,
+     "widths": {
+      "ngii1k": 8.3421,
+      "silpok": 8.1431
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       193971.69266121803,
+       283951.64726180636
+      ],
+      [
+       193972.43089033486,
+       283959.95663140033
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 7.75,
+     "widths": {
+      "ngii1k": 8.3421,
+      "silpok": 8.1386
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       193971.94277875326,
+       283951.63750121696
+      ],
+      [
+       193972.68100362614,
+       283959.9468230419
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 8.0,
+     "widths": {
+      "ngii1k": 8.342,
+      "silpok": 8.1341
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       193972.19289628853,
+       283951.62774062756
+      ],
+      [
+       193972.93111691743,
+       283959.93701468344
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 8.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 8.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    }
+   ]
+  },
+  "DM-193687-283675-RXXI": {
+   "regular": [
+    {
+     "s": 1.0,
+     "s_exact": 1.0,
+     "w": null,
+     "src": null,
+     "drop": "cross_section_intersection"
+    },
+    {
+     "s": 3.0,
+     "s_exact": 3.0,
+     "w": null,
+     "src": null,
+     "drop": "cross_section_intersection"
+    }
+   ],
+   "dense_attempts": [
+    {
+     "s": 1.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 1.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 1.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 1.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 2.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 2.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 2.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 2.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 3.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 3.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 3.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 3.75,
+     "widths": {},
+     "reason": "1k:range|ng:absent|rw:range"
+    },
+    {
+     "s": 4.0,
+     "widths": {},
+     "reason": "1k:range|ng:absent|rw:range"
+    },
+    {
+     "s": 4.25,
+     "widths": {},
+     "reason": "1k:range|ng:absent|rw:range"
+    },
+    {
+     "s": 4.5,
+     "widths": {},
+     "reason": "1k:cap|ng:absent|rw:cap"
+    },
+    {
+     "s": 4.75,
+     "widths": {},
+     "reason": "1k:cap|ng:absent|rw:cap"
+    }
+   ]
+  },
+  "DM-192881-284096-N2AV": {
+   "regular": [
+    {
+     "s": 0.83,
+     "s_exact": 0.8308402755330169,
+     "w": null,
+     "src": null,
+     "drop": "cross_section_intersection"
+    }
+   ],
+   "dense_attempts": [
+    {
+     "s": 0.83084,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 1.08084,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 1.33084,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    }
+   ]
+  },
+  "DM-193341-283261-VXVD": {
+   "regular": [
+    {
+     "s": 1.0,
+     "s_exact": 1.0,
+     "w": null,
+     "src": null,
+     "drop": "cross_section_intersection"
+    },
+    {
+     "s": 3.0,
+     "s_exact": 3.0,
+     "w": null,
+     "src": null,
+     "drop": "cross_section_intersection"
+    },
+    {
+     "s": 5.0,
+     "s_exact": 5.0,
+     "w": null,
+     "src": null,
+     "drop": "cross_section_intersection"
+    },
+    {
+     "s": 7.0,
+     "s_exact": 7.0,
+     "w": null,
+     "src": null,
+     "drop": "cross_section_intersection"
+    },
+    {
+     "s": 9.0,
+     "s_exact": 9.0,
+     "w": null,
+     "src": null,
+     "drop": "cross_section_intersection"
+    },
+    {
+     "s": 11.0,
+     "s_exact": 11.0,
+     "w": null,
+     "src": null,
+     "drop": "cross_section_intersection"
+    },
+    {
+     "s": 13.0,
+     "s_exact": 13.0,
+     "w": null,
+     "src": null,
+     "drop": "cross_section_intersection"
+    },
+    {
+     "s": 15.0,
+     "s_exact": 15.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    },
+    {
+     "s": 17.0,
+     "s_exact": 17.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    },
+    {
+     "s": 19.0,
+     "s_exact": 19.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    },
+    {
+     "s": 21.0,
+     "s_exact": 21.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    }
+   ],
+   "dense_attempts": [
+    {
+     "s": 1.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 1.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 1.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 1.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 2.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 2.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 2.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 2.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 3.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 3.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 3.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 3.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 4.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 4.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 4.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 4.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 5.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 5.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 5.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 5.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 6.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 6.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 6.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 6.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 7.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 7.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 7.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 7.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 8.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 8.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 8.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 8.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 9.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 9.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 9.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 9.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 10.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 10.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 10.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 10.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 11.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 11.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 11.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 11.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 12.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 12.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 12.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 12.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 13.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 13.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 13.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 13.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 14.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 14.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 14.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 14.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    }
+   ]
+  },
+  "DM-193233-283909-6Z8Q": {
+   "regular": [
+    {
+     "s": 1.0,
+     "s_exact": 1.0,
+     "w": null,
+     "src": null,
+     "drop": "1k:cap|ng:cap|rw:cap"
+    },
+    {
+     "s": 3.0,
+     "s_exact": 3.0,
+     "w": null,
+     "src": null,
+     "drop": "cross_section_intersection"
+    },
+    {
+     "s": 5.0,
+     "s_exact": 5.0,
+     "w": null,
+     "src": null,
+     "drop": "cross_section_intersection"
+    },
+    {
+     "s": 7.0,
+     "s_exact": 7.0,
+     "w": null,
+     "src": null,
+     "drop": "cross_section_intersection"
+    },
+    {
+     "s": 9.0,
+     "s_exact": 9.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    },
+    {
+     "s": 11.0,
+     "s_exact": 11.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    },
+    {
+     "s": 13.0,
+     "s_exact": 13.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    },
+    {
+     "s": 15.0,
+     "s_exact": 15.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    }
+   ],
+   "dense_attempts": [
+    {
+     "s": 1.0,
+     "widths": {},
+     "reason": "1k:cap|ng:cap|rw:cap"
+    },
+    {
+     "s": 1.25,
+     "widths": {},
+     "reason": "1k:range|ng:range|rw:range"
+    },
+    {
+     "s": 1.5,
+     "widths": {},
+     "reason": "1k:cap|ng:cap|rw:cap"
+    },
+    {
+     "s": 1.75,
+     "widths": {},
+     "reason": "1k:cap|ng:cap|rw:cap"
+    },
+    {
+     "s": 2.0,
+     "widths": {},
+     "reason": "1k:cap|ng:cap|rw:cap"
+    },
+    {
+     "s": 2.25,
+     "widths": {},
+     "reason": "1k:cap|ng:cap|rw:cap"
+    },
+    {
+     "s": 2.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 2.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 3.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 3.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 3.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 3.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 4.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 4.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 4.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 4.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 5.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 5.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 5.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 5.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 6.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 6.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 6.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 6.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 7.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    }
+   ]
+  },
+  "DM-193810-283826-6Z8Q": {
+   "regular": [
+    {
+     "s": 1.0,
+     "s_exact": 1.0,
+     "w": null,
+     "src": null,
+     "drop": "cross_section_intersection"
+    },
+    {
+     "s": 3.0,
+     "s_exact": 3.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    },
+    {
+     "s": 5.0,
+     "s_exact": 5.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    }
+   ],
+   "dense_attempts": [
+    {
+     "s": 1.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 1.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 1.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 1.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 2.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    }
+   ]
+  },
+  "DM-193115-284087-5UT1": {
+   "regular": [
+    {
+     "s": 0.41,
+     "s_exact": 0.4084410147146433,
+     "w": null,
+     "src": null,
+     "drop": "cross_section_intersection"
+    }
+   ],
+   "dense_attempts": [
+    {
+     "s": 0.408441,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 0.658441,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 0.908441,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 1.158441,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    }
+   ]
+  },
+  "DM-193391-283637-JFYG": {
+   "regular": [
+    {
+     "s": 0.93,
+     "s_exact": 0.9256201096112789,
+     "w": 14.261,
+     "src": "ngii1k",
+     "drop": null
+    }
+   ],
+   "dense_attempts": [
+    {
+     "s": 0.92562,
+     "widths": {
+      "ngii1k": 14.2609,
+      "ngii": 14.2608,
+      "silpok": 13.5988
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       193388.4106795863,
+       283631.2615480106
+      ],
+      [
+       193391.6621557912,
+       283645.1467906022
+      ]
+     ],
+     "sidewalk_overlap_m": 8.2561,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 1.17562,
+     "widths": {
+      "ngii1k": 14.2762,
+      "ngii": 14.2761,
+      "silpok": 13.6214
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       193388.6516312116,
+       283631.1909232948
+      ],
+      [
+       193391.90510970927,
+       283645.09141303477
+      ]
+     ],
+     "sidewalk_overlap_m": 8.2729,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 1.42562,
+     "widths": {
+      "ngii1k": 14.2914,
+      "ngii": 14.2914,
+      "silpok": 13.644
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       193388.8920532474,
+       283631.1204538057
+      ],
+      [
+       193392.14868735717,
+       283645.03589329787
+      ]
+     ],
+     "sidewalk_overlap_m": 8.1559,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 1.67562,
+     "widths": {
+      "ngii1k": 14.3067,
+      "ngii": 14.3067,
+      "silpok": 13.6666
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       193389.1323264722,
+       283631.0500279342
+      ],
+      [
+       193392.39243974735,
+       283644.98033373116
+      ]
+     ],
+     "sidewalk_overlap_m": 7.8624,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 1.92562,
+     "widths": {
+      "ngii1k": 14.322,
+      "ngii": 14.3219,
+      "silpok": 13.6892
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       193389.372599697,
+       283630.97960206267
+      ],
+      [
+       193392.63619213755,
+       283644.92477416445
+      ]
+     ],
+     "sidewalk_overlap_m": 7.4504,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 2.17562,
+     "widths": {
+      "ngii1k": 14.3372,
+      "ngii": 14.3372,
+      "silpok": 13.7118
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       193389.61287292177,
+       283630.90917619114
+      ],
+      [
+       193392.87994452773,
+       283644.8692145978
+      ]
+     ],
+     "sidewalk_overlap_m": 6.9371,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 2.42562,
+     "widths": {
+      "ngii1k": 14.3525,
+      "ngii": 14.3525,
+      "silpok": 13.7344
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       193389.8531461466,
+       283630.8387503197
+      ],
+      [
+       193393.1236969179,
+       283644.8136550311
+      ]
+     ],
+     "sidewalk_overlap_m": 6.0593,
+     "building_overlap_m": 0.0
+    }
+   ]
+  },
+  "DM-192655-284231-PF48": {
+   "regular": [
+    {
+     "s": 1.0,
+     "s_exact": 1.0,
+     "w": null,
+     "src": null,
+     "drop": "cross_section_intersection"
+    },
+    {
+     "s": 3.0,
+     "s_exact": 3.0,
+     "w": null,
+     "src": null,
+     "drop": "cross_section_intersection"
+    },
+    {
+     "s": 5.0,
+     "s_exact": 5.0,
+     "w": null,
+     "src": null,
+     "drop": "cross_section_intersection"
+    },
+    {
+     "s": 7.0,
+     "s_exact": 7.0,
+     "w": null,
+     "src": null,
+     "drop": "cross_section_intersection"
+    }
+   ],
+   "dense_attempts": [
+    {
+     "s": 1.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 1.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 1.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 1.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 2.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 2.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 2.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 2.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 3.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 3.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 3.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 3.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 4.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 4.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 4.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 4.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 5.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 5.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 5.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 5.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 6.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 6.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 6.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 6.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 7.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 7.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 7.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 7.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 8.0,
+     "widths": {
+      "silpok": 0.6146
+     },
+     "reason": null
+    },
+    {
+     "s": 8.25,
+     "widths": {
+      "silpok": 0.6072
+     },
+     "reason": null
+    },
+    {
+     "s": 8.5,
+     "widths": {
+      "silpok": 0.5998
+     },
+     "reason": null
+    },
+    {
+     "s": 8.75,
+     "widths": {
+      "silpok": 0.5923
+     },
+     "reason": null
+    }
+   ]
+  },
+  "DM-192868-284153-DX27": {
+   "regular": [
+    {
+     "s": 1.0,
+     "s_exact": 1.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    },
+    {
+     "s": 3.0,
+     "s_exact": 3.0,
+     "w": null,
+     "src": null,
+     "drop": "cross_section_intersection"
+    }
+   ],
+   "dense_attempts": [
+    {
+     "s": 3.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 3.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 3.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    }
+   ]
+  },
+  "DM-193435-283271-VXVD": {
+   "regular": [
+    {
+     "s": 1.0,
+     "s_exact": 1.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    },
+    {
+     "s": 3.0,
+     "s_exact": 3.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    },
+    {
+     "s": 5.0,
+     "s_exact": 5.0,
+     "w": null,
+     "src": null,
+     "drop": "cross_section_intersection"
+    },
+    {
+     "s": 7.0,
+     "s_exact": 7.0,
+     "w": null,
+     "src": null,
+     "drop": "cross_section_intersection"
+    },
+    {
+     "s": 9.0,
+     "s_exact": 9.0,
+     "w": null,
+     "src": null,
+     "drop": "cross_section_intersection"
+    },
+    {
+     "s": 11.0,
+     "s_exact": 11.0,
+     "w": 1.4,
+     "src": "silpok",
+     "drop": null
+    }
+   ],
+   "dense_attempts": [
+    {
+     "s": 5.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 5.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 5.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 5.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 6.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 6.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 6.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 6.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 7.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 7.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 7.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 7.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 8.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 8.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 8.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 8.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 9.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 9.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 9.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 9.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 10.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 10.25,
+     "widths": {
+      "silpok": 1.4
+     },
+     "reason": null
+    },
+    {
+     "s": 10.5,
+     "widths": {
+      "silpok": 1.4008
+     },
+     "reason": null
+    },
+    {
+     "s": 10.75,
+     "widths": {
+      "silpok": 1.4015
+     },
+     "reason": null
+    },
+    {
+     "s": 11.0,
+     "widths": {
+      "silpok": 1.4003
+     },
+     "reason": null
+    },
+    {
+     "s": 11.25,
+     "widths": {
+      "silpok": 1.4
+     },
+     "reason": null
+    },
+    {
+     "s": 11.5,
+     "widths": {
+      "silpok": 1.4
+     },
+     "reason": null
+    },
+    {
+     "s": 11.75,
+     "widths": {
+      "silpok": 1.4
+     },
+     "reason": null
+    },
+    {
+     "s": 12.0,
+     "widths": {
+      "silpok": 1.4
+     },
+     "reason": null
+    },
+    {
+     "s": 12.25,
+     "widths": {
+      "silpok": 1.4
+     },
+     "reason": null
+    }
+   ]
+  },
+  "DM-192009-284093-LMYC": {
+   "regular": [
+    {
+     "s": 0.31,
+     "s_exact": 0.3088410796767666,
+     "w": null,
+     "src": null,
+     "drop": "cross_section_intersection"
+    }
+   ],
+   "dense_attempts": [
+    {
+     "s": 0.308841,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    }
+   ]
+  },
+  "DM-193505-283424-VXVD": {
+   "regular": [
+    {
+     "s": 0.36,
+     "s_exact": 0.35624885964057207,
+     "w": 16.44,
+     "src": "ngii1k",
+     "drop": null
+    }
+   ],
+   "dense_attempts": [
+    {
+     "s": 0.356249,
+     "widths": {
+      "ngii1k": 16.4403,
+      "silpok": 4.362
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       193514.56791441925,
+       283430.6600307232
+      ],
+      [
+       193501.2541426787,
+       283421.01504530275
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 0.606249,
+     "widths": {
+      "ngii1k": 16.4215,
+      "silpok": 4.362
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       193514.79754153496,
+       283431.13508889277
+      ],
+      [
+       193501.4989815634,
+       283421.50112343754
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 0.856249,
+     "widths": {
+      "ngii1k": 16.417,
+      "silpok": 4.5028
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       193515.03875584112,
+       283431.6185412494
+      ],
+      [
+       193501.74382044785,
+       283421.9872015719
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    }
+   ]
+  },
+  "DM-193490-283404-VXVD": {
+   "regular": [
+    {
+     "s": 1.0,
+     "s_exact": 1.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    },
+    {
+     "s": 3.0,
+     "s_exact": 3.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    },
+    {
+     "s": 5.0,
+     "s_exact": 5.0,
+     "w": 27.405,
+     "src": "ngii1k",
+     "drop": null
+    },
+    {
+     "s": 7.0,
+     "s_exact": 7.0,
+     "w": null,
+     "src": null,
+     "drop": "no_value"
+    },
+    {
+     "s": 9.0,
+     "s_exact": 9.0,
+     "w": null,
+     "src": null,
+     "drop": "no_value"
+    },
+    {
+     "s": 11.0,
+     "s_exact": 11.0,
+     "w": null,
+     "src": null,
+     "drop": "no_value"
+    }
+   ],
+   "dense_attempts": [
+    {
+     "s": 5.0,
+     "widths": {
+      "ngii1k": 27.4046,
+      "silpok": 1.215
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       193510.68379961586,
+       283422.62278433447
+      ],
+      [
+       193491.9761644474,
+       283402.596941267
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 5.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 5.5,
+     "widths": {
+      "ngii1k": 15.2685,
+      "silpok": 1.0534
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       193492.621182921,
+       283403.8770548007
+      ],
+      [
+       193493.82981629946,
+       283388.65645539016
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 5.75,
+     "widths": {
+      "ngii1k": 11.2794,
+      "silpok": 0.7531
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       193492.4543778962,
+       283403.54601099587
+      ],
+      [
+       193495.99037722716,
+       283392.8352475738
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 6.0,
+     "widths": {
+      "ngii1k": 11.2768,
+      "silpok": 0.7517
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       193492.37481472827,
+       283403.3881087152
+      ],
+      [
+       193495.910004646,
+       283392.6797970565
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 6.25,
+     "widths": {
+      "silpok": 0.7502
+     },
+     "reason": null
+    },
+    {
+     "s": 6.5,
+     "widths": {
+      "silpok": 0.7488
+     },
+     "reason": null
+    },
+    {
+     "s": 6.75,
+     "widths": {
+      "silpok": 0.7473
+     },
+     "reason": null
+    },
+    {
+     "s": 7.0,
+     "widths": {
+      "silpok": 0.7459
+     },
+     "reason": null
+    },
+    {
+     "s": 7.25,
+     "widths": {
+      "silpok": 0.7444
+     },
+     "reason": null
+    },
+    {
+     "s": 7.5,
+     "widths": {
+      "silpok": 0.743
+     },
+     "reason": null
+    },
+    {
+     "s": 7.75,
+     "widths": {
+      "silpok": 0.7415
+     },
+     "reason": null
+    },
+    {
+     "s": 8.0,
+     "widths": {
+      "silpok": 0.7401
+     },
+     "reason": null
+    },
+    {
+     "s": 8.25,
+     "widths": {
+      "silpok": 0.7386
+     },
+     "reason": null
+    },
+    {
+     "s": 8.5,
+     "widths": {
+      "silpok": 0.7372
+     },
+     "reason": null
+    },
+    {
+     "s": 8.75,
+     "widths": {
+      "silpok": 0.7357
+     },
+     "reason": null
+    },
+    {
+     "s": 9.0,
+     "widths": {
+      "silpok": 0.7343
+     },
+     "reason": null
+    },
+    {
+     "s": 9.25,
+     "widths": {
+      "silpok": 0.7221
+     },
+     "reason": null
+    },
+    {
+     "s": 9.5,
+     "widths": {
+      "silpok": 0.7284
+     },
+     "reason": null
+    },
+    {
+     "s": 9.75,
+     "widths": {
+      "silpok": 0.7396
+     },
+     "reason": null
+    },
+    {
+     "s": 10.0,
+     "widths": {
+      "silpok": 0.7508
+     },
+     "reason": null
+    },
+    {
+     "s": 10.25,
+     "widths": {
+      "silpok": 0.762
+     },
+     "reason": null
+    },
+    {
+     "s": 10.5,
+     "widths": {
+      "silpok": 0.7732
+     },
+     "reason": null
+    },
+    {
+     "s": 10.75,
+     "widths": {
+      "silpok": 0.7844
+     },
+     "reason": null
+    },
+    {
+     "s": 11.0,
+     "widths": {
+      "silpok": 0.7957
+     },
+     "reason": null
+    },
+    {
+     "s": 11.25,
+     "widths": {
+      "silpok": 0.8069
+     },
+     "reason": null
+    },
+    {
+     "s": 11.5,
+     "widths": {
+      "silpok": 0.8181
+     },
+     "reason": null
+    },
+    {
+     "s": 11.75,
+     "widths": {
+      "silpok": 0.8293
+     },
+     "reason": null
+    },
+    {
+     "s": 12.0,
+     "widths": {
+      "silpok": 0.8405
+     },
+     "reason": null
+    }
+   ]
+  },
+  "DM-194300-283713-1AOQ": {
+   "regular": [
+    {
+     "s": 1.0,
+     "s_exact": 1.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    },
+    {
+     "s": 3.0,
+     "s_exact": 3.0,
+     "w": null,
+     "src": null,
+     "drop": "cross_section_intersection"
+    },
+    {
+     "s": 5.0,
+     "s_exact": 5.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    },
+    {
+     "s": 7.0,
+     "s_exact": 7.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    }
+   ],
+   "dense_attempts": [
+    {
+     "s": 3.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 3.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 3.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 3.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 4.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 4.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 4.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    }
+   ]
+  },
+  "DM-193590-283891-6Z8Q": {
+   "regular": [
+    {
+     "s": 1.0,
+     "s_exact": 1.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    },
+    {
+     "s": 3.0,
+     "s_exact": 3.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    },
+    {
+     "s": 5.0,
+     "s_exact": 5.0,
+     "w": 9.12,
+     "src": "ngii1k",
+     "drop": null
+    },
+    {
+     "s": 7.0,
+     "s_exact": 7.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    },
+    {
+     "s": 9.0,
+     "s_exact": 9.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    }
+   ],
+   "dense_attempts": [
+    {
+     "s": 5.0,
+     "widths": {
+      "ngii1k": 9.12,
+      "silpok": 9.1672
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       193595.06570771872,
+       283888.32222250785
+      ],
+      [
+       193586.54741057593,
+       283891.5799195015
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 5.25,
+     "widths": {
+      "ngii1k": 9.1254,
+      "silpok": 9.1725
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       193595.14462155843,
+       283888.5597015221
+      ],
+      [
+       193586.62121256447,
+       283891.8193534678
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 5.5,
+     "widths": {
+      "ngii1k": 9.1309,
+      "silpok": 9.1777
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       193595.22353539814,
+       283888.7971805363
+      ],
+      [
+       193586.69501455306,
+       283892.0587874342
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 5.75,
+     "widths": {
+      "ngii1k": 9.1364,
+      "silpok": 9.183
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       193595.3024492379,
+       283889.03465955076
+      ],
+      [
+       193586.7688165416,
+       283892.2982214005
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 6.0,
+     "widths": {
+      "ngii1k": 9.1419,
+      "silpok": 9.1883
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       193595.38136307755,
+       283889.2721385649
+      ],
+      [
+       193586.84261853018,
+       283892.5376553668
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 6.25,
+     "widths": {
+      "ngii1k": 9.1473,
+      "silpok": 9.1935
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       193595.46027691732,
+       283889.5096175792
+      ],
+      [
+       193586.9164205187,
+       283892.77708933316
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 6.5,
+     "widths": {
+      "ngii1k": 9.1528,
+      "silpok": 9.1988
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       193595.5391907571,
+       283889.74709659367
+      ],
+      [
+       193586.99022250727,
+       283893.0165232994
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 6.75,
+     "widths": {
+      "ngii1k": 9.1583,
+      "silpok": 9.2041
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       193595.61810459677,
+       283889.9845756078
+      ],
+      [
+       193587.06402449583,
+       283893.2559572658
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 9.75,
+     "widths": {
+      "ngii1k": 9.224,
+      "silpok": 9.2673
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       193596.5650706735,
+       283892.83432377945
+      ],
+      [
+       193587.94964835848,
+       283896.12916486163
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 10.0,
+     "widths": {
+      "ngii1k": 9.2294,
+      "silpok": 9.2725
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       193596.64398451327,
+       283893.0718027938
+      ],
+      [
+       193588.02345034698,
+       283896.36859882786
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 10.25,
+     "widths": {
+      "ngii1k": 9.2349,
+      "silpok": 9.2778
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       193596.72289835298,
+       283893.30928180803
+      ],
+      [
+       193588.09725233557,
+       283896.60803279426
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 10.5,
+     "widths": {
+      "ngii1k": 9.2404,
+      "silpok": 9.2831
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       193596.80181219275,
+       283893.5467608225
+      ],
+      [
+       193588.1710543241,
+       283896.84746676055
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 10.75,
+     "widths": {
+      "ngii1k": 9.2459,
+      "silpok": 9.2883
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       193596.8807260324,
+       283893.78423983656
+      ],
+      [
+       193588.2448563127,
+       283897.0869007269
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    }
+   ]
+  },
+  "DM-193189-283705-JFYG": {
+   "regular": [
+    {
+     "s": 1.0,
+     "s_exact": 1.0,
+     "w": null,
+     "src": null,
+     "drop": "cross_section_intersection"
+    },
+    {
+     "s": 3.0,
+     "s_exact": 3.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    },
+    {
+     "s": 5.0,
+     "s_exact": 5.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    },
+    {
+     "s": 7.0,
+     "s_exact": 7.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    },
+    {
+     "s": 9.0,
+     "s_exact": 9.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    },
+    {
+     "s": 11.0,
+     "s_exact": 11.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    },
+    {
+     "s": 13.0,
+     "s_exact": 13.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    }
+   ],
+   "dense_attempts": [
+    {
+     "s": 1.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 1.25,
+     "widths": {
+      "ngii1k": 6.4362,
+      "ngii": 6.436,
+      "silpok": 5.003
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       193190.1289789166,
+       283698.2559636682
+      ],
+      [
+       193183.77821139677,
+       283699.30143088236
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 1.5,
+     "widths": {
+      "ngii1k": 6.4739,
+      "ngii": 6.4738,
+      "silpok": 5.0004
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       193190.17531602678,
+       283698.50170047366
+      ],
+      [
+       193183.78738476307,
+       283699.5532856059
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 1.75,
+     "widths": {
+      "ngii1k": 6.5185,
+      "ngii": 6.5185,
+      "silpok": 4.9978
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       193190.22165313695,
+       283698.74743727903
+      ],
+      [
+       193183.7896832336,
+       283699.806272079
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 2.0,
+     "widths": {
+      "ngii1k": 6.5702,
+      "ngii": 6.5703,
+      "silpok": 4.9951
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       193190.2679902471,
+       283698.99317408446
+      ],
+      [
+       193183.78502033974,
+       283700.06040453614
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 2.25,
+     "widths": {
+      "ngii1k": 6.6306,
+      "ngii": 6.6306,
+      "silpok": 4.9925
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       193190.3143273573,
+       283699.2389108898
+      ],
+      [
+       193183.77181743179,
+       283700.3159428555
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    }
+   ]
+  },
+  "DM-192953-284155-DX27": {
+   "regular": [
+    {
+     "s": 1.0,
+     "s_exact": 1.0,
+     "w": 7.1,
+     "src": "ngii1k",
+     "drop": null
+    },
+    {
+     "s": 3.0,
+     "s_exact": 3.0,
+     "w": null,
+     "src": null,
+     "drop": "cross_section_intersection"
+    },
+    {
+     "s": 5.0,
+     "s_exact": 5.0,
+     "w": null,
+     "src": null,
+     "drop": "xsec"
+    }
+   ],
+   "dense_attempts": [
+    {
+     "s": 1.0,
+     "widths": {
+      "ngii1k": 7.0999,
+      "silpok": 7.1336
+     },
+     "reason": null,
+     "span_5186": [
+      [
+       192956.0322850886,
+       284152.8835107469
+      ],
+      [
+       192948.9636224391,
+       284153.5489502364
+      ]
+     ],
+     "sidewalk_overlap_m": 0.0,
+     "building_overlap_m": 0.0
+    },
+    {
+     "s": 1.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 1.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 1.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 2.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 2.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 2.5,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 2.75,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 3.0,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    },
+    {
+     "s": 3.25,
+     "widths": {},
+     "reason": "cross_section_intersection"
+    }
+   ]
+  }
+ }
+}
