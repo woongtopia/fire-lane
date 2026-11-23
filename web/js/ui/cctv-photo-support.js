@@ -2,7 +2,7 @@
 import {S} from "../state.js";
 import {createCctvPhotoViewer} from "./cctv-photos.js";
 import {renderSharedPhotoEvidence} from "./photo-evidence.js";
-import {clipRoadsToCctvRadius} from "./cctv-road-coverage.js";
+import {clipRoadsToCctvRadius,clipRoadToCctvBearing} from "./cctv-road-coverage.js";
 import {setCctvSignHighlight} from "../layers/signs.js";
 import {distanceMeters,getDispatchScope} from "../layers/dispatch-scope.js";
 import {setPhotoRoadHighlight,setNearbyCctvRoadHighlight} from "../layers/photo-road.js";
@@ -13,6 +13,17 @@ const photoListPending = "저장된 사진을 확인하고 있습니다.";
 const liveViewMissing = "3D 화면을 아직 받지 못했습니다. 3D 탭이 열려 있는지 확인해 주세요.";
 const validCoordinates = coordinates => Array.isArray(coordinates) && coordinates.length === 2 &&
   coordinates.every(Number.isFinite) && Math.abs(coordinates[0]) <= 180 && Math.abs(coordinates[1]) <= 90;
+
+/* 지도에 칠할 촬영 방위(북 0°, 시계 방향). 등록 사진은 기록한 방위, 가상 촬영 사진은 방향 ID 끝의
+   북·동·남·서(3D road-directions.js), 가상 CCTV는 설치 방위를 쓴다. 모르면 null이다. */
+const DIRECTION_BEARINGS = {north:0,east:90,south:180,west:270};
+function photoBearing(photo,virtualCamera){
+  if(Number.isFinite(photo?.viewBearingDeg)) return photo.viewBearingDeg;
+  const parts = typeof photo?.captureItem?.direction_id === "string" ? photo.captureItem.direction_id.split(":") : [];
+  // 중복 방위의 :branch-a/b는 방위명만으로 두 가지를 구별할 수 없다(route-cctv-directions.js와 같은 기준).
+  if(parts.length === 3 && Object.hasOwn(DIRECTION_BEARINGS,parts[2])) return DIRECTION_BEARINGS[parts[2]];
+  return !photo && Number.isFinite(virtualCamera?.heading_deg) ? virtualCamera.heading_deg : null;
+}
 
 // 사진창을 열어 둔 채 사이드 패널과 겹치지 않는 지도 영역에 설치 지점을 놓는다.
 function visibleMapOffset(map){
@@ -275,8 +286,20 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
         }
       }
     }
-    setPhotoRoadHighlight(map,linkedRoad ?? null);
-    setNearbyCctvRoadHighlight(map,nearby);
+    /* 같은 도로를 양쪽으로 찍는 CCTV는 고른 사진의 촬영 방향 쪽만 칠한다(2026-11-23 사용자 요청).
+       방향이나 설치 좌표를 모르거나 그 방향에 도로가 없으면 종전처럼 연결 도로 전체를 칠한다. */
+    let directed = null;
+    if(linkedRoad){
+      const siteId = currentPhoto?.siteId ?? highlightedSiteId;
+      const origin = virtualCamera ? [virtualCamera.longitude,virtualCamera.latitude]
+        : S.DATA.cctv?.features?.find(feature => feature.properties?.cctv_site_id === siteId &&
+          feature.geometry?.type === "Point")?.geometry.coordinates;
+      const part = clipRoadToCctvBearing(S.DATA.segRaw?.find(feature => feature.properties?.seg_uid === linkedRoad),
+        origin,photoBearing(currentPhoto,virtualCamera));
+      if(part.features.length) directed = part;
+    }
+    setPhotoRoadHighlight(map,directed ? null : linkedRoad ?? null);
+    setNearbyCctvRoadHighlight(map,directed ?? nearby);
     viewer?.refreshRoadInfo();
   }
 

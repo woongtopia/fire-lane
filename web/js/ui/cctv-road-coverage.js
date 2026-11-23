@@ -5,6 +5,38 @@ const samePoint = (a,b) => a[0] === b[0] && a[1] === b[1];
 const interpolate = (a,b,t) => t === 0 ? [...a] : t === 1 ? [...b]
   : [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
 
+/* 도로 한 구간에서 설치 지점을 기준으로 촬영 방위(북 0°, 시계 방향)의 앞쪽만 남긴다.
+   같은 도로를 양쪽으로 찍는 CCTV에서 고른 방향만 표시하기 위한 것이며 화각·유효 촬영 거리를 뜻하지 않는다. */
+export function clipRoadToCctvBearing(feature,coordinates,bearingDeg){
+  const result = {type:"FeatureCollection",features:[]};
+  const line = feature?.geometry?.coordinates;
+  if(feature?.geometry?.type !== "LineString" || !Array.isArray(line) || line.length < 2 ||
+    !line.every(validCoordinate) || !validCoordinate(coordinates) ||
+    !Number.isFinite(bearingDeg) || bearingDeg < 0 || bearingDeg >= 360) return result;
+  const lngScale = Math.cos(coordinates[1]*Math.PI/180), radians = bearingDeg*Math.PI/180;
+  // 90° 단위 방위는 sin·cos의 반올림 오차로 설치 지점 옆 선분이 반대쪽에 남지 않게 정확한 축을 쓴다.
+  const [east,north] = [[0,1],[1,0],[0,-1],[-1,0]][bearingDeg/90] ?? [Math.sin(radians),Math.cos(radians)];
+  const ahead = point => east*(point[0]-coordinates[0])*lngScale+north*(point[1]-coordinates[1]);
+  let piece = [];
+  const flush = () => {
+    if(piece.length > 1) result.features.push({type:"Feature",properties:{...feature.properties},
+      geometry:{type:"LineString",coordinates:piece}});
+    piece = [];
+  };
+  for(let i=1;i<line.length;i++){
+    const a = line[i-1], b = line[i], first = ahead(a), last = ahead(b);
+    if(first <= 0 && last <= 0){ flush(); continue; }
+    const start = first <= 0 ? first/(first-last) : 0, end = last <= 0 ? first/(first-last) : 1;
+    if(start > 0) flush();
+    const from = interpolate(a,b,start), to = interpolate(a,b,end);
+    if(!piece.length || !samePoint(piece.at(-1),from)) piece.push(from);
+    if(!samePoint(piece.at(-1),to)) piece.push(to);
+    if(end < 1) flush();
+  }
+  flush();
+  return result;
+}
+
 export function clipRoadsToCctvRadius(features,coordinates,radiusM){
   const result = {type:"FeatureCollection",features:[]};
   if(!Array.isArray(features) || !validCoordinate(coordinates) ||

@@ -1,10 +1,68 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {createSharedManualJudgments} from "../web/js/shared-manual-judgments.js";
+import {createSharedManualJudgments,realDirectionObservation} from "../web/js/shared-manual-judgments.js";
 
 const target = {dataset:"real", incidentId:"incident-A", roadId:"r-1", vehicleProfileId:"pumper",
   photo:{shared:true, dataset:"real", roadId:"r-1", photoId:"photo-1", version:1}};
 const input = {decision:"impassable", reason:"주차", observationScope:"선택 사진의 입구"};
+
+test("#517 real 최신 방향의 실패 사진만 AI 없는 판단 근거로 허용하고 오래된 사진·버전·방향 혼입을 막는다",async()=>{
+  const {client,photo,status}=fixture();
+  photo.camera_id="camera";
+  Object.assign(status,{observation_state:"current",analysis_result_id:"other-direction-result"});
+  const observed={camera_id:"camera",road_segment_id:"r-1",direction_id:"north",photo_id:"photo-1",photo_version:1,
+    analysis_result_id:null,ai_color:null,free_width_m:null};
+  const snapshot={dataset:"real",direction_observations:[observed]};
+  const selection={photoId:"photo-1",version:1,allowMissingAnalysis:true};
+  const directionObservation=realDirectionObservation(snapshot,"r-1","camera",selection);
+  assert.equal(directionObservation,observed);
+  assert.equal(realDirectionObservation(snapshot,"r-1","camera",{...selection,allowMissingAnalysis:false}),null);
+  for(const wrong of [{photoId:"old-photo"},{version:2},{directionId:"south"}])
+    assert.equal(realDirectionObservation(snapshot,"r-1","camera",{...selection,...wrong}),null);
+  assert.equal(realDirectionObservation({...snapshot,direction_observations:[observed,{...observed,direction_id:"south"}]},
+    "r-1","camera",selection),null,"한 사진의 방향이 모호하면 선택하지 않는다");
+  const scoped={...target,directionObservation,photo:{...target.photo,siteId:"camera"}};
+  assert.equal((await client.inspect(scoped,{incident:true})).writeError,null,"다른 방향의 성공 ID는 요구하지 않는다");
+  const failed={status:"failed",photo_id:"photo-1",version:1,result:{road_segment_id:"r-1",reason_code:"width_unavailable"}};
+  scoped.photo.analysis=failed;
+  assert.equal((await client.inspect(scoped,{incident:true})).writeError,null);
+  scoped.photo.analysis={...failed,status:"succeeded",result:{road_segment_id:"r-1",analysis_result_id:"cached-success",
+    vehicle_profile_id:"pumper",color:"green",free_width_m:4}};
+  assert.equal((await client.inspect(scoped,{incident:true})).writeError,null,"같은 사진의 과거 성공 캐시보다 최신 신고 방향의 실패를 기준으로 삼는다");
+  for(const patch of [{status:"queued"},{status:"running"},{status:"stale"},{photo_id:"old-photo"},{version:2},{is_current:false},
+    {result:{road_segment_id:"r-2"}}]){
+    scoped.photo.analysis={...failed,...patch};
+    assert.ok((await client.inspect(scoped,{incident:true})).writeError,JSON.stringify(patch));
+  }
+  scoped.photo.analysis=failed;
+  for(const invalid of [null,{...observed,photo_id:"old-photo"},{...observed,photo_version:2},
+    {...observed,camera_id:"other-camera"},{...observed,road_segment_id:"r-2"},{...observed,direction_id:null},
+    {...observed,ai_color:"green"},{...observed,free_width_m:4}])
+    assert.ok((await client.inspect({...scoped,directionObservation:invalid},{incident:true})).writeError);
+  photo.version=2;
+  assert.match((await client.inspect(scoped,{incident:true})).writeError,/사진 버전/);
+});
+
+test("#517 real 성공은 같은 최신 방향의 서버 근거를 우선하고 simulation 실패는 계속 막는다",async()=>{
+  const {client,photo}=fixture();
+  photo.camera_id="camera";
+  const observed={camera_id:"camera",road_segment_id:"r-1",direction_id:"north",photo_id:"photo-1",photo_version:1,
+    analysis_result_id:"result-north",ai_color:"red",free_width_m:1};
+  const analysis={status:"succeeded",photo_id:"photo-1",version:1,
+    result:{analysis_result_id:"result-north",road_segment_id:"r-1",vehicle_profile_id:"pumper"}};
+  const scoped={...target,directionObservation:observed,photo:{...target.photo,siteId:"camera",analysis}};
+  assert.equal((await client.inspect(scoped,{incident:true})).writeError,null);
+  const cached={...analysis,result:{...analysis.result,analysis_result_id:"older-result"}};
+  assert.equal((await client.inspect({...scoped,photo:{...scoped.photo,analysis:cached}},{incident:true})).writeError,null,
+    "최신 방향의 성공이 history_only이면 사진 캐시에 이전 결과 ID가 남아 있어도 판단한다");
+  for(const patch of [{photo_id:"other-photo"},{version:2},{result:{...analysis.result,road_segment_id:"r-2"}},
+    {status:"queued"},{status:"running"}])
+    assert.ok((await client.inspect({...scoped,photo:{...scoped.photo,analysis:{...cached,...patch}}},{incident:true})).writeError);
+  Object.assign(photo,{source_kind:"simulation",scenario_id:"scene"});
+  const simulation={...target,dataset:"simulation",scenarioId:"scene",contextId:"ctx",photo:{...target.photo,
+    dataset:"simulation",captureContextId:"ctx",captureItem:{photo_id:"photo-1",road_segment_id:"r-1",analysis_status:"failed",analysis_result_id:null}}};
+  assert.match((await client.inspect(simulation,{incident:true})).writeError,/연결된 분석 사진/);
+});
 
 test("신고 판단은 현재 검증된 방향의 결과를 보내며 같은 도로의 나중 게시 방향을 요구하지 않는다",async()=>{
   const {client,photo,status}=fixture();

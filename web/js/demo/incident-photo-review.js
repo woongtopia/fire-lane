@@ -24,7 +24,10 @@ export function createIncidentPhotoReview({frames,api,photoStore,notify,dispatch
       || !status.road?.capturePhotoIds?.includes(photo.photoId)))
       readOnly="이번 신고의 현재 촬영 회차와 근거 사진을 확인해 주세요.";
     const snapshot=dispatch?.state().snapshot;
-    const directionObservation=realDirectionObservation(snapshot,roadId,photo.siteId,{photoId:photo.photoId,version:photo.version});
+    const directionObservation=realDirectionObservation(snapshot,roadId,photo.siteId,
+      {photoId:photo.photoId,version:photo.version,allowMissingAnalysis:true});
+    if(dispatch && dataset==="real" && !directionObservation)
+      readOnly="이번 신고의 CCTV 방향에 연결된 최신 사진을 선택하세요.";
     const pending=serverRow(roadId,vehicle);
     if(dataset==="real" && pending?.status==="needs_review" && pending.direction_id && directionObservation?.direction_id!==pending.direction_id)
       readOnly="재확인을 요청한 CCTV 방향의 최신 사진을 선택하세요.";
@@ -43,7 +46,10 @@ export function createIncidentPhotoReview({frames,api,photoStore,notify,dispatch
       wasBlocked:row.was_blocked ?? null,validity:"incident"} : null;
   }
   function keyOf(t){return JSON.stringify([t.dataset,t.incidentId,t.scenarioId,t.contextId,t.roadId,t.vehicleProfileId,
-    t.photo.photoId,t.photo.version,t.photo.captureItem?.analysis_result_id ?? t.directionObservation?.analysis_result_id ?? null]);}
+    t.photo.photoId,t.photo.version,t.directionObservation?.direction_id ?? null,
+    t.photo.captureItem?.analysis_result_id ?? t.directionObservation?.analysis_result_id ?? null,
+    t.photo.analysis?.status,t.photo.analysis?.photo_id,t.photo.analysis?.version,t.photo.analysis?.is_current,
+    t.photo.analysis?.result?.analysis_result_id,t.photo.analysis?.result?.road_segment_id,t.photo.analysis?.result?.vehicle_profile_id]);}
   function publishedVersion(t){
     return photoStore.getPublishedRoadVersion(t.roadId,t.dataset,t.vehicleProfileId);
   }
@@ -146,9 +152,13 @@ export function createIncidentPhotoReview({frames,api,photoStore,notify,dispatch
           const viewed=load(t).result;
           if(!viewed || viewed.writeError)return {ok:false,error:viewed?.writeError || "판단 근거를 확인한 뒤 다시 선택하세요."};
           const previous=serverRow(roadId,vehicle);
+          const resultId=t.directionObservation ? t.directionObservation.analysis_result_id
+            : photo.captureItem?.analysis_result_id ?? viewed.status.analysis_result_id;
+          const savedReason=dataset==="real" && t.directionObservation && resultId===null
+            ? `${reason} · AI 결과 없이 사람이 사진만 보고 판단함` : reason;
           const row=await dispatch.save({road_segment_id:roadId,vehicle_profile_id:vehicle.id,
             photo_id:photo.photoId,photo_version:photo.version,expected_status_version:viewed.status.version,
-            based_on_analysis_result_id:photo.captureItem?.analysis_result_id ?? t.directionObservation?.analysis_result_id ?? viewed.status.analysis_result_id,decision,reason,
+            based_on_analysis_result_id:resultId,decision,reason:savedReason,
             observation_scope:"선택한 CCTV 사진에서 보이는 연결 도로 구간",observed_at:attempts.get(key).observedAt,
             expected_judgment_id:previous?.judgment_id ?? null,expected_version:previous?.version ?? 0,
             capture_request_id:photo.captureRequestId ?? null,direction_id:photo.captureItem?.direction_id ?? t.directionObservation?.direction_id ?? null});

@@ -182,7 +182,9 @@ for(const dataset of ["real","simulation"])test(dataset==="real"
   assert.equal(captureOptions.getIncidentId(),id);assert.equal(captureOptions.isIncidentObserver(),true);
   assert.equal(panel.scenarioId(),snapshot.scenario_id);
   assert.equal(od.routeOptions().reviewedRoad.judgmentId,"confirmed");
-  assert.equal(dom.window.document.querySelector("#shared-incident [data-copy]").hidden,false);
+  assert.equal(dom.window.document.querySelector("#shared-incident [data-copy],[data-review]"),null);
+  assert.equal(dom.window.document.querySelector("#shared-incident").hidden,true,
+    "신고 복원과 판단 반영은 유지하면서 공용 신고 구역은 표시하지 않는다");
 });
 
 test("#462 GIS는 현재 신고의 확정 판정을 OD에 전달하고 그 경로의 렌더가 끝날 때까지 기다린다",async t=>{

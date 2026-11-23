@@ -5,6 +5,8 @@ import test from "node:test";
 import {createManualJudgments} from "../web/js/demo/manual-judgments.js";
 import {createPhotoReview,reviewVehicleKey} from "../web/js/demo/photo-review.js";
 import {createIncidentFrameReview} from "../web/js/road-assessment/incident-frame-review.js";
+import {createSharedManualJudgments} from "../web/js/shared-manual-judgments.js";
+import {blockedIncidentRoads,createSharedIncident} from "../web/js/shared-incident.js";
 
 const hash = "a".repeat(64), updatedHash = "b".repeat(64);
 const now = 1_800_000_000_000;
@@ -137,7 +139,9 @@ test("촬영 문맥 전환으로 화면 적용이 빠져도 같은 신고·사�
 
 test("공용 신고를 연 두 화면은 같은 저장 판단으로 경로를 계산하고 재검토·취소도 서버 상태로 적용한다",async t=>{
   let row=null;const inputs=[],listeners=new Set();
-  const snapshot=()=>({incident_id:"one-incident",dataset:"real",vehicle_profile_id:vehicle.id,judgments:row ? [row] : []});
+  const snapshot=()=>({incident_id:"one-incident",dataset:"real",vehicle_profile_id:vehicle.id,judgments:row ? [row] : [],
+    direction_observations:[{camera_id:"site-one",road_segment_id:"alley",direction_id:"north",photo_id:"registered-photo",
+      photo_version:1,analysis_result_id:null,ai_color:null,free_width_m:null}]});
   const dispatch={state:()=>({snapshot:snapshot(),online:true}),current:id=>row?.road_segment_id===id ? row : null,
     subscribe(f){listeners.add(f);return ()=>listeners.delete(f);},
     async save(input){inputs.push(input);row={...input,status:"active",judgment_id:"registered",version:1,
@@ -146,7 +150,7 @@ test("공용 신고를 연 두 화면은 같은 저장 판단으로 경로를 �
   const api={inspect:async()=>({status:{version:4,analysis_result_id:null},writeError:null}),reset(){}};
   const open=async()=>{
     const ui=setup(t,{dispatch,sharedApi:api,frames:createIncidentFrameReview(),initialState:{dataset:"real",source:"shared"}});
-    const photo={...ui.photos[0],photoId:"registered-photo",roadId:"alley",dataset:"real",shared:true,version:1};
+    const photo={...ui.photos[0],siteId:"site-one",photoId:"registered-photo",roadId:"alley",dataset:"real",shared:true,version:1};
     ui.review.setPhotos([{photos:[photo]}]);ui.review.setConnection({mode:"shared",dataset:"real"});ui.review.setIncident("one-incident");
     await ui.ready(photo);return {...ui,photo};
   };
@@ -162,6 +166,82 @@ test("공용 신고를 연 두 화면은 같은 저장 판단으로 경로를 �
   assert.match(second.review.getState(second.photo,roadInfo).message,/다시 판단/);
   assert.equal((await second.review.revoke(second.photo,roadInfo)).ok,true);assert.equal(row.status,"revoked");
   second.review.setIncident("another-incident");assert.equal(second.review.get("alley"),null);
+});
+
+test("#517 실패한 real 사진의 가능·불가를 서버에 기록하고 null AI 근거를 보존한 채 경로 차단에 반영한다",async t=>{
+  const incidentId="3adbd430-d917-4996-883f-b5b287292e59",writes=[];
+  const observed={camera_id:"site-one",road_segment_id:"alley",direction_id:"north",photo_id:"photo-1",photo_version:1,
+    analysis_result_id:null,ai_color:null,free_width_m:null};
+  const cachedAnalysis={status:"succeeded",photo_id:"photo-1",version:1,is_current:true,
+    result:{road_segment_id:"alley",vehicle_profile_id:vehicle.id,analysis_result_id:"cached-success",color:"green",free_width_m:4}};
+  const snapshot={incident_id:incidentId,dataset:"real",vehicle_profile_id:vehicle.id,scenario_id:null,
+    origin:[126.91,35.15],destination:[126.92,35.15],judgments:[],
+    direction_observations:[{...observed,analysis_result_id:"cached-success",ai_color:"green",free_width_m:4}],
+    confirmed_roads:[{road_segment_id:"alley",color:"green"}]};
+  const raw={photo_id:"photo-1",version:1,road_segment_id:"alley",camera_id:"site-one",source_kind:"field_photo"};
+  const status={road_segment_id:"alley",vehicle_profile_id:vehicle.id,version:4,observation_state:"current",
+    analysis_result_id:"another-direction-result"};
+  const request=async(path,options={})=>{
+    if(path===`/incidents/${incidentId}`)return structuredClone(snapshot);
+    if(path==="/photos/photo-1")return {...raw};
+    if(path==="/roads/status")return {items:[{...status}]};
+    assert.equal(path,`/incidents/${incidentId}/judgments`);
+    assert.equal(options.method,"POST");writes.push(options.body);
+    return {...options.body,judgment_id:`saved-${writes.length}`,status:"active",version:options.body.expected_version+1,
+      created_at:"2026-11-23T08:00:00Z",updated_at:"2026-11-23T08:00:00Z"};
+  };
+  const dispatch=createSharedIncident({request}),sharedApi=createSharedManualJudgments({request});
+  await dispatch.open(incidentId,"real");
+  const ui=setup(t,{dispatch,sharedApi,frames:createIncidentFrameReview(),initialState:{dataset:"real",source:"shared"},
+    describeOriginal:()=>({text:"분석 실패",verdict:"unknown",widthM:null,reason:"width_unavailable"})});
+  let photo={...ui.photos[0],siteId:"site-one",photoId:"photo-1",roadId:"alley",dataset:"real",shared:true,version:1,
+    analysis:cachedAnalysis};
+  ui.review.setPhotos([{photos:[photo]}]);ui.review.setConnection({mode:"shared",dataset:"real"});ui.review.setIncident(incidentId);
+  assert.equal((await ui.ready(photo)).enabled,true);
+  snapshot.direction_observations=[{...observed,analysis_result_id:"newer-history-result",ai_color:"green",free_width_m:3.5}];
+  await dispatch.refresh();
+  assert.equal(ui.review.getState(photo,roadInfo).enabled,false,"최신 성공 결과 ID도 서버 근거를 다시 검사한다");
+  assert.equal((await ui.ready(photo)).enabled,true);
+  assert.equal((await ui.review.saveDecision(photo,roadInfo,"passable")).ok,true);
+  assert.equal(writes.at(-1).based_on_analysis_result_id,"newer-history-result","사진 캐시 A 대신 서버 최신 방향 B로 저장한다");
+  assert.equal(writes.at(-1).reason,"관제자 확인");
+  // 실제 목록은 같은 버전의 성공 캐시를 보존하고 실패(history_only)는 publisher에서 빠질 수 있다.
+  snapshot.direction_observations=[observed];await dispatch.refresh();
+  assert.equal(ui.review.getState(photo,roadInfo).enabled,false,"최신 관측이 성공에서 실패로 바뀌면 기존 허용 검사를 다시 사용하지 않는다");
+  for(const decision of ["impassable","passable"]){
+    assert.equal((await ui.ready(photo)).enabled,true);
+    const saved=await ui.review.saveDecision(photo,roadInfo,decision);
+    assert.equal(saved.ok,true);
+    assert.equal(writes.at(-1).based_on_analysis_result_id,null,"다른 방향의 성공 결과로 null을 대체하지 않는다");
+    assert.equal(writes.at(-1).direction_id,"north");
+    assert.equal(writes.at(-1).photo_id,"photo-1");assert.equal(writes.at(-1).photo_version,1);
+    assert.match(writes.at(-1).reason,/AI 결과 없이 사람이 사진만 보고 판단함/);
+    assert.deepEqual(blockedIncidentRoads(dispatch.state().snapshot),decision==="impassable" ? ["alley"] : []);
+    assert.equal(ui.review.get("alley").decision,decision);
+    const state=ui.review.getState(photo,roadInfo);
+    assert.equal(state.originalWidthM,null);assert.equal(state.originalVerdict,"unknown");
+    assert.equal(state.originalReason,"width_unavailable");
+    assert.deepEqual(dispatch.state().snapshot.direction_observations,[observed]);
+    assert.equal(photo.analysis,cachedAnalysis,"보존된 과거 성공 캐시를 AI 없는 판단으로 덮어쓰지 않는다");
+  }
+  photo={...photo,analysis:{...photo.analysis,status:"queued"}};
+  ui.review.setPhotos([{photos:[photo]}]);
+  assert.equal((await ui.ready(photo)).enabled,false,"같은 실패 사진 재분석 중에는 앞선 허용 검사를 재사용하지 않는다");
+  assert.equal((await ui.review.saveDecision(photo,roadInfo,"impassable")).ok,false);
+  assert.equal(writes.length,3);
+  photo={...photo,analysis:cachedAnalysis};
+  ui.review.setPhotos([{photos:[photo]}]);
+  assert.equal((await ui.ready(photo)).enabled,true);
+  snapshot.direction_observations=[{...observed,photo_id:"new-photo"}];
+  await dispatch.refresh();
+  assert.equal((await ui.ready(photo)).enabled,false);
+  assert.equal((await ui.review.saveDecision(photo,roadInfo,"impassable")).ok,false);
+  assert.equal(writes.length,3,"최신 사진이 바뀌면 캐시된 옛 근거로 POST하지 않는다");
+  const pending={...dispatch.current("alley"),status:"needs_review",version:4,direction_id:"south"};
+  snapshot.direction_observations=[observed];snapshot.judgments=[pending];await dispatch.refresh();
+  assert.equal((await ui.ready(photo)).enabled,false);
+  assert.match((await ui.review.saveDecision(photo,roadInfo,"impassable")).error,/재확인을 요청한 CCTV 방향/);
+  assert.equal(writes.length,3);
 });
 
 test("사진 바이트 SHA 확인이 끝난 뒤 저장하며 도로·AI 원본을 바꾸지 않는다",async t=>{

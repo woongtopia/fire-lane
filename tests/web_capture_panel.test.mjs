@@ -581,6 +581,8 @@ test("#416 같은 도착지라도 출발지가 달라진 신고는 새 촬영 �
 
 test("real 모드에서는 도착지를 바꿔도 촬영 요청을 보내지 않는다",async t=>{
   const f=await setup(t);await f.panel.updateDestination({c:[data.destination.lon,data.destination.lat]});
+  assert.equal(f.panel.element.querySelector("details").hidden,true,"real에서는 simulation 전용 설정을 숨긴다");
+  assert.equal(f.find("status").closest("[hidden]"),null,"등록 사진 분석 진행 상태는 계속 표시한다");
   await f.advance(30000);
   assert.equal(f.panel.getState(),null);
   assert.match(f.find("status").textContent,/real 모드는 등록 사진/);
@@ -591,6 +593,26 @@ test("real 모드에서는 도착지를 바꿔도 촬영 요청을 보내지 않
   assert.equal(f.actualCalls.some(call=>call.path.startsWith("/capture-requests")),false);
   assert.deepEqual(f.executorCalls.ensure,[],"real 분석 안내가 3D 자동 연결을 시작하지 않는다");
   assert.ok(f.pauses.length===0 || f.resumes.length>0,"real의 기존 도로 조회를 영구 중단하지 않는다");
+});
+
+test("real·simulation 전환 시 촬영 설정만 숨기고 시나리오·분석 연결은 유지한다",async t=>{
+  let dataset="real";
+  const api=createCaptureExample(structuredClone(data));
+  const f=await setup(t,{connect:async()=>({mode:"shared",dataset,serverSession:true}),read:api.request});
+  const details=f.panel.element.querySelector("details");
+  assert.equal(details.hidden,true);
+  dataset="simulation";await f.panel.refreshConnection();await settle();
+  assert.equal(details.hidden,false);assert.equal(details.open,true);
+  await f.change("scenario",data.scenario_id);
+  await f.panel.updateDestination({c:[data.destination.lon,data.destination.lat]});await f.advance(2000);
+  assert.equal(f.panel.getState().status,"completed");
+  dataset="real";await f.panel.refreshConnection();await settle();
+  assert.equal(details.hidden,true);assert.equal(f.panel.getState(),null);
+  f.panel.setRealAnalysisStatus("등록 사진 분석 중");assert.equal(f.find("status").textContent,"등록 사진 분석 중");
+  assert.equal(f.find("status").closest("[hidden]"),null);
+  dataset="simulation";await f.panel.refreshConnection();await settle();
+  assert.equal(details.hidden,false);assert.equal(f.find("scenario").value,data.scenario_id);
+  assert.ok(f.find("config").options.length>0);
 });
 
 test("real 분석 안내는 simulation 회차와 자동 촬영 탭 연결 상태를 덮지 않는다",async t=>{

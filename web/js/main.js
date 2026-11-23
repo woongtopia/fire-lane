@@ -15,7 +15,6 @@ import { createIncidentFrameReview } from "./road-assessment/incident-frame-revi
 import { setServerVehicleProfiles,setVehicle,onVehicleChange,registeredVehicleId } from "./ui/vehicle.js";
 import { blockedIncidentRoads,createSharedIncident,incidentRoadColors } from "./shared-incident.js";
 import { createSharedIncidentPanel } from "./ui/shared-incident-panel.js";
-import { createSharedReviewQuestion } from "./ui/shared-review-question.js";
 import { apartmentPlaces } from "./apartment-candidates.js";
 import { createMapAssessment } from "./ui/map-assessment.js";
 import { cctvPhotoAccess } from "./ui/cctv-photo-access.js";
@@ -280,7 +279,6 @@ if(!jisanComparison){
     }});
   virtualCameras.attachToMap(S.map);
 }
-const question=createSharedReviewQuestion({document,store:sharedIncident,request:sharedPhotoApi.readWidths,proof:sharedJudgments});
 const incidentHost=document.getElementById("shared-incident");
 function recoveredPoint(snapshot,prefix){
   const c=snapshot[prefix],roadC=snapshot[prefix+"_road"],name=snapshot[prefix+"_name"] || (prefix==="origin" ? "신고 출발지" : "신고 지점");
@@ -309,10 +307,9 @@ if(incidentHost && !jisanComparison)incidentPanel=createSharedIncidentPanel({
     routing.restoreEndpoints(from,to);
     endpoints={from,to};
   },
-  onBound:id=>{boundIncidentId=id;manualReview.setIncident(id);question.close();void capture?.refreshVehicle();
+  onBound:id=>{boundIncidentId=id;manualReview.setIncident(id);void capture?.refreshVehicle();
     if(id===null)syncRealAnalysis();},
-  onSnapshot:snapshot=>{void capture?.observeSharedIncident?.(snapshot);syncRealAnalysis();},
-  onReview:row=>void question.open(row)
+  onSnapshot:snapshot=>{void capture?.observeSharedIncident?.(snapshot);syncRealAnalysis();}
 });
 const stopIncidentVehicle=onVehicleChange(()=>void syncIncident());
 const vehiclePicker=document.getElementById("veh");
@@ -402,7 +399,7 @@ S.map.on("remove", () => {
   connectionClosed=true;connectionPanel?.remove();connectionPanel=null;
   virtualSuspended=true;scheduleVirtualRefresh();virtualCameras?.destroy();
   unsubscribeSharedPhotos?.();
-  stopIncidentVehicle();incidentPanel?.destroy();realAnalysis.destroy();question.close();
+  stopIncidentVehicle();incidentPanel?.destroy();realAnalysis.destroy();
   vehiclePicker?.removeEventListener("change",onIncidentVehicleChange);
   sharedPhotoApi.cancelAnalyses?.();
   capture?.destroy();
