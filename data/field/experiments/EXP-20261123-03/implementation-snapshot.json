@@ -1,0 +1,196 @@
+{
+  "base_commit": "ec52fb971b7b3740e3420dea34f05fc5f0da0115",
+  "branch": "codex/team-cctv-3d",
+  "uncommitted": true,
+  "code_root": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-team-cctv-3d-20261123",
+  "files": {
+    "data/field/experiments/index.csv": {
+      "sha256": "a8cfb7e093c0c1299213b9a954d033c05683e61043419f1c8bf8fc62ccaf6517",
+      "bytes": 209681
+    },
+    "data/field/team_cctv_sites.geojson": {
+      "sha256": "d4e1c0366726c3bce0adda486c04b392013242282c0d6d7a255c9a311e93f4fc",
+      "bytes": 892
+    },
+    "docs/CONNECT.md": {
+      "sha256": "a84d74defe21ff9f917610a5dcd58a320fe6a35a89b41a11633ebce958495c1d",
+      "bytes": 84671
+    },
+    "docs/DECISIONS.md": {
+      "sha256": "56d32e4bc986a2c6e9314bf5ff32dff86d25e3122010b8d65cefe756e044e6d7",
+      "bytes": 1577900
+    },
+    "docs/MASTER.md": {
+      "sha256": "b7ee4e92e1c178be20d1d33398d7f5a7be2aef4c5c85c3d050f0fe9005928d4a",
+      "bytes": 612361
+    },
+    "docs/PLAN.md": {
+      "sha256": "eda0325c6bc2440b126a0d70b82ef129b2aff2bcd6310d85ae7d4913052d25a3",
+      "bytes": 194185
+    },
+    "docs/PRD.md": {
+      "sha256": "1caea1f94bb52103fab73147aa22db26eeb45c01ea74b58a64d07060f242ae0f",
+      "bytes": 69626
+    },
+    "infra/api/Dockerfile": {
+      "sha256": "e05a08e28f60c878166343acc95238226ba89e454677bd1ec988fbdf6030845b",
+      "bytes": 4161
+    },
+    "infra/api/Dockerfile.dockerignore": {
+      "sha256": "c87da29acaa5494a74ac10b849a42b6a84f39923282c8551fd9ea78c8082f39d",
+      "bytes": 946
+    },
+    "infra/api/README.md": {
+      "sha256": "786d6501213ac715e95bc29365cdcfba32e275a77cf4e40eec4a22282d18f1ed",
+      "bytes": 125273
+    },
+    "outputs/05_시스템및연동설계서.md": {
+      "sha256": "a6d037fc9687ad787308e8396d444aef43511827e4772515efd3a3b3749c3c49",
+      "bytes": 40077
+    },
+    "outputs/09_API명세서.md": {
+      "sha256": "b6ccbc1101b27d867e73b6098647f3b76eaf0ee97a120eff174205709457bfa9",
+      "bytes": 130034
+    },
+    "scene3d/README.md": {
+      "sha256": "4647a1b76594543bbf90109139a010f731e1339f7f09d950759bff904e2f64b1",
+      "bytes": 106161
+    },
+    "scene3d/cctv/build_camera_expansion.py": {
+      "sha256": "b8c17e5175754f04b48165da30f5e8a37ea91d5a09d9d0693a9888f58a89d1a8",
+      "bytes": 13824
+    },
+    "scene3d/cctv/camera-registration.js": {
+      "sha256": "5dc7c35eff802741ef1d8bbb395b26faafbcedefffff02e92268a3f0c26d8e84",
+      "bytes": 4916
+    },
+    "scene3d/cctv/camera-registration.test.mjs": {
+      "sha256": "c47ffb8c9e37f559447e9aa49fc169c25974fe90e85014d005508c9ba5714d89",
+      "bytes": 13779
+    },
+    "scene3d/cctv/expansion-review.js": {
+      "sha256": "c8910a7bb9fa7e586c14f88d62fc7e7050428c33116b2c7eb961063f0d5d4e86",
+      "bytes": 6631
+    },
+    "scene3d/cctv/expansion-review.test.mjs": {
+      "sha256": "46051ff80a60f417136f2f712d770978a70ca06c14d46c870b7ea59680855bf1",
+      "bytes": 29091
+    },
+    "scene3d/cctv/main.js": {
+      "sha256": "9286043f735910ad76df060aaa4c30fb91a6d871c1de8f25c46fbbe5f55f39e2",
+      "bytes": 21479
+    },
+    "scene3d/cctv/review-data.js": {
+      "sha256": "3f15f82f16a48aecf1e815682134d5f3fcd7530771c3e47bd7aa163d0e4da8cd",
+      "bytes": 4446
+    },
+    "scene3d/cctv/test_build_camera_expansion.py": {
+      "sha256": "a8e8dbda1384089d6357485bdae6ae5a75a6236089b3c30a8e149e340aef93e3",
+      "bytes": 20919
+    },
+    "scene3d/integrated/analysis-panel.js": {
+      "sha256": "8a9c5bed03207e5e0889de8a58adb637b2d4797bde21d2ddc69a9166260f726b",
+      "bytes": 14609
+    },
+    "scene3d/integrated/analysis-panel.test.mjs": {
+      "sha256": "75cb49428bad68f822e030f73f97f82fb0a7a71553fdbe3fd2c6783d8995cf38",
+      "bytes": 35602
+    },
+    "scene3d/integrated/cctv-expansion.test.mjs": {
+      "sha256": "c9f25722bc3d6168ff4dbc9adc0b2a840a02545108932b3e4394e90497dce55c",
+      "bytes": 33252
+    },
+    "scene3d/integrated/preview-card.js": {
+      "sha256": "f704b393deea3a6625d8f8b6f6edc1294d4f04cd5de0af8a1e842d8f5342a6f8",
+      "bytes": 13090
+    },
+    "sources.yaml": {
+      "sha256": "26cee232d288f91932a412204c1bc84011a078da5e5177ef05a620b7a2469000",
+      "bytes": 159942
+    },
+    "src/firelane_api/__main__.py": {
+      "sha256": "8a05f5f81511408ef9e517a2ecc835a4c9447a92580c15e6b3a78d1655820781",
+      "bytes": 19314
+    },
+    "src/firelane_api/features/photos.py": {
+      "sha256": "66fa79fc693922f20c0cb6b945c0b359c748986f00a32a1039e4485b02f3ca51",
+      "bytes": 25487
+    },
+    "tests/test_api_capture_requests.py": {
+      "sha256": "0228dec316e1d190bd6bd84a7167abeba6c97765f1a4d95ce82749738d492ee7",
+      "bytes": 82118
+    },
+    "tests/test_api_compose_ai.py": {
+      "sha256": "172b9d494d32193a16b8e4cc5ac360eea298b56efa0ab62622acdfa8e4fad0c0",
+      "bytes": 11155
+    },
+    "tests/test_api_photos.py": {
+      "sha256": "326bd54c0998a266f74aa48d47c1da6d41fb3dfb42bd35234186b6aa368f94b4",
+      "bytes": 13456
+    },
+    "tests/test_package_ec2_team.py": {
+      "sha256": "2fa77d04f1d70fd750ce4067e1200ea0855bf2f1294c5233d1faf28de51fa900",
+      "bytes": 29208
+    },
+    "tests/test_prepare_scene3d.py": {
+      "sha256": "34dcbee65932cd616fe4754bbde08d31bff602d2ead4b02a772101ac4149dfee",
+      "bytes": 15631
+    },
+    "tests/web_real_cctv_sites.test.mjs": {
+      "sha256": "41ded68b22a25ad628fb39ae8d0c2f5ecd376bf71dd85cb8859d1dc2f4f61440",
+      "bytes": 5667
+    },
+    "tests/web_route_cctv_directions.test.mjs": {
+      "sha256": "f2233c2d142fe1f2a1a6598a452ce3a2e82cca20a686d0105bb61129a3cdff4b",
+      "bytes": 7511
+    },
+    "tests/web_route_cctv_grid.test.mjs": {
+      "sha256": "4fa88819c63dbaa9389ff86c146e6d03ec267620cae0e0c63b9435ed020230b9",
+      "bytes": 41447
+    },
+    "tests/web_route_review.test.mjs": {
+      "sha256": "d39f2f7a401693818864bcf7140e4ff80f04bf5845dafac82b22b9cdf4d0637c",
+      "bytes": 27695
+    },
+    "tools/package_ec2_team.py": {
+      "sha256": "1e3d7756cfb1817e77b4c6ba2e335297caf6344af3020d82d8488374416b2216",
+      "bytes": 21438
+    },
+    "tools/prepare_scene3d.py": {
+      "sha256": "fdd3a4994b894072828714b87233967d850e8cea62a69f14e76c40ca69a01755",
+      "bytes": 13324
+    },
+    "web/README.md": {
+      "sha256": "f1e6a4f106a79c414629fbb407304a23d8a698779a970bfa59a31d9749be8dcf",
+      "bytes": 140491
+    },
+    "web/js/layers/real-cctv-sites.js": {
+      "sha256": "226befbd14c5da194d7214ff800f5b097a1080002bef1320a971f119a9dec967",
+      "bytes": 4546
+    },
+    "web/js/main.js": {
+      "sha256": "da70bad0c8d2feb9fe1eb4a71f89444231ca81faaaae6d8c9cf2fb60c49c0352",
+      "bytes": 25132
+    },
+    "web/js/route-cctv-directions.js": {
+      "sha256": "b772afa0cbb2bb4903ddde2048c9ec34fdcec27d9669f2e0ebd488aecb708972",
+      "bytes": 5294
+    },
+    "web/real-cctv-sites.geojson": {
+      "sha256": "d4e1c0366726c3bce0adda486c04b392013242282c0d6d7a255c9a311e93f4fc",
+      "bytes": 892
+    },
+    "scene3d/cctv/generated/camera-expansion.json": {
+      "sha256": "609ee55dad9c576927d0f948564b07495ebf807b4c7b771dc2e5a54777df267a",
+      "bytes": 63713
+    },
+    "scene3d/gis/generated/expansion.json": {
+      "sha256": "aef48a89b4acf797e95b9b730c62d07f6b446f83c14bb7e57939f97ae521ae4a",
+      "bytes": 10791497
+    },
+    "scene3d/integrated/scene-version.json": {
+      "sha256": "f69d797889f699fecc4ac79c934b75dea3dcea8e0d9895f6ff1f7c265616f3e6",
+      "bytes": 136
+    }
+  }
+}

@@ -383,14 +383,16 @@ test("방향이 확인된 가상 CCTV는 좌측과 한 화면에 함께 나타�
   assert.deepEqual(support.located,[]);
 });
 
-test("simulation에서 경로를 보는 촬영 방향이 먼저 도착하면 대기 칸을 남기고 같은 회차·방향의 사진만 붙인다",() => {
-  const item=name=>({camera_id:"last",road_segment_id:"second-road",direction_id:`gis-cctv-site-0:second-road:${name}`});
-  const photo=(url,name,requestId="request-a")=>({url,shared:true,dataset:"simulation",siteId:"last",roadId:"second-road",
+for(const [siteId,directionSite] of [["last","gis-cctv-site-0"],
+  ["CCTV-b2353ec753b15bbb98ab7609644b2641","CCTV-b2353ec753b15bbb98ab7609644b2641"]])
+test(`simulation ${siteId}에서 경로를 보는 촬영 방향이 먼저 도착하면 대기 칸을 남기고 같은 회차·방향의 사진만 붙인다`,() => {
+  const item=name=>({camera_id:siteId,road_segment_id:"second-road",direction_id:`${directionSite}:second-road:${name}`});
+  const photo=(url,name,requestId="request-a")=>({url,shared:true,dataset:"simulation",siteId,roadId:"second-road",
     captureContextId:"context-a",captureRequestId:requestId,captureItem:item(name)});
   const source={status:"ready",dataset:"simulation",captureScope:{contextId:"context-a",requestId:"request-a"},
-    groups:[{siteId:"last",photos:[photo("./toward.jpg","west"),photo("./away.jpg","east"),photo("./old.jpg","west","old")]}],
+    groups:[{siteId,photos:[photo("./toward.jpg","west"),photo("./away.jpg","east"),photo("./old.jpg","west","old")]}],
     captureDirections:[item("west")],roadLinks:new Map()};
-  const point=[.004,0],options={cctvFeatures:[camera("last",point)],distance,route:route()};
+  const point=[.004,0],options={cctvFeatures:[camera(siteId,point)],distance,route:route()};
   assert.deepEqual(collectDestinationPhotos(point,source,options).sites[0].photoUrls,["./toward.jpg"]);
   const waiting=collectDestinationPhotos(point,{...source,captureScope:{contextId:"context-a",requestId:null}},options);
   assert.equal(waiting.sites[0].waiting,true);assert.deepEqual(waiting.sites[0].photoUrls,[]);

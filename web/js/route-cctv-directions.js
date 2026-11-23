@@ -12,8 +12,11 @@ function captureAxis(item, siteId, sourceIndex, roadId) {
   if (!Number.isSafeInteger(sourceIndex) || sourceIndex < 0 || item.camera_id !== siteId
       || item.road_segment_id !== roadId || typeof item.direction_id !== "string") return null;
   const parts = item.direction_id.split(":");
+  // 공공 카메라는 기존 원천 순번, 팀 추가 카메라는 대장의 안정 ID로 3D 방향을 만든다.
+  const sameCamera = parts[0] === `gis-cctv-site-${sourceIndex}`
+    || (/^CCTV-[a-f0-9]{32}$/.test(siteId) && parts[0] === siteId);
   // 중복 방위의 :branch-a/b는 방위명만으로 두 가지를 구별할 수 없다.
-  if (parts.length !== 3 || parts[0] !== `gis-cctv-site-${sourceIndex}`
+  if (parts.length !== 3 || !sameCamera
       || parts[1] !== roadId || parts[1] === "cardinal" || !Object.hasOwn(axes, parts[2])) return null;
   return axes[parts[2]];
 }

@@ -38,10 +38,12 @@ GENERATED = (
     "scene3d/cctv/generated/camera-expansion.json",
     "scene3d/integrated/scene-version.json",
 )
+TEAM_CCTV_SOURCE = "web/real-cctv-sites.geojson"
 PREPARATION_REFERENCES = frozenset({
     "scene3d/gis/generated/site.json", "scene3d/gis/expansion-scope.json",
     "scene3d/cctv/generated/cameras.json", "web/data/cctv.geojson",
-    "tools/build_scene_version.mjs",
+    "tools/build_scene_version.mjs", TEAM_CCTV_SOURCE,
+    "src/contracts/__init__.py", "src/contracts/cctv.py",
 })
 ADMIN_TOOLS = frozenset({
     "tools/api_tokens.py", "tools/db_backup.py", "tools/db_bootstrap.py",
@@ -244,6 +246,8 @@ def _preparation_inputs(snapshot: Path) -> set[str]:
         if _sha(snapshot / path) != boundary["sha256"]:
             raise PackagingError("Committed scene boundary fingerprint does not match")
         inputs.add(path)
+    if any(not (snapshot / path).is_file() for path in inputs):
+        raise PackagingError("A committed scene preparation input is absent")
     return inputs
 
 
@@ -261,7 +265,9 @@ def _assert_worktree(repo: Path, commit: str, selected: set[str]) -> None:
 
 
 def _prepare(snapshot: Path) -> None:
-    environment = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
+    # The camera generator imports the shared coordinate-ID contract. An editable
+    # install or the caller's PYTHONPATH must not substitute another checkout.
+    environment = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "PYTHONPATH": str(snapshot / "src")}
     result = subprocess.run([sys.executable, "-B", "tools/prepare_scene3d.py"], cwd=snapshot,
                             env=environment, capture_output=True, check=False)
     if result.returncode:
@@ -271,6 +277,7 @@ def _prepare(snapshot: Path) -> None:
 def _verify_generated(snapshot: Path) -> None:
     gis = json.loads((snapshot / GENERATED[0]).read_bytes())
     cameras = json.loads((snapshot / GENERATED[1]).read_bytes())
+    team_source = cameras.get("team_source")
     site_hash = _sha(snapshot / "scene3d/gis/generated/site.json")
     scope_hash = _sha(snapshot / "scene3d/gis/expansion-scope.json")
     if (gis.get("kind") != "GIS_AREA_EXPANSION" or gis.get("version") != 1
@@ -281,6 +288,9 @@ def _verify_generated(snapshot: Path) -> None:
             or cameras.get("base_cameras_sha256") != _sha(snapshot / "scene3d/cctv/generated/cameras.json")
             or cameras.get("gis_expansion_sha256") != _sha(snapshot / GENERATED[0])
             or cameras.get("source", {}).get("sha256") != _sha(snapshot / "web/data/cctv.geojson")
+            or not isinstance(team_source, dict)
+            or team_source.get("path") != TEAM_CCTV_SOURCE
+            or team_source.get("sha256") != _sha(snapshot / TEAM_CCTV_SOURCE)
             or cameras.get("selection", {}).get("scope_sha256") != scope_hash):
         raise PackagingError("Generated scene fingerprints differ from the committed inputs")
     # Recompute with the same committed loader, profiles and wall specification

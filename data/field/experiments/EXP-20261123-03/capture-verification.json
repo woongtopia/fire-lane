@@ -1,0 +1,486 @@
+[
+  {
+    "file": "GCTV105-1_0001.png",
+    "camera": {
+      "gctv_number": 105,
+      "site_id": "CCTV-b2353ec753b15bbb98ab7609644b2641",
+      "direction_id": "CCTV-b2353ec753b15bbb98ab7609644b2641:DM-193199-283765-367J:north",
+      "cctv_site_id": "CCTV-b2353ec753b15bbb98ab7609644b2641",
+      "source_feature_index": null,
+      "registration_reason": null,
+      "source_path": "web/real-cctv-sites.geojson",
+      "source_sha256": "d4e1c0366726c3bce0adda486c04b392013242282c0d6d7a255c9a311e93f4fc",
+      "team_source_feature_index": 0,
+      "direction_number": 1,
+      "display_label": "GCTV 105-1",
+      "settings_status": "TRIAL_NOT_FIELD_VERIFIED",
+      "config": {
+        "height_m": 5,
+        "tilt_deg": 20,
+        "horizontal_fov_deg": 60,
+        "aspect_ratio": 1.7777777777777777,
+        "preview_depth_m": 180,
+        "position": [
+          -126.15760985691426,
+          247.8815856574421
+        ],
+        "heading_deg": 10.225487154362554
+      },
+      "pose": {
+        "position": [
+          -126.15760985691426,
+          5,
+          -247.8815856574421
+        ],
+        "forward": [
+          0.16681660883517896,
+          -0.3420201433256687,
+          -0.9247672358903185
+        ],
+        "right": [
+          0.9841167371484655,
+          0,
+          0.1775225272022063
+        ],
+        "up": [
+          0.06071628019723352,
+          0.9396926207859084,
+          -0.3365877474887076
+        ],
+        "vertical_fov_deg": 35.98339777135764,
+        "near": 0.1,
+        "far": 180,
+        "ground_polygon": [
+          [
+            -177.94683135785618,
+            402.11401207949683
+          ],
+          [
+            -129.41074158026294,
+            254.97334986488886
+          ],
+          [
+            -120.63161472330236,
+            253.38970360886418
+          ],
+          [
+            -23.742883731909302,
+            374.2975209521998
+          ]
+        ]
+      },
+      "reference_model": "Hanwha Vision XNO-6080RG",
+      "lens_distortion": "NOT_APPLIED_UNCALIBRATED"
+    },
+    "sha256": "7cea736a658405a07485ec683f5a1edc9f53d518d2ee6250d0ae03b56b9c9c38",
+    "size": [
+      1920,
+      1080
+    ],
+    "road_mask": {
+      "width": 1920,
+      "height": 1080,
+      "encoding": "PNG_UINT8",
+      "label_space": "firelane.visible-road.binary.v2",
+      "labels": {
+        "nonroad": 0,
+        "road": 255
+      },
+      "visibility": "VISIBLE_ONLY",
+      "includes": [
+        "ROAD_MARKINGS",
+        "ROAD_SHADOWS"
+      ],
+      "excludes": [
+        "SIDEWALKS",
+        "VEHICLES",
+        "OBSTACLES",
+        "BUILDINGS",
+        "OCCLUDED_ROAD"
+      ],
+      "model_mapping": {
+        "dataset": "Cityscapes",
+        "road_train_id": 0,
+        "sidewalk_train_id": 1,
+        "sidewalk_included": false
+      },
+      "filename": "GCTV105-1_0001_road_mask.png",
+      "relative_path": "GCTV105/GCTV105-1_0001_road_mask.png",
+      "sha256": "2aae7ec33a63f1c2689e32a5e650b14155cb2a3f90badf053d07d066a5bcfffb",
+      "transport_sha256": "a2f948d1c6a7eb4f7dff30aa6c0a301f54e8c2ba6452ace9fb3e7f50754903a3",
+      "paired_image_sha256": "7cea736a658405a07485ec683f5a1edc9f53d518d2ee6250d0ae03b56b9c9c38"
+    },
+    "verified": {
+      "png_hash": true,
+      "mask_hash": true,
+      "paired_image_hash": true,
+      "current_team_source_hash": true,
+      "same_gis_id": true,
+      "gctv105": true,
+      "size_1920x1080": true
+    }
+  },
+  {
+    "file": "GCTV105-2_0001.png",
+    "camera": {
+      "gctv_number": 105,
+      "site_id": "CCTV-b2353ec753b15bbb98ab7609644b2641",
+      "direction_id": "CCTV-b2353ec753b15bbb98ab7609644b2641:DM-193243-283727-367J:east",
+      "cctv_site_id": "CCTV-b2353ec753b15bbb98ab7609644b2641",
+      "source_feature_index": null,
+      "registration_reason": null,
+      "source_path": "web/real-cctv-sites.geojson",
+      "source_sha256": "d4e1c0366726c3bce0adda486c04b392013242282c0d6d7a255c9a311e93f4fc",
+      "team_source_feature_index": 0,
+      "direction_number": 2,
+      "display_label": "GCTV 105-2",
+      "settings_status": "TRIAL_NOT_FIELD_VERIFIED",
+      "config": {
+        "height_m": 5,
+        "tilt_deg": 20,
+        "horizontal_fov_deg": 60,
+        "aspect_ratio": 1.7777777777777777,
+        "preview_depth_m": 180,
+        "position": [
+          -126.15760985691426,
+          247.8815856574421
+        ],
+        "heading_deg": 99.7351419174899
+      },
+      "pose": {
+        "position": [
+          -126.15760985691426,
+          5,
+          -247.8815856574421
+        ],
+        "forward": [
+          0.9261609925906288,
+          -0.3420201433256687,
+          0.1588963100988514
+        ],
+        "right": [
+          -0.16909392133563747,
+          0,
+          0.9855999420491751
+        ],
+        "up": [
+          0.33709503344142966,
+          0.9396926207859084,
+          0.05783352721071408
+        ],
+        "vertical_fov_deg": 35.98339777135764,
+        "near": 0.1,
+        "far": 180,
+        "ground_polygon": [
+          [
+            -120.60240195996148,
+            242.40293155217918
+          ],
+          [
+            1.1301647523819014,
+            146.5524819471991
+          ],
+          [
+            27.625954535472346,
+            300.9888370124203
+          ],
+          [
+            -119.0939457676119,
+            251.19528981095078
+          ]
+        ]
+      },
+      "reference_model": "Hanwha Vision XNO-6080RG",
+      "lens_distortion": "NOT_APPLIED_UNCALIBRATED"
+    },
+    "sha256": "f6cb3e836c51f30742396b937ba2630e1fd408a043146b79c689eaa354db6af8",
+    "size": [
+      1920,
+      1080
+    ],
+    "road_mask": {
+      "width": 1920,
+      "height": 1080,
+      "encoding": "PNG_UINT8",
+      "label_space": "firelane.visible-road.binary.v2",
+      "labels": {
+        "nonroad": 0,
+        "road": 255
+      },
+      "visibility": "VISIBLE_ONLY",
+      "includes": [
+        "ROAD_MARKINGS",
+        "ROAD_SHADOWS"
+      ],
+      "excludes": [
+        "SIDEWALKS",
+        "VEHICLES",
+        "OBSTACLES",
+        "BUILDINGS",
+        "OCCLUDED_ROAD"
+      ],
+      "model_mapping": {
+        "dataset": "Cityscapes",
+        "road_train_id": 0,
+        "sidewalk_train_id": 1,
+        "sidewalk_included": false
+      },
+      "filename": "GCTV105-2_0001_road_mask.png",
+      "relative_path": "GCTV105/GCTV105-2_0001_road_mask.png",
+      "sha256": "1cfbbee0ddd21fbe6521f68aa2139a79435a7614a0bad7cbc56bd99821ea25ac",
+      "transport_sha256": "a317c82f96371655d4bac07cc1f9fa7548a50b3ce30fe3a03dc4285cff587fbd",
+      "paired_image_sha256": "f6cb3e836c51f30742396b937ba2630e1fd408a043146b79c689eaa354db6af8"
+    },
+    "verified": {
+      "png_hash": true,
+      "mask_hash": true,
+      "paired_image_hash": true,
+      "current_team_source_hash": true,
+      "same_gis_id": true,
+      "gctv105": true,
+      "size_1920x1080": true
+    }
+  },
+  {
+    "file": "GCTV105-3_0001.png",
+    "camera": {
+      "gctv_number": 105,
+      "site_id": "CCTV-b2353ec753b15bbb98ab7609644b2641",
+      "direction_id": "CCTV-b2353ec753b15bbb98ab7609644b2641:DM-193192-283724-JFYG:south",
+      "cctv_site_id": "CCTV-b2353ec753b15bbb98ab7609644b2641",
+      "source_feature_index": null,
+      "registration_reason": null,
+      "source_path": "web/real-cctv-sites.geojson",
+      "source_sha256": "d4e1c0366726c3bce0adda486c04b392013242282c0d6d7a255c9a311e93f4fc",
+      "team_source_feature_index": 0,
+      "direction_number": 3,
+      "display_label": "GCTV 105-3",
+      "settings_status": "TRIAL_NOT_FIELD_VERIFIED",
+      "config": {
+        "height_m": 5,
+        "tilt_deg": 20,
+        "horizontal_fov_deg": 60,
+        "aspect_ratio": 1.7777777777777777,
+        "preview_depth_m": 180,
+        "position": [
+          -126.15760985691426,
+          247.8815856574421
+        ],
+        "heading_deg": 189.55456681692647
+      },
+      "pose": {
+        "position": [
+          -126.15760985691426,
+          5,
+          -247.8815856574421
+        ],
+        "forward": [
+          -0.15597660897405516,
+          -0.3420201433256687,
+          0.926657174478482
+        ],
+        "right": [
+          -0.9861279677853335,
+          0,
+          -0.16598684029635638
+        ],
+        "up": [
+          -0.056770842908334694,
+          0.9396926207859084,
+          0.33727562887939017
+        ],
+        "vertical_fov_deg": 35.98339777135764,
+        "near": 0.1,
+        "far": 180,
+        "ground_polygon": [
+          [
+            -227.08504701653914,
+            120.2750918881275
+          ],
+          [
+            -72.56595415214223,
+            94.26615914522841
+          ],
+          [
+            -122.82166014135905,
+            240.82840020129763
+          ],
+          [
+            -131.61872882191958,
+            242.3091386874351
+          ]
+        ]
+      },
+      "reference_model": "Hanwha Vision XNO-6080RG",
+      "lens_distortion": "NOT_APPLIED_UNCALIBRATED"
+    },
+    "sha256": "81a95384c8d754ace1683801b1158e1e48522b727caac0efa020dbf903b15bf9",
+    "size": [
+      1920,
+      1080
+    ],
+    "road_mask": {
+      "width": 1920,
+      "height": 1080,
+      "encoding": "PNG_UINT8",
+      "label_space": "firelane.visible-road.binary.v2",
+      "labels": {
+        "nonroad": 0,
+        "road": 255
+      },
+      "visibility": "VISIBLE_ONLY",
+      "includes": [
+        "ROAD_MARKINGS",
+        "ROAD_SHADOWS"
+      ],
+      "excludes": [
+        "SIDEWALKS",
+        "VEHICLES",
+        "OBSTACLES",
+        "BUILDINGS",
+        "OCCLUDED_ROAD"
+      ],
+      "model_mapping": {
+        "dataset": "Cityscapes",
+        "road_train_id": 0,
+        "sidewalk_train_id": 1,
+        "sidewalk_included": false
+      },
+      "filename": "GCTV105-3_0001_road_mask.png",
+      "relative_path": "GCTV105/GCTV105-3_0001_road_mask.png",
+      "sha256": "de0ceb5f7284bcb5c799ae2f8ed13030f95d2187431fd930b219308c8be9dbe1",
+      "transport_sha256": "dfc6a4a94b3ea2ed02c359ce518dde400960d3b6d42169e18afd9a7a5c109308",
+      "paired_image_sha256": "81a95384c8d754ace1683801b1158e1e48522b727caac0efa020dbf903b15bf9"
+    },
+    "verified": {
+      "png_hash": true,
+      "mask_hash": true,
+      "paired_image_hash": true,
+      "current_team_source_hash": true,
+      "same_gis_id": true,
+      "gctv105": true,
+      "size_1920x1080": true
+    }
+  },
+  {
+    "file": "GCTV105-4_0001.png",
+    "camera": {
+      "gctv_number": 105,
+      "site_id": "CCTV-b2353ec753b15bbb98ab7609644b2641",
+      "direction_id": "CCTV-b2353ec753b15bbb98ab7609644b2641:DM-193158-283742-367J:west",
+      "cctv_site_id": "CCTV-b2353ec753b15bbb98ab7609644b2641",
+      "source_feature_index": null,
+      "registration_reason": null,
+      "source_path": "web/real-cctv-sites.geojson",
+      "source_sha256": "d4e1c0366726c3bce0adda486c04b392013242282c0d6d7a255c9a311e93f4fc",
+      "team_source_feature_index": 0,
+      "direction_number": 4,
+      "display_label": "GCTV 105-4",
+      "settings_status": "TRIAL_NOT_FIELD_VERIFIED",
+      "config": {
+        "height_m": 5,
+        "tilt_deg": 20,
+        "horizontal_fov_deg": 60,
+        "aspect_ratio": 1.7777777777777777,
+        "preview_depth_m": 180,
+        "position": [
+          -126.15760985691426,
+          247.8815856574421
+        ],
+        "heading_deg": 280.0458994635671
+      },
+      "pose": {
+        "position": [
+          -126.15760985691426,
+          5,
+          -247.8815856574421
+        ],
+        "forward": [
+          -0.9252855617720664,
+          -0.3420201433256687,
+          -0.16391720695412226
+        ],
+        "right": [
+          0.1744370481669109,
+          0,
+          -0.9846683280307206
+        ],
+        "up": [
+          -0.33677640268131365,
+          0.9396926207859084,
+          -0.05966098421535345
+        ],
+        "vertical_fov_deg": 35.98339777135764,
+        "near": 0.1,
+        "far": 180,
+        "ground_polygon": [
+          [
+            -280.22695096703393,
+            195.60919377031152
+          ],
+          [
+            -133.23914264008542,
+            244.60624154966456
+          ],
+          [
+            -131.68302138271468,
+            253.39028904880675
+          ],
+          [
+            -252.89393200274299,
+            349.8995716827351
+          ]
+        ]
+      },
+      "reference_model": "Hanwha Vision XNO-6080RG",
+      "lens_distortion": "NOT_APPLIED_UNCALIBRATED"
+    },
+    "sha256": "4e775038d32ac7bacc5a270b4041c9223bf96d243b402b9637a42ec041ee91b9",
+    "size": [
+      1920,
+      1080
+    ],
+    "road_mask": {
+      "width": 1920,
+      "height": 1080,
+      "encoding": "PNG_UINT8",
+      "label_space": "firelane.visible-road.binary.v2",
+      "labels": {
+        "nonroad": 0,
+        "road": 255
+      },
+      "visibility": "VISIBLE_ONLY",
+      "includes": [
+        "ROAD_MARKINGS",
+        "ROAD_SHADOWS"
+      ],
+      "excludes": [
+        "SIDEWALKS",
+        "VEHICLES",
+        "OBSTACLES",
+        "BUILDINGS",
+        "OCCLUDED_ROAD"
+      ],
+      "model_mapping": {
+        "dataset": "Cityscapes",
+        "road_train_id": 0,
+        "sidewalk_train_id": 1,
+        "sidewalk_included": false
+      },
+      "filename": "GCTV105-4_0001_road_mask.png",
+      "relative_path": "GCTV105/GCTV105-4_0001_road_mask.png",
+      "sha256": "410eb3668cd6db52a437fd8732f4b5e45491d9faf349b3e46d9a46e4baea46a3",
+      "transport_sha256": "c75ba3d706b7744874611feb013cf5e65093ed43082b89a93796c2e75a72e291",
+      "paired_image_sha256": "4e775038d32ac7bacc5a270b4041c9223bf96d243b402b9637a42ec041ee91b9"
+    },
+    "verified": {
+      "png_hash": true,
+      "mask_hash": true,
+      "paired_image_hash": true,
+      "current_team_source_hash": true,
+      "same_gis_id": true,
+      "gctv105": true,
+      "size_1920x1080": true
+    }
+  }
+]

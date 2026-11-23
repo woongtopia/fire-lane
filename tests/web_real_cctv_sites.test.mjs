@@ -24,29 +24,35 @@ function fixture(extra=[site(EXTRA_ID,126.9253,35.15)]){
     sites:createRealCctvSites({state,config,fetcher,warn:(...args)=>warnings.push(args)})};
 }
 
-test("real에서만 추가 지점을 대장 뒤에 붙이고 simulation에서는 원래 대장으로 되돌린다",async()=>{
+for(const first of ["real","simulation"])test(`${first} 첫 연결부터 팀 지점을 붙이고 데이터셋 전환에도 같은 지점을 유지한다`,async()=>{
   const {state,base,sources,sites,requests}=fixture();
-  assert.equal(await sites.setDataset("simulation"),false);
-  assert.equal(requests(),0);assert.equal(state.DATA.cctv,base);
-
-  assert.equal(await sites.setDataset("real"),true);
+  assert.equal(await sites.setDataset(first),true);
   assert.deepEqual(state.DATA.cctv.features.map(f=>f.properties.cctv_site_id),[BASE_ID,EXTRA_ID]);
   assert.equal(base.features.length,1,"공공 대장 원본은 바꾸지 않는다");
   assert.equal(sources.get("pt-cctv").data,state.DATA.cctv);
   assert.equal(sources.get("m-cctv-cov").data.features.length,2);
-  assert.equal(await sites.setDataset("real"),false);
-
-  assert.equal(await sites.setDataset("simulation"),true);
+  assert.equal(await sites.setDataset(first),false);
+  assert.equal(await sites.setDataset(first==="real" ? "simulation" : "real"),false);
+  assert.deepEqual(state.DATA.cctv.features.map(f=>f.properties.cctv_site_id),[BASE_ID,EXTRA_ID]);
+  assert.equal(await sites.setDataset(null),true);
   assert.equal(state.DATA.cctv,base);assert.equal(sources.get("pt-cctv").data,base);
   assert.equal(sources.get("m-cctv-cov").data.features.length,1);
   assert.equal(await sites.setDataset(null),false);
   assert.equal(requests(),1);
 });
 
-test("목록을 읽는 중에 simulation으로 바뀌면 추가 지점을 붙이지 않는다",async()=>{
-  const {state,base,sites}=fixture();
+test("목록을 읽는 중 real에서 simulation으로 바뀌어도 추가 지점을 한 번만 붙인다",async()=>{
+  const {state,sites,requests}=fixture();
   const pending=sites.setDataset("real");
   await sites.setDataset("simulation");await pending;
+  assert.deepEqual(state.DATA.cctv.features.map(f=>f.properties.cctv_site_id),[BASE_ID,EXTRA_ID]);
+  assert.equal(sites.isShown(),true);assert.equal(requests(),1);
+});
+
+test("목록을 읽는 중 연결이 해제되면 추가 지점을 붙이지 않는다",async()=>{
+  const {state,base,sites}=fixture();
+  const pending=sites.setDataset("simulation");
+  await sites.setDataset(null);await pending;
   assert.equal(state.DATA.cctv,base);assert.equal(sites.isShown(),false);
 });
 
@@ -73,6 +79,8 @@ test("출동 범위가 켜져 있으면 추가 지점도 범위 안 ID로 다시
     await sites.setDataset("real");
     assert.deepEqual(getDispatchScope().ids["m-cctv"],[EXTRA_ID]);
     await sites.setDataset("simulation");
+    assert.deepEqual(getDispatchScope().ids["m-cctv"],[EXTRA_ID]);
+    await sites.setDataset(null);
     assert.deepEqual(getDispatchScope().ids["m-cctv"],[]);
   }finally{setDispatchScope(null);S.DATA.cctv=previous;S.map=previousMap;}
 });
