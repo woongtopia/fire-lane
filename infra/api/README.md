@@ -374,6 +374,48 @@ EC2처럼 프로젝트 가상환경이 없는 서버는 기본 `python3`(3.9 이
 
 2026-11-03 복원 비교 보완(DECISIONS §408): 새 백업은 원시 CHECK 정의·snapshot 지문을 보존하면서 PostgreSQL의 `pg_get_constraintdef(oid, true)` 보조 비교값을 함께 기록한다. 같은 PostgreSQL 이미지에서 복원했고 양쪽에 확인 가능한 보조값이 있을 때만 CHECK의 괄호 표현 차이를 구분한다. 원시 불일치 수와 보조 비교로 일치한 제약을 결과에 남기며 행·권한·그 밖의 구조 차이는 그대로 실패한다. 보조값이 없는 기존 백업은 엄격 비교를 유지한다. 기존 백업의 manifest나 지문을 고쳐 통과시키지 말고, 원본 DB를 사용할 수 있으면 최신 도구로 새 백업을 받아 다시 확인한다. `schema_changed_manual_backup_migration_required`는 이 복원 실패와 별개인 배포 사전 중단이며 [자동 배포 절차](../dev-deploy/README.md#중지와-실패-확인)를 따른다.
 
+## 운영 ECS 버전 태그 배포
+
+팀원 승인과 검사를 마친 dev → main 릴리스에 사람이 새 버전 태그를 붙인다. 버전은 `v0.12`, `v0.12.1` 형태를 쓴다. 운영 대상은 서울 리전의 `firelane-main` 서비스다. 개발 EC2는 기존의 dev 검사 성공 이벤트로 배포한다. [팀 릴리스 절차](../../docs/MASTER.md#12-8b-릴리즈-절차)
+
+### 배포 시작
+
+GitHub에서 릴리스 PR이 main에 병합된 것을 확인한다. 로컬에서 아래와 같이 병합된 커밋과 선택한 버전 번호를 확인한 뒤 태그 하나를 올린다. 예시의 버전 번호는 사용할 새 버전으로 바꾼다.
+
+```bash
+git fetch origin main --tags
+git log -1 --oneline origin/main
+git tag -a v0.12 origin/main -m "FireLane v0.12"
+git push origin refs/tags/v0.12
+```
+
+GitHub Actions의 **운영 버전 태그 배포**에서 결과를 확인한다. 워크플로는 GitHub의 현재 태그, 이벤트 커밋과 main의 병합 이력을 대조한다. 웹은 태그의 GIS·3D 자료를 생성하고, API는 태그의 코드와 체크섬이 고정된 모델을 사용한다. 두 이미지를 `firelane/main-web`과 `firelane/main-api`에 올린 뒤, 현재 태스크 정의의 배포 설정을 복사해 두 이미지 주소만 새 다이제스트로 교체한다.
+
+ECS가 목표 리비전에 안정화되면 실행 중인 컨테이너의 이미지, 운영 HTTPS의 GIS·3D 문서와 시나리오 API를 확인한다. UI에서 장면을 복원하는 전체 브라우저 검증은 버전별 시연 검수에서 수행한다. 운영 데이터베이스 마이그레이션이 필요한 릴리스는 기존 서비스와 호환되도록 별도로 준비한다.
+
+### 재시도와 복구
+
+운영 3D 자료는 태그 소스와 잠금 파일을 사용해 Windows에서 생성한다. 같은 자료를 Linux에서 생성했을 때 표시 좌표 한 곳이 1mm 달라져 저장 시나리오의 지문이 바뀐 사례가 있다. Linux는 같은 실행에서 받은 웹 빌드 파일의 SHA-256을 검증하고 이미지를 만든다. GitHub의 중간 빌드 파일 보관 기간은 하루다. 보관 기간이 지난 실패 건은 전체 작업을 다시 실행한다.
+
+생성 결과가 [운영 장면 지문](../ecs/release/scene-fingerprint.txt)과 다르면 ECS 갱신 전에 중단한다. 장면 자료를 의도적으로 바꾸는 버전은 기존 시나리오의 호환본을 확인한 뒤 태그 소스에 새 기준을 반영한다. 배포 후에는 운영 도메인의 실제 지문도 빌드 결과와 대조한다.
+
+이미지 빌드 중 하나가 실패하면 ECS는 기존 버전을 계속 제공한다. 실패한 실행을 GitHub에서 재실행하면 이미 올라간 이미지의 Git 커밋·버전 라벨을 확인하고 남은 작업을 진행한다. ECR의 운영 태그는 덮어쓸 수 없다. 실행 중인 서비스보다 낮은 버전의 재배포는 거부한다.
+
+ECS는 새 태스크의 상태 검사가 실패하면 이전 정상 배포로 복구한다. 배포 스크립트도 실제 태스크와 운영 HTTPS를 확인하고, 검사가 실패하면 이전 리비전으로 복구를 요청한 뒤 상태를 확인한다. GitHub 실행 로그에서 복구 결과를 확인하고 원인을 수정한 후 재시도한다. [태그 이벤트](../../.github/workflows/ecs-main-tag.yml) · [배포 작업](../../.github/workflows/ecs-main-release.yml) · [검증·복구 코드](../ecs/release/deploy.py)
+
+### AWS 연결
+
+GitHub에는 기존 저장소 변수 `AWS_DEPLOY_ACCOUNT_ID`를 사용한다. AWS는 저장소의 버전 태그와 보호된 main에 있는 재사용 워크플로가 일치할 때만 `firelane-github-main-release` 역할의 임시 권한을 발급한다. 개발 역할과 운영 역할은 별도로 관리한다. 서비스 주소는 [운영 GIS](https://firelane.co.kr/)와 [3D 보관함](https://firelane.co.kr/scene3d/integrated/)이다.
+
+### ECS 인프라 변경
+
+1. 운영 프로필 `firelane`로 로그인하고 `TF_VAR_aws_account_id`에 팀이 확인한 운영 AWS 계정 번호를 설정한다. 공용 S3 backend 설정 파일의 경로를 사용해 `infra/ecs/service/`에서 `terraform init -backend-config="<backend.hcl 경로>" -backend-config="key=main/service.tfstate"`를 실행한다.
+2. 실행 중인 GitHub 운영 태그 배포가 끝난 뒤 `terraform plan`으로 변경 범위를 검토한다. 인프라를 적용하는 동안 운영 태그 배포를 시작하지 않는다. 새 릴리스나 롤백이 생기면 계획을 다시 만든다.
+3. Terraform은 서비스가 실제 사용하는 태스크 리비전에서 두 이미지 digest를 읽는다. 환경 변수, 헬스체크, 메모리 등 실행 설정을 변경할 때도 이 이미지를 이어 쓴다. 최신 ACTIVE 리비전이 서비스와 다르면 적용을 중단한다. 실패한 배포가 롤백된 경우 서비스와 작업 이력을 확인하고 미사용 리비전을 정리하거나 후속 태그가 정상 배포된 뒤 다시 계획한다.
+4. 서비스가 없는 빈 클러스터에 최초 구성할 때만 `bootstrap_image_digests`에 검증된 `api`, `web`의 ECR digest를 제공하고, 성공하면 해당 입력을 제거한다. 기존 서비스가 있으면 현재 서비스에서 읽는 기본 동작을 사용한다.
+
+[서비스 구성](../ecs/service/service.tf) · [운영 배포 역할](../ecs/service/release_iam.tf) · [서울 RDS 공개 CA](https://truststore.pki.rds.amazonaws.com/ap-northeast-2/ap-northeast-2-bundle.pem)
+
 ## 선택형 AI Docker 실행환경 준비
 
 공통 API와 같은 컨테이너에서 기존 AI 자식 프로세스와 Node 폭 계산기를 실행할 수 있도록 `infra/api/Dockerfile`의 `api-ai` 빌드 대상을 추가했다. 기본 API와 AI는 같은 고정 이미지의 Python 3.12.15를 쓰고, AI 패키지(torch 2.5.1+cpu·transformers 4.57.3)는 `/opt/ai-python`에 분리한다. Node 24와 기존 계산 도구를 함께 넣으며, AI 패키지 목록은 `infra/api/requirements-ai.txt`에 고정한다. 일반 API 빌드는 AI 의존성을 포함하지 않는다.
