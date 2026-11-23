@@ -23,7 +23,7 @@ test("범위: 숫자가 아니면 기본값, MIN~MAX 와 화면 60% 안으로 �
   assert.equal(clampPanelWidth(10, 1600), PANEL_WIDTH_MIN);
   assert.equal(clampPanelWidth(5000, 1600), PANEL_WIDTH_MAX);
   assert.equal(clampPanelWidth(5000, 800), 480, "화면 800px 이면 60% 인 480px 까지만");
-  assert.equal(clampPanelWidth(300.4, 1600), 300);
+  assert.equal(clampPanelWidth(300.4, 1600), 300.4, "소수 이동량을 반올림하지 않는다");
 });
 
 test("초기화: 손잡이를 패널 뒤에 붙이고 저장된 너비를 --panel-w 로 적용한다", t => {
@@ -95,4 +95,76 @@ test("화면이 줄면 저장된 큰 너비도 60% 안으로 다시 자르고, �
   assert.equal(document.querySelector(".panel-resizer"), null);
   assert.equal(document.documentElement.style.getPropertyValue("--panel-w"), "");
   assert.equal(listeners.size, 0);
+});
+
+function scaledPanel(t, { stored, viewport = 1000 } = {}) {
+  const root = document.documentElement;
+  root.style.setProperty("--fs", "1.2");
+  const storage = fakeStorage(stored === undefined ? {} : { [PANEL_WIDTH_STORAGE_KEY]: stored });
+  const resize = initPanelResize({ storage: () => storage, viewportWidth: () => viewport, view: dom.window });
+  const displayedWidth = () => Number.parseFloat(root.style.getPropertyValue("--panel-w"))
+    * Number.parseFloat(dom.window.getComputedStyle(root).getPropertyValue("--fs"));
+  t.after(() => { resize.destroy(); root.style.removeProperty("--fs"); });
+  return { resize, storage, displayedWidth, setViewport(next, scale) {
+    viewport = next;
+    root.style.setProperty("--fs", String(scale));
+    dom.window.dispatchEvent(new dom.window.Event("resize"));
+  } };
+}
+
+const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 0.000001, `${actual} != ${expected}`);
+
+test("1.2배: 기본 폭은 유지하고 100px 드래그는 표시 폭도 정확히 100px 이동한다", t => {
+  const { resize, storage, displayedWidth } = scaledPanel(t);
+  near(displayedWidth(), 345.6);
+  resize.handle.dispatchEvent(mouse("pointerdown", { clientX: 346, button: 0 }));
+  resize.handle.dispatchEvent(mouse("pointermove", { clientX: 446 }));
+  near(displayedWidth(), 445.6);
+  near(Number(resize.handle.getAttribute("aria-valuenow")), 445.6);
+  resize.handle.dispatchEvent(mouse("pointerup", { clientX: 446 }));
+  near(Number(storage.getItem(PANEL_WIDTH_STORAGE_KEY)) * 1.2, 445.6);
+  resize.handle.dispatchEvent(mouse("dblclick", {}));
+  near(displayedWidth(), 345.6);
+  assert.equal(storage.getItem(PANEL_WIDTH_STORAGE_KEY), "288");
+});
+
+test("1.2배: 드래그·키보드 상한은 1000px 화면의 600px이고 방향키는 실제 16px씩 이동한다", t => {
+  const { resize, displayedWidth } = scaledPanel(t);
+  resize.handle.dispatchEvent(mouse("pointerdown", { clientX: 346, button: 0 }));
+  resize.handle.dispatchEvent(mouse("pointermove", { clientX: 1000 }));
+  resize.handle.dispatchEvent(mouse("pointerup", { clientX: 1000 }));
+  near(displayedWidth(), 600);
+  assert.equal(resize.handle.getAttribute("aria-valuemax"), "600");
+  resize.handle.dispatchEvent(key("ArrowLeft"));
+  near(displayedWidth(), 584);
+  resize.handle.dispatchEvent(key("ArrowRight"));
+  near(displayedWidth(), 600);
+  resize.handle.dispatchEvent(key("Home"));
+  near(displayedWidth(), 240);
+  resize.handle.dispatchEvent(key("End"));
+  near(displayedWidth(), 600);
+});
+
+test("1.2배: 이전 저장 너비를 복원하고 창·배율이 바뀌어도 표시 상한과 기본값을 지킨다", t => {
+  const { resize, storage, displayedWidth, setViewport } = scaledPanel(t, { stored: "400", viewport: 1600 });
+  near(displayedWidth(), 480);
+  resize.handle.dispatchEvent(key("End"));
+  near(displayedWidth(), 640);
+  assert.equal(resize.handle.getAttribute("aria-valuemax"), "640");
+  setViewport(1000, 1.2);
+  near(displayedWidth(), 600);
+  setViewport(820, 1);
+  near(displayedWidth(), 492);
+  setViewport(821, 1.2);
+  near(displayedWidth(), 492);
+  resize.reset();
+  near(displayedWidth(), 345.6);
+  resize.handle.dispatchEvent(key("ArrowRight"));
+  near(displayedWidth(), 361.6);
+  const saved = storage.getItem(PANEL_WIDTH_STORAGE_KEY);
+  resize.destroy();
+  const restored = initPanelResize({ storage: () => storage, viewportWidth: () => 1000, view: dom.window });
+  t.after(() => restored.destroy());
+  near(displayedWidth(), 361.6);
+  assert.equal(storage.getItem(PANEL_WIDTH_STORAGE_KEY), saved, "복원할 때 배율을 중복 저장하지 않는다");
 });

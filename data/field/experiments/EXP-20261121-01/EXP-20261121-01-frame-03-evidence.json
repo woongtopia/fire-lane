@@ -1,0 +1,88 @@
+{
+  "schema": "firelane.photo-evidence.v1",
+  "observation": {
+    "photo_id": "photo-frame-03",
+    "photo_url": "./assets/demo/cctv/photo-frame-03.jpg",
+    "road_id": "DM-193243-283727-367J",
+    "road_name": "동명로14번길",
+    "label": "동명로14번길 동쪽 방향 · 빈 도로",
+    "captured_at": "2026-11-19",
+    "site_id": "CCTV-b2353ec753b15bbb98ab7609644b2641",
+    "mapping_status": "candidate",
+    "reference_width_m": 4.57,
+    "status": "estimated",
+    "width_m": 2.7549791760750666,
+    "reason": "사진 분석 영역의 연속 통로에서 모든 행과 인접 행 겹침을 검사한 최소 추정 폭입니다. 경계·GIS 단면과 실차 통행은 확인 전입니다.",
+    "human_confirmed": false,
+    "ratio": 0.602840082292137,
+    "source": {
+      "sha256": "2649dc578ee96362d9b826a231e6fab6567874178e2a656b947abff70fc93eb8",
+      "width": 900,
+      "height": 1600
+    },
+    "method": "connected-road-minimum-v1",
+    "measurement_kind": "image_roi_minimum",
+    "selection_policy": "widest_complete_corridor",
+    "scan": {
+      "mask_y_start": 184,
+      "mask_y_end": 267,
+      "rows_checked": 84,
+      "roi_points": [
+        {
+          "x": 123.43750000000001,
+          "y": 287.5
+        },
+        {
+          "x": 208.59375,
+          "y": 287.5
+        },
+        {
+          "x": 437.5,
+          "y": 418.75
+        },
+        {
+          "x": 43.75,
+          "y": 418.75
+        }
+      ]
+    },
+    "bottleneck": {
+      "kind": "row_overlap",
+      "mask_y": 236,
+      "mask_y_other": 235,
+      "reference_line": [
+        {
+          "x": 73.6328125,
+          "y": 369.53125
+        },
+        {
+          "x": 351.66015625,
+          "y": 369.53125
+        }
+      ],
+      "free_line": [
+        {
+          "x": 74.58147321428571,
+          "y": 369.53125
+        },
+        {
+          "x": 242.1875,
+          "y": 369.53125
+        }
+      ],
+      "total_px": 278.02734375,
+      "free_px": 167.60602678571428,
+      "ratio": 0.602840082292137
+    },
+    "diagnostics": {
+      "branch_rows": 0,
+      "dead_end_runs": 0,
+      "far_endpoint_count": 1,
+      "multiple_complete_paths": false
+    },
+    "source_sha256": "2649dc578ee96362d9b826a231e6fab6567874178e2a656b947abff70fc93eb8",
+    "models": [
+      "SegFormer"
+    ]
+  }
+}

@@ -53,15 +53,15 @@ GENERATED = ("data/processed/", "data/golden/", "data/baseline/", "web/data/")
 
 # 비공개 시연 인계에서 원본 바이트를 보존하는 정확한 파일만 허용한다.
 # 새 파일이나 수정본은 자동으로 예외가 되지 않는다. SHA가 다르면 --fix도 실패한다.
-# GIS·CCTV는 2026-11-20 팀 추가 CCTV 25m 판정 반영 뒤 전후 값 비교 후 갱신했다(DECISIONS §334·§455).
+# GIS·CCTV는 2026-11-20 팀 추가 CCTV 25m 판정과 실측 폭 4구간을 합친 재생성 뒤 전후 값 비교 후 갱신했다(DECISIONS §334·§455·§456).
 # Sportage는 외관 개정·법선 수치 안정화의 재생성·치수 검증 후 갱신했다(DECISIONS §282-1·§282-2).
 # EC2 bootstrap.sh는 Terraform user_data(user_data_replace_on_change=true)의 바이트 그대로다.
 # 마지막 개행 하나만 붙여도 다음 apply에서 시험 서버와 디스크가 교체되므로 고정한다.
 PRESERVED_BYTES = {
     "infra/ec2-ai-test/bootstrap.sh": "606d64a25d98071c61e21440a346bd40d7cf67bed017b8875c109c7c09c8f433",
     "scene3d/data/building_ledger.csv": "8c8ab97ba1779c019bf2ae2d496874debf4ddf966002477686eaebcbe05e8323",
-    "scene3d/gis/generated/site.json": "005bd6e4d3ef7e603db794fb7c945aef5c595a7cc2b5cdbcb6059a427da5f56e",
-    "scene3d/cctv/generated/cameras.json": "b03201acb8910f1a53292673925e04bef26fc9671a75193ff0656533909f2849",
+    "scene3d/gis/generated/site.json": "6710ca6bf7968f41a87127c41756a64c1679e7f59d22c68b6d2f3dd72042ca54",
+    "scene3d/cctv/generated/cameras.json": "8266be75acbbe6e57e0009ef56244c61659561931d71777ff0ead44a6126c735",
     "scene3d/vehicles/generated/model-info.json": "b0ec79e41a29c86825e95a3cc3f82052461e106edee8efab5222b053e1d185dc",
     "scene3d/vehicles/generated/sportage-2020.glb": "92ed86f01e4085fac7b764f9412fbc2eab44a54ad04dcbe4103396dd3d991fa5",
 }

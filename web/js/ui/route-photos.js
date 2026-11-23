@@ -177,8 +177,8 @@ export function routePhotosHTML(evidence,{iconUrl="",selectedIconUrl=iconUrl,get
     : evidence.status === "error" ? "사진 연결 확인 실패"
     : evidence.status !== "ready" ? "사진 연결 확인 중"
     : site.photoUrls.length ? `사진 ${site.photoUrls.length}장` : "사진 없음";
-  const selectionNote = moveOnSelect ? "항목을 누르면 실제 CCTV 설치 위치로 이동합니다."
-    : "항목을 누르면 CCTV와 해당 도로 영역을 표시합니다.";
+  /* 목록 아래 설명 문단(표시 대상·누르면 하는 일·보라색 뜻·실시간 아님)은 2026-11-20 사용자 요청으로 뺐다.
+     누르면 하는 일은 각 항목의 title 에 남아 있다. */
   /* CCTV별 통행 판단: 대표 도로의 현재 판정. 2026-11-16 사용자 요청으로 글자 배지를 빼고 CCTV 아이콘 색으로만 보인다.
      색만으로는 읽을 수 없는 경우를 위해 판단 문구는 아이콘의 대체 글(alt)에, 다른 연결 도로의 판정은 제목(title)에 둔다. */
   const verdictText = site => {
@@ -206,8 +206,6 @@ export function routePhotosHTML(evidence,{iconUrl="",selectedIconUrl=iconUrl,get
         <span class="route-photo-detail"><span class="route-photo-selection"${selected ? "" : " hidden"}>선택됨 · </span>${photoStatus(site)}</span>
       </button>
     </li>`; }).join("")}</ul>
-    <p class="route-photo-note">${scopeM ? `도착지에서 직선 ${scopeM}m 이내에서 추천 경로 구간을 비추는 CCTV를 한 화면 창과 같은 대상으로 표시합니다. `
-      : evidence.nearbyRadiusM ? `경로에서 ${evidence.nearbyRadiusM}m 이내인 CCTV를 사진 유무와 관계없이 표시합니다. ` : ""}${selectionNote} 보라색은 사진에 연결된 도로 또는 CCTV 주변 ${evidence.nearbyRadiusM ? `${evidence.nearbyRadiusM}m` : "지정 반경"} 이내의 경로 구간입니다. 실제 촬영 범위는 미확인이며 현장 사진은 실시간 영상이 아닙니다.</p>
   </section>`;
 }
 
