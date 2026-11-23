@@ -1,0 +1,36 @@
+include /etc/nginx/firelane/maps.conf;
+
+map $http_host $firelane_public_allowed {
+    default 0;
+    "${FIRELANE_PUBLIC_HOST}" 1;
+    "${FIRELANE_PUBLIC_HOST}:80" 1;
+    "${FIRELANE_PUBLIC_HOST}:443" 1;
+}
+map $http_host $firelane_alb_allowed {
+    default 0;
+    "${FIRELANE_ALB_HOST}" 1;
+    "${FIRELANE_ALB_HOST}:80" 1;
+    "${FIRELANE_ALB_HOST}:443" 1;
+}
+
+# ALB health probes use the target IP in their Host header.
+server {
+    listen 80 default_server;
+    server_name _;
+    access_log /var/log/nginx/access.log firelane_team;
+    error_log /dev/null;
+    location = /healthz { access_log off; default_type text/plain; return 200 "ok\n"; }
+    location / { return 421; }
+}
+
+server {
+    listen 80;
+    server_name ${FIRELANE_PUBLIC_HOST} ${FIRELANE_ALB_HOST};
+    absolute_redirect off;
+    access_log /var/log/nginx/access.log firelane_team;
+    error_log /dev/null;
+    set $firelane_host_allowed "$firelane_public_allowed$firelane_alb_allowed";
+    if ($firelane_host_allowed = 00) { return 421; }
+    location = /healthz { access_log off; default_type text/plain; return 200 "ok\n"; }
+    include /etc/nginx/firelane/public-routes.conf;
+}
