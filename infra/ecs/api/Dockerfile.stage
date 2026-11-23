@@ -1,0 +1,16 @@
+# build.py appends this stage to the release's existing infra/api/Dockerfile.
+FROM api-ai AS ecs-api
+ARG RELEASE_COMMIT
+LABEL org.opencontainers.image.revision=$RELEASE_COMMIT
+USER root
+RUN install -d -m 0700 -o firelane -g firelane /run/firelane
+COPY --chmod=0444 ecs/model/ /model/
+COPY --chmod=0444 ecs/MODEL-SHA256SUMS ecs/MODEL-SOURCE.txt ecs/LICENSE-SegFormer.txt /usr/share/doc/firelane-model/
+RUN chmod 0555 /model /usr/share/doc/firelane-model \
+    && cd /model && sha256sum -c /usr/share/doc/firelane-model/MODEL-SHA256SUMS
+COPY --chmod=0444 ecs/start.py /app/ecs-start.py
+ENV OMP_NUM_THREADS=4 MKL_NUM_THREADS=4 AWS_EC2_METADATA_DISABLED=true
+USER firelane
+EXPOSE 8001
+ENTRYPOINT ["/app/.venv/bin/python", "/app/ecs-start.py"]
+CMD []

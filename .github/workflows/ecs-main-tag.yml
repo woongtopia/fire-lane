@@ -1,0 +1,12 @@
+name: 운영 버전 태그 배포
+on:
+  push:
+    tags: ['v[0-9]*']
+permissions: {}
+jobs:
+  release:
+    if: github.event.created && !github.event.deleted && !github.event.forced
+    permissions:
+      contents: read
+      id-token: write
+    uses: woongtopia/fire-lane/.github/workflows/ecs-main-release.yml@main
