@@ -57,37 +57,53 @@ export function estimateRoadMinimum(decoded,referenceWidth=null){
   };
   const near=rows[0],centre=(near.left+near.right)/2;
   const central=near.runs.filter(run=>run.start<=centre&&centre<run.end);
-  const seed=central.length===1?central[0]:near.runs.length===1?near.runs[0]:null;
-  if(!seed) return {...result,reason:"가까운 쪽 출발 통로가 불명확해 전체 영역의 최소 폭을 산출하지 않았습니다."};
-  seed.paths=1;seed.cost=seed.ratio;seed.bottleneck=bottleneck(near,seed.start,seed.end);
-  for(let index=1;index<rows.length;index++){
-    const previous=rows[index-1].runs,current=rows[index].runs;
-    let p=0;
-    for(const run of current){
-      while(p<previous.length&&previous[p].end<=run.start) p++;
-      for(let q=p;q<previous.length&&previous[q].start<run.end;q++){
-        const parent=previous[q];
-        if(!parent.paths) continue;
-        const start=Math.max(run.start,parent.start),end=Math.min(run.end,parent.end);
-        if(end<=start) continue;
-        run.parents.push(parent);
-        run.paths=Math.min(2,run.paths+parent.paths);
-        // Use the wider of the two ROI sections as denominator. The overlap
-        // is projected onto that section, a conservative image-space bound.
-        const wide=parent.row.right-parent.row.left>=run.row.right-run.row.left
-          ?parent.row:run.row;
-        const other=wide===parent.row?run.row.y:parent.row.y;
-        const edge=bottleneck(wide,start,end,other);
-        let cost=parent.cost,limit=parent.bottleneck;
-        if(edge.ratio<cost){cost=edge.ratio;limit=edge;}
-        if(run.ratio<cost){cost=run.ratio;limit=bottleneck(run.row,run.start,run.end);}
-        // Stable left-to-right parent order breaks equal-cost ties. No row
-        // may be skipped, and a larger disconnected gap is never substituted.
-        if(run.previous===null||cost>run.cost){
-          run.previous=parent;run.cost=cost;run.bottleneck=limit;
+  const sow=seeds=>{
+    for(const row of rows) for(const run of row.runs){
+      run.parents=[];run.paths=0;run.cost=0;run.bottleneck=null;run.previous=null;run.viable=false;
+    }
+    for(const seed of seeds){
+      seed.paths=1;seed.cost=seed.ratio;seed.bottleneck=bottleneck(near,seed.start,seed.end);
+    }
+  };
+  const spread=()=>{
+    for(let index=1;index<rows.length;index++){
+      const previous=rows[index-1].runs,current=rows[index].runs;
+      let p=0;
+      for(const run of current){
+        while(p<previous.length&&previous[p].end<=run.start) p++;
+        for(let q=p;q<previous.length&&previous[q].start<run.end;q++){
+          const parent=previous[q];
+          if(!parent.paths) continue;
+          const start=Math.max(run.start,parent.start),end=Math.min(run.end,parent.end);
+          if(end<=start) continue;
+          run.parents.push(parent);
+          run.paths=Math.min(2,run.paths+parent.paths);
+          // Use the wider of the two ROI sections as denominator. The overlap
+          // is projected onto that section, a conservative image-space bound.
+          const wide=parent.row.right-parent.row.left>=run.row.right-run.row.left
+            ?parent.row:run.row;
+          const other=wide===parent.row?run.row.y:parent.row.y;
+          const edge=bottleneck(wide,start,end,other);
+          let cost=parent.cost,limit=parent.bottleneck;
+          if(edge.ratio<cost){cost=edge.ratio;limit=edge;}
+          if(run.ratio<cost){cost=run.ratio;limit=bottleneck(run.row,run.start,run.end);}
+          // Stable left-to-right parent order breaks equal-cost ties. No row
+          // may be skipped, and a larger disconnected gap is never substituted.
+          if(run.previous===null||cost>run.cost){
+            run.previous=parent;run.cost=cost;run.bottleneck=limit;
+          }
         }
       }
     }
+  };
+  const complete=()=>rows.at(-1).runs.some(run=>run.paths);
+  let fallback=false;
+  if(central.length===1){sow(central);spread();}
+  if(central.length!==1||!complete()){
+    // The near-row centre is on an obstacle, or the central pocket ends under it.
+    const others=near.runs.filter(run=>!central.includes(run));
+    if(!others.length&&central.length!==1) return {...result,reason:"가까운 쪽 끝에 도로 구간이 없어 전체 영역의 최소 폭을 산출하지 않았습니다."};
+    if(others.length){sow(others);spread();fallback=true;}
   }
   const endpoints=rows.at(-1).runs.filter(run=>run.paths);
   for(const endpoint of endpoints) endpoint.viable=true;
@@ -116,7 +132,9 @@ export function estimateRoadMinimum(decoded,referenceWidth=null){
   if(!positive(metric)) return {...result,reason:"유효한 미터 폭을 계산하지 못했습니다."};
   const branched=result.diagnostics.branch_rows>0;
   return {...result,status:"estimated",width_m:metric,
-    reason:branched
+    reason:fallback
+      ?"가까운 줄 가운데가 장애물에 가려 옆 통로에서 출발한 완주 통로의 최소 폭입니다. 가려진 도로는 폭에 넣지 않았으며 경계·GIS 단면과 실차 통행은 확인 전입니다."
+      :branched
       ?"분기 중 병목이 가장 넓은 완주 통로 후보의 최소 폭입니다. 인접 행 겹침을 포함하며 분기·경계·GIS 단면과 실차 통행은 확인 전입니다."
       :"사진 분석 영역의 연속 통로에서 모든 행과 인접 행 겹침을 검사한 최소 추정 폭입니다. 경계·GIS 단면과 실차 통행은 확인 전입니다."};
 }

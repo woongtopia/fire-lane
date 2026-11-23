@@ -107,11 +107,13 @@ test("no road and clipped boundaries return unavailable instead of zero",()=>{
   }
 });
 
-test("ambiguous starting branches do not produce a summed or largest-gap width",()=>{
+test("a centre obstacle at the near edge measures one side gap, never the summed gaps",()=>{
   const result=estimatePhotoWidth(input(paint(road(),17,12,25,30,13)));
-  assert.equal(result.status,"unavailable");assert.equal(result.width_m,null);
-  assert.equal(result.bottleneck,null);assert.equal(result.ratio,null);
-  assert.match(result.reason,/불명확|여러 갈래/);assertDraftContract(result);
+  assert.equal(result.status,"estimated");
+  // Road 32 px = 6 m; gaps are 13 px and 11 px. The sum would be 4.5 m.
+  assert.ok(Math.abs(result.width_m-6*13/32)<1e-9,`${result.width_m}`);
+  assert.match(result.reason,/옆 통로에서 출발/);
+  assertDraftContract(result);
 });
 
 test("strict preview validation runs before any width can be returned",()=>{

@@ -119,12 +119,43 @@ test("a wide enclosed road island cannot substitute for the connected narrow cor
   assert.ok(result.bottleneck.free_line[1].x<=200);
 });
 
-test("an ambiguous near entrance remains unavailable instead of choosing the widest seed",()=>{
+test("an obstacle on the near-row centre starts from both side gaps instead of stopping",()=>{
   const decoded=road(),y=middle(decoded);
   paint(decoded,30,y,50,74,13);
   const result=estimateRoadMinimum(decoded,6);
-  assert.equal(result.status,"unavailable");assert.equal(result.width_m,null);
-  assert.equal(result.bottleneck,null);assert.match(result.reason,/출발 통로가 불명확/);
+  estimated(result);near(result.width_m,2);
+  assert.equal(result.diagnostics.multiple_complete_paths,true);
+  assert.match(result.reason,/옆 통로에서 출발/);
+  assert.deepEqual(estimateRoadMinimum(decoded,6),result);
+});
+
+test("a central pocket that ends under the obstacle falls back to the side gaps",()=>{
+  const decoded=road(),scan=estimateRoadMinimum(decoded,6).scan,y=middle(decoded);
+  paint(decoded,25,y,55,75,13);
+  // Road visible between the wheels: it holds the near-row centre but stops two rows up.
+  paint(decoded,35,scan.mask_y_end-1,45,scan.mask_y_end+1);
+  const result=estimateRoadMinimum(decoded,6);
+  estimated(result);near(result.width_m,1.5);
+  assert.match(result.reason,/옆 통로에서 출발/);
+  // The pocket (10 px) and the two 15 px gaps are never added together.
+  assert.ok(result.bottleneck.free_px<=150+1e-9);
+});
+
+test("a central run that reaches the far edge is kept even when a side gap is wider",()=>{
+  const decoded=road(),y=middle(decoded);
+  paint(decoded,34,y,38,75,13);paint(decoded,46,y,50,75,13);
+  const result=estimateRoadMinimum(decoded,6);
+  estimated(result);near(result.width_m,0.8);
+  assert.doesNotMatch(result.reason,/옆 통로에서 출발/);
+  assert.ok(result.bottleneck.free_line[0].x>=380&&result.bottleneck.free_line[1].x<=460);
+});
+
+test("an off-centre near obstacle reports the wider side gap, never the summed gaps",()=>{
+  const decoded=road(),y=middle(decoded);
+  paint(decoded,20,y,40,74,13);
+  const result=estimateRoadMinimum(decoded,6);
+  estimated(result);near(result.width_m,3);
+  assert.ok(result.bottleneck.free_line[0].x>=400);
 });
 
 test("equal bottleneck paths are deterministic and disclose multiple complete paths",()=>{
