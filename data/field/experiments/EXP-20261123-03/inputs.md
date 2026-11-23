@@ -103,3 +103,31 @@
 저장소의 실험 Markdown 허용 경로에 맞춰 결과 설명을 이 입력 기록에 통합했다. 바탕화면에 전달한 최초 `results.md` 사본과 원시 실패 기록은 보존한다.
 
 커밋 훅에서 새 증거 파일의 CRLF·끝 개행 누락을 발견해 저장소 사본만 UTF-8·LF·끝 개행으로 맞췄다. JSON 값과 PNG 바이트는 동일하며 바탕화면 최초 원자료는 그대로 보존했다. 엄격 린트는 CODEOWNERS의 !strict 경로에 적용했다. 비엄격 3D 생성기까지 임시로 넓혀 검사했을 때 기존 os.replace 행이 지적됐으나 원래 dev에도 같은 행이 있고 이번 변경 범위가 아니므로 수정하지 않았다.
+
+## PR #514 리뷰 수정 - 2026-11-23
+
+최초 커밋 `11aaa4c3`의 CI는 통과했지만, [marscoolcat의 리뷰](https://github.com/woongtopia/fire-lane/pull/514#pullrequestreview-6017781233)에서 목록 지연 문제와 CI에 빠진 검사를 발견했다. 아래는 코드 회귀 검사이며 새로운 현장·AI 성능 실험이나 공용 서버 전체 연결 검증이 아니다. 앞의 사진과 실패 기록은 최초 촬영 당시 자료로 보존한다.
+
+- 팀 CCTV 파일보다 시나리오·신고가 먼저 준비되면 공공 목록만으로 촬영 대상을 고정해 이후 회차도 GCTV105를 누락했다. 첫 컨트롤러 생성 전에 기존 목록 Promise를 기다리고 현재 연결이 유효한지 다시 확인한다. 진행 중 회차의 대상을 변경하거나 중복 요청하지 않는다. 파일 요청 실패·15초 초과 시 기존 공공 대장과 경고 처리를 유지한다.
+- 등록 좌표 검사는 옛 기대값 104곳·371방향이 남아 실제 105곳과 불일치했다. 공공 104곳·371방향 보존을 별도로 검사하고 팀 1곳·4방향을 더한 총 105곳·375방향을 확인한다. 실제 촬영 위치 정책은 별도로 305+4=309방향을 확인한다. CI와 `tools/verify.sh`에서 자료 준비 후 이 검사를 반드시 실행하며 필수 자료가 없으면 실패한다.
+
+| 검사 | 수정 전 | 수정 후 |
+|---|---|---|
+| 팀 목록 지연 재현 | 새 회귀 7개 실패 | 관련 GIS 회귀 148개 통과 |
+| 등록 좌표·방향 스냅샷 | 13 통과·1 실패, 실제 105와 기대 104 불일치 | 14 통과·건너뜀 0 |
+| CI 실행·준비 순서 검사 | 등록 좌표 검사가 CI에 없음 | 9 통과 |
+| 필수 자료 없는 임시 환경 | 기본 실행에서 스냅샷 검사 건너뜀 허용 | 필수 옵션 실행 시 1 실패·건너뜀 0, 의도한 차단 확인 |
+
+지연 회귀는 실제 main·팀 목록·촬영 패널·회차 모듈과 합성 지도·API 응답으로 실행했다. 공공 대상이 없을 때 팀 1개만 촬영하는 경우, 대기 중 real·예시 전환, 일시정지·종료·화면 해제, 재개, HTTP 실패·시간 초과를 포함한다. 브라우저나 실제 공통 DB를 사용한 검증으로 세지 않는다.
+
+재현 명령(저장소 루트, Node 의존성·Python 환경 설치 후):
+
+```powershell
+uv run python tools/prepare_scene3d.py
+$env:FIRELANE_REQUIRE_SCENE3D_SNAPSHOTS = '1'
+node --test scene3d/cctv/registered-directions.test.mjs
+node --test tests/web_original_cctv_entry.test.mjs tests/web_real_cctv_sites.test.mjs tests/web_capture_panel.test.mjs tests/web_destination_capture.test.mjs
+uv run pytest -q tests/test_ci_env.py
+```
+
+공용 배포·전체 촬영 연결과 이전 시나리오 이전은 여전히 별도 범위다. 수정된 최신 커밋에는 변경 요청자와 지정 승인자의 재검토가 필요하며, 실제 병합·CI 상태는 [PR #514](https://github.com/woongtopia/fire-lane/pull/514)에서 확인한다.

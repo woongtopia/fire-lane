@@ -85,6 +85,25 @@ test("출동 범위가 켜져 있으면 추가 지점도 범위 안 ID로 다시
   }finally{setDispatchScope(null);S.DATA.cctv=previous;S.map=previousMap;}
 });
 
+test("팀 목록 응답이 없으면 15초 제한으로 대기를 끝내고 공공 대장을 유지한다",async t=>{
+  const deadline=new AbortController(),limits=[];
+  t.mock.method(AbortSignal,"timeout",ms=>{limits.push(ms);return deadline.signal;});
+  const base={type:"FeatureCollection",features:[site(BASE_ID,126.92,35.15)]};
+  const state={DATA:{cctv:base},map:null},warnings=[];
+  const sites=createRealCctvSites({state,config,fetcher:(_url,{signal})=>new Promise((resolve,reject)=>{
+    assert.equal(signal,deadline.signal);
+    signal.addEventListener("abort",()=>reject(signal.reason),{once:true});
+  }),warn:message=>warnings.push(message)});
+  const pending=sites.setDataset("simulation");
+  await Promise.resolve();
+  assert.deepEqual(limits,[15000]);
+  deadline.abort(new DOMException("team catalog timeout","TimeoutError"));
+  assert.equal(await pending,false);
+  assert.equal(state.DATA.cctv,base);assert.equal(warnings.length,1);
+  assert.equal(await sites.setDataset("simulation"),false);
+  assert.deepEqual(limits,[15000],"실패한 추가 파일을 같은 연결에서 반복 요청하지 않는다");
+});
+
 test("발행한 추가 지점 파일은 형식이 맞고 공공 대장과 겹치지 않는다",()=>{
   const catalog=read("../web/data/cctv.geojson"),added=read("../web/real-cctv-sites.geojson");
   const features=parseRealCctvSites(added,catalog.features.map(f=>f.properties.cctv_site_id));

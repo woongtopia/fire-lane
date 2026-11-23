@@ -119,7 +119,7 @@ const realCctvSites=createRealCctvSites();
 function syncRealCctvSites(){
   if(!sharedSettings)return; // 다시 연결하는 동안에는 직전 표시를 유지한다.
   const dataset=sharedSettings.mode==="shared" ? sharedSettings.dataset : "real";
-  void realCctvSites.setDataset(dataset).then(changed=>{
+  return realCctvSites.setDataset(dataset).then(changed=>{
     if(!changed)return;
     virtualCameras?.syncDisplay();
     // 공용 사진 목록이 팀 추가 지점 파일보다 먼저 오면 그 지점의 사진은 지점을 못 찾아 빠진다.
@@ -366,7 +366,7 @@ capture=createCapturePanel({host:document.getElementById("od"),photos,roadWidths
     if(getIncidentEvidence()!==snapshot || !routing)throw new Error("촬영 회차의 신고 경로가 현재 지도와 다릅니다.");
     await routing.waitForRoundRender(snapshot,signal);
   },
-  getCctvs:()=>S.DATA.cctv?.features || [],
+  getCctvs:()=>S.DATA.cctv?.features || [],prepareCctvs:syncRealCctvSites,
   distance:cctvDistance,isRoutePending:()=>routing?.isRoutePending() ?? false,
   getVehicleProfileId:()=>assessment ? assessment.captureVehicleProfileId() : roadWidths.getVehicleSelection?.().id,
   setDestination:point=>routing?.setDestination(point),onConnection:mountPhotoConnection});

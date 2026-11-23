@@ -237,22 +237,47 @@ const snapshotPaths = {
   expansion: new URL("../gis/generated/expansion.json", import.meta.url),
   cameras: new URL("./generated/cameras.json", import.meta.url),
   cameraExpansion: new URL("./generated/camera-expansion.json", import.meta.url),
+  teamSource: new URL("../../web/real-cctv-sites.geojson", import.meta.url),
 };
-const snapshotOptions = { skip: !Object.values(snapshotPaths).every(existsSync)
+const snapshotAvailable = Object.values(snapshotPaths).every(existsSync);
+const snapshotRequired = process.env.FIRELANE_REQUIRE_SCENE3D_SNAPSHOTS === "1";
+const snapshotOptions = { skip: !snapshotRequired && !snapshotAvailable
   && "로컬 GIS/GCTV 확장 자료가 없어 등록 좌표 스냅샷 검사를 건너뜁니다." };
 
 test("local full snapshot preserves registered positions and reflects current source-road connectivity", snapshotOptions, () => {
+  assert.ok(snapshotAvailable, "필수 GIS/GCTV 자료가 없습니다. tools/prepare_scene3d.py를 먼저 실행하세요.");
   const bytes = Object.fromEntries(Object.entries(snapshotPaths).map(([key, path]) => [key, readFileSync(path)]));
   const data = Object.fromEntries(Object.entries(bytes).map(([key, value]) => [key, JSON.parse(value)]));
   const site = mergeGisExpansion(data.base, data.expansion, createHash("sha256").update(bytes.base).digest("hex"));
   const cameras = [...data.cameras.cameras, ...data.cameraExpansion.cameras];
+  const publicCameras = cameras.filter((source) => Number.isInteger(source.source_feature_index));
+  const teamCameras = cameras.filter((source) => source.source_path === "web/real-cctv-sites.geojson");
+  assert.equal(publicCameras.length, 104);
+  assert.equal(teamCameras.length, 1);
+  assert.equal(cameras.length, publicCameras.length + teamCameras.length);
+  assert.equal(teamCameras[0].id, data.teamSource.features[0].properties.cctv_site_id);
+  assert.deepEqual(teamCameras[0].lonlat, data.teamSource.features[0].geometry.coordinates);
+  assert.equal(teamCameras[0].source_feature_index, null, "팀 지점을 공공 대장의 행으로 세지 않는다");
   const before = JSON.stringify({ cameras, site });
   frozen(cameras); frozen(site);
   const result = deriveRegisteredDirections(cameras, site);
-  assert.equal(result.size, 104);
-  // 등록 좌표·도로면 분류는 유지하며 도로 안의 방향 목록만 공용 도로 방향 계산에서 받는다.
-  // 최신 GIS 끝점 연결 뒤 191개 도로 방향 + 기존 도로 밖 45곳의 180개 방위 방향이다.
-  assert.equal([...result.values()].reduce((sum, entry) => sum + entry.directions.length, 0), 371);
+  assert.equal(result.size, 105);
+  const directionCount = (sources, entries) => sources.reduce((sum, source) => sum + entries.get(source.id).directions.length, 0);
+  // 등록 좌표 검토: 공공 104곳의 191개 도로 방향 + 도로 밖 45곳의 180개 방위 방향을 유지한다.
+  assert.equal(directionCount(publicCameras, result), 371, "공공 104곳의 등록 좌표 방향은 그대로다");
+  assert.equal(directionCount(teamCameras, result), 4, "팀 지점만 네 방향을 추가한다");
+  assert.equal(directionCount(cameras, result), 375);
+  const teamEntry = result.get(teamCameras[0].id);
+  assert.equal(teamEntry.evidence.mode, "GIS_POSITION_ROAD_DIRECTIONS");
+  assert.deepEqual(teamEntry.directions.map((direction) => direction.id.split(':').slice(1).join(':')), [
+    "DM-193199-283765-367J:north", "DM-193243-283727-367J:east",
+    "DM-193192-283724-JFYG:south", "DM-193158-283742-367J:west",
+  ]);
+  // 제품 촬영은 별도 도로 위 임시 위치 정책이다. 등록 좌표 검토의 375방향으로 대체하지 않는다.
+  const productDirections = deriveRoadDirections(cameras, site);
+  assert.equal(directionCount(publicCameras, productDirections), 305);
+  assert.equal(directionCount(teamCameras, productDirections), 4);
+  assert.equal(directionCount(cameras, productDirections), 309);
   assert.deepEqual(cameras.slice(0,16).map((source) => result.get(source.id).directions.length),
     [4, 4, 3, 4, 5, 4, 4, 4, 3, 4, 3, 3, 3, 4, 4, 4],
     "기존 16곳의 등록 좌표는 유지하며 최신 연결 도로로 임시 방향을 계산한다");

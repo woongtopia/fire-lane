@@ -62,7 +62,7 @@ export function createRealCctvSites({state = S, config = CONFIG, fetcher = (...a
     return true;
   }
   function load(){
-    loading ??= Promise.resolve().then(() => fetcher(REAL_CCTV_SITES_URL)).then(response => {
+    loading ??= Promise.resolve().then(() => fetcher(REAL_CCTV_SITES_URL, {signal:AbortSignal.timeout(15000)})).then(response => {
       if(!response.ok) throw new Error(`팀 추가 CCTV 목록을 읽지 못했습니다(${response.status}).`);
       return response.json();
     }).then(value => {
