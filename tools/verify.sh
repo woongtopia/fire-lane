@@ -178,7 +178,7 @@ step "사진 AI·ROI·참고 폭 회귀" node --test tests/web_road_roi.test.mjs
 step "현장 관측 입력·저장 회귀" node --test tests/parking_observation_view.test.mjs
 step "3D 확장 자료 준비" uv run python tools/prepare_scene3d.py
 step "3D 등록 좌표 방향 회귀" env FIRELANE_REQUIRE_SCENE3D_SNAPSHOTS=1 node --test scene3d/cctv/registered-directions.test.mjs
-step "3D 촬영 탭 자동 연결·시나리오 복원·기대 결과 회귀" node --test scene3d/integrated/live-view.test.mjs scene3d/integrated/live-capture.test.mjs scene3d/integrated/capture-executor.test.mjs scene3d/integrated/capture-connection.test.mjs scene3d/integrated/scenario-session.test.mjs scene3d/integrated/capture-request-worker.test.mjs scene3d/integrated/automatic-capture.test.mjs scene3d/cctv/analysis-input.test.mjs tests/build_scene_version.test.mjs
+step "3D 촬영 탭 자동 연결·시나리오 복원·기대 결과 회귀" node --test scene3d/integrated/live-view.test.mjs scene3d/integrated/live-capture.test.mjs scene3d/integrated/capture-executor.test.mjs scene3d/integrated/capture-connection.test.mjs scene3d/integrated/scenario-session.test.mjs scene3d/integrated/capture-request-worker.test.mjs scene3d/integrated/automatic-capture.test.mjs scene3d/cctv/analysis-input.test.mjs tests/build_scene_version.test.mjs tests/migrate_scene_scenario.test.mjs
 step "3D 도로·창문 외벽 재질과 자원 해제 회귀" node --test scene3d/gis/roadside-walls.test.mjs scene3d/gis/surface-materials.test.mjs scene3d/gis/appearance.test.mjs scene3d/gis/roadview-materials.test.mjs
 step "3D 입력 검증·차량 편집·화면 오류·수치 회귀" node --test tests/scene3d_scene_package.test.mjs tests/scene3d_placement.test.mjs tests/scene3d_view_fault.test.mjs tests/scene3d_numeric.test.mjs
 

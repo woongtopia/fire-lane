@@ -399,6 +399,22 @@ ECS가 목표 리비전에 안정화되면 실행 중인 컨테이너의 이미�
 
 생성 결과가 [운영 장면 지문](../ecs/release/scene-fingerprint.txt)과 다르면 ECS 갱신 전에 중단한다. 장면 자료를 의도적으로 바꾸는 버전은 기존 시나리오의 호환본을 확인한 뒤 태그 소스에 새 기준을 반영한다. 배포 후에는 운영 도메인의 실제 지문도 빌드 결과와 대조한다.
 
+**장면이 바뀌는 릴리스의 시나리오 준비**
+
+1. 운영의 `/scene3d/integrated/scene-version.json`에서 현재 지문을 확인한다. `X-Dataset-Id: simulation`으로 `GET /api/v1/scenarios`의 마지막 페이지까지 조회하고, 현재 지문과 일치하는 각 시나리오의 `content_path`에서 원본 JSON을 별도 폴더에 보관한다.
+2. 릴리스할 커밋의 Windows 작업 폴더에서 다음 명령을 실행한다. 원본마다 다른 출력 이름을 사용한다. 결과가 `blocked`이면 보고서에 나온 배치·가상 CCTV·방향을 검토한다.
+
+   ```powershell
+   uv run --locked python tools/prepare_scene3d.py
+   node tools/build_scene_version.mjs --check
+   node tools/migrate_scene_scenario.mjs --input C:/Temp/scenarios/source.json --output C:/Temp/scenarios/candidate.json --report C:/Temp/scenarios/check.json
+   ```
+
+3. 후보 버전의 3D 화면에서 **파일 불러오기**로 호환 사본을 열고 배치·카메라·시점을 확인한다. 검증한 사본의 장면 지문을 Windows 릴리스 웹 패키지의 `scene-version.json`과 대조한다.
+4. 운영 반영 시 원본은 보존하고 호환 사본을 **새 시나리오**로 등록한다. 태그를 찍기 전에 `POST /api/v1/scenarios`로 검증한 JSON과 해당 장면의 PNG 미리보기를 `simulation`에 등록한다. 같은 등록을 재시도할 때는 같은 멱등 키를 사용한다. 새 ID·지문과 다시 조회한 내용을 사본과 대조한다. 가상 카메라가 있으면 새 시나리오의 카메라 목록도 확인한다. [시나리오 API §3.6](../../outputs/09_API명세서.md#36-3d-시나리오-저장미리보기-목록)
+
+운영 보관함에 저장본이 있으면 배포 작업은 새 지문에 맞는 항목이 한 개 이상 있는지 **새 ECS 태스크 정의 등록 전** 확인한다. 운영 도메인의 장면과 API 목록은 교체 후에도 다시 검사한다. [배포 코드](../ecs/release/deploy.py)
+
 이미지 빌드 중 하나가 실패하면 ECS는 기존 버전을 계속 제공한다. 실패한 실행을 GitHub에서 재실행하면 이미 올라간 이미지의 Git 커밋·버전 라벨을 확인하고 남은 작업을 진행한다. ECR의 운영 태그는 덮어쓸 수 없다. 실행 중인 서비스보다 낮은 버전의 재배포는 거부한다.
 
 ECS는 새 태스크의 상태 검사가 실패하면 이전 정상 배포로 복구한다. 배포 스크립트도 실제 태스크와 운영 HTTPS를 확인하고, 검사가 실패하면 이전 리비전으로 복구를 요청한 뒤 상태를 확인한다. GitHub 실행 로그에서 복구 결과를 확인하고 원인을 수정한 후 재시도한다. [태그 이벤트](../../.github/workflows/ecs-main-tag.yml) · [배포 작업](../../.github/workflows/ecs-main-release.yml) · [검증·복구 코드](../ecs/release/deploy.py)
