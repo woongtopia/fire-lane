@@ -515,25 +515,46 @@ test("#519 실제 main의 real 사진창은 선택 사진의 근거만 표시하
   assert.equal(review.getState(photo,road).enabled,true);
   assert.equal(width.textContent,"2.60 m");
 
-  // 해당 방향의 신고 관측이 없어도 최신 서버 증명과 사진 캐시가 다른 결과일 수 있다.
-  photo.analysis={...success,result:{...success.result,analysis_result_id:"cached-old-result",
-    raw_free_width_m:4,free_width_m:3.7,color:"green"}};
-  raw.published_analysis={...raw.published_analysis,analysis_result_id:"latest-result"};
-  published={...published,version:published.version+1,analysis_result_id:"latest-result",
-    ai_color:"red",raw_free_width_m:1.3,free_width_m:1};
-  await store.refreshShared();review.setPhotos(groups);review.getState(photo,road);await settle();
-  const displayed={state:review.getState(photo,road),width:width.textContent,verdict:facts.dataset.verdict};
-  assert.equal(displayed.state.enabled,true);assert.equal(decisions.disabled,false);
-  decisions.querySelector('input[value="impassable"]').click();await settle();
-  assert.equal(writes.length,1,"실제 사진창의 판단 버튼이 공용 신고 저장을 호출한다");
-  assert.equal(writes[0].based_on_analysis_result_id,"latest-result");
-  assert.equal(writes[0].expected_status_version,published.version);
-  assert.equal(writes[0].photo_id,photo.photoId);assert.equal(writes[0].photo_version,photo.version);
-  assert.equal(writes[0].direction_id,null);
-  assert.equal(displayed.state.originalWidthM,1.3,"저장 근거와 같은 최신 서버 결과를 캐시 성공 폭보다 우선한다");
-  assert.equal(displayed.state.originalVerdict,"blocked");
-  assert.equal(displayed.width,"1.30 m");assert.equal(displayed.verdict,"blocked");
-  assert.equal(photo.analysis.result.raw_free_width_m,4,"표시 선택으로 기존 캐시 원본을 고치지 않는다");
+  // 방향 관측 유무와 관계없이 같은 사진의 재분석 표시·UI 저장이 최신 서버 근거를 함께 쓴다.
+  for(const hasDirection of [false,true])await t.test(`재분석된 사진의 방향 관측 ${hasDirection ? "있음" : "없음"}`,async()=>{
+    photo.analysis={...success,result:{...success.result,analysis_result_id:"cached-old-result",
+      raw_free_width_m:4,free_width_m:3.7,color:"green"}};
+    raw.published_analysis={...raw.published_analysis,analysis_result_id:"latest-result"};
+    published={...published,version:published.version+1,analysis_result_id:"latest-result",
+      ai_color:"red",raw_free_width_m:1.3,free_width_m:1};
+    snapshot.direction_observations=hasDirection ? [{...observed,analysis_result_id:"latest-result",ai_color:"red",free_width_m:1}] : [];
+    await dispatch.refresh();await store.refreshShared();review.setPhotos(groups);review.getState(photo,road);await settle();
+    const displayed={state:review.getState(photo,road),width:width.textContent,verdict:facts.dataset.verdict,status:facts.textContent};
+    assert.equal(displayed.state.enabled,true);assert.equal(decisions.disabled,false);
+    const before=writes.length,decision=hasDirection ? "impassable" : "passable";
+    decisions.querySelector(`input[value="${decision}"]`).click();await settle();
+    assert.equal(writes.length,before+1,"실제 사진창의 판단 버튼이 공용 신고 저장을 호출한다");
+    const saved=writes.at(-1);
+    assert.equal(saved.based_on_analysis_result_id,"latest-result");assert.equal(saved.decision,decision);
+    assert.equal(saved.expected_status_version,published.version);
+    assert.equal(saved.photo_id,photo.photoId);assert.equal(saved.photo_version,photo.version);
+    assert.equal(saved.direction_id,hasDirection ? "north" : null);
+    assert.equal(displayed.state.originalWidthM,1.3,"저장 근거와 같은 최신 서버 결과를 캐시 성공 폭보다 우선한다");
+    assert.equal(displayed.state.originalVerdict,"blocked");
+    assert.equal(displayed.width,"1.30 m");assert.equal(displayed.verdict,"blocked");assert.match(displayed.status,/통행 불가/);
+    assert.equal(photo.analysis.result.raw_free_width_m,4,"표시 선택으로 기존 캐시 원본을 고치지 않는다");
+  });
+
+  for(const [label,direction,resultId] of [
+    ["최신 방향 분석 실패",observed,"latest-result"],
+    ["최신 방향과 게시 결과 불일치",{...observed,analysis_result_id:"direction-result",ai_color:"red",free_width_m:1},"other-result"],
+    ["같은 결과의 방향 색 불일치",{...observed,analysis_result_id:"latest-result",ai_color:"green",free_width_m:1},"latest-result"],
+    ["같은 결과의 방향 폭 불일치",{...observed,analysis_result_id:"latest-result",ai_color:"red",free_width_m:0.9},"latest-result"],
+  ])await t.test(label,async()=>{
+    snapshot.direction_observations=[direction];
+    raw.published_analysis={...raw.published_analysis,analysis_result_id:resultId};
+    published={...published,version:published.version+1,analysis_result_id:resultId};
+    await dispatch.refresh();await store.refreshShared();review.getState(photo,road);await settle();
+    const invalid=review.getState(photo,road);
+    assert.equal(invalid.originalWidthM,null,"서버 게시 증명이 있어도 최신 방향의 실패·결과 불일치를 성공 폭으로 대체하지 않는다");
+    assert.equal(invalid.originalVerdict,"unknown");
+    assert.equal(width.textContent,"미산출");assert.equal(facts.dataset.verdict,"unknown");
+  });
 });
 
 test("새로고침한 simulation 사진창은 도로색을 회색으로 유지하며 저장된 분석 근거를 찾는다",async t=>{

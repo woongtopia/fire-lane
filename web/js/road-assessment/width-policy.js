@@ -76,8 +76,9 @@ export function describeRealPhotoOriginal(photo,roadId,vehicle,{photoStore,direc
       || result.status!==undefined && result.status!=="succeeded"
       || result.vehicle_width_m!=null && result.vehicle_width_m!==vehicle.width)return unknown();
   }
-  // 방향 관측이 없으면 사람 판단도 서버 게시 근거로 저장한다. 같은 사진의 과거 성공 캐시보다 이를 우선한다.
-  const usePublished=publishedProof && (!analysis || !direction);
+  // 같은 사진의 과거 성공 캐시보다 게시 근거를 우선한다. 방향 관측이 있으면 같은 분석 ID인지도 대조한다.
+  const usePublished=publishedProof && (!analysis || !direction
+    || direction.analysis_result_id===published.analysis_result_id);
   let resultId,measurement;
   if(usePublished){
     resultId=published.analysis_result_id;
