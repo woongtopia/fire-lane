@@ -18,7 +18,9 @@ const validCoordinates = coordinates => Array.isArray(coordinates) && coordinate
    북·동·남·서(3D road-directions.js), 가상 CCTV는 설치 방위를 쓴다. 모르면 null이다. */
 const DIRECTION_BEARINGS = {north:0,east:90,south:180,west:270};
 function photoBearing(photo,virtualCamera){
-  if(Number.isFinite(photo?.viewBearingDeg)) return photo.viewBearingDeg;
+  // 원본 참조는 파일 교체 뒤에도 유지된다. 방향 기록은 현재 파일의 해시가 같을 때만 재사용한다.
+  if(Number.isFinite(photo?.viewBearingDeg) && photo.viewBearingDeg>=0 && photo.viewBearingDeg<360 &&
+    (!photo.shared || /^[a-f0-9]{64}$/.test(photo.sha256 ?? "") && photo.sha256===photo.viewBearingSha256)) return photo.viewBearingDeg;
   const parts = typeof photo?.captureItem?.direction_id === "string" ? photo.captureItem.direction_id.split(":") : [];
   // 중복 방위의 :branch-a/b는 방위명만으로 두 가지를 구별할 수 없다(route-cctv-directions.js와 같은 기준).
   if(parts.length === 3 && Object.hasOwn(DIRECTION_BEARINGS,parts[2])) return DIRECTION_BEARINGS[parts[2]];

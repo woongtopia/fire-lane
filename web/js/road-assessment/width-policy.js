@@ -67,7 +67,6 @@ export function describeRealPhotoOriginal(photo,roadId,vehicle,{photoStore,direc
     && published.road_segment_id===roadId && published.vehicle_profile_id===vehicle.id
     && statusMatches(proof.status,published.analysis_result_id);
   const analysis=photo.analysis,result=analysis?.result;
-  let resultId,measurement;
   if(analysis){
     if(analysis.status!=="succeeded")return unknown(result?.reason_code || analysis.reason_code
       || analysis.reason_message || "선택한 사진의 분석 결과가 미확인입니다.");
@@ -76,11 +75,16 @@ export function describeRealPhotoOriginal(photo,roadId,vehicle,{photoStore,direc
       || result?.road_segment_id!==roadId || result.vehicle_profile_id!==vehicle.id
       || result.status!==undefined && result.status!=="succeeded"
       || result.vehicle_width_m!=null && result.vehicle_width_m!==vehicle.width)return unknown();
-    resultId=result.analysis_result_id;
-    if(result.raw_free_width_m!=null)measurement={raw:result.raw_free_width_m,free:result.free_width_m,color:result.color};
-  }else if(publishedProof){
+  }
+  // 방향 관측이 없으면 사람 판단도 서버 게시 근거로 저장한다. 같은 사진의 과거 성공 캐시보다 이를 우선한다.
+  const usePublished=publishedProof && (!analysis || !direction);
+  let resultId,measurement;
+  if(usePublished){
     resultId=published.analysis_result_id;
     measurement={raw:proof.status.raw_free_width_m,free:proof.status.free_width_m,color:proof.status.ai_color};
+  }else if(analysis){
+    resultId=result.analysis_result_id;
+    if(result.raw_free_width_m!=null)measurement={raw:result.raw_free_width_m,free:result.free_width_m,color:result.color};
   }else if(direction)resultId=direction.analysis_result_id;
   else return unknown();
   if(!identifier(resultId) || direction && direction.analysis_result_id!==resultId)return unknown();
@@ -92,7 +96,7 @@ export function describeRealPhotoOriginal(photo,roadId,vehicle,{photoStore,direc
   const {raw,free,color}=measurement;
   if(!hasCorrectedWidth(raw,free) || !Object.hasOwn(aiVerdict,color)
     || direction && (direction.ai_color!==color || direction.free_width_m!==free)
-    || result && (result.free_width_m!=null && result.free_width_m!==free || result.color!=null && result.color!==color))
+    || !usePublished && result && (result.free_width_m!=null && result.free_width_m!==free || result.color!=null && result.color!==color))
     return unknown();
   return describe(aiVerdict[color],raw,"선택한 사진·차량의 공통 API 분석 결과");
 }
