@@ -204,6 +204,40 @@ test("새 탭의 기존 real 사진은 서버가 확인한 사진 버전·도로
   assert.ok(calls.filter(call => call.path === "/photos/photo-1").every(call => call.query.vehicle_profile_id === "pumper"));
 });
 
+for (const directionObservation of [undefined, null])
+test(`신고 방향 관측이 ${directionObservation === undefined ? "없어도" : "null이어도"} 현재 real 게시 분석을 검증해 판단을 허용한다`, async () => {
+  const {client, status, photo, calls} = fixture();
+  Object.assign(status, {observation_state:"current", analysis_result_id:"result-A"});
+  const proof = {photo_id:"photo-1", photo_version:1, road_segment_id:"r-1",
+    vehicle_profile_id:"pumper", analysis_result_id:"result-A"};
+  photo.published_analysis = proof;
+  const scoped = directionObservation === undefined ? target : {...target, directionObservation};
+  assert.equal((await client.inspect(scoped, {incident:true})).writeError, null,
+    "다른 화면의 현재 게시 분석 근거는 신고 방향 관측 없이도 사용할 수 있다");
+
+  for (const wrong of [null, {...proof, photo_id:"photo-2"}, {...proof, photo_version:2},
+    {...proof, road_segment_id:"r-2"}, {...proof, vehicle_profile_id:"ladder"}, {...proof, analysis_result_id:"old"}]) {
+    photo.published_analysis = wrong;
+    assert.match((await client.inspect(scoped, {incident:true})).writeError, /게시 분석/,
+      "방향 관측이 없어도 사진·버전·도로·차량·게시 결과 일치는 검증한다");
+  }
+  photo.published_analysis = proof;
+  photo.version = 2;
+  assert.match((await client.inspect(scoped, {incident:true})).writeError, /사진 버전/);
+  photo.version = 1;
+
+  const analysis = {status:"succeeded", photo_id:"photo-1", version:1, is_current:true,
+    result:{road_segment_id:"r-1", vehicle_profile_id:"pumper", analysis_result_id:"result-A"}};
+  for (const patch of [{status:"failed"}, {status:"queued"}, {status:"running"}, {status:"stale"},
+    {is_current:false}, {photo_id:"old-photo"}, {version:2}, {result:{...analysis.result, road_segment_id:"r-2"}}]) {
+    const cached = {...scoped, photo:{...scoped.photo, analysis:{...analysis, ...patch}}};
+    assert.match((await client.inspect(cached, {incident:true})).writeError, /분석 결과/,
+      "현재 게시 근거가 있어도 실패·진행 중·오래되거나 다른 사진의 캐시는 허용하지 않는다");
+  }
+  assert.equal((await client.inspect({...scoped, photo:{...scoped.photo, analysis}}, {incident:true})).writeError, null);
+  assert.equal(calls.filter(call => call.method === "POST").length, 0, "근거 확인은 판단을 저장하지 않는다");
+});
+
 test("초기화하면 뒤늦은 이전 신고 읽기가 저장 요청으로 이어지지 않는다", async () => {
   let release;
   const {client, calls} = fixture(async (path, opts, request) => {

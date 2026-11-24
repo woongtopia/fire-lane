@@ -49,7 +49,7 @@ function writeError({photo:expected, dataset, roadId, vehicleProfileId, scenario
     || !id(expected.captureItem.analysis_result_id))) return "현재 시나리오·촬영 요청에 연결된 분석 사진이 필요합니다.";
   // 신고 API는 같은 도로에서 먼저 분석한 방향도 그 회차·사진·작업과 대조한다.
   if(incident && dataset==="simulation")return null;
-  if(incident && dataset==="real"){
+  if(incident && dataset==="real" && directionObservation){
     // 서버가 신고 조회에서 준 정확한 방향의 관측은 같은 도로의 다른 방향이 더 늦게 게시돼도 유효하다.
     const matching=directionObservation?.photo_id===photo.photo_id && directionObservation.photo_version===photo.version
       && directionObservation.camera_id===photo.camera_id && directionObservation.road_segment_id===roadId

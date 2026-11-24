@@ -26,7 +26,9 @@ export function createIncidentPhotoReview({frames,api,photoStore,notify,dispatch
     const snapshot=dispatch?.state().snapshot;
     const directionObservation=realDirectionObservation(snapshot,roadId,photo.siteId,
       {photoId:photo.photoId,version:photo.version,allowMissingAnalysis:true});
-    if(dispatch && dataset==="real" && !directionObservation)
+    // 관측이 없는 CCTV는 기존 게시 근거로 판단한다. 관측 불일치는 그 경로로 우회하지 않는다.
+    const hasDirectionObservation=snapshot?.direction_observations?.some(row=>row.road_segment_id===roadId && row.camera_id===photo.siteId);
+    if(dispatch && dataset==="real" && hasDirectionObservation && !directionObservation)
       readOnly="이번 신고의 CCTV 방향에 연결된 최신 사진을 선택하세요.";
     const pending=serverRow(roadId,vehicle);
     if(dataset==="real" && pending?.status==="needs_review" && pending.direction_id && directionObservation?.direction_id!==pending.direction_id)

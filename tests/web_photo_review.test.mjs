@@ -139,9 +139,7 @@ test("촬영 문맥 전환으로 화면 적용이 빠져도 같은 신고·사�
 
 test("공용 신고를 연 두 화면은 같은 저장 판단으로 경로를 계산하고 재검토·취소도 서버 상태로 적용한다",async t=>{
   let row=null;const inputs=[],listeners=new Set();
-  const snapshot=()=>({incident_id:"one-incident",dataset:"real",vehicle_profile_id:vehicle.id,judgments:row ? [row] : [],
-    direction_observations:[{camera_id:"site-one",road_segment_id:"alley",direction_id:"north",photo_id:"registered-photo",
-      photo_version:1,analysis_result_id:null,ai_color:null,free_width_m:null}]});
+  const snapshot=()=>({incident_id:"one-incident",dataset:"real",vehicle_profile_id:vehicle.id,judgments:row ? [row] : []});
   const dispatch={state:()=>({snapshot:snapshot(),online:true}),current:id=>row?.road_segment_id===id ? row : null,
     subscribe(f){listeners.add(f);return ()=>listeners.delete(f);},
     async save(input){inputs.push(input);row={...input,status:"active",judgment_id:"registered",version:1,
@@ -166,6 +164,49 @@ test("공용 신고를 연 두 화면은 같은 저장 판단으로 경로를 �
   assert.match(second.review.getState(second.photo,roadInfo).message,/다시 판단/);
   assert.equal((await second.review.revoke(second.photo,roadInfo)).ok,true);assert.equal(row.status,"revoked");
   second.review.setIncident("another-incident");assert.equal(second.review.get("alley"),null);
+});
+
+test("#519 신고 방향 관측이 없는 real 사진은 현재 게시 근거로 판단하고 불일치 관측으로 우회하지 않는다",async t=>{
+  const incidentId="3adbd430-d917-4996-883f-b5b287292e59",writes=[];
+  const observed={camera_id:"site-one",road_segment_id:"alley",direction_id:"north",photo_id:"photo-1",photo_version:1,
+    analysis_result_id:"result-1",ai_color:"green",free_width_m:3.5};
+  const snapshot={incident_id:incidentId,dataset:"real",vehicle_profile_id:vehicle.id,scenario_id:null,
+    origin:[126.91,35.15],destination:[126.92,35.15],judgments:[],direction_observations:[],confirmed_roads:[]};
+  const proof={photo_id:"photo-1",photo_version:1,road_segment_id:"alley",vehicle_profile_id:vehicle.id,analysis_result_id:"result-1"};
+  const raw={photo_id:"photo-1",version:1,road_segment_id:"alley",camera_id:"site-one",source_kind:"field_photo",published_analysis:proof};
+  const status={road_segment_id:"alley",vehicle_profile_id:vehicle.id,version:4,observation_state:"current",analysis_result_id:"result-1"};
+  const request=async(path,options={})=>{
+    if(path===`/incidents/${incidentId}`)return structuredClone(snapshot);
+    if(path==="/photos/photo-1")return structuredClone(raw);
+    if(path==="/roads/status")return {items:[{...status}]};
+    assert.equal(path,`/incidents/${incidentId}/judgments`);
+    assert.equal(options.method,"POST");writes.push(options.body);
+    return {...options.body,judgment_id:`saved-${writes.length}`,status:"active",version:options.body.expected_version+1,
+      created_at:"2026-11-24T00:00:00Z",updated_at:"2026-11-24T00:00:00Z"};
+  };
+  const dispatch=createSharedIncident({request}),sharedApi=createSharedManualJudgments({request});
+  await dispatch.open(incidentId,"real");
+  const ui=setup(t,{dispatch,sharedApi,frames:createIncidentFrameReview(),initialState:{dataset:"real",source:"shared"}});
+  const photo={...ui.photos[0],siteId:"site-one",photoId:"photo-1",roadId:"alley",dataset:"real",shared:true,version:1};
+  ui.review.setPhotos([{photos:[photo]}]);ui.review.setConnection({mode:"shared",dataset:"real"});ui.review.setIncident(incidentId);
+  for(const decision of ["passable","impassable"]){
+    assert.equal((await ui.ready(photo)).enabled,true,"방향 관측이 없어도 현재 게시 분석을 대조한다");
+    assert.equal((await ui.review.saveDecision(photo,roadInfo,decision)).ok,true);
+    assert.equal(writes.at(-1).based_on_analysis_result_id,"result-1");
+    assert.equal(writes.at(-1).direction_id,null);assert.equal(writes.at(-1).capture_request_id,null);
+    assert.equal(writes.at(-1).reason,"관제자 확인");
+    assert.deepEqual(blockedIncidentRoads(dispatch.state().snapshot),decision==="impassable" ? ["alley"] : []);
+  }
+  snapshot.confirmed_roads=[{road_segment_id:"alley",color:"green"}];
+  for(const rows of [[{...observed,photo_id:"new-photo"}],[{...observed,photo_version:2}],
+    [observed,{...observed,direction_id:"south"}]]){
+    snapshot.direction_observations=rows;await dispatch.refresh();
+    assert.equal((await ui.ready(photo)).enabled,false,"관측이 있지만 사진·버전·방향·근거가 맞지 않으면 게시 분석으로 우회하지 않는다");
+    assert.equal((await ui.review.saveDecision(photo,roadInfo,"impassable")).ok,false);
+    assert.equal(writes.length,2);
+  }
+  snapshot.direction_observations=[{...observed,camera_id:"another-camera"}];await dispatch.refresh();
+  assert.equal((await ui.ready(photo)).enabled,true,"다른 CCTV의 관측은 이 사진의 게시 근거를 막지 않는다");
 });
 
 test("#517 실패한 real 사진의 가능·불가를 서버에 기록하고 null AI 근거를 보존한 채 경로 차단에 반영한다",async t=>{
