@@ -10,7 +10,7 @@ import {CITYSCAPES_CLASSES,decodeSegmentationPreview} from "../web/js/segmentati
 import {estimateRoadMinimum} from "../web/js/road-minimum.js";
 
 const cli = new URL("../tools/estimate_photo_width.mjs",import.meta.url);
-// Synthetic label masks only: no field photo, inference or accuracy claim.
+// Synthetic masks for the unit cases; recorded simulation fixtures are loaded separately below.
 const labels = () => new Uint8Array(40*40).fill(2);
 const paint = (pixels,x0,y0,x1,y1,label=0) => {
   for(let y=y0;y<y1;y++) pixels.fill(label,y*40+x0,y*40+x1);
@@ -107,12 +107,35 @@ test("no road and clipped boundaries return unavailable instead of zero",()=>{
   }
 });
 
-test("ambiguous starting branches do not produce a summed or largest-gap width",()=>{
+test("a choice of side gaps returns reviewable pixel evidence without a metric width",()=>{
   const result=estimatePhotoWidth(input(paint(road(),17,12,25,30,13)));
-  assert.equal(result.status,"unavailable");assert.equal(result.width_m,null);
-  assert.equal(result.bottleneck,null);assert.equal(result.ratio,null);
-  assert.match(result.reason,/불명확|여러 갈래/);assertDraftContract(result);
+  assert.equal(result.status,"unavailable");
+  assert.equal(result.width_m,null);
+  assert.equal(result.reference_width_m,6);
+  // The 32-pixel road has gaps of 13 and 11 pixels on this mask.
+  assert.equal(result.ratio,13/32);
+  assert.equal(result.bottleneck.ratio,result.ratio);
+  assert.match(result.reason,/옆 통로/);
+  assertDraftContract(result);
 });
+
+for(const [scene,previousWidth] of [["g2",2.181],["g7",3.438]]){
+  test(`recorded simulation ${scene.toUpperCase()} retains the side bottleneck without a publishable width`,()=>{
+    const fixture=JSON.parse(readFileSync(new URL(`fixtures/road-minimum-${scene}.json`,import.meta.url),"utf8"));
+    // Use the fixture's geometry, original scale and road/non-road pixels
+    // with the test preview envelope. No inference or source photo is needed.
+    const raw=preview();
+    Object.assign(raw.source,fixture.source);
+    raw.mask=fixture.mask;
+    const result=estimatePhotoWidth({preview:raw,reference_width_m:fixture.reference_width_m});
+    assert.equal(result.status,"unavailable");
+    assert.equal(result.width_m,null);
+    assertDraftContract(result);
+    assert.equal(result.ratio,result.bottleneck.ratio);
+    // Former PR result, rounded to three decimals in the experiment record.
+    assert.equal(Number((result.ratio*fixture.reference_width_m).toFixed(3)),previousWidth);
+  });
+}
 
 test("strict preview validation runs before any width can be returned",()=>{
   for(const change of [raw=>{raw.source.sha256="bad";},raw=>{raw.model.revision="other";},

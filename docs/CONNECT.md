@@ -75,8 +75,8 @@ uv run --no-sync python tools/api_tokens.py list --token-file .secrets/api_token
 | 도로 `road_segment_id` | `DM-192892-283592-W4QT` (기존 `seg_uid` 그대로) | `web/data/segments.geojson`, DB `road_segment.id`(`tools/db_load_roads.py`) |
 | 차량 `vehicle_profile_id` | `vehicle-midsize-pumper-team-v1`(중형 2.5m) · `vehicle-narrow-pumper-team-v1`(경형 1.9m) | 경로 성공률 KPI의 팀 임시 차량 2종. `src/contracts/navigation.py` `TEAM_VEHICLE_WIDTHS_M`, DB 행은 `tools/db_load_roads.py`(DECISIONS §317·§372). 서버 반영 여부는 §5.1 차량 표 |
 | 분석 설정 `config_id` | `cfg-segformer-b2-corridor-v1` | 3D 클라이언트 기본값(`scene3d/cctv/analysis-input.js`). 0.3m 차감·노랑 상한 0.3m는 이 설정에 묶인다 |
-| GIS CCTV 지점 `cctv_site_id` | `CCTV-46d1bd3bd3915152b3c79e1ca8087a76` (`CCTV-` + 32자리) | `web/data/cctv.geojson` 104개, 동구 90개. 팀 추가 지점은 `web/real-cctv-sites.geojson`(현재 1개, `CCTV-b2353ec753b15bbb98ab7609644b2641`)이며 real에서만 표시·등록한다(DECISIONS §448) |
-| 등록 GCTV | 내부 지점 `gis-cctv-site-<n>`, 서버 등록에는 위 GIS CCTV ID 사용 | `scene3d/cctv/generated/cameras.json`. `<n>`과 `source_feature_index`는 GIS feature 순번이며 화면 GCTV 번호와 다르다(§5.1 대응표) |
+| GIS CCTV 지점 `cctv_site_id` | `CCTV-46d1bd3bd3915152b3c79e1ca8087a76` (`CCTV-` + 32자리) | 공공 `web/data/cctv.geojson` 104개와 `web/real-cctv-sites.geojson`의 팀 추가 1개를 real·simulation에서 같은 ID로 표시·등록한다. 팀 지점 `CCTV-b2353ec753b15bbb98ab7609644b2641`은 3D GCTV 105로 연결한다. 현장 사진과 가상 사진은 데이터셋별로 분리한다(DECISIONS §459) |
+| 등록 GCTV | 공공 내부 지점은 `gis-cctv-site-<n>`, 팀 내부 지점은 GIS의 `CCTV-<32자리>` 그대로. 서버 등록에는 모두 GIS CCTV ID 사용 | 기준 `scene3d/cctv/generated/cameras.json`과 확장 `camera-expansion.json`. 공공의 `<n>`·`source_feature_index`는 feature 순번이며 화면 번호와 다르다. 팀은 `source_feature_index: null`과 별도 `team_source_feature_index`·출처를 쓴다(§5.1, DECISIONS §459) |
 | 사용자 설치 가상 CCTV | `virtual-cctv-{session_id}-{number}`, 화면 이름 `가상 CCTV n` | 설치 세션은 영문·숫자·`_`·`.`·`-` 1~128자, 저장 번호는 1~999999. 이동·회전 확정은 새 설치 ID이며 표시 번호와 Undo는 보존한다. 서버 연결·배포 조건은 §5.2 |
 | 서버 시나리오 `scenario_id` | `POST /scenarios` 응답의 새 ID와 자동 이름 `시나리오 N` | 새 저장은 새 시나리오다. 부분 카메라 등록의 재시도는 기존 응답 ID를 유지하며 로컬 장면 파일만으로 서버 등록을 대신하지 않는다 |
 | 실행 추적 `client_run_id` | 화면이 만드는 UUID | 09 §7.1. 사진 등록부터 경로 표시까지 같은 값을 유지 |
@@ -268,6 +268,8 @@ GIS 화면(PR #335)은 공유 모드에서 `POST /analysis-jobs`와 `GET /roads/
 **2026-11-20 #462 D1 로컬 연결.** 3D는 기존 사진별 `capture_ms`·`registration_ms`·`analysis_ms`를 회차 PUT의 items로 보내고, 서버는 같은 항목에 보존·응답하며 종료·취소 때 `capture_photo_timing` 로그를 남긴다. 선택 정수 ms(0~3,600,000), 미측정 null, 과거 항목의 생략 허용이다. 등록은 사진 선보고 응답까지, 분석은 그 이후 결과 확인까지로 대기·재시도를 포함한다. 세부 규칙은 [09 §2.2](../outputs/09_API명세서.md#destination-capture-contract)와 [공유 시간 계약](../src/contracts/capture_timing.schema.json)을 따른다. 서버 수신부를 먼저 배포하고 3D 송신자를 반영한다. 서버의 10초 KPI·GIS 표시 참고 시간은 유지하며, dev 반영·공용 회차 실측 대조는 아직 별도다.
 
 GIS가 15초 **시험 간격**으로 새 회차를 요청하되 이전 회차가 진행 중이면 건너뛴다. 이 간격은 분석·경로 표시 완료시간 보장이 아니다. 사진 등록 뒤 분석 전에도 사진창을 갱신하며, 내용이 같아도 최신 촬영 시각과 실제 분석 시각·원본 분석 사진을 구분한다. 파일 저장 중복 제거를 새로 구현하는 범위는 아니다.
+
+simulation의 첫 촬영은 팀 추가 CCTV 목록 읽기가 끝난 뒤 대상을 고른다(2026-11-23, PR #514 리뷰 수정). 목록이 늦게 와도 공공 CCTV만으로 대상을 먼저 고정하지 않는다. 읽기는 15초에 시간 초과되며, 실패하면 기존처럼 공공 대장으로 진행하고 콘솔에 실패를 남긴다. 준비 중 연결 변경·종료·일시정지로 무효가 된 설정에서 촬영을 시작하지 않으며, 이미 시작한 회차의 `camera_ids`는 유지한다.
 
 우회 후보를 찾으며 같은 도로를 중복 분석하지 않는 것과 관제 중의 후속 촬영은 별개다. 한 번 분석한 도로도 이후 15초 회차의 촬영 대상이 될 수 있으며, 새 사진의 변화 여부에 따라 기존 분석을 재사용하거나 다시 분석한다. 신고 판단의 유지·재확인 조건은 바꾸지 않는다.
 

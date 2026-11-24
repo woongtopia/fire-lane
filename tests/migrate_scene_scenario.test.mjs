@@ -1,5 +1,5 @@
 /* 지문이 다른 저장 시나리오 옮기기 도구. 합성 확장 자료로 Git 제외 파일 없이 검사한다.
-   운영 시나리오의 검증 결과는 EXP-20261123-10에 기록한다. */
+   운영 시나리오의 검증 결과는 EXP-20261123-11에 기록한다. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';

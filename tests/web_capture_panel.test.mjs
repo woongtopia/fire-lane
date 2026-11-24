@@ -101,6 +101,19 @@ async function setup(t,{dataset="real",read,connect,session,exampleData=data,int
     advance:async ms=>{t.mock.timers.tick(ms);await settle();}};
 }
 
+test("팀 목록 준비를 기다리는 서버 연결에서 예시로 바꾸면 예시 촬영은 기다리지 않는다",async t=>{
+  const pending=deferred();let preparations=0;
+  const f=await setup(t,{dataset:"simulation",incidentOptions:{prepareCctvs:()=>{preparations++;return pending.promise;}}});
+  assert.equal(preparations,1);
+  await f.change("mode","example");
+  await f.click("location");
+  assert.equal(f.panel.getState().status,"running");
+  const requestId=f.panel.getState().requestId;
+  assert.equal(preparations,1,"예시 모드는 서버 CCTV 목록을 요구하지 않는다");
+  pending.resolve();await settle();
+  assert.equal(f.panel.getState().requestId,requestId,"늦은 이전 서버 연결이 예시 회차를 바꾸지 않는다");
+});
+
 test("사진별 시간이 붙은 서버 회차도 사진·분석·도로·다음 촬영 탭을 연결한다",async t=>{
   const api=createCaptureExample(structuredClone(data));
   const timings={capture_ms:0,registration_ms:20,analysis_ms:null};

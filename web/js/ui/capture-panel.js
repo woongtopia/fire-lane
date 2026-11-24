@@ -30,7 +30,7 @@ function initialExecutorId(win){
 
 const REAL_IDLE_STATUS="real 모드는 등록 사진을 사용합니다. 출동하면 도착지 150m 안 CCTV의 등록 사진을 자동으로 분석 요청합니다.";
 
-export function createCapturePanel({host,photos,roadWidths,access,getCctvs,getCaptureRoads,distance,getVehicleProfileId,onJudgmentRound,onJudgmentContext,
+export function createCapturePanel({host,photos,roadWidths,access,getCctvs,prepareCctvs,getCaptureRoads,distance,getVehicleProfileId,onJudgmentRound,onJudgmentContext,
   setDestination,onConnection,onScenarioChange,onScenarioRefresh,isRoutePending,refreshRoundRoute,
   getIncidentId,isIncidentObserver=()=>false,hasPendingIncidentLink=()=>false,
   fetchImpl=(...args)=>fetch(...args),request=apiFetch,session=readSession,createExecutor=createCaptureExecutor,
@@ -317,6 +317,9 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,getCa
       catalog=loadedCatalog;
       if(catalog?.dataset_id!=="simulation" || !Array.isArray(catalog.vehicle_profiles) || !Array.isArray(catalog.analysis_configs))
         throw new Error("simulation 차량·분석 설정 목록을 확인할 수 없습니다.");
+      // 첫 회차의 CCTV 목록을 고정하기 전에 늦게 읽은 팀 지점도 포함한다.
+      // 대기 중 연결 전환·종료는 기존 epoch와 update의 상태 검사로 처리한다.
+      if(!isExample){await prepareCctvs?.();if(destroyed || revision!==epoch)return;}
       const selected=config.value;
       config.replaceChildren(...catalog.analysis_configs.map(value=>{
         const option=section.ownerDocument.createElement("option");option.value=value.id;option.textContent=value.id;return option;

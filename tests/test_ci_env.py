@@ -159,3 +159,28 @@ def test_scene3d_checks_run_in_contract_ci_and_local_verify():
     for command in wanted:
         assert command in ci, f"contract-shared CI에 없다: {' '.join(command)}"
         assert command in local, f"tools/verify.sh에 없다: {' '.join(command)}"
+
+
+def test_registered_cctv_snapshot_is_prepared_and_required_in_ci_and_verify():
+    """실제 확장 자료 검사 누락이나 clean checkout의 조용한 skip 재발을 막는다."""
+    target = "scene3d/cctv/registered-directions.test.mjs"
+    prepare = ["uv", "run", "python", "tools/prepare_scene3d.py"]
+    check = ["node", "--test", target]
+    contract = yaml.safe_load((ROOT / ".github/workflows/contract.yml").read_text(encoding="utf-8"))
+    steps = contract["jobs"]["contract-shared"]["steps"]
+    commands = [(index, shlex.split(line)) for index, step in enumerate(steps)
+                for line in step.get("run", "").splitlines()
+                if "tools/prepare_scene3d.py" in line or target in line]
+    prepared = [index for index, command in commands if command == prepare]
+    checked = [index for index, command in commands if command == check]
+    assert len(prepared) == len(checked) == 1, "CI는 자료 준비와 등록 좌표 검사를 각각 한 번 실행해야 한다"
+    assert prepared[0] < checked[0], "실제 자료를 생성한 다음 검사해야 한다"
+    for index in [prepared[0], checked[0]]:
+        assert not steps[index].get("if") and not steps[index].get("continue-on-error"), "필수 자료·검사를 생략하거나 실패를 무시하면 안 된다"
+    assert str(steps[checked[0]].get("env", {}).get("FIRELANE_REQUIRE_SCENE3D_SNAPSHOTS")) == "1"
+    script = (ROOT / "tools/verify.sh").read_text(encoding="utf-8")
+    local = [shlex.split(line)[2:] for line in script.splitlines()
+             if line.startswith("step ") and ("tools/prepare_scene3d.py" in line or target in line)]
+    required_check = ["env", "FIRELANE_REQUIRE_SCENE3D_SNAPSHOTS=1", *check]
+    assert prepare in local and required_check in local, "로컬 검증도 실제 자료 준비·skip 금지를 적용해야 한다"
+    assert local.index(prepare) < local.index(required_check)

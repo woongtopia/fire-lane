@@ -1,0 +1,60 @@
+{
+  "status": "passed",
+  "scope": "Actual GIS map and product state in isolated Chrome. Direct map camera movement only. Shared API and AI not used.",
+  "checks": [
+    {
+      "name": "Actual GIS has 105 points, same team ID and position, rendered marker",
+      "pass": true
+    }
+  ],
+  "errors": [],
+  "http_failures": [],
+  "map": {
+    "count": 105,
+    "team": {
+      "type": "Feature",
+      "properties": {
+        "관리기관명": "FireLane 팀 추가 지점",
+        "소재지도로명주소": null,
+        "카메라대수": 1,
+        "카메라화소": null,
+        "촬영방면": null,
+        "최초설치": 2026,
+        "최근설치": 2026,
+        "설치회차": 1,
+        "위치설명": "동명로14번길·동계천로 교차점",
+        "cctv_site_id": "CCTV-b2353ec753b15bbb98ab7609644b2641"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          126.925305,
+          35.149974
+        ]
+      }
+    },
+    "has_source": true
+  },
+  "rendered": [
+    {
+      "layer": "m-cctv-sign",
+      "id": "CCTV-b2353ec753b15bbb98ab7609644b2641"
+    },
+    {
+      "layer": "mk-3d",
+      "id": "CCTV-b2353ec753b15bbb98ab7609644b2641"
+    },
+    {
+      "layer": "mk-3d",
+      "id": "CCTV-b2353ec753b15bbb98ab7609644b2641"
+    },
+    {
+      "layer": "mk-3d",
+      "id": "CCTV-b2353ec753b15bbb98ab7609644b2641"
+    },
+    {
+      "layer": "mk-3d",
+      "id": "CCTV-b2353ec753b15bbb98ab7609644b2641"
+    }
+  ]
+}
