@@ -1,0 +1,22 @@
+{
+  "name": "firelane-driver",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "FireLane 운전자 태블릿 화면 (팀 GIS 자료를 주소로 읽어 온다)",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@fontsource/noto-sans-kr": "^5.3.1",
+    "maplibre-gl": "^5.24.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^6.3.0",
+    "vite": "^8.3.8"
+  }
+}

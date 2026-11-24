@@ -1,0 +1,465 @@
+/* 크기는 피그마 화면(1584×992) 기준 숫자에 var(--u) 를 곱해 적는다. tokens.css 참고. */
+* { box-sizing: border-box; }
+
+html, body, #root {
+  height: 100%;
+  margin: 0;
+  background: var(--navy-950);
+  color: var(--neutral-0);
+  overflow: hidden;
+}
+
+p { margin: 0; }
+
+/* 화면은 창을 꽉 채운다. 가로 자리는 var(--ux) 로 적어 창 폭이 달라도 태블릿과 같은 비율 위치에 놓는다. */
+.app {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+/* ── 상단 바 ─────────────────────────────────────────── */
+.topbar {
+  flex: none;
+  /* 가운데 칸(기준 차량·목적지)이 화면 한가운데에 오도록 양옆 칸을 같은 너비로 나눈다. */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: calc(28 * var(--ux));
+  height: calc(152 * var(--u));
+  padding: 0 calc(40 * var(--ux));
+  background: var(--color-bg-header-navigation);
+}
+
+.topbar-side {
+  display: flex;
+  align-items: center;
+  gap: calc(28 * var(--ux));
+  min-width: 0;
+}
+
+.topbar-side-end { justify-content: flex-end; }
+
+.topbar-instruction {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: calc(28 * var(--ux));
+}
+
+.turn-icon {
+  flex: none;
+  width: calc(72 * var(--u));
+  height: calc(88 * var(--u));
+  /* 넓은 창에서도 태블릿과 같은 가로 자리를 차지하도록 남는 폭을 양옆에 나눈다. */
+  margin: 0 calc(36 * (var(--ux) - var(--u)));
+  color: var(--neutral-0);
+}
+
+/* 글자가 길어도 옆의 버튼·상태 표시를 덮지 않도록 이 칸 안에서 말줄임한다. */
+.instruction-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.instruction-main {
+  font-size: calc(40 * var(--u));
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.instruction-sub {
+  font-size: calc(24 * var(--u));
+  font-weight: 500;
+  line-height: 1.4;
+  opacity: 0.86;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.round-button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: calc(80 * var(--u));
+  height: calc(80 * var(--u));
+  padding: 0;
+  border: calc(4 * var(--u)) solid var(--neutral-0);
+  border-radius: 50%;
+  background: linear-gradient(160deg, var(--cyan-500), var(--blue-600));
+  color: var(--neutral-0);
+}
+
+.topbar .round-button { margin: 0 calc(40 * (var(--ux) - var(--u))); }
+.round-button svg { width: 55%; height: 55%; }
+.round-button:disabled { opacity: 0.9; }
+
+/* 기준 차량과 목적지. 차량은 상단 바 위쪽 끝에 붙은 흰 칩, 목적지는 그 아래 남은 자리의 가운데에 둔다. */
+.trip-info {
+  flex: none;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: calc(344 * var(--ux));
+}
+
+.trip-vehicle {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: calc(10 * var(--u));
+  padding: calc(7 * var(--u)) calc(20 * var(--u));
+  border: 0;
+  border-radius: 0 0 calc(12 * var(--u)) calc(12 * var(--u));
+  font-family: inherit;
+  cursor: pointer;
+  background: var(--neutral-0);
+  color: var(--color-bg-header-navigation);
+  font-size: calc(26 * var(--u));
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.vehicle-icon { flex: none; width: calc(46 * var(--u)); height: calc(33 * var(--u)); }
+
+.trip-destination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(10 * var(--u));
+  flex: 1;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.trip-destination:disabled, .trip-vehicle:disabled { cursor: default; }
+
+.trip-destination .pin-icon { width: calc(36 * var(--u)); height: calc(36 * var(--u)); }
+
+.trip-destination strong {
+  min-width: 0;
+  font-size: calc(36 * var(--u));
+  letter-spacing: 0.03em;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.trip-destination svg { flex: none; width: calc(38 * var(--u)); height: calc(38 * var(--u)); }
+
+.timebox {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: calc(6 * var(--u));
+  /* 너비는 안의 글자에 맞춘다. 남는 자리는 왼쪽 안내 문구가 쓴다. */
+  height: calc(112 * var(--u));
+  padding: 0 calc(24 * var(--u));
+  border-radius: calc(16 * var(--u));
+  background: var(--navy-950);
+  white-space: nowrap;
+  /* 시각이 바뀔 때 칸 너비가 흔들리지 않게 숫자 폭을 같게 한다. */
+  font-variant-numeric: tabular-nums;
+}
+
+.timebox-now {
+  font-size: calc(36 * var(--u));
+  font-weight: 500;
+  color: var(--green-500);
+}
+
+.timebox-now strong { font-weight: 700; }
+
+.timebox-sub {
+  display: flex;
+  gap: calc(24 * var(--u));
+  align-items: baseline;
+  font-size: calc(24 * var(--u));
+  color: var(--neutral-200);
+}
+
+.timebox-sub strong { color: var(--neutral-0); font-size: calc(30 * var(--u)); }
+
+/* ── 지도 영역 ───────────────────────────────────────── */
+.map-area {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.drive-map { position: absolute; inset: 0; }
+
+.map-controls {
+  position: absolute;
+  left: calc(32 * var(--ux));
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: calc(18 * var(--u));
+}
+
+.map-control {
+  display: grid;
+  place-items: center;
+  width: calc(64 * var(--u));
+  height: calc(64 * var(--u));
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--neutral-0);
+  color: var(--neutral-900);
+  box-shadow: 0 calc(4 * var(--u)) calc(12 * var(--u)) rgba(5, 12, 20, 0.35);
+  cursor: pointer;
+}
+
+.map-control svg { width: 52%; height: 52%; }
+.map-control:first-child { color: var(--red-500); }
+.map-control:active { background: var(--neutral-200); }
+
+.bottom-pill {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  width: calc(380 * var(--u));
+  padding: calc(14 * var(--u)) calc(24 * var(--u)) calc(12 * var(--u));
+  border: calc(2 * var(--u)) solid var(--blue-700);
+  border-bottom: 0;
+  border-radius: calc(24 * var(--u)) calc(24 * var(--u)) 0 0;
+  background: var(--neutral-50);
+  color: var(--blue-700);
+  box-shadow: 0 calc(-2 * var(--u)) calc(12 * var(--u)) rgba(5, 12, 20, 0.3);
+}
+
+.pill-numbers {
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  font-size: calc(36 * var(--u));
+  font-weight: 700;
+}
+
+.pill-numbers i {
+  width: calc(2 * var(--u));
+  height: calc(40 * var(--u));
+  background: var(--blue-700);
+}
+
+.pill-caption {
+  padding-top: calc(4 * var(--u));
+  font-size: calc(16 * var(--u));
+  font-weight: 500;
+  text-align: center;
+  color: var(--neutral-500);
+}
+
+/* 지도 위쪽 가운데의 알림(경로를 바꿨을 때 등). 잠깐 떴다 사라진다. */
+.map-notice {
+  position: absolute;
+  top: calc(24 * var(--u));
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 70%;
+  padding: calc(14 * var(--u)) calc(28 * var(--u));
+  border-radius: calc(16 * var(--u));
+  font-size: calc(26 * var(--u));
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: center;
+  word-break: keep-all;
+  box-shadow: 0 calc(4 * var(--u)) calc(16 * var(--u)) rgba(5, 12, 20, 0.4);
+}
+
+.map-notice-info { background: var(--color-route-reroute); color: var(--navy-950); }
+.map-notice-danger { background: var(--color-bg-danger); color: var(--neutral-0); }
+
+/* ── 경로 변경 창 ────────────────────────────────────── */
+.route-panel {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: calc(16 * var(--u));
+  width: calc(600 * var(--ux));
+  padding: calc(32 * var(--u));
+  background: var(--neutral-0);
+  color: var(--neutral-900);
+  box-shadow: calc(-4 * var(--u)) 0 calc(24 * var(--u)) rgba(5, 12, 20, 0.35);
+}
+
+.route-panel-head { display: flex; align-items: center; justify-content: space-between; }
+.route-panel h2 { margin: 0; font-size: calc(32 * var(--u)); font-weight: 700; }
+.route-panel-lead { font-size: calc(20 * var(--u)); color: var(--neutral-500); }
+.route-panel hr { width: 100%; margin: calc(8 * var(--u)) 0 0; border: 0; border-top: calc(2 * var(--u)) solid var(--neutral-200); }
+
+.outline-button, .primary-button {
+  height: calc(64 * var(--u));
+  border-radius: calc(12 * var(--u));
+  font: inherit;
+  font-size: calc(20 * var(--u));
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.outline-button {
+  flex: none;
+  min-width: calc(80 * var(--u));
+  padding: 0 calc(20 * var(--u));
+  border: calc(2 * var(--u)) solid var(--color-bg-action-primary);
+  background: var(--neutral-0);
+  color: var(--blue-700);
+}
+
+.icon-button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: calc(56 * var(--u));
+  height: calc(56 * var(--u));
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--neutral-900);
+  cursor: pointer;
+}
+
+.icon-button svg { width: calc(32 * var(--u)); height: calc(32 * var(--u)); }
+.icon-button:active { background: var(--neutral-200); }
+
+/* 차량 선택 창의 목록. 센터별로 묶어 보이고 길면 이 안에서만 스크롤한다. */
+.vehicle-list {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: calc(16 * var(--u));
+  overflow-y: auto;
+}
+
+.vehicle-list h3 { margin: 0 0 calc(8 * var(--u)); font-size: calc(20 * var(--u)); font-weight: 700; color: var(--neutral-500); }
+.vehicle-list .place-list { overflow: visible; }
+.vehicle-list .vehicle-icon { width: calc(44 * var(--u)); height: calc(31 * var(--u)); color: var(--blue-700); }
+.place-row:disabled { opacity: 0.45; cursor: default; }
+.route-panel-actions .outline-button { width: calc(144 * var(--u)); }
+
+.primary-button {
+  flex: 1;
+  border: 0;
+  background: linear-gradient(90deg, var(--cyan-500), var(--blue-600));
+  color: var(--neutral-0);
+  font-size: calc(24 * var(--u));
+}
+
+.primary-button:disabled { opacity: 0.4; cursor: default; }
+
+.place-field {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: calc(12 * var(--u));
+  height: calc(92 * var(--u));
+  padding: 0 calc(20 * var(--u));
+  border: calc(2 * var(--u)) solid var(--neutral-200);
+  border-radius: calc(12 * var(--u));
+  box-shadow: 0 calc(2 * var(--u)) calc(4 * var(--u)) rgba(5, 12, 20, 0.08);
+}
+
+.place-field.is-active { border-color: var(--blue-700); }
+.place-field svg { flex: none; width: calc(30 * var(--u)); height: calc(30 * var(--u)); }
+.place-field-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.place-field small { font-size: calc(16 * var(--u)); font-weight: 500; color: var(--blue-700); }
+
+.place-field input {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: calc(22 * var(--u));
+  font-weight: 700;
+}
+
+.place-field input::-webkit-search-cancel-button { display: none; }
+
+.route-panel-section { display: flex; align-items: baseline; justify-content: space-between; margin-top: calc(8 * var(--u)); }
+.route-panel-section h3 { margin: 0; font-size: calc(22 * var(--u)); font-weight: 700; }
+.route-panel-section span { font-size: calc(16 * var(--u)); font-weight: 700; color: var(--blue-700); }
+
+.place-list {
+  display: flex;
+  flex-direction: column;
+  gap: calc(10 * var(--u));
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.place-row {
+  display: flex;
+  align-items: center;
+  gap: calc(16 * var(--u));
+  width: 100%;
+  min-height: calc(88 * var(--u));
+  padding: calc(12 * var(--u)) calc(20 * var(--u));
+  border: calc(2 * var(--u)) solid var(--neutral-200);
+  border-radius: calc(12 * var(--u));
+  background: var(--neutral-0);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+button.place-row { cursor: pointer; }
+button.place-row:active { background: var(--neutral-50); }
+.place-row.is-selected { flex: none; border-color: var(--blue-700); }
+.place-icon { flex: none; width: calc(32 * var(--u)); height: calc(32 * var(--u)); }
+.place-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+
+.place-row strong, .place-row small {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.place-row strong { font-size: calc(22 * var(--u)); font-weight: 700; }
+.place-row small { font-size: calc(16 * var(--u)); color: var(--neutral-500); }
+.place-row em { flex: none; font-size: calc(18 * var(--u)); font-style: normal; font-weight: 700; color: var(--blue-700); }
+
+.route-panel-hint { font-size: calc(18 * var(--u)); color: var(--neutral-500); }
+
+.route-panel-foot { flex: none; margin-top: auto; display: flex; flex-direction: column; gap: calc(12 * var(--u)); }
+.route-panel-foot p { font-size: calc(18 * var(--u)); color: var(--neutral-500); }
+.route-panel-foot p.is-failure { color: var(--red-500); font-weight: 500; }
+.route-panel-actions { display: flex; gap: calc(12 * var(--u)); }
+
+/* ── 지도 위 표시 ────────────────────────────────────── */
+.vehicle-marker { width: calc(72 * var(--u)); height: calc(72 * var(--u)); }
+.destination-marker { width: calc(64 * var(--u)); height: calc(80 * var(--u)); }
+.vehicle-marker svg, .destination-marker svg { display: block; width: 100%; height: 100%; }

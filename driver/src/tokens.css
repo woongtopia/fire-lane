@@ -1,0 +1,42 @@
+/* 피그마 02 Foundations 의 색·글자·간격 기준.
+   색상 값은 2026-11-21 피그마 화면 캡처에서 찍어 낸 값이다(원본 코드와 1~2 단계 다를 수 있다).
+   색을 바꿀 때는 이 파일만 고친다. 다른 파일에 색상 코드를 직접 적지 않는다. */
+:root {
+  /* Primitives */
+  --navy-950: #050c14;
+  --blue-700: #0046b6;
+  --blue-600: #0062fb;
+  --lime-500: #65e52e;
+  --green-500: #00e676;
+  --yellow-500: #ffc400;
+  --orange-500: #f97316;
+  --red-500: #ef171c;
+  --cyan-500: #06c8f5;
+  --neutral-0: #ffffff;
+  --neutral-50: #f7f8fa;
+  --neutral-200: #d8e0e8;
+  --neutral-500: #667085;
+  --neutral-900: #101318;
+
+  /* Semantic */
+  --color-bg-header-setup: var(--navy-950);
+  --color-bg-header-navigation: var(--blue-700);
+  --color-bg-action-primary: var(--blue-600);
+  --color-bg-safe: var(--lime-500);
+  --color-bg-fast: var(--yellow-500);
+  --color-bg-danger: var(--red-500);
+  --color-route-safe: var(--blue-600);
+  --color-route-fast: var(--orange-500);
+  --color-route-caution: var(--yellow-500);
+  --color-route-reroute: var(--cyan-500);
+
+  /* 피그마 화면(1584×992)의 1px 을 지금 화면 크기에 맞춘 길이.
+     모든 크기를 calc(N * var(--u)) 로 적으면 태블릿 크기가 달라도 비율이 같다. */
+  --u: min(calc(100vw / 1584), calc(100vh / 992));
+
+  /* 가로 자리만 맞추는 길이. 창이 태블릿보다 넓어도 화면 폭의 같은 비율 위치에 놓인다.
+     가로 간격·칸 너비에 쓰고, 글자·높이·둥근 버튼은 --u 를 쓴다. */
+  --ux: calc(100vw / 1584);
+
+  font-family: "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
+}
