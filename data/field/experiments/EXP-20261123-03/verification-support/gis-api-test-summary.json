@@ -1,0 +1,73 @@
+{
+  "record_type": "previously_executed_test_summary",
+  "recorded_date": "2026-11-23",
+  "execution_status": "These checks were already executed in this task. They were not rerun to create this summary.",
+  "working_directory": "C:/Users/aica_/AppData/Local/Temp/firelane-team-cctv-3d-20261123",
+  "branch": "codex/team-cctv-3d",
+  "base_commit": "ec52fb971b7b3740e3420dea34f05fc5f0da0115",
+  "tested_state": "Uncommitted implementation in the isolated worktree; the base commit alone does not contain these changes.",
+  "shell": "PowerShell",
+  "checks": [
+    {
+      "name": "Python photo API, CLI and capture request regression",
+      "command": "$env:PYTHONPATH = (Join-Path (Get-Location) 'src'); & C:/Users/aica_/fire-lane/.venv/Scripts/python.exe -m pytest -q tests/test_api_photos.py tests/test_api_cli.py tests/test_api_capture_requests.py",
+      "observed_result": "153 passed, 58 skipped in 19.36s",
+      "exit_code": 0,
+      "passed": 153,
+      "skipped": 58,
+      "execution_context": "Approved execution outside the sandbox. The sandbox attempt stalled in Python asyncio's internal socket pair before TestClient setup completed.",
+      "limits": "PostgreSQL integration checks were skipped because their test database was not configured. New HTTP boundary checks use a substitute for database persistence/query execution. Actual photo persistence and AI inference are not established by these tests."
+    },
+    {
+      "name": "GIS main entry regression",
+      "command": "$env:NODE_PATH = 'C:/Users/aica_/fire-lane/node_modules'; node --test tests/web_original_cctv_entry.test.mjs",
+      "observed_result": "tests 18; pass 18; fail 0; skipped 0; duration_ms 12695.7962",
+      "exit_code": 0,
+      "passed": 18,
+      "skipped": 0,
+      "execution_context": "Existing installed jsdom was resolved through NODE_PATH; dependencies in the original workspace were not modified."
+    },
+    {
+      "name": "GIS team site, direction, destination grid and route photo regression",
+      "command": "$env:NODE_PATH = 'C:/Users/aica_/fire-lane/node_modules'; node --test --test-reporter=spec tests/web_real_cctv_sites.test.mjs tests/web_route_cctv_directions.test.mjs tests/web_route_cctv_grid.test.mjs tests/web_route_photos.test.mjs",
+      "observed_result": "tests 63; pass 63; fail 0; skipped 0; duration_ms 4677.0654",
+      "exit_code": 0,
+      "passed": 63,
+      "skipped": 0
+    },
+    {
+      "name": "GIS yellow road review regression",
+      "command": "$env:NODE_PATH = 'C:/Users/aica_/fire-lane/node_modules'; node --test --test-reporter=spec tests/web_route_review.test.mjs",
+      "observed_result": "tests 14; pass 14; fail 0; skipped 0; duration_ms 4903.2067",
+      "exit_code": 0,
+      "passed": 14,
+      "skipped": 0
+    },
+    {
+      "name": "Python lint for implementation and behavior regressions",
+      "command": "$env:PYTHONPATH = (Join-Path (Get-Location) 'src'); & C:/Users/aica_/fire-lane/.venv/Scripts/python.exe -m ruff check src/firelane_api/features/photos.py src/firelane_api/__main__.py tests/test_api_photos.py tests/test_api_capture_requests.py",
+      "observed_result": "All checks passed!",
+      "exit_code": 0
+    },
+    {
+      "name": "Whitespace validation for GIS/API owned changes",
+      "command": "git diff --check -- web/js/layers/real-cctv-sites.js web/js/main.js web/js/route-cctv-directions.js src/firelane_api/features/photos.py src/firelane_api/__main__.py tests/test_api_photos.py tests/test_api_capture_requests.py tests/test_api_compose_ai.py tests/web_real_cctv_sites.test.mjs tests/web_route_cctv_directions.test.mjs tests/web_route_cctv_grid.test.mjs tests/web_route_review.test.mjs",
+      "observed_result": "No whitespace error output; exit code 0.",
+      "exit_code": 0
+    }
+  ],
+  "final_totals": {
+    "python_passed": 153,
+    "python_skipped": 58,
+    "node_passed": 95,
+    "node_failed": 0,
+    "node_skipped": 0,
+    "counting_rule": "Node total is 18 + 63 + 14 across distinct test files. Earlier failing or repeated executions are not added to this total."
+  },
+  "observed_regressions_before_fix": [
+    "Four team-site GIS tests failed before both datasets were enabled, then all seven team-site tests passed.",
+    "Three team direction/destination/review tests reproduced the stable-ID rejection. The direction matcher was fixed, and the review fixture's roadLinks was corrected to follow the existing catalog contract. All final checks above passed.",
+    "The first main-entry attempt could not find jsdom in the isolated worktree. The recorded passing command resolved the already installed dependency through NODE_PATH."
+  ],
+  "evidence_limits": "This is a transcription of commands and observed tool results, not a regenerated raw execution log. Browser rendering, real 3D PNG capture, remote server deployment and independent AI accuracy evaluation are separate evidence."
+}

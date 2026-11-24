@@ -1,0 +1,146 @@
+{
+  "schema": "firelane.local-verification-summary.v1",
+  "recorded_at": "2026-11-23T14:44:36+09:00",
+  "reviewer": "team_cctv_integration_qa",
+  "worktree": "C:/Users/aica_/AppData/Local/Temp/firelane-team-cctv-3d-20261123",
+  "branch": "codex/team-cctv-3d",
+  "base_commit": "ec52fb971b7b3740e3420dea34f05fc5f0da0115",
+  "tested_state": "미커밋 작업 파일. 커밋·푸시·배포하지 않음.",
+  "changed_files": [
+    "tools/package_ec2_team.py",
+    "tests/test_package_ec2_team.py"
+  ],
+  "final_result": {
+    "status": "passed",
+    "passed": 38,
+    "failed": 0,
+    "skipped": 0,
+    "elapsed_seconds": 88.59,
+    "command_shell": "PowerShell",
+    "working_directory": "C:/Users/aica_/AppData/Local/Temp/firelane-team-cctv-3d-20261123",
+    "command": "$packageTestRoot = 'C:/Users/aica_/AppData/Local/Temp/flpkg-qa-20261123-2'\nif (Test-Path -LiteralPath $packageTestRoot) { throw 'The selected test directory already exists; refusing to reuse it.' }\n$env:PYTHONPATH = 'C:/Users/aica_/AppData/Local/Temp/firelane-team-cctv-3d-20261123/src;C:/Users/aica_/AppData/Local/Temp/firelane-team-cctv-3d-20261123/tools'\n& 'C:/Users/aica_/fire-lane/.venv/Scripts/python.exe' -m pytest tests/test_package_ec2_team.py -q --basetemp $packageTestRoot",
+    "stdout": "38 passed in 88.59s (0:01:28)"
+  },
+  "additional_checks": [
+    {
+      "name": "ruff",
+      "command": "& 'C:/Users/aica_/fire-lane/.venv/Scripts/python.exe' -m ruff check tools/package_ec2_team.py tests/test_package_ec2_team.py",
+      "status": "passed",
+      "stdout": "All checks passed!"
+    },
+    {
+      "name": "diff_whitespace",
+      "command": "git diff --check -- tools/package_ec2_team.py tests/test_package_ec2_team.py",
+      "status": "passed",
+      "stdout": ""
+    }
+  ],
+  "coverage": [
+    "web/real-cctv-sites.geojson과 계약 Python 파일을 필수 커밋 입력 및 preparation_inputs에 기록한다.",
+    "팀 입력이 커밋에 없는데 로컬에만 있으면 거절한다.",
+    "생성 camera-expansion의 과거 팀 SHA, 누락된 출처 및 SHA는 맞지만 경로가 다른 출처를 거절한다.",
+    "공공·팀 CCTV 원본 바이트를 archive에 보존하고 생성기가 원본을 변경하면 거절한다.",
+    "실제 prepare_scene3d 및 build_scene_version으로 두 번 생성한 패키지가 바이트 단위로 일치한다.",
+    "배포 재시도 fixture는 실제 패키지 검증·추출을 사용하고 Docker·EC2 동작은 대역으로 처리한다.",
+    "외부 PYTHONPATH에 실패하는 가짜 contracts.cctv를 넣어도 커밋 snapshot의 계약만 읽는다."
+  ],
+  "isolation_fix": {
+    "finding": "새 생성기의 contracts.cctv import가 호출자 PYTHONPATH 또는 설치된 다른 checkout의 계약에 의존할 수 있었다. 최초 실제 생성기 fixture에는 src/contracts/cctv.py가 없었지만 검사가 통과해 외부 import 의존을 확인했다.",
+    "correction": "준비 subprocess의 PYTHONPATH를 snapshot/src로 고정하고 src/contracts/__init__.py와 src/contracts/cctv.py를 필수 커밋 입력으로 검사한다. 실제 생성기 fixture도 커밋된 두 계약 파일을 포함한다.",
+    "regressions": [
+      "test_preparation_imports_the_committed_contract_not_external_pythonpath",
+      "test_missing_committed_cctv_input_cannot_use_an_untracked_local_copy"
+    ],
+    "verification": "최종 전체 38개 검사에 포함되어 통과"
+  },
+  "execution_history": [
+    {
+      "phase": "최초 패키징 단위 검사",
+      "command": "& 'C:/Users/aica_/fire-lane/.venv/Scripts/python.exe' -m pytest tests/test_package_ec2_team.py -q -k 'not real_scene_generators'",
+      "passed": 34,
+      "deselected": 1,
+      "elapsed_seconds": 93.88,
+      "note": "격리 보완 전 결과. 최종 38개 결과로 대체한다."
+    },
+    {
+      "phase": "최초 실제 생성기 통합 검사",
+      "command": "& 'C:/Users/aica_/fire-lane/.venv/Scripts/python.exe' -m pytest tests/test_package_ec2_team.py::test_real_scene_generators_repackage_identically_and_retry_failed_release -q",
+      "status": "failed",
+      "elapsed_seconds": 54.15,
+      "failure": "Windows 샌드박스의 긴 기본 임시 경로에서 releases/<40자리 SHA>/code/infra/api/Dockerfile.dockerignore를 쓰다가 FileNotFoundError가 발생했다.",
+      "reached_before_failure": "실제 생성·두 archive 바이트 일치·팀 지문·공공/팀 원본 보존 검사는 통과했고, 이후 배포 재시도 fixture 작성 단계에서 실패했다.",
+      "resolution": "제품 코드를 경로 오류에 맞춰 변경하지 않고 새 짧은 OS 임시 폴더를 pytest --basetemp로 지정했다."
+    },
+    {
+      "phase": "짧은 임시 경로의 실제 생성기 통합 재실행",
+      "command": "& 'C:/Users/aica_/fire-lane/.venv/Scripts/python.exe' -m pytest tests/test_package_ec2_team.py::test_real_scene_generators_repackage_identically_and_retry_failed_release -q --basetemp C:/Users/aica_/AppData/Local/Temp/flpkg-qa-20261123-1",
+      "status": "passed",
+      "passed": 1,
+      "elapsed_seconds": 59.86,
+      "note": "계약 import 격리 보완 전 경로 문제 재검사. 격리 보완 뒤 같은 통합 검사를 최종 38개에 포함해 다시 통과했다."
+    },
+    {
+      "phase": "정상 SHA와 잘못된 경로를 구분하는 출처 회귀 강화",
+      "command": "& 'C:/Users/aica_/fire-lane/.venv/Scripts/python.exe' -m pytest tests/test_package_ec2_team.py -q -k 'missing_or_wrong_team_cctv_provenance'",
+      "status": "passed",
+      "passed": 3,
+      "deselected": 32,
+      "elapsed_seconds": 11.2
+    }
+  ],
+  "independent_integration_review": {
+    "camera_id": "CCTV-b2353ec753b15bbb98ab7609644b2641",
+    "lonlat": [
+      126.925305,
+      35.149974
+    ],
+    "camera_count": 105,
+    "direction_count": 309,
+    "team_display_number": 105,
+    "gis_merged_feature_index": 104,
+    "plan_validation": "실제 생성 자료를 loadSceneFingerprintInputs → deriveRoadDirections → createCaptureBatch에 연결했다. 팀 4방향 모두 pending, unavailable 사유 없음. 계획 확인 후 즉시 중단했으며 이미지 캡처·HTTP 호출은 0회였다.",
+    "gis_matcher_validation": "실제 web/data/segments.geojson과 생성 방향을 createRouteDirectionMatcher에 연결했다. 네 방향 모두 해당 도로에 연결되고 다른 카메라 ID·다른 도로 ID는 모두 거절되었다.",
+    "directions": [
+      {
+        "road_segment_id": "DM-193199-283765-367J",
+        "cardinal": "north",
+        "matched": true,
+        "wrong_camera_matched": false,
+        "wrong_road_matched": false
+      },
+      {
+        "road_segment_id": "DM-193243-283727-367J",
+        "cardinal": "east",
+        "matched": true,
+        "wrong_camera_matched": false,
+        "wrong_road_matched": false
+      },
+      {
+        "road_segment_id": "DM-193192-283724-JFYG",
+        "cardinal": "south",
+        "matched": true,
+        "wrong_camera_matched": false,
+        "wrong_road_matched": false
+      },
+      {
+        "road_segment_id": "DM-193158-283742-367J",
+        "cardinal": "west",
+        "matched": true,
+        "wrong_camera_matched": false,
+        "wrong_road_matched": false
+      }
+    ],
+    "findings_resolved": [
+      "GIS 방향 필터가 gis-cctv-site-순번만 허용하던 문제를 발견해 담당자에게 전달했고 안정 ID 연결 수정 후 실자료로 재확인했다.",
+      "3D 미리보기의 팀 source_feature_index:null 표시와 공공 출처 오표시를 담당자가 별도 팀 출처 표시로 수정했다.",
+      "촬영 metadata에 팀 출처가 보존되고 API의 source_kind·dataset·scenario 검사 및 simulation 전용 촬영 제한이 유지됨을 확인했다.",
+      "CONNECT 등록 GCTV 설명, sources.yaml의 real 전용 문구, README의 촬영 요청 범위, DEC459의 생성기와 로더 검사 범위 차이를 문서 담당자에게 전달했다."
+    ]
+  },
+  "limitations": [
+    "pytest 패키지는 합성 시험 저장소에 실제 생성기·입력을 복사한 검증 산출물이며 실제 배포에 사용하지 않는다.",
+    "이 검사는 공용 서버 배포, 실제 DB 촬영→AI→GIS 통합 또는 모델 정확도 검증이 아니다.",
+    "브라우저 화면·PNG 촬영 증거는 root가 별도 기록한다.",
+    "기존 저장 시나리오는 카메라 입력 변경에 따른 장면 지문 불일치로 복원되지 않으며 자동 이전하지 않는다."
+  ]
+}

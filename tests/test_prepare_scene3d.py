@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import json
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -36,6 +37,7 @@ def project(tmp_path, monkeypatch):
     site = {"kind": "REAL_GIS_REVIEW", "version": 1, "frame": {"origin": [0, 0]}, "sources": sources}
     site_path = write("scene3d/gis/generated/site.json", site)
     source_path = write("web/data/cctv.geojson", {"features": []})
+    write("web/real-cctv-sites.geojson", {"type": "FeatureCollection", "features": []})
     base_camera = {
         "kind": "CCTV_POSITION_REVIEW", "version": 1, "frame": site["frame"],
         "site_sha256": prepare._digest(site_path.read_bytes()),
@@ -64,14 +66,16 @@ def project(tmp_path, monkeypatch):
         build_expansion=Mock(side_effect=lambda repo: copy.deepcopy(expansion)),
     )
 
-    def camera_payload(site, base, roads, scope, source, hashes):
+    def camera_payload(site, base, roads, scope, source, hashes, team_source):
         return {"kind": "CCTV_AREA_EXPANSION", "version": 1,
                 "site_sha256": hashes["site"], "gis_expansion_sha256": hashes["gis_expansion"],
+                "team_source": {"path": "web/real-cctv-sites.geojson", "sha256": hashes["team_source"]},
                 "cameras": [{"id": "camera-1"}]}
 
     cameras = SimpleNamespace(
         BASE_CAMERAS_PATH="scene3d/cctv/generated/cameras.json",
         SOURCE_PATH="web/data/cctv.geojson",
+        TEAM_SOURCE_PATH="web/real-cctv-sites.geojson",
         BOUNDARY_PATHS=set(inputs.values()),
         base_builder=SimpleNamespace(validate_site=Mock(), make_payload=Mock(return_value=base_camera)),
         make_payload=Mock(side_effect=camera_payload),
@@ -87,6 +91,27 @@ def project(tmp_path, monkeypatch):
 
 def files(repo):
     return {path.relative_to(repo): path.read_bytes() for path in repo.rglob("*") if path.is_file()}
+
+
+def test_team_catalog_change_regenerates_camera_and_version_only(project):
+    prepare.prepare_scene3d(project.repo)
+    before = files(project.repo)
+    project.gis.build_expansion.reset_mock()
+    project.write(project.cameras.TEAM_SOURCE_PATH, {"type": "FeatureCollection", "features": [], "note": "new source"})
+    assert prepare.prepare_scene3d(project.repo) == (prepare.CAMERA_OUTPUT, prepare.VERSION_OUTPUT)
+    project.gis.build_expansion.assert_not_called()
+    assert (project.repo / prepare.GIS_OUTPUT).read_bytes() == before[Path(prepare.GIS_OUTPUT)]
+    assert (project.repo / prepare.VERSION_OUTPUT).read_bytes() != before[Path(prepare.VERSION_OUTPUT)]
+    assert prepare.prepare_scene3d(project.repo) == ()
+
+
+def test_missing_team_catalog_preserves_prepared_outputs(project):
+    prepare.prepare_scene3d(project.repo)
+    (project.repo / project.cameras.TEAM_SOURCE_PATH).unlink()
+    before = files(project.repo)
+    with pytest.raises(FileNotFoundError):
+        prepare.prepare_scene3d(project.repo)
+    assert files(project.repo) == before
 
 
 def test_missing_outputs_are_generated_in_order_and_references_preserved(project):

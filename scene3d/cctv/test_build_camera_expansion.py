@@ -38,6 +38,7 @@ class CameraExpansionTests(unittest.TestCase):
             self.feature([119.999, 10], None),
             self.feature([120.001, 10], "경계 밖"),
         ]}
+        self.team_source = {"type": "FeatureCollection", "features": []}
         boundary_bytes = b'{"type":"FeatureCollection","features":[]}'
         self.boundary_path = "web/data/segments.geojson"
         self.save_bytes(self.boundary_path, boundary_bytes)
@@ -78,6 +79,7 @@ class CameraExpansionTests(unittest.TestCase):
     def write_fixture(self):
         self.save(builder.SITE_PATH, self.site)
         self.save(builder.SOURCE_PATH, self.source)
+        self.save(builder.TEAM_SOURCE_PATH, self.team_source)
         self.save(builder.SCOPE_PATH, self.scope)
         self.base_cameras = builder.base_builder.make_payload(
             self.site, self.source, self.digest(builder.SITE_PATH), self.digest(builder.SOURCE_PATH))
@@ -95,7 +97,7 @@ class CameraExpansionTests(unittest.TestCase):
 
     def all_inputs(self):
         return {relative: (self.repo / relative).read_bytes() for relative in
-                [builder.SITE_PATH, builder.SOURCE_PATH, builder.BASE_CAMERAS_PATH,
+                [builder.SITE_PATH, builder.SOURCE_PATH, builder.TEAM_SOURCE_PATH, builder.BASE_CAMERAS_PATH,
                  builder.GIS_EXPANSION_PATH, builder.SCOPE_PATH, self.boundary_path]}
 
     def seed_output(self):
@@ -288,11 +290,55 @@ class CameraExpansionTests(unittest.TestCase):
         self.assertEqual(list((self.repo / builder.OUTPUT_PATH).parent.glob(".camera-expansion-*.tmp")), [])
 
 
+    def test_team_site_appends_with_separate_source_and_keeps_public_rows(self):
+        public = builder.build(self.repo)
+        feature = self.feature([85, 15], "팀 지점")
+        feature["properties"]["cctv_site_id"] = builder.cctv_site_id(*feature["geometry"]["coordinates"])
+        self.team_source["features"] = [feature]
+        self.write_fixture()
+        payload = builder.build(self.repo)
+        self.assertEqual(payload["cameras"][:-1], public["cameras"])
+        self.assertEqual(payload["display_order"][:-1], public["display_order"])
+        team = payload["cameras"][-1]
+        self.assertEqual(team["id"], feature["properties"]["cctv_site_id"])
+        self.assertIsNone(team["source_feature_index"])
+        self.assertEqual(team["team_source_feature_index"], 0)
+        self.assertEqual(team["position"], [85, 15])
+        self.assertEqual(team["lonlat"], feature["geometry"]["coordinates"])
+        self.assertEqual(team["source_path"], builder.TEAM_SOURCE_PATH)
+        self.assertEqual(payload["team_source"], {"path": builder.TEAM_SOURCE_PATH,
+                                                "sha256": self.digest(builder.TEAM_SOURCE_PATH)})
+        self.assertEqual(team["source_sha256"], payload["team_source"]["sha256"])
+
+    def test_invalid_or_missing_team_catalog_preserves_previous_output(self):
+        previous = self.seed_output()
+        valid = self.feature([85, 15], "팀 지점")
+        valid["properties"]["cctv_site_id"] = builder.cctv_site_id(*valid["geometry"]["coordinates"])
+        duplicate_public = copy.deepcopy(self.source["features"][1])
+        duplicate_public["properties"]["cctv_site_id"] = builder.cctv_site_id(*duplicate_public["geometry"]["coordinates"])
+        stale = copy.deepcopy(valid)
+        stale["geometry"]["coordinates"] = self.lonlat([86, 15])
+        outside = self.feature([150, 15], "밖")
+        outside["properties"]["cctv_site_id"] = builder.cctv_site_id(*outside["geometry"]["coordinates"])
+        malformed = copy.deepcopy(valid)
+        malformed["geometry"]["type"] = "LineString"
+        for features in ([stale], [duplicate_public], [valid, valid], [outside], [malformed]):
+            with self.subTest(features=features):
+                self.save(builder.TEAM_SOURCE_PATH, {"type": "FeatureCollection", "features": features})
+                with self.assertRaises(ValueError):
+                    builder.write_camera_expansion(self.repo)
+                self.assertEqual((self.repo / builder.OUTPUT_PATH).read_bytes(), previous)
+        (self.repo / builder.TEAM_SOURCE_PATH).unlink()
+        with self.assertRaises(FileNotFoundError):
+            builder.write_camera_expansion(self.repo)
+        self.assertEqual((self.repo / builder.OUTPUT_PATH).read_bytes(), previous)
+
+
 class LocalCameraExpansionTests(unittest.TestCase):
     @unittest.skipUnless(all((builder.REPO / p).is_file() for p in
                             [builder.SITE_PATH, builder.BASE_CAMERAS_PATH, builder.GIS_EXPANSION_PATH,
                              builder.SCOPE_PATH, builder.SOURCE_PATH]), "local GIS expansion inputs are unavailable")
-    def test_current_full_scope_adds_one_hundred_preserving_existing_sixteen_numbers(self):
+    def test_current_full_scope_appends_team_site_preserving_public_camera_numbers(self):
         watched = [builder.SITE_PATH, builder.BASE_CAMERAS_PATH, builder.GIS_EXPANSION_PATH,
                    builder.SCOPE_PATH, builder.SOURCE_PATH, "web/data/segments.geojson"]
         before = {p: builder.sha256((builder.REPO / p).read_bytes()) for p in watched}
@@ -305,19 +351,23 @@ class LocalCameraExpansionTests(unittest.TestCase):
         scope = json.loads((builder.REPO / builder.SCOPE_PATH).read_bytes())
         self.assertEqual(scope["selection_mode"], "all_available_gis")
         merged = base["cameras"] + payload["cameras"]
-        self.assertEqual(len(merged), 104)
-        self.assertEqual(len(payload["cameras"]), 100)
-        self.assertEqual({camera["source_feature_index"] for camera in merged}, set(range(len(source["features"]))))
+        self.assertEqual(len(merged), 105)
+        self.assertEqual(len(payload["cameras"]), 101)
+        self.assertEqual({camera["source_feature_index"] for camera in merged[:104]}, set(range(len(source["features"]))))
         self.assertEqual(len({camera["id"] for camera in merged}), len(merged))
         self.assertEqual(merged[13]["source_feature_index"], 65)
         self.assertEqual(merged[13]["position"], [146.06, 186.331])
         self.assertEqual(payload["display_order"], [camera["id"] for camera in payload["cameras"]])
-        self.assertEqual([camera["source_feature_index"] for camera in payload["cameras"][12:]],
+        self.assertEqual([camera["source_feature_index"] for camera in payload["cameras"][12:100]],
                          sorted(set(range(len(source["features"]))) - set(prior_indices) - {51, 52, 54, 56}))
-        for camera in merged:
+        for camera in merged[:104]:
             original = source["features"][camera["source_feature_index"]]
             self.assertEqual(camera["lonlat"], original["geometry"]["coordinates"])
             self.assertEqual(camera["source_properties"], original["properties"])
+        team = json.loads((builder.REPO / builder.TEAM_SOURCE_PATH).read_bytes())["features"][0]
+        self.assertEqual(merged[104]["id"], team["properties"]["cctv_site_id"])
+        self.assertEqual(merged[104]["lonlat"], team["geometry"]["coordinates"])
+        self.assertIsNone(merged[104]["source_feature_index"])
         self.assertEqual(payload["frame"], base["frame"])
         self.assertEqual(before, {p: builder.sha256((builder.REPO / p).read_bytes()) for p in watched})
 

@@ -230,7 +230,7 @@ function assertRoadPositions(result) {
   return { directionCount: ids.size, counts };
 }
 
-test("실제 통합 진입은 최신 원천 전체 도로·5738건물·104 GCTV를 연결하고 차량 0대로 시작한다", expandedLocal, async () => {
+test("실제 통합 진입은 최신 원천 전체 도로·5738건물·105 GCTV를 연결하고 차량 0대로 시작한다", expandedLocal, async () => {
   const input = fixture(paths), fingerprints = Object.fromEntries(Object.entries(input).map(([k, v]) => [k, hash(v)]));
   const { result, calls, nodes, stateCalls } = await runController(input);
   assert.deepEqual(calls.map(([url]) => url).sort(),
@@ -250,17 +250,17 @@ test("실제 통합 진입은 최신 원천 전체 도로·5738건물·104 GCTV�
     assert.equal(road.width_review, undefined);
   }
   assert.equal(result.site.buildings.length, 5738);
-  assert.equal(result.cameras.length, 104);
-  assert.equal(result.cameraData.camera_expansion.added_sites, 100);
+  assert.equal(result.cameras.length, 105);
+  assert.equal(result.cameraData.camera_expansion.added_sites, 101);
   assert.equal(result.site.area_expansion.selection.selection_mode, "all_available_gis");
   const { directionCount, counts } = assertRoadPositions(result);
-  assert.equal(directionCount, 305, "최신 원천의 끝점 연결·추가 도로에 따른 305개 가지를 누락 없이 연결한다");
+  assert.equal(directionCount, 309, "기존 305방향과 팀 추가 지점 4방향을 연결한다");
   assert.deepEqual(counts.slice(0, 16), [2, 4, 3, 4, 5, 4, 4, 4, 3, 4, 3, 3, 3, 2, 2, 3]);
   const sourceCameras = JSON.parse(readFileSync(new URL("../../web/data/cctv.geojson", import.meta.url)));
-  assert.equal(result.cameras.length, sourceCameras.features.length);
-  assert.deepEqual(new Set(result.cameras.map((camera) => camera.source_feature_index)),
+  assert.equal(result.cameras.length, sourceCameras.features.length + 1);
+  assert.deepEqual(new Set(result.cameras.slice(0,104).map((camera) => camera.source_feature_index)),
     new Set(sourceCameras.features.map((_, index) => index)), "원본 104곳에 누락·중복이 없다");
-  for (const camera of result.cameras) {
+  for (const camera of result.cameras.slice(0,104)) {
     const original = sourceCameras.features[camera.source_feature_index];
     assert.deepEqual(plain(camera.lonlat), original.geometry.coordinates);
     assert.deepEqual(plain(camera.source_properties), original.properties);
@@ -281,9 +281,9 @@ test("실제 통합 진입은 기존 지점·선택 도로·78건물과 확장�
   const { result } = await runController(input);
   assert.equal(result.site.roads.length, JSON.parse(readFileSync(new URL("../../data/processed/segments.geojson", import.meta.url))).features.length);
   assert.equal(result.site.buildings.length, 5738);
-  assert.equal(result.cameras.length, 104);
+  assert.equal(result.cameras.length, 105);
   const { directionCount, counts } = assertRoadPositions(result);
-  assert.equal(directionCount, 305);
+  assert.equal(directionCount, 309);
   assert.deepEqual(counts.slice(0, 16), [2, 4, 3, 4, 5, 4, 4, 4, 3, 4, 3, 3, 3, 2, 2, 3]);
   const baseSite = JSON.parse(input.siteBytes), baseData = JSON.parse(input.cameraBytes);
   for (const road of baseSite.roads.filter((road) => road.selected)) {
@@ -324,6 +324,9 @@ function assertPreviewCards(result) {
       } else assert.equal(rows.has("확장 장면 SHA-256"), false);
       const offset = Math.hypot(...config.position.map((value, axis) => value - camera.position[axis]));
       assert.equal(rows.get("로컬 동, 북 (m)"), camera.position.map((value) => value.toFixed(3)).join(", "));
+      assert.equal(rows.get("위치 자료"),camera.source_path ?? result.cameraData.source.path);
+      assert.equal(rows.get("위치 자료 SHA-256"),camera.source_sha256 ?? result.cameraData.source.sha256);
+      assert.equal(rows.get("지점 ID / 원본 행"),`${camera.id} / ${camera.source_feature_index ?? camera.team_source_feature_index} (0부터)`);
       assert.equal(rows.get("임시 촬영 위치 (동, 북 m)"), config.position.map((value) => value.toFixed(3)).join(", "));
       assert.equal(rows.get("위치 차이 / 조정 사유"),
         `${offset.toFixed(3)} m · ${direction.position_reason || roadSite.position_reason}`);
@@ -369,10 +372,10 @@ test("독립 차량 카드는 공통 도로 위치의 config.position에서 이�
   assert.equal(assertPreviewCards(result), 13);
 });
 
-test("실제 통합의 전체104지점 카드는 공통 위치와 기존 광학·원본 근거 표시를 보존한다", expandedLocal, async () => {
+test("실제 통합의 전체105지점 카드는 공통 위치와 기존 광학·원본 근거 표시를 보존한다", expandedLocal, async () => {
   const { result } = await runController(fixture(paths));
-  assert.equal(result.cameras.length, 104);
-  assert.equal(assertPreviewCards(result), 305);
+  assert.equal(result.cameras.length, 105);
+  assert.equal(assertPreviewCards(result), 309);
 });
 
 test("저장된 확장 도로는 GIS 원본 선·폭을 그대로 쓰고 GCTV 등록 자료와 원본 도로 기준 가상 위치를 보존한다", expandedLocal, async () => {
