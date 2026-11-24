@@ -13,7 +13,7 @@ import {readScenario,scenarioDocument,MAX_SCENARIO_BYTES} from '../scene3d/integ
 import {virtualCameraView} from '../scene3d/integrated/virtual-camera-editor.js';
 import {createTrialState} from '../scene3d/vehicles/playground/state.js';
 import {createVirtualCameraState} from '../scene3d/cctv/virtual-camera-state.js';
-import {describeCctvFault} from '../scene3d/cctv/fault-simulation.js';
+import {createCctvFaultSimulation} from '../scene3d/cctv/fault-simulation.js';
 
 export const MIGRATION_REPORT_FORMAT='firelane.scene3d-scenario-migration';
 const FIELDS=['format','version','saved_at','placements','virtual_cameras','environment','view','faults','selection','panels'];
@@ -69,12 +69,13 @@ export function checkScenarioOnScene(document,{site,profiles,cameras,roadSites})
     selection.push({field:'object_id',code:'UNKNOWN_OBJECT',reason:'저장된 선택 객체가 없습니다.'});
   }
   const seen=new Set();
+  const faultSimulation=createCctvFaultSimulation();
   for(const fault of document.faults) {
     let reason=null;
     if(!fault || directions.get(fault.direction_id)!==fault.site_id || seen.has(fault.direction_id)) {
       reason='저장된 CCTV 장애 설정이 현재 CCTV 방향과 맞지 않습니다.';
     } else {
-      try{describeCctvFault(fault.site_id,fault.mode,fault.direction_id);}
+      try{faultSimulation.set(fault.site_id,fault.direction_id,fault.mode);}
       catch(error){reason=error.message;}
     }
     if(reason)faults.push({direction_id:fault?.direction_id ?? null,code:'INVALID_FAULT',reason});
@@ -90,9 +91,10 @@ export function checkScenarioOnScene(document,{site,profiles,cameras,roadSites})
   return {ok:Object.values(checks).every(check=>check.ok),checks};
 }
 
-/** 원본 문자열을 현재 장면용 문서로 옮긴다. 통과하지 못하면 문서를 만들지 않는다. */
-export async function migrateScenario(text,options={}) {
-  if(typeof text!=='string')throw new Error('시나리오 원문은 문자열이어야 합니다.');
+/** 원본 문자열 또는 UTF-8 파일을 현재 장면용 문서로 옮기고, 받은 원본의 해시를 기록한다. */
+export async function migrateScenario(contents,options={}) {
+  const text=Buffer.isBuffer(contents) ? new TextDecoder('utf-8',{fatal:true}).decode(contents) : contents;
+  if(typeof text!=='string')throw new Error('시나리오 원문은 문자열 또는 UTF-8 파일이어야 합니다.');
   let input;
   try{input=JSON.parse(text);}catch{throw new Error('저장본 JSON을 읽을 수 없습니다.');}
   const stored=input?.scene_fingerprint;
@@ -113,7 +115,7 @@ export async function migrateScenario(text,options={}) {
     server=await readServerVersion(options);
     if(server!==current)throw new Error('서버 scene-version.json과 이 도구가 계산한 지문이 다릅니다. 서버와 같은 커밋의 도구로 실행해 주세요.');
   }
-  const source={scene_fingerprint:stored,saved_at:original.saved_at,document_sha256:sha256(Buffer.from(text,'utf8')),
+  const source={scene_fingerprint:stored,saved_at:original.saved_at,document_sha256:sha256(contents),
     placements:original.placements.length,virtual_cameras:original.virtual_cameras.length,faults:original.faults.length};
   const scene={scene_fingerprint:current,inputs:options.baseUrl===undefined ? 'local' : 'remote',
     server_version_match:server===null ? null : true,roadside_walls:review.inputs.roadsideWalls?.revision ?? null};
@@ -182,8 +184,7 @@ async function main(args) {
   }
   const bytes=await readFile(input);
   if(bytes.length>MAX_SCENARIO_BYTES)throw new Error('Input over 2 MiB');
-  const {report,document}=await migrateScenario(new TextDecoder('utf-8',{fatal:true}).decode(bytes),
-    {baseUrl:values['--base-url'],signal:AbortSignal.timeout(120000)});
+  const {report,document}=await migrateScenario(bytes,{baseUrl:values['--base-url'],signal:AbortSignal.timeout(120000)});
   const results=[];
   if(document) {
     const text=`${JSON.stringify(document,null,2)}\n`;
