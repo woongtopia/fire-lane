@@ -29,7 +29,7 @@
 # 사진 등록의 camera_id 검사용 CCTV 위치 대장(공공데이터). 사진·모델은 여전히 제외한다(DECISIONS §347).
 !web/data/
 !web/data/cctv.geojson
-# real에서만 받는 팀 추가 CCTV 지점(DECISIONS §448·§453).
+# real·simulation에서 받는 팀 추가 CCTV 지점(DECISIONS §448·§453·§459).
 !web/real-cctv-sites.geojson
 **/__pycache__/
 **/*.pyc

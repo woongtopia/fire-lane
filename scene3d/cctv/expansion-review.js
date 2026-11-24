@@ -1,6 +1,6 @@
 /* 기존 GCTV 자료를 보존하고 같은 GIS 표시 범위의 추가 등록 지점을 연결한다. */
 import { mergeGisExpansion } from "../gis/expansion.js";
-import { inspectCctvReview } from "./review-data.js";
+import { inspectCctvReview, hasTeamCameraSource } from "./review-data.js";
 import { deriveRoadDirections } from "./road-directions.js";
 
 const HASH = /^[a-f0-9]{64}$/;
@@ -31,11 +31,17 @@ export function mergeCctvExpansion(baseData, baseSite, expandedSite, extension, 
   const additional = inspectCctvReview({ ...extension, kind: "CCTV_POSITION_REVIEW" }, baseSite, hashes.site);
   const ids = new Set(baseCameras.map((camera) => camera.id));
   const indices = new Set(baseCameras.map((camera) => camera.source_feature_index));
+  const teamIndices = new Set();
+  const stableIds = new Set(baseCameras.map((camera) => camera.source_properties?.cctv_site_id).filter(Boolean));
   for (const camera of additional) {
-    if (camera.id !== `gis-cctv-site-${camera.source_feature_index}`
-        || ids.has(camera.id) || indices.has(camera.source_feature_index)) fail("추가 지점의 원본 행·ID가 중복되거나 다릅니다.");
+    const team = hasTeamCameraSource(camera, extension.team_source);
+    const rows = team ? teamIndices : indices, index = team ? camera.team_source_feature_index : camera.source_feature_index;
+    const stableId = camera.source_properties?.cctv_site_id;
+    if ((!team && camera.id !== `gis-cctv-site-${index}`)
+        || ids.has(camera.id) || rows.has(index) || (stableId && stableIds.has(stableId))) fail("추가 지점의 원본 행·ID가 중복되거나 다릅니다.");
     ids.add(camera.id);
-    indices.add(camera.source_feature_index);
+    rows.add(index);
+    if (stableId) stableIds.add(stableId);
   }
   const order = extension.display_order;
   if (order !== undefined && (!Array.isArray(order) || order.length !== additional.length
@@ -49,6 +55,7 @@ export function mergeCctvExpansion(baseData, baseSite, expandedSite, extension, 
     : [...additional].sort((a, b) => a.source_feature_index - b.source_feature_index);
   const data = structuredClone({
     ...baseData,
+    ...(extension.team_source ? { team_source: extension.team_source } : {}),
     cameras: [...baseCameras, ...newCameras],
     selection: { ...extension.selection,
       meaning: `기존 ${baseCameras.length}곳 유지 · ${extension.selection.meaning}` },

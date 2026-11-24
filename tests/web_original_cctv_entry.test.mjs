@@ -24,9 +24,11 @@ import {createRealDispatchAnalysis} from "../web/js/ui/real-dispatch-analysis.js
 
 const {JSDOM}=createRequire(import.meta.url)("jsdom");
 globalThis.CONFIG=vm.runInNewContext(readFileSync(new URL("../web/config.js",import.meta.url),"utf8")+"\nCONFIG;");
+const {createRealCctvSites}=await import("../web/js/layers/real-cctv-sites.js");
 const {widthEdgePolicy,widthOriginalText,widthPassabilityText,describeRealPhotoOriginal}=await import("../web/js/road-assessment/width-policy.js");
 const {onVehicleChange,setServerVehicleProfiles,registeredVehicleId,setVehicle}=await import("../web/js/ui/vehicle.js");
 const SCENE_FINGERPRINT="a".repeat(64);
+const settle=async()=>{for(let n=0;n<4;n++)await new Promise(resolve=>setImmediate(resolve));};
 const fixtureScenarioList=fixture=>({items:[{scenario_id:fixture.scenario_id,name:"합성 저장 시나리오",
   scene_fingerprint:SCENE_FINGERPRINT}],next_cursor:null});
 function fixtureSceneVersion(url){
@@ -91,6 +93,102 @@ function mainUiHarness(){
       setDispatchScope(center){calls.scopes.push(center ? [...center] : null);},
     }};
 }
+
+async function delayedTeamSites(t,{publicCameras=true}={}){
+  // 지도 화면만 대역이다. main·팀 목록·촬영 패널·회차 모듈은 실제 구현을 연결한다.
+  t.mock.timers.enable({apis:["setTimeout","Date"],now:Date.UTC(2026,10,23)});
+  const dom=new JSDOM('<!doctype html><div id="od"></div>',{url:"http://localhost:8080/index.html"});
+  const data=JSON.parse(readFileSync(new URL("../web/data/capture-request-example.json",import.meta.url),"utf8"));
+  const teamId="CCTV-b2353ec753b15bbb98ab7609644b2641",baseIds=[...new Set(data.directions.map(row=>row.camera_id))];
+  data.directions.push({...data.directions[0],camera_id:teamId,direction_id:"example-team-north",obstacle_target:false});
+  const site=id=>({type:"Feature",properties:{cctv_site_id:id},
+    geometry:{type:"Point",coordinates:[data.destination.lon,data.destination.lat]}});
+  const base={type:"FeatureCollection",features:publicCameras ? baseIds.map(site) : []};
+  const mapEvents=new Map(),state={DATA:{},map:{on:(name,fn)=>mapEvents.set(name,fn)}};
+  let finishSites,fetches=0,panel,endpoints,dataset="simulation";
+  const waiting=new Promise(resolve=>{finishSites=resolve;}),requests=[],warnings=[];
+  const sites=createRealCctvSites({state,config:{markers:[]},fetcher:()=>{fetches++;return waiting;},
+    warn:message=>warnings.push(message)});
+  const api=createCaptureExample(data);
+  const request=(path,options={})=>{
+    requests.push({path,...options});
+    return path==="/scenarios" ? fixtureScenarioList(data) : api.request(path,options);
+  };
+  const store=createSharedPhotoWidths({base:{get:()=>({connection:"online",source:"snapshot",road:null}),
+    subscribe:()=>()=>{},start:async()=>{},stop(){}},request});
+  const photos={ready:Promise.resolve(),onMarkerClick(){},attachToMap(){},getCatalog:()=>({groups:[]}),
+    subscribeCatalog:()=>()=>{},refreshSharedPhotos(){},setCaptureScope(){},replaceCapturePhotos(){return true;}};
+  t.after(()=>{mapEvents.get("remove")?.();store.stop();dom.window.close();});
+  const source=readFileSync(new URL("../web/js/main.js",import.meta.url),"utf8").replace(/^import .+;\r?$/gm,"");
+  await vm.runInNewContext(`(async()=>{\n${source}\n})()`,{
+    ...mainUiHarness().globals,S:state,CONFIG:{markers:[]},getCctvIconUrl:()=>"",document:dom.window.document,
+    window:{addEventListener(){},removeEventListener(){}},
+    maplibregl:{LngLat:class {distanceTo(){return 1;}}},
+    createRealCctvSites:()=>sites,roadWidths:store,stopRoadWidthsOnPageHide(){},
+    cctvPhotoAccess:{connection:async()=>({mode:"shared",dataset,serverSession:true}),cancelAnalyses(){}},
+    createPhotoReview:reviewStub,createCctvPhotoSupport:()=>photos,
+    startMap:async options=>{
+      await settle();
+      assert.equal(panel,undefined,"공공 대장 준비 전에는 촬영 패널을 만들지 않는다");
+      assert.equal(fetches,0,"팀 목록 검사도 준비된 공공 대장을 기준으로 한다");
+      state.DATA.cctv=base;return options.initOD();
+    },initOD:options=>{endpoints=options.onEndpointsChange;return {getRoute:()=>fixtureRoute(data)};},
+    initPanelResize(){},initPanelCollapse(){},
+    createCapturePanel:options=>(panel=createCapturePanel({...options,request,fetchImpl:fixtureSceneVersion,
+      createExecutor:()=>({ensure(){},reset(){},destroy(){}})})),
+  });
+  await settle();bindExampleToAutomaticExecutor(panel,data);
+  const scenario=panel.element.querySelector('[data-capture="scenario"]');
+  scenario.value=data.scenario_id;scenario.dispatchEvent(new dom.window.Event("change"));
+  endpoints({from:{c:[data.destination.lon-0.001,data.destination.lat]},to:{c:[data.destination.lon,data.destination.lat]}});
+  await settle();
+  return {panel,requests,warnings,baseIds,teamId,state,fetches:()=>fetches,
+    posts:()=>requests.filter(call=>call.method==="POST" && call.path==="/capture-requests"),
+    resolve:async(ok=true)=>{finishSites({ok,status:ok ? 200 : 503,json:async()=>({type:"FeatureCollection",features:[site(teamId)]})});await settle();},
+    real:async()=>{dataset="real";await panel.refreshConnection();await settle();}};
+}
+
+for(const publicCameras of [true,false])test(`팀 목록이 늦어도 첫 자동촬영에 팀 CCTV를 포함한다(공공 대상 ${publicCameras ? "있음" : "없음"})`,async t=>{
+  const f=await delayedTeamSites(t,{publicCameras});
+  assert.equal(f.posts().length,0,"팀 목록이 준비되기 전에 불완전한 대상 목록을 고정하지 않는다");
+  await f.resolve();
+  assert.equal(f.posts().length,1);
+  assert.deepEqual(f.posts()[0].body.camera_ids,[...(publicCameras ? f.baseIds : []),f.teamId].sort());
+  const requestId=f.panel.getState().requestId;
+  await f.panel.refreshVehicle();await settle();
+  assert.equal(f.posts().length,1,"같은 설정 재알림은 진행 중 회차를 중복 접수하지 않는다");
+  assert.equal(f.panel.getState().requestId,requestId);
+  assert.equal(f.requests.filter(call=>call.method==="PUT").length,0,"준비 완료가 진행 중 회차를 취소하지 않는다");
+  assert.equal(f.fetches(),1);
+});
+
+for(const action of ["real","pause","end","destroy"])test(`팀 목록 대기 중 ${action} 이후 늦은 목록은 촬영을 시작하지 않는다`,async t=>{
+  const f=await delayedTeamSites(t);
+  assert.equal(f.posts().length,0);
+  if(action==="real")await f.real();
+  else if(action==="pause")f.panel.pause();
+  else if(action==="end")await f.panel.endSituation();
+  else f.panel.destroy();
+  await f.resolve();
+  assert.equal(f.posts().length,0);
+  if(action==="pause" || action==="end"){
+    if(action==="pause")await f.panel.resume();else await f.panel.openSituation();
+    await settle();
+    assert.equal(f.posts().length,1);
+    assert.ok(f.posts()[0].body.camera_ids.includes(f.teamId));
+  }
+});
+
+test("팀 목록 읽기 실패는 공공 CCTV로 한 번만 촬영하며 반복 갱신에도 중복 요청하지 않는다",async t=>{
+  const f=await delayedTeamSites(t);
+  assert.equal(f.posts().length,0);
+  await f.resolve(false);
+  assert.equal(f.warnings.length,1);
+  assert.equal(f.posts().length,1);
+  assert.deepEqual(f.posts()[0].body.camera_ids,[...f.baseIds].sort());
+  await f.panel.refreshVehicle();await settle();
+  assert.equal(f.posts().length,1);assert.equal(f.fetches(),1);
+});
 
 test("#421 기본 GIS는 출동 전 선택한 시나리오의 카메라를 사진창·도로 판정에 전달하고 real 전환 시 해제한다",async t=>{
   const source=readFileSync(new URL("../web/js/main.js",import.meta.url),"utf8").replace(/^import .+;\r?$/gm,"");

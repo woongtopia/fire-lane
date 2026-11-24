@@ -1777,7 +1777,7 @@ test("반대 방향의 실제 장동로43번길 사진은 같은 후보 구간�
   assert.equal(roadByPhoto.get(first.photo.url),roadByPhoto.get(second.photo.url));
   for(const layer of ui.roadLayers.values()) layer.layout.visibility="none";
   ui.fire("m-cctv-sign",{cctv_site_id:first.group.siteId});
-  // 2026-11-23 사용자 요청: 같은 도로를 양쪽으로 찍는 CCTV는 고른 사진의 촬영 방향 쪽만 칠한다(DECISIONS §459).
+  // 2026-11-23 사용자 요청: 같은 도로를 양쪽으로 찍는 CCTV는 고른 사진의 촬영 방향 쪽만 칠한다(DECISIONS §461).
   const site=cctvs.features.find(feature=>feature.properties.cctv_site_id===first.group.siteId).geometry.coordinates;
   const latitudes=()=>ui.nearbySource.data.features.flatMap(feature=>feature.geometry.coordinates.map(point=>point[1]));
   assertPhotoRoad(ui,first.photo);

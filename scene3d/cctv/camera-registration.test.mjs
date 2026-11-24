@@ -19,6 +19,28 @@ const registeredCamera = (index = 56, id = stableId) => ({
 const selection = () => ({ siteId: "gis-cctv-site-56", directionIndex: 0 });
 const fixture = () => ({ cameras: [registeredCamera(), registeredCamera(51, secondStableId)] });
 const metadata = (current, snapshot) => ({ site_id: current.siteId, ...snapshot });
+
+test('team camera registration requires its own source and carries it into capture metadata',()=>{
+  const id='CCTV-b2353ec753b15bbb98ab7609644b2641';
+  const team={...registeredCamera(),id,source_feature_index:null,team_source_feature_index:0,
+    source_path:'web/real-cctv-sites.geojson',source_sha256:'a'.repeat(64),source_properties:{cctv_site_id:id}};
+  const data={...fixture(),team_source:{path:team.source_path,sha256:team.source_sha256}};
+  data.cameras.push(team);
+  const current={siteId:id}, captured=captureCameraRegistration(current,data);
+  assert.equal(captured.cctv_site_id,id);
+  assert.equal(captured.source_feature_index,null);
+  assert.equal(captured.source_path,team.source_path);
+  assert.equal(captured.team_source_feature_index,0);
+  assert.equal(getCaptureRegistrationError(metadata(current,captured)),null);
+  for(const key of ['source_path','source_sha256','team_source_feature_index']) {
+    const invalid=structuredClone(data);delete invalid.cameras.at(-1)[key];
+    assertUnavailable(captureCameraRegistration(current,invalid));
+    const invalidCapture=metadata(current,captured);delete invalidCapture[key];
+    assert.ok(getCaptureRegistrationError(invalidCapture));
+  }
+  const invalid=structuredClone(data);delete invalid.team_source;
+  assertUnavailable(captureCameraRegistration(current,invalid));
+});
 function assertUnavailable(snapshot) {
   assert.equal(snapshot.cctv_site_id, null);
   assert.equal(snapshot.source_feature_index, null);
@@ -177,26 +199,27 @@ const snapshotPaths = {
   source: new URL("../../web/data/cctv.geojson", import.meta.url),
 };
 const snapshotOptions = { skip: !Object.values(snapshotPaths).every(existsSync)
-  && "로컬 GIS/GCTV 확장 생성 자료가 없어 실제 104개 CCTV 대조를 건너뜁니다." };
+  && "로컬 GIS/GCTV 확장 생성 자료가 없어 실제 105개 CCTV 대조를 건너뜁니다." };
 const hash = bytes => createHash("sha256").update(bytes).digest("hex");
 
-test("all 104 actual expanded GCTVs preserve the GIS stable ID, including GCTV4 and the added sites", snapshotOptions, () => {
+test("104 public GCTVs and the appended team site preserve their stable IDs and separate sources", snapshotOptions, () => {
   const bytes = Object.fromEntries(Object.entries(snapshotPaths).map(([key, path]) => [key, readFileSync(path)]));
   const data = Object.fromEntries(Object.entries(bytes).map(([key, value]) => [key, JSON.parse(value)]));
   const hashes = { site: hash(bytes.baseSite), baseCameras: hash(bytes.baseData), gisExpansion: hash(bytes.gisExtension) };
   const expandedSite = mergeGisExpansion(data.baseSite, data.gisExtension, hashes.site);
   const merged = mergeCctvExpansion(data.baseData, data.baseSite, expandedSite, data.extension, hashes);
-  assert.equal(merged.cameras.length, 104);
-  assert.equal(data.extension.cameras.length, 100);
+  assert.equal(merged.cameras.length, 105);
+  assert.equal(data.extension.cameras.length, 101);
   assert.equal(data.source.features.length, 104);
   assert.equal(merged.cameras[3].id, "gis-cctv-site-56", "GCTV4 source mapping changed");
   assert.equal(captureCameraRegistration({ siteId: merged.cameras[3].id }, merged.data).cctv_site_id, stableId);
-  const reordered = { cameras: [...merged.cameras].reverse() };
+  const reordered = { ...merged.data, cameras: [...merged.cameras].reverse() };
   const seen = new Set();
   for (const camera of merged.cameras) {
     const current = { siteId: camera.id };
     const snapshot = captureCameraRegistration(current, merged.data);
-    const expected = data.source.features[camera.source_feature_index].properties.cctv_site_id;
+    const expected = camera.source_feature_index === null ? camera.id
+      : data.source.features[camera.source_feature_index].properties.cctv_site_id;
     assert.equal(snapshot.cctv_site_id, expected, `${camera.id}: source GIS ID changed`);
     assert.equal(snapshot.source_feature_index, camera.source_feature_index);
     assert.equal(snapshot.registration_reason, null);
@@ -204,7 +227,7 @@ test("all 104 actual expanded GCTVs preserve the GIS stable ID, including GCTV4 
     assert.deepEqual(captureCameraRegistration(current, reordered), snapshot, `${camera.id}: positional lookup leaked into identity`);
     seen.add(snapshot.cctv_site_id);
   }
-  assert.equal(seen.size, 104);
+  assert.equal(seen.size, 105);
 });
 
 

@@ -1,0 +1,87 @@
+{
+  "experiment_id": "EXP-20261123-03",
+  "checked_at": "2026-11-23T05:40:33.784Z",
+  "scope": "Prepared inputs and production-loader derived directions; not field visibility or image AI accuracy.",
+  "command": [
+    "C:\\Program Files\\nodejs\\node.exe",
+    "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-team-cctv-3d-20261123\\data\\field\\experiments\\EXP-20261123-03\\verification-support\\compare-public-cctv.mjs",
+    "C:/Users/aica_/AppData/Local/Temp/firelane-width-dev-20261123",
+    "C:/Users/aica_/AppData/Local/Temp/firelane-team-cctv-3d-20261123",
+    "data/field/experiments/EXP-20261123-03/verification-support/public-cctv-preservation.json"
+  ],
+  "baseline": {
+    "repo": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-width-dev-20261123",
+    "head": "ec52fb971b7b3740e3420dea34f05fc5f0da0115",
+    "input_sha256": {
+      "scene3d/gis/generated/site.json": "6710ca6bf7968f41a87127c41756a64c1679e7f59d22c68b6d2f3dd72042ca54",
+      "scene3d/cctv/generated/cameras.json": "8266be75acbbe6e57e0009ef56244c61659561931d71777ff0ead44a6126c735",
+      "scene3d/gis/generated/expansion.json": "aef48a89b4acf797e95b9b730c62d07f6b446f83c14bb7e57939f97ae521ae4a",
+      "scene3d/cctv/generated/camera-expansion.json": "8c813a85bae43497e3d74a2867ed192f7fc215ab1de6072e0430721dc4fd6d72"
+    },
+    "sites": 104,
+    "directions": 305
+  },
+  "candidate": {
+    "repo": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-team-cctv-3d-20261123",
+    "head": "ec52fb971b7b3740e3420dea34f05fc5f0da0115",
+    "worktree_changes_used": true,
+    "input_sha256": {
+      "scene3d/gis/generated/site.json": "6710ca6bf7968f41a87127c41756a64c1679e7f59d22c68b6d2f3dd72042ca54",
+      "scene3d/cctv/generated/cameras.json": "8266be75acbbe6e57e0009ef56244c61659561931d71777ff0ead44a6126c735",
+      "scene3d/gis/generated/expansion.json": "aef48a89b4acf797e95b9b730c62d07f6b446f83c14bb7e57939f97ae521ae4a",
+      "scene3d/cctv/generated/camera-expansion.json": "609ee55dad9c576927d0f948564b07495ebf807b4c7b771dc2e5a54777df267a"
+    },
+    "sites": 105,
+    "directions": 309
+  },
+  "comparison": {
+    "public_camera_records_changed": 0,
+    "public_road_sites_changed": 0,
+    "changed_camera_ids": [],
+    "changed_road_site_ids": [],
+    "public_display_order_preserved": true
+  },
+  "added_team_camera": {
+    "gctv_number": 105,
+    "id": "CCTV-b2353ec753b15bbb98ab7609644b2641",
+    "lonlat": [
+      126.925305,
+      35.149974
+    ],
+    "source_position_m": [
+      -126.166,
+      247.883
+    ],
+    "trial_position_m": [
+      -126.15760985691426,
+      247.8815856574421
+    ],
+    "directions": [
+      {
+        "id": "CCTV-b2353ec753b15bbb98ab7609644b2641:DM-193199-283765-367J:north",
+        "heading_deg": 10.225487154362554,
+        "direct_road_id": "DM-193199-283765-367J",
+        "width_m": 5.02
+      },
+      {
+        "id": "CCTV-b2353ec753b15bbb98ab7609644b2641:DM-193243-283727-367J:east",
+        "heading_deg": 99.73514191748995,
+        "direct_road_id": "DM-193243-283727-367J",
+        "width_m": 4.57
+      },
+      {
+        "id": "CCTV-b2353ec753b15bbb98ab7609644b2641:DM-193192-283724-JFYG:south",
+        "heading_deg": 189.55456681692647,
+        "direct_road_id": "DM-193192-283724-JFYG",
+        "width_m": 4.03
+      },
+      {
+        "id": "CCTV-b2353ec753b15bbb98ab7609644b2641:DM-193158-283742-367J:west",
+        "heading_deg": 280.0458994635671,
+        "direct_road_id": "DM-193158-283742-367J",
+        "width_m": 4.26
+      }
+    ]
+  },
+  "passed": true
+}

@@ -1,10 +1,9 @@
-/* Fire-Lane · real 전용 추가 CCTV 지점
+/* Fire-Lane · 팀 추가 CCTV 지점
    ────────────────────────────────────────────────────────────
    공공 CCTV 대장(data/cctv.geojson, 파이프라인 발행)에 없는 팀 추가 지점을
-   real 데이터셋(현장 사진)에서만 기존 CCTV와 같은 마커로 보인다(DECISIONS §448).
-   simulation에서는 보이지 않는다 — 3D 장면에 그 카메라가 없어 촬영할 수 없다.
+   real(현장 사진)과 simulation(3D 촬영) 모두에서 기존 CCTV와 같은 마커로 보인다.
 
-   정본은 web/real-cctv-sites.geojson 하나다. 서버도 같은 파일로 real 사진 등록을 받는다.
+   정본은 web/real-cctv-sites.geojson 하나다. 서버와 3D도 같은 파일의 안정 ID를 쓴다.
    S.DATA.cctv 를 「대장 + 추가 지점」으로 바꿔 끼우므로 사진창·경로 CCTV 목록·출동 범위가
    따로 고칠 것 없이 같은 목록을 본다. 파일이 없거나 형식이 틀리면 추가 지점 없이 동작한다.
    ──────────────────────────────────────────────────────────── */
@@ -21,15 +20,15 @@ const SITE_ID = /^CCTV-[0-9a-f]{32}$/;
    (일부만 받으면 어느 지점이 빠졌는지 화면에서 알 수 없다). */
 export function parseRealCctvSites(value, baseIds = []){
   if(value?.type !== "FeatureCollection" || !Array.isArray(value.features))
-    throw new Error("real 추가 CCTV 목록 형식을 확인할 수 없습니다.");
+    throw new Error("팀 추가 CCTV 목록 형식을 확인할 수 없습니다.");
   const seen = new Set(baseIds);
   return value.features.map(feature => {
     const id = feature?.properties?.cctv_site_id, c = feature?.geometry?.coordinates;
     if(feature?.type !== "Feature" || feature.geometry?.type !== "Point" || !Array.isArray(c) || c.length !== 2
       || !c.every(Number.isFinite) || Math.abs(c[0]) > 180 || Math.abs(c[1]) > 90
       || typeof id !== "string" || !SITE_ID.test(id))
-      throw new Error("real 추가 CCTV의 좌표 또는 ID 형식이 올바르지 않습니다.");
-    if(seen.has(id)) throw new Error("real 추가 CCTV의 ID가 다른 지점과 겹칩니다.");
+      throw new Error("팀 추가 CCTV의 좌표 또는 ID 형식이 올바르지 않습니다.");
+    if(seen.has(id)) throw new Error("팀 추가 CCTV의 ID가 다른 지점과 겹칩니다.");
     seen.add(id);
     return feature;
   });
@@ -63,17 +62,17 @@ export function createRealCctvSites({state = S, config = CONFIG, fetcher = (...a
     return true;
   }
   function load(){
-    loading ??= Promise.resolve().then(() => fetcher(REAL_CCTV_SITES_URL)).then(response => {
-      if(!response.ok) throw new Error(`real 추가 CCTV 목록을 읽지 못했습니다(${response.status}).`);
+    loading ??= Promise.resolve().then(() => fetcher(REAL_CCTV_SITES_URL, {signal:AbortSignal.timeout(15000)})).then(response => {
+      if(!response.ok) throw new Error(`팀 추가 CCTV 목록을 읽지 못했습니다(${response.status}).`);
       return response.json();
     }).then(value => {
       extra = parseRealCctvSites(value, state.DATA.cctv?.features?.map(f => f.properties?.cctv_site_id));
-    }).catch(error => { extra = []; warn("real 추가 CCTV 지점 없이 진행합니다.", error); });
+    }).catch(error => { extra = []; warn("팀 추가 CCTV 지점 없이 진행합니다.", error); });
     return loading;
   }
-  /* dataset: "real" 이면 추가 지점을 보이고, 그 밖(simulation·연결 전)에는 대장만 보인다. */
+  /* real·simulation은 같은 추가 지점을 쓰고, 연결 전에는 대장만 보인다. */
   async function setDataset(dataset){
-    wanted = dataset === "real";
+    wanted = dataset === "real" || dataset === "simulation";
     if(wanted && extra === null) await load();
     return apply();
   }

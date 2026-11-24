@@ -104,6 +104,21 @@ test("노랑 구간만 모으고 각 구간에 연결된 사진을 전부 붙인
   assert.equal(collectYellowRoads(result(feature("road-a","needs_cv")),{status:"loading",groups:[],roadLinks:new Map()}).roads[0].photos.length,0);
 });
 
+test("팀 CCTV의 simulation 사진도 같은 촬영 회차·도로·방향이면 노랑 구간 판단창에 연결한다",t=>{
+  const siteId="CCTV-b2353ec753b15bbb98ab7609644b2641";
+  const photo=(url,bearing,requestId="request-a")=>({url,shared:true,dataset:"simulation",siteId,roadId:"road-a",
+    captureContextId:"context-a",captureRequestId:requestId,
+    captureItem:{camera_id:siteId,road_segment_id:"road-a",direction_id:`${siteId}:road-a:${bearing}`}});
+  const source={status:"ready",dataset:"simulation",captureScope:{contextId:"context-a",requestId:"request-a"},
+    groups:[{siteId,photos:[photo("./team.jpg","north"),photo("./away.jpg","south"),photo("./old.jpg","north","old")]}],
+    roadLinks:new Map(["./team.jpg","./away.jpg","./old.jpg"].map(url=>[url,"road-a"]))};
+  const ui=setup(t,{support:photoSupport(source),getCctvFeatures:()=>[cctvAt(siteId,[0,0])]});
+  ui.popup.setRoute(result(feature("road-a","needs_cv")),"team-route");
+  assert.deepEqual(ui.findAll(".route-review-photo").map(row=>row.dataset.photoUrl),["./team.jpg"]);
+  ui.support.publish({...source,captureScope:{contextId:"context-a",requestId:"request-b"}});
+  assert.deepEqual(ui.findAll(".route-review-photo"),[]);
+});
+
 test("분할된 노랑 구간에서 부모 도로로 판단을 저장하고 다른 조각이 남아도 조회·초기화한다",async t => {
   const ui = setup(t);
   const splitRoute = (...pieces) => ({...result(...pieces),splitParents:{"piece-1":"road-a","piece-2":"road-a"}});

@@ -67,6 +67,21 @@ test("3D 사진이 오기 전에도 같은 GIS 지점·원천 순번·도로로 
   assert.equal(check("gis-cctv-site-4:road:east", {camera_id:"other"}), false);
 });
 
+test("팀 CCTV의 안정 ID 방향은 같은 지점·도로만 연결하고 잘못된 순번·지점·방위는 거절한다", () => {
+  const siteId="CCTV-b2353ec753b15bbb98ab7609644b2641";
+  const matches=createRouteDirectionMatcher(route(feature("road",start,point(12,0))),start);
+  const check=(direction,more={})=>matches({siteId,siteCoordinates:start,sourceFeatureIndex:104,roadId:"road",
+    captureItem:{camera_id:siteId,road_segment_id:"road",direction_id:direction,...more}});
+  assert.equal(check(`${siteId}:road:east`),true);
+  assert.equal(check(`${siteId}:road:west`),false);
+  for(const invalid of ["CCTV-"+"f".repeat(32)+":road:east",`${siteId}:other:east`,`${siteId}:cardinal:east`,
+    `${siteId}:road:east:branch-a`,"gis-cctv-site-103:road:east"]){
+    assert.equal(check(invalid),false,invalid);
+  }
+  assert.equal(check(`${siteId}:road:east`,{camera_id:"CCTV-"+"f".repeat(32)}),false);
+  assert.equal(check(`${siteId}:road:east`,{road_segment_id:"other"}),false);
+});
+
 test("현장 사진 18장과 실제 GCTV 4지점 13방향을 GIS 도로 자료에 연결한다", () => {
   const roadMap = new Map(actual("../web/data/segments.geojson").features.map(r => [r.properties.seg_uid, r]));
   const groups = actual("../web/demo-photo-sites.json").groups;
