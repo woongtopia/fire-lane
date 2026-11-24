@@ -119,13 +119,21 @@ test("a wide enclosed road island cannot substitute for the connected narrow cor
   assert.ok(result.bottleneck.free_line[1].x<=200);
 });
 
-test("an obstacle on the near-row centre starts from both side gaps instead of stopping",()=>{
+function sideEvidence(result, ratio){
+  near(result.ratio,ratio);
+  near(result.bottleneck.free_px/result.bottleneck.total_px,ratio);
+  assert.equal(result.status,"unavailable");
+  assert.equal(result.width_m,null);
+  assert.equal(result.passability,null);
+  assert.match(result.reason,/옆 통로/);
+}
+
+test("an obstacle on the near-row centre retains both side paths for review",()=>{
   const decoded=road(),y=middle(decoded);
   paint(decoded,30,y,50,74,13);
   const result=estimateRoadMinimum(decoded,6);
-  estimated(result);near(result.width_m,2);
+  sideEvidence(result,20/60);
   assert.equal(result.diagnostics.multiple_complete_paths,true);
-  assert.match(result.reason,/옆 통로에서 출발/);
   assert.deepEqual(estimateRoadMinimum(decoded,6),result);
 });
 
@@ -135,10 +143,64 @@ test("a central pocket that ends under the obstacle falls back to the side gaps"
   // Road visible between the wheels: it holds the near-row centre but stops two rows up.
   paint(decoded,35,scan.mask_y_end-1,45,scan.mask_y_end+1);
   const result=estimateRoadMinimum(decoded,6);
-  estimated(result);near(result.width_m,1.5);
-  assert.match(result.reason,/옆 통로에서 출발/);
+  sideEvidence(result,15/60);
   // The pocket (10 px) and the two 15 px gaps are never added together.
   assert.ok(result.bottleneck.free_px<=150+1e-9);
+});
+
+for(const barrier of ["vehicle labels","DaCUP obstacles"]){
+  test(`fallback excludes a 17-pixel island surrounded by ${barrier} beyond the scan`,()=>{
+    const decoded=road();
+    const pixels=barrier==="vehicle labels" ? decoded.labels : new Uint8Array(decoded.labels.length);
+    const obstacle=barrier==="vehicle labels" ? 13 : 1;
+    if(barrier==="DaCUP obstacles") decoded.obstacles=pixels;
+    // The 17-pixel island reaches both ends of the ROI but is enclosed outside it.
+    for(let y=12;y<70;y++) pixels.fill(obstacle,y*80+14,y*80+69);
+    for(let y=16;y<67;y++) pixels.fill(0,y*80+20,y*80+37);
+    const result=estimateRoadMinimum(decoded,6);
+    sideEvidence(result,4/60);
+    near(result.bottleneck.free_line[0].x,100);
+    near(result.bottleneck.free_line[1].x,140);
+  });
+}
+
+test("a retry with no complete side path retains no bottleneck or ratio",()=>{
+  const decoded=road(),last=estimateRoadMinimum(decoded,6).scan.mask_y_end;
+  decoded.obstacles=new Uint8Array(decoded.labels.length);
+  decoded.obstacles.fill(1,last*80+30,last*80+50);
+  decoded.obstacles.fill(1,(last-1)*80+10,(last-1)*80+70);
+  const result=estimateRoadMinimum(decoded,6);
+  assert.equal(result.status,"unavailable");
+  assert.equal(result.width_m,null);
+  assert.equal(result.bottleneck,null);
+  assert.equal(result.ratio,null);
+  assert.equal(result.diagnostics.far_endpoint_count,0);
+});
+
+test("the existing single off-centre entrance still yields a metric width",()=>{
+  const decoded=road(),last=estimateRoadMinimum(decoded,6).scan.mask_y_end;
+  decoded.obstacles=new Uint8Array(decoded.labels.length);
+  decoded.obstacles.fill(1,last*80+10,last*80+49);
+  const result=estimateRoadMinimum(decoded,6);
+  estimated(result);
+  near(result.width_m,2.1);
+  near(result.bottleneck.free_line[0].x,490);
+  near(result.bottleneck.free_line[1].x,700);
+});
+
+test("a sole off-centre strip enclosed by obstacles cannot supply even a pixel candidate",()=>{
+  const decoded=road();
+  decoded.obstacles=new Uint8Array(decoded.labels.length);
+  for(let y=12;y<70;y++) decoded.obstacles.fill(1,y*80+10,y*80+70);
+  // One off-centre pixel per row is clear through the ROI only. The rows
+  // immediately above and below this strip block it from the surrounding road.
+  for(let y=16;y<67;y++) decoded.obstacles[y*80+20]=0;
+  const result=estimateRoadMinimum(decoded,6);
+  assert.equal(result.status,"unavailable");
+  assert.equal(result.width_m,null);
+  assert.equal(result.ratio,null);
+  assert.equal(result.bottleneck,null);
+  assert.equal(result.diagnostics.far_endpoint_count,0);
 });
 
 test("a central run that reaches the far edge is kept even when a side gap is wider",()=>{

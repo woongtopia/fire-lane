@@ -44,24 +44,39 @@ export function validateRoadRoi(points,source){
     points:points.map(({x,y})=>({x,y}))};
 }
 
-function dominantRoadRows(decoded){
+function floodRoad({width,height,labels},seeds,seen,queue,obstacles){
+  let head=0,tail=0;
+  const visit=index=>{
+    if(seen[index] || labels[index]!==0 || obstacles?.[index]) return;
+    seen[index]=1;
+    queue[tail++]=index;
+  };
+  for(const seed of seeds) visit(seed);
+  while(head<tail){
+    const pixel=queue[head++],x=pixel%width,y=Math.floor(pixel/width);
+    if(x>0) visit(pixel-1);
+    if(x+1<width) visit(pixel+1);
+    if(y>0) visit(pixel-width);
+    if(y+1<height) visit(pixel+width);
+  }
+  return tail;
+}
+
+// An obstacle can split the semantic road. Trace only free pixels reachable
+// from the near end of the same full-image component that supplied the ROI.
+export function roadReachableFromEntrance(decoded,entrance){
+  const seen=new Uint8Array(decoded.labels.length);
+  floodRoad(decoded,entrance,seen,new Int32Array(seen.length),decoded.obstacles);
+  return seen;
+}
+
+function dominantRoadRows(decoded,includeEntrance){
   const {width,height,labels} = decoded;
   const seen = new Uint8Array(labels.length), queue = new Int32Array(labels.length);
   let best = null, totalRoadPixels = 0;
   for(let seed=0;seed<labels.length;seed++){
     if(labels[seed] !== 0 || seen[seed]) continue;
-    let head = 0, tail = 1;
-    queue[0] = seed; seen[seed] = 1;
-    const visit = index => {
-      if(!seen[index] && labels[index] === 0){ seen[index] = 1; queue[tail++] = index; }
-    };
-    while(head < tail){
-      const pixel = queue[head++], x = pixel%width, y = Math.floor(pixel/width);
-      if(x > 0) visit(pixel-1);
-      if(x+1 < width) visit(pixel+1);
-      if(y > 0) visit(pixel-width);
-      if(y+1 < height) visit(pixel+width);
-    }
+    const tail = floodRoad(decoded,[seed],seen,queue);
     totalRoadPixels += tail;
     // A tie keeps the first component in row-major order; distinct components are not joined.
     if(!best || tail > best.pixels){
@@ -72,18 +87,22 @@ function dominantRoadRows(decoded){
         left[y] = Math.min(left[y],x); right[y] = Math.max(right[y],x); counts[y]++;
       }
       best = {pixels:tail,left,right,counts};
+      if(includeEntrance){
+        const nearStart = counts.findLastIndex(count=>count>0)*width;
+        best.entrance = queue.subarray(0,tail).filter(pixel=>pixel>=nearStart);
+      }
     }
   }
   return {best,totalRoadPixels};
 }
 
-export function proposeRoadRoi(decoded){
+export function proposeRoadRoi(decoded,{includeEntrance=false}={}){
   const failure = (status,reason) => ({status,reason,points:[],method:ROAD_ROI_METHOD});
   // Reuse the measurement module's strict mask/source/label contract without sampling a line.
   if(inspectMaskLine(decoded,[]).status !== "incomplete")
     return failure("invalid","원본 크기와 도로 분할 마스크를 확인할 수 없습니다.");
   const {width,height,source} = decoded;
-  const {best,totalRoadPixels} = dominantRoadRows(decoded);
+  const {best,totalRoadPixels} = dominantRoadRows(decoded,includeEntrance);
   if(!best || best.pixels < Math.max(8,Math.ceil(width*height*0.02)))
     return failure("insufficient","연결된 도로 픽셀이 부족합니다. 원본 사진에서 전체 도로 영역을 직접 지정해 주세요.");
   const rows = [];
@@ -117,6 +136,7 @@ export function proposeRoadRoi(decoded){
     return failure("insufficient","보이는 도로 경계를 안정적인 사각형으로 제안하지 못했습니다. 원본에서 영역을 직접 지정해 주세요.");
   return {status:"ready",reason:"가장 큰 연결 도로 영역의 보이는 경계로 만든 초안입니다. 차량에 가려진 전체 경계를 복원한 결과가 아니므로 네 꼭짓점을 확인·수정해 주세요.",
     points:checked.points,method:ROAD_ROI_METHOD,
+    ...(includeEntrance ? {entrance:best.entrance} : {}),
     support:{component_pixels:best.pixels,total_road_pixels:totalRoadPixels,rows:central.length,
       mask_y_range:[far.y,near.y],band_count:2,band_rows:bandSize}};
 }
