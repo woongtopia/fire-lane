@@ -19,7 +19,7 @@ import { apartmentPlaces } from "./apartment-candidates.js";
 import { createMapAssessment } from "./ui/map-assessment.js";
 import { cctvPhotoAccess } from "./ui/cctv-photo-access.js";
 import { mountLoginStatus, mountPublicDataset, mountTokenForm, newBrowserId,useLoginAccount,usePublicAccess } from "./api-client.js";
-import { widthEdgePolicy, widthOriginalText, widthPassabilityText } from "./road-assessment/width-policy.js";
+import { widthEdgePolicy, widthOriginalText, widthPassabilityText, describeRealPhotoOriginal } from "./road-assessment/width-policy.js";
 import { initPanelResize } from "./ui/panel-resize.js";
 import { initPanelCollapse } from "./ui/panel-collapse.js";
 import { createCapturePanel } from "./ui/capture-panel.js";
@@ -64,7 +64,9 @@ const sharedJudgments=createSharedManualJudgments({request:sharedPhotoApi.readWi
 const sharedIncident=createSharedIncident({request:sharedPhotoApi.readWidths});
 const manualReview = createPhotoReview({frames:judgmentFrames,sharedApi:sharedJudgments,dispatch:sharedIncident,
   photoStore:roadWidths,getFeatures:() => S.DATA.segRaw || [],fetchImpl:sharedPhotoApi.fetchEvidence,
-  describeOriginal:(_roadId,vehicle,feature)=>{
+  describeOriginal:(_roadId,vehicle,feature,photo,proof)=>{
+    if(photo?.shared && photo.dataset==="real")return describeRealPhotoOriginal(photo,_roadId,vehicle,
+      {photoStore:roadWidths,directionSnapshot:sharedIncident.state().snapshot,proof});
     if(!feature)return "AI 원본: 확인할 결과 없음";
     const original=widthEdgePolicy(vehicle?.width,{photoStore:roadWidths,
       vehicleProfileId:roadWidths.getVehicleSelection().id,sharedWidthComparison:true})

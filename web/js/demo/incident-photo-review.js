@@ -121,7 +121,8 @@ export function createIncidentPhotoReview({frames,api,photoStore,notify,dispatch
         const message=photo.captureNeedsReuseProof ? "새 통행값 미확인 · 공용 서버가 원본 방향과 사진 재사용 근거를 확인한 뒤 판단을 저장합니다."
           : row?.status==="needs_review" ? "사진 변화가 이어져 다시 판단해야 합니다."
           : record ? "이 판단이 공용 신고 경로에 적용 중입니다." : "선택하면 이 신고를 연 다른 화면에도 반영됩니다.";
-        return {shared:true,authoritative:true,directionObservation:t.directionObservation,enabled:Boolean(entry.result) && !t.readOnly && !entry.result.writeError,
+        return {shared:true,authoritative:true,directionObservation:t.directionObservation,photoEvidence:entry.result,
+          enabled:Boolean(entry.result) && !t.readOnly && !entry.result.writeError,
           revocable:Boolean(canCancel),cancelId:canCancel ? row.judgment_id : null,
           contextKey:JSON.stringify([keyOf(t),row?.judgment_id,row?.version]),history:row ? `이 신고 · ${row.updated_at}` : "",
           message:writeErrors.get(keyOf(t)) || entry.error || t.readOnly || entry.result?.writeError ||
@@ -135,7 +136,7 @@ export function createIncidentPhotoReview({frames,api,photoStore,notify,dispatch
           && ["active","needs_review"].includes(row.status);
       });
       const cancelId=record && savedTargets.has(record.id) ? record.id : own?.judgment_id;
-      return {enabled:Boolean(entry.result) && !t.readOnly && !entry.result.writeError,
+      return {photoEvidence:entry.result,enabled:Boolean(entry.result) && !t.readOnly && !entry.result.writeError,
         revocable:Boolean(cancelId),cancelId,contextKey:keyOf(t),shared:true,history,
         message:writeErrors.get(keyOf(t)) || entry.error || t.readOnly || entry.result?.writeError || (!entry.result ? "서버 판단 이력을 확인하는 중입니다."
           : record ? "이번 신고·탭 경로에 적용 중입니다. 공용 서버에는 판단 이력이 저장됩니다."

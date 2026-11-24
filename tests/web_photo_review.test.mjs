@@ -1,12 +1,17 @@
 /* 합성 사진 바이트·도로 자료로 임시 판단의 근거 묶음과 비동기 수명을 검증한다.
    실제 사진 정확도·현장 통행 가능성을 검증하는 시험은 아니다. */
 import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
 import test from "node:test";
+import vm from "node:vm";
 import {createManualJudgments} from "../web/js/demo/manual-judgments.js";
 import {createPhotoReview,reviewVehicleKey} from "../web/js/demo/photo-review.js";
 import {createIncidentFrameReview} from "../web/js/road-assessment/incident-frame-review.js";
 import {createSharedManualJudgments} from "../web/js/shared-manual-judgments.js";
 import {blockedIncidentRoads,createSharedIncident} from "../web/js/shared-incident.js";
+
+globalThis.CONFIG=vm.runInNewContext(readFileSync(new URL("../web/config.js",import.meta.url),"utf8")+"\nCONFIG;");
+const {describeRealPhotoOriginal}=await import("../web/js/road-assessment/width-policy.js");
 
 const hash = "a".repeat(64), updatedHash = "b".repeat(64);
 const now = 1_800_000_000_000;
@@ -50,11 +55,28 @@ function setup(t,{storage=memoryStorage(),fetcher,digest=async()=>hash,initialSt
     }});
   review.setPhotos(groups);review.setRoadLinks(associations);review.setVehicle({...vehicle});
   t.after(()=>review.destroy());
-  return {review,store,storage,photos,groups,associations,features,state,requests,listeners,
+  return {review,store,photoStore,storage,photos,groups,associations,features,state,requests,listeners,
     publish(){for(const listener of [...listeners])listener();},
     async ready(photo=photos[0],road=roadInfo){review.getState(photo,road);await flush();return review.getState(photo,road);},
     save(extra={}){return review.save(photos[0],roadInfo,{...input,...extra});}};
 }
+
+test("#519 사진 상태 조회는 선택 사진을 원본 설명에 전달하고 도로 목록 조회는 사진 없이 유지한다",t=>{
+  const seen=[];
+  const ui=setup(t,{describeOriginal:(roadId,selectedVehicle,feature,photo)=>{
+    seen.push({roadId,selectedVehicle,feature,photo});
+    return {text:"사진별 근거",verdict:"unknown",widthM:null};
+  }});
+  for(const photo of ui.photos){
+    ui.review.getState(photo,roadInfo);
+    assert.equal(seen.at(-1).photo,photo);
+    assert.equal(seen.at(-1).roadId,"alley");
+    assert.equal(seen.at(-1).selectedVehicle.id,vehicle.id);
+    assert.equal(seen.at(-1).feature,ui.features[0]);
+  }
+  ui.review.getRoadState("alley");
+  assert.equal(seen.at(-1).photo,null,"경로·목록의 도로 단위 설명에 사진을 임의로 고르지 않는다");
+});
 
 test("공유 사진은 서버 저장 성공 뒤에만 이 신고 경로에 적용하고 타 신고 이력은 참고로 표시한다",async t=>{
   const frames=createIncidentFrameReview(),pending=deferred(),calls=[];
@@ -214,7 +236,8 @@ test("#517 실패한 real 사진의 가능·불가를 서버에 기록하고 nul
   const observed={camera_id:"site-one",road_segment_id:"alley",direction_id:"north",photo_id:"photo-1",photo_version:1,
     analysis_result_id:null,ai_color:null,free_width_m:null};
   const cachedAnalysis={status:"succeeded",photo_id:"photo-1",version:1,is_current:true,
-    result:{road_segment_id:"alley",vehicle_profile_id:vehicle.id,analysis_result_id:"cached-success",color:"green",free_width_m:4}};
+    result:{road_segment_id:"alley",vehicle_profile_id:vehicle.id,analysis_result_id:"cached-success",color:"green",
+      raw_free_width_m:4.3,free_width_m:4}};
   const snapshot={incident_id:incidentId,dataset:"real",vehicle_profile_id:vehicle.id,scenario_id:null,
     origin:[126.91,35.15],destination:[126.92,35.15],judgments:[],
     direction_observations:[{...observed,analysis_result_id:"cached-success",ai_color:"green",free_width_m:4}],
@@ -233,8 +256,10 @@ test("#517 실패한 real 사진의 가능·불가를 서버에 기록하고 nul
   };
   const dispatch=createSharedIncident({request}),sharedApi=createSharedManualJudgments({request});
   await dispatch.open(incidentId,"real");
-  const ui=setup(t,{dispatch,sharedApi,frames:createIncidentFrameReview(),initialState:{dataset:"real",source:"shared"},
-    describeOriginal:()=>({text:"분석 실패",verdict:"unknown",widthM:null,reason:"width_unavailable"})});
+  const ui=setup(t,{dispatch,sharedApi,frames:createIncidentFrameReview(),initialState:{dataset:"real",source:"shared",
+    statusVehicle:{id:vehicle.id,input_width_m:vehicle.width}},
+    describeOriginal:(roadId,selectedVehicle,_feature,photo,proof)=>describeRealPhotoOriginal(photo,roadId,selectedVehicle,
+      {photoStore:ui.photoStore,directionSnapshot:dispatch.state().snapshot,proof})});
   let photo={...ui.photos[0],siteId:"site-one",photoId:"photo-1",roadId:"alley",dataset:"real",shared:true,version:1,
     analysis:cachedAnalysis};
   ui.review.setPhotos([{photos:[photo]}]);ui.review.setConnection({mode:"shared",dataset:"real"});ui.review.setIncident(incidentId);

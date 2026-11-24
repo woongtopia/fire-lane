@@ -3,6 +3,7 @@
 import { vColor } from "../verdict.js";
 import { photoWidthObservations } from "../demo/road-widths.js";
 import { WIDTH_DEDUCTION_M,hasCorrectedWidth } from "./measured-width.js";
+import { realDirectionObservation } from "../shared-manual-judgments.js";
 export { WIDTH_DEDUCTION_M };
 
 // 노랑 상한 정본은 src/firelane/seg/vehicle.py. 이 사본은 tests/test_guards.py가 대조한다.
@@ -24,6 +25,76 @@ export function widthOriginalText(p){
   const source = p?.demo_shared_width_comparison ? "선택 차량 비교"
     : p?.demo_ai_enabled && p.demo_width_source !== "gis" ? "AI 원본" : "도면 원본";
   return `${source}: ${verdictColors[verdict]} · ${labels[verdict]}`;
+}
+
+// 사진창은 도로의 집계값 대신 선택한 real 사진·버전·차량으로 확인한 원본만 표시한다.
+// 표시 근거가 없어도 사람 판단의 허용 여부는 기존 서버 검증이 별도로 결정한다.
+export function describeRealPhotoOriginal(photo,roadId,vehicle,{photoStore,directionSnapshot,proof=null}={}){
+  const describe=(verdict,widthM,reason)=>({
+    text:widthOriginalText({demo_verdict:verdict,demo_ai_enabled:true,demo_width_source:"shared"}),
+    passability:widthPassabilityText(verdict),verdict,source:"shared",widthM,reason,
+  });
+  const unknown=(reason="선택한 사진·버전·차량의 분석 근거를 확인할 수 없습니다.")=>describe("unknown",null,reason);
+  const identifier=value=>typeof value==="string" && Boolean(value.trim());
+  const current=photoStore?.get(roadId),registered=current?.statusVehicle;
+  if(!photo?.shared || photo.local || photo.dataset!=="real" || !identifier(roadId) || photo.roadId!==roadId
+    || !identifier(photo.photoId) || !Number.isSafeInteger(photo.version) || photo.version<1
+    || !identifier(vehicle?.id) || !Number.isFinite(vehicle.width) || vehicle.width<=0
+    || current?.source!=="shared" || current.connection!=="online" || current.dataset!=="real"
+    || registered?.id!==vehicle.id || !Number.isFinite(registered.input_width_m)
+    || Math.abs(registered.input_width_m-vehicle.width)>1e-9)return unknown();
+  if(directionSnapshot && (directionSnapshot.dataset!=="real" || directionSnapshot.vehicle_profile_id!==vehicle.id))
+    return unknown();
+  const hasDirection=directionSnapshot?.direction_observations?.some(row=>
+    row.road_segment_id===roadId && row.camera_id===photo.siteId);
+  const direction=realDirectionObservation(directionSnapshot,roadId,photo.siteId,
+    {photoId:photo.photoId,version:photo.version,allowMissingAnalysis:true});
+  if(hasDirection && !direction)return unknown("이번 신고의 최신 방향 사진과 분석 근거가 다릅니다.");
+  // 실패 이력은 사진 캐시까지 전달되지 않을 수 있다. 최신 방향의 null을 과거 성공값으로 채우지 않는다.
+  if(direction && direction.analysis_result_id===null && direction.ai_color===null && direction.free_width_m===null)
+    return unknown("width_unavailable");
+  if(direction && (!identifier(direction.analysis_result_id) || !identifier(direction.direction_id)
+    || !Object.hasOwn(aiVerdict,direction.ai_color) || !Number.isFinite(direction.free_width_m)))return unknown();
+
+  const statusMatches=(status,resultId)=>status?.observation_state==="current"
+    && status.road_segment_id===roadId && status.vehicle_profile_id===vehicle.id
+    && identifier(resultId) && status.analysis_result_id===resultId;
+  const proofPhoto=proof?.photo,published=proofPhoto?.published_analysis;
+  const proofBound=proofPhoto?.photo_id===photo.photoId && proofPhoto.version===photo.version
+    && proofPhoto.road_segment_id===roadId && (!photo.siteId || proofPhoto.camera_id===photo.siteId);
+  if(proofPhoto && !proofBound)return unknown("선택한 사진과 현재 서버 사진의 버전·연결이 다릅니다.");
+  const publishedProof=proofBound && published?.photo_id===photo.photoId && published.photo_version===photo.version
+    && published.road_segment_id===roadId && published.vehicle_profile_id===vehicle.id
+    && statusMatches(proof.status,published.analysis_result_id);
+  const analysis=photo.analysis,result=analysis?.result;
+  let resultId,measurement;
+  if(analysis){
+    if(analysis.status!=="succeeded")return unknown(result?.reason_code || analysis.reason_code
+      || analysis.reason_message || "선택한 사진의 분석 결과가 미확인입니다.");
+    if(analysis.is_current===false || analysis.photo_id!==photo.photoId
+      || analysis.version!==undefined && analysis.version!==photo.version
+      || result?.road_segment_id!==roadId || result.vehicle_profile_id!==vehicle.id
+      || result.status!==undefined && result.status!=="succeeded"
+      || result.vehicle_width_m!=null && result.vehicle_width_m!==vehicle.width)return unknown();
+    resultId=result.analysis_result_id;
+    if(result.raw_free_width_m!=null)measurement={raw:result.raw_free_width_m,free:result.free_width_m,color:result.color};
+  }else if(publishedProof){
+    resultId=published.analysis_result_id;
+    measurement={raw:proof.status.raw_free_width_m,free:proof.status.free_width_m,color:proof.status.ai_color};
+  }else if(direction)resultId=direction.analysis_result_id;
+  else return unknown();
+  if(!identifier(resultId) || direction && direction.analysis_result_id!==resultId)return unknown();
+  if(!measurement){
+    const status=[current.road?.road_status,proofBound ? proof.status : null].find(row=>statusMatches(row,resultId));
+    if(!status)return unknown();
+    measurement={raw:status.raw_free_width_m,free:status.free_width_m,color:status.ai_color};
+  }
+  const {raw,free,color}=measurement;
+  if(!hasCorrectedWidth(raw,free) || !Object.hasOwn(aiVerdict,color)
+    || direction && (direction.ai_color!==color || direction.free_width_m!==free)
+    || result && (result.free_width_m!=null && result.free_width_m!==free || result.color!=null && result.color!==color))
+    return unknown();
+  return describe(aiVerdict[color],raw,"선택한 사진·차량의 공통 API 분석 결과");
 }
 const esc = s => String(s ?? "").replace(/[&<>\"]/g,
   c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
