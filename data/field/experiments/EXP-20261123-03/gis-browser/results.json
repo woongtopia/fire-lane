@@ -1,0 +1,8 @@
+{
+  "status": "failed",
+  "scope": "Actual GIS map and product state in isolated Chrome. Direct map camera movement only. Shared API and AI not used.",
+  "checks": [],
+  "errors": [],
+  "http_failures": [],
+  "error": "Error: page.evaluate: TypeError: Cannot read properties of undefined (reading 'features')\n    at eval (eval at evaluate (:370:30), <anonymous>:1:71)\n    at async <anonymous>:381:23"
+}
