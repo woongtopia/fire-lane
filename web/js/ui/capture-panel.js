@@ -41,9 +41,9 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,prepa
   const automaticExecutorId=initialExecutorId(win);
   const section=host.ownerDocument.createElement("section");section.className="capture-panel";
   section.setAttribute("aria-label","도착지 촬영");
-  /* 시험 기간에는 펼친 채로 둔다(2026-11-18 사용자 요청). 예시 JSON·예시 버튼, 촬영 탭 수동 입력, 분석 설정 선택은
-     시험용이며 시험이 끝나면 빼고 이 구역을 「레이어」처럼 접는다(PLAN §4-3, DECISIONS §442). 아래 open 을 지우면 접힌다. */
-  section.innerHTML=`<details class="panel-fold" open><summary>도착지 촬영 · 연결 설정</summary>
+  /* simulation 시험 설정은 펼친 채로 유지한다(PLAN §4-3, DECISIONS §442).
+     real에서는 이 구역을 숨기고 아래 등록 사진 분석 상태만 표시한다(#518). */
+  section.innerHTML=`<details class="panel-fold" open hidden><summary>도착지 촬영 · 연결 설정</summary>
     <p>도착지 150m 안의 CCTV를 15초마다 촬영합니다. 진행 중인 회차가 끝나면 다음 회차를 시작합니다.</p>
     <label>연결<select data-capture="mode"><option value="server">공통 서버</option><option value="example">예시 JSON</option></select></label>
     <label>시나리오<input data-capture="scenario" list="capture-saved-scenarios" placeholder="저장된 시나리오 선택 또는 ID 입력" autocomplete="off"></label>
@@ -272,6 +272,7 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,prepa
   }
   async function configure(){
     const revision=++epoch;
+    details.hidden=true;
     resetExecutor();
     clearChoices();
     stopObserverRead();observerContext=null;observerIncident=null;readShared=null;
@@ -288,6 +289,7 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,prepa
     try {
       let read;
       if(isExample){
+        details.hidden=false;
         onConnection?.({mode:"example",dataset:"simulation"});
         const data=await loadExample();if(destroyed || revision!==epoch)return;
         example=createCaptureExample(data,{fetchImpl});connection={mode:"shared",dataset:"simulation",serverSession:true};
@@ -297,6 +299,7 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,prepa
         example=null;
         const settings=await access.connection();if(destroyed || revision!==epoch)return;
         connection=settings;onConnection?.(settings);
+        details.hidden=connection.mode!=="shared" || connection.dataset!=="simulation";
         if(connection.mode!=="shared" || connection.dataset!=="simulation"){
           catalog=null;config.replaceChildren();find("status").textContent=connection.mode==="shared" ? REAL_IDLE_STATUS
             : "real 모드는 등록 사진을 사용하므로 촬영 요청을 보내지 않습니다.";
