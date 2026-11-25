@@ -100,17 +100,17 @@
 <text x="44" y="1202" font-size="28" fill="#18374a" font-weight="700">03  독립 검증 목표 · 실제 달성 여부는 아직 미검증</text>
 <rect x="40" y="1227" width="555" height="156" rx="13" fill="white" stroke="#cbd9e4" stroke-width="2"/>
 <path d="M42,1242 V1368" stroke="#2869b5" stroke-width="5"/>
-<text x="58" y="1263" font-size="25" fill="#2869b5" font-weight="700">가상환경 폭 일치율 ≥95%</text>
+<text x="58" y="1263" font-size="25" fill="#2869b5" font-weight="700">가상환경 폭 일치율 ≥90%</text>
 <text x="58" y="1301" font-size="22" fill="#526879">가상 이미지의 차감 전 AI 폭 ↔ 독립 정답</text>
 <text x="58" y="1334" font-size="22" fill="#526879">사진별 상대오차 일치율의 산술평균</text>
 <rect x="622" y="1227" width="555" height="156" rx="13" fill="white" stroke="#cbd9e4" stroke-width="2"/>
 <path d="M624,1242 V1368" stroke="#2869b5" stroke-width="5"/>
-<text x="640" y="1263" font-size="25" fill="#2869b5" font-weight="700">현실 사진 폭 일치율 ≥95%</text>
+<text x="640" y="1263" font-size="25" fill="#2869b5" font-weight="700">현실 사진 폭 일치율 ≥90%</text>
 <text x="640" y="1301" font-size="22" fill="#526879">차감 전 AI 폭 ↔ 같은 위치·배치의 실측</text>
 <text x="640" y="1334" font-size="22" fill="#526879">가상 결과와 합산하지 않고 별도 집계</text>
 <rect x="1204" y="1227" width="556" height="156" rx="13" fill="white" stroke="#cbd9e4" stroke-width="2"/>
 <path d="M1206,1242 V1368" stroke="#2869b5" stroke-width="5"/>
-<text x="1222" y="1263" font-size="25" fill="#2869b5" font-weight="700">3D 경로 성공률 ≥95%</text>
+<text x="1222" y="1263" font-size="25" fill="#2869b5" font-weight="700">3D 경로 성공률 ≥90%</text>
 <text x="1222" y="1301" font-size="22" fill="#526879">성공 기준·시나리오·반복 횟수는 미정</text>
 <text x="1222" y="1334" font-size="22" fill="#526879">서버 처리 실행별 10초 이내</text>
 <text x="61" y="1420" font-size="23" fill="#9a6a16" font-weight="700">30cm = GIS 노랑의 잔여 여유 0~0.3m  |  폭 허용오차가 아님  |  AI 폭의 단회 차감 0.3m와 별도 기준</text>
