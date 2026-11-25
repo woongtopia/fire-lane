@@ -83,7 +83,7 @@
 .cctv-photo-fact-status[data-verdict="clear"]{color:var(--clear,#4ad18f)}
 .cctv-photo-fact-status[data-verdict="needs_cv"]{color:var(--needs,#ffab2e)}
 .cctv-photo-fact-status[data-verdict="blocked"]{color:var(--blocked,#ff4d3d)}
-.cctv-photo-timestamp{grid-column:3;justify-self:end;margin:0;color:var(--dim);font-size:calc(12px*var(--fs,1));line-height:1.5;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cctv-photo-timestamp{grid-column:3;justify-self:end;margin:0;color:var(--dim);font-size:calc(12px*var(--fs,1));line-height:1.5;font-variant-numeric:tabular-nums;white-space:pre;text-align:right}
 .cctv-photo-facts{flex:none;display:grid;gap:2px;min-width:0;margin:0;font-size:calc(12px*var(--fs,1));line-height:1.5}
 .cctv-photo-facts>div{display:flex;justify-content:center;gap:8px;min-width:0}
 .cctv-photo-facts dt{margin:0;color:var(--dim);font-weight:600}

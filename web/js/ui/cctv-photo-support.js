@@ -513,7 +513,10 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
           const replacement=replacements.get(photo.url.replace(/^\.\//,""));
           if(!replacement)return photo;
           remaining.delete(replacement.photoId);
-          return {...photo,...replacement};
+          const mergedPhoto={...photo,...replacement};
+          if(photo.demoRecordedOn && (!photo.viewBearingSha256 || replacement.sha256 !== photo.viewBearingSha256))
+            delete mergedPhoto.demoRecordedOn;
+          return mergedPhoto;
         });
         groups.set(siteId,{...group,photos:[...merged,...remaining.values()]});
       }

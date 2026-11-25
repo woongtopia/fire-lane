@@ -219,7 +219,8 @@
         {
           "filename": "1번_빈도로_좌측차량진입_000초.JPG",
           "label": "동명로14번길 서쪽 방향 · 빈 도로",
-          "capturedAt": "2026-11-19",
+          "capturedAt": null,
+          "demoRecordedOn": "2026-11-19",
           "captureCoordinates": [
             126.92636,
             35.149817
@@ -234,7 +235,8 @@
         {
           "filename": "2번_이름확인필요_000초.JPG",
           "label": "동계천로 남쪽 방향 · 주차 차량이 있는 도로",
-          "capturedAt": "2026-11-19",
+          "capturedAt": null,
+          "demoRecordedOn": "2026-11-19",
           "captureCoordinates": [
             126.926402,
             35.149786
@@ -260,7 +262,8 @@
         {
           "filename": "3번_빈도로_좌측차량진입_000초.JPG",
           "label": "동명로14번길 동쪽 방향 · 빈 도로",
-          "capturedAt": "2026-11-19",
+          "capturedAt": null,
+          "demoRecordedOn": "2026-11-19",
           "captureCoordinates": [
             126.925337,
             35.149969
@@ -275,7 +278,8 @@
         {
           "filename": "4번_좌측차량퇴장_045초.JPG",
           "label": "동명로14번길 북쪽 방향 · 빈 도로",
-          "capturedAt": "2026-11-19",
+          "capturedAt": null,
+          "demoRecordedOn": "2026-11-19",
           "captureCoordinates": [
             126.925311,
             35.150001
@@ -290,7 +294,8 @@
         {
           "filename": "5번_빈도로_우측차량진입_000초.JPG",
           "label": "동명로14번길 서쪽 방향 · 빈 도로",
-          "capturedAt": "2026-11-19",
+          "capturedAt": null,
+          "demoRecordedOn": "2026-11-19",
           "captureCoordinates": [
             126.925273,
             35.149979
@@ -305,7 +310,8 @@
         {
           "filename": "6번_빈도로_좌측차량진입_000초.JPG",
           "label": "동계천로 남쪽 방향 · 빈 도로",
-          "capturedAt": "2026-11-19",
+          "capturedAt": null,
+          "demoRecordedOn": "2026-11-19",
           "captureCoordinates": [
             126.9253,
             35.149947
@@ -325,7 +331,7 @@
       ]
     }
   ],
-  "source": "사용자가 제공한 팀원 현장 촬영 사진 · 2026-09-23 촬영 7장, 2026-11-20 촬영 빈 도로 5장, 시나리오 영상에서 뽑은 빈 도로 프레임 6장(촬영일 확인 전)",
+  "source": "사용자가 제공한 팀원 현장 촬영 사진 · 2026-09-23 촬영 7장, 2026-11-20 촬영 빈 도로 5장, 시연 영상에서 뽑은 빈 도로 프레임 6장(시연 영상 녹화일 2026-11-19, 원본 촬영일 미확인)",
   "viewBearingNote": "viewBearingDeg는 북쪽 0도·시계 방향의 지도 관찰 방위다. 기존 사진 방향 설명과 연결 도로의 방향을 기준으로 한 화면용 방위이며 실측 CCTV 자세나 EXIF 촬영각이 아니다. 2026-11-20 사진은 EXIF 촬영 방위를 가까운 8방위로 옮겨 적었다.",
   "locationNote": "CCTV 설치 좌표와 사진 촬영 GPS는 별개다. 촬영 GPS는 오차가 있으며 실제 CCTV 프레임이나 전 구간 관측을 뜻하지 않는다."
 }

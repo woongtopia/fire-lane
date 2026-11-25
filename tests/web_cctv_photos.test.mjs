@@ -78,6 +78,29 @@ test("사진창은 닫기를 왼쪽에, 정보를 현재 골목 설명 바로 �
   assert.equal(ui.find("dialog").open,false,"왼쪽으로 옮긴 닫기 버튼으로 사진창을 닫는다");
 });
 
+test("시연 프레임 6장의 녹화일과 원본 촬영일을 구분하고 일반 사진을 열면 날짜 표시를 복원한다",t=>{
+  const ui=setup(t,{records:demoGroups});
+  const status=ui.find(".cctv-photo-timestamp");
+  let frames=0;
+  for(const group of demoGroups){
+    for(const photo of group.photos.filter(item=>item.url.includes("/photo-frame-"))){
+      const marker={spec:{id:"m-cctv"},properties:{cctv_site_id:group.siteId}};
+      ui.viewer.open(marker,{photoUrls:[photo.url]});
+      ui.imageEvent("load");
+      assert.equal(status.textContent,"시연 영상 녹화일 2026-11-19\n원본 촬영일 미확인");
+      assert.equal(ui.find(".cctv-photo-captured-label").textContent,"원본 촬영일");
+      assert.equal(ui.find(".cctv-photo-captured").textContent,"미확인");
+      frames++;
+    }
+  }
+  assert.equal(frames,6);
+  ui.open(demoGroups[0].siteId);
+  ui.imageEvent("load");
+  assert.equal(status.textContent,"촬영 시각 미확인");
+  assert.equal(ui.find(".cctv-photo-captured-label").textContent,"촬영 시각");
+  assert.equal(ui.find(".cctv-photo-captured").textContent,"2026-09-23");
+});
+
 test("실제 18장·15도로의 경로 사진 범위는 같은 CCTV의 다른 도로 사진을 섞지 않는다",t=>{
   const ui=setup(t,{records:demoGroups});
   const roadIds=[...new Set(demoLinks.map(link=>link.road_id))];

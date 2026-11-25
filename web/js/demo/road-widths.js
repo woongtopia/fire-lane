@@ -1,6 +1,7 @@
 /* 백엔드의 사진별 폭 결과만 읽는다. 모델·마스크와 경로 판정은 이 모듈에서 다루지 않는다. */
 import {createSharedPhotoWidths} from "./shared-photo-widths.js";
 import {cctvPhotoAccess} from "../ui/cctv-photo-access.js";
+import {validDate} from "../ui/cctv-photo-editor.js";
 const SCHEMA = "firelane.road-widths.v2";
 const API = "/api/road-widths";
 const escapeHTML = value => String(value ?? "").replace(/[&<>"']/g,
@@ -265,8 +266,13 @@ function observationHTML(observation, pollExpired){
   else if(status === "analyzing") value = pollExpired ? "분석 지연 · 새로고침 필요" : "분석 중…";
   else if(status === "failed") value = "분석 실패";
   const date = typeof capturedAt === "string" ? capturedAt.match(/^\d{4}-\d{2}-\d{2}/)?.[0] : null;
+  const recordedOn = observation.demo_recorded_on;
+  let dates = date ? `${date} 촬영` : "촬영일 미확인";
+  if(typeof recordedOn === "string" && validDate(recordedOn)){
+    dates = `시연 영상 녹화일 ${recordedOn} · 원본 촬영일 ${date || "미확인"}`;
+  }
   const pipeline = observation.analysis_pipeline === "segformer-dacup-image-minimum-v1" ? "SegFormer + DaCUP · " : "";
-  const basis = `${pipeline}${date ? `${date} 촬영` : "촬영일 미확인"} · 사진 분석 영역 안 · 미확인`;
+  const basis = `${pipeline}${dates} · 사진 분석 영역 안 · 미확인`;
   const mapping = observation.mapping_status === "candidate" ? " · 도로 연결 후보" : "";
   const reason = status !== "estimated" && observation.reason ? `<br>${escapeHTML(observation.reason)}` : "";
   const position = evidence ? `<br>최소 위치: 위에서 ${evidence.position}%<br>분석 범위: 사진 위 ${evidence.start}~${evidence.end}%` : "";

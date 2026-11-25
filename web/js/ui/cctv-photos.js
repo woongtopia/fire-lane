@@ -299,7 +299,7 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
           <p class="cctv-photo-road" role="status" aria-live="polite" hidden></p>
           <dl class="cctv-photo-details">
             <div><dt>촬영 방향</dt><dd class="cctv-photo-direction"></dd></div>
-            <div><dt>촬영 시각</dt><dd class="cctv-photo-captured"></dd></div>
+            <div><dt class="cctv-photo-captured-label">촬영 시각</dt><dd class="cctv-photo-captured"></dd></div>
           </dl>
           <h4>위치 정보</h4>
           <dl class="cctv-photo-location">
@@ -353,7 +353,7 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
       navigation:find(".cctv-photo-navigation"), select:find(".cctv-photo-navigation select"),
       arrows:[...dialog.querySelectorAll("[data-photo-step]")],
       count:find(".cctv-photo-count"), direction:find(".cctv-photo-direction"),
-      captured:find(".cctv-photo-captured"), siteAddress:find(".cctv-photo-site-address"),
+      capturedLabel:find(".cctv-photo-captured-label"), captured:find(".cctv-photo-captured"), siteAddress:find(".cctv-photo-site-address"),
       siteLocation:find(".cctv-photo-site-location"), captureLocation:find(".cctv-photo-capture-location"),
       captureBasis:find(".cctv-photo-capture-basis"),
       reviewPanel:find(".cctv-photo-review-panel"),
@@ -618,7 +618,12 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
     const photo = gallery[photoIndex]?.photo;
     // 예시 JSON은 요청 시각을 합성하므로 실제 촬영 시각으로 표시하지 않는다.
     const verified = imageReady && photo && !photo.example && !management?.hasPhotoListError?.(photo);
-    const text = verified ? captureTimeText(photo.capturedTimestamp) : unknownCaptureTime;
+    let text = unknownCaptureTime;
+    if(verified){
+      text = photo.demoRecordedOn
+        ? `시연 영상 녹화일 ${photo.demoRecordedOn}\n원본 촬영일 ${photo.capturedAt || "미확인"}`
+        : captureTimeText(photo.capturedTimestamp);
+    }
     if(refs.timestamp.textContent !== text) refs.timestamp.textContent = text;
   }
 
@@ -741,7 +746,9 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
     });
     refs.count.textContent = photo ? `사진 ${photoIndex + 1} / ${gallery.length}` : "사진 0장";
     refs.direction.textContent = photo?.label || "미제공";
-    refs.captured.textContent = photo?.captureItem ? photo.captureItem.captured_at || "미제공" : photo?.capturedAt || "미제공";
+    refs.capturedLabel.textContent = photo?.demoRecordedOn ? "원본 촬영일" : "촬영 시각";
+    refs.captured.textContent = photo?.captureItem ? photo.captureItem.captured_at || "미제공"
+      : photo?.capturedAt || (photo?.demoRecordedOn ? "미확인" : "미제공");
     const capturePosition = coordinateText(photo?.captureCoordinates);
     const accuracy = photo?.captureAccuracyM;
     const accuracyText = Number.isFinite(accuracy) && accuracy >= 0

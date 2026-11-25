@@ -257,6 +257,7 @@ class RoadWidthService:
                     "path": path, "photo_id": path.stem, "photo_url": url,
                     "road_id": road_id, "road_name": road.get("road_name", ""),
                     "label": photo["label"], "captured_at": photo["capturedAt"],
+                    **({"demo_recorded_on": photo["demoRecordedOn"]} if "demoRecordedOn" in photo else {}),
                     "site_id": photo["site_id"], "mapping_status": "candidate",
                     "reference_width_m": width if positive_number(width) else None,
                 })

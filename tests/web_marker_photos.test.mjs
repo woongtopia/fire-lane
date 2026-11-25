@@ -28,7 +28,13 @@ test("실제 사진 목록은 고유한 CCTV 설치 지점과 파일명에 연�
       assert.ok(!names.has(photo.filename),"중복 파일명을 조용히 선택하지 않는다");
       names.add(photo.filename);
       assert.match(photo.filename,/^[^/\\]+\.JPG$/);
-      assert.match(photo.capturedAt,/^\d{4}-\d{2}-\d{2}$/);
+      if(photo.url.includes("/photo-frame-")){
+        assert.equal(photo.capturedAt,null);
+        assert.equal(photo.demoRecordedOn,"2026-11-19");
+      }else{
+        assert.match(photo.capturedAt,/^\d{4}-\d{2}-\d{2}$/);
+        assert.equal(photo.demoRecordedOn,undefined);
+      }
     }
   }
   assert.equal(names.size,18);

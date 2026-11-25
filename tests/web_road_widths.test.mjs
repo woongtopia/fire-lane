@@ -228,6 +228,14 @@ test("사진명·사유의 HTML은 실행되지 않으며 촬영일을 만들어
   assert.match(html,/&lt;img/); assert.match(html,/&lt;script/); assert.match(html,/촬영일 미확인/);
 });
 
+test("영상 프레임 분석 근거는 시연 영상 녹화일과 미확인 원본 촬영일을 구분한다", () => {
+  const html = roadWidthTooltipHTML("road-43",view(road({observations:[observation({
+    captured_at:null,demo_recorded_on:"2026-11-19",
+  })]})));
+  assert.match(html,/시연 영상 녹화일 2026-11-19 · 원본 촬영일 미확인/);
+  assert.doesNotMatch(html,/2026-11-19 촬영/);
+});
+
 test("새 진입의 실패 결과는 한 번 재시도하고 polling 중 실패에는 자동 반복하지 않는다", async () => {
   const timer=clock(), methods=[];
   const failed=snapshot([road({status:"failed",observations:[observation({status:"failed",width_m:null})]})]);

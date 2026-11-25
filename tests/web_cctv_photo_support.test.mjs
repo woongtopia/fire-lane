@@ -270,7 +270,7 @@ function assertGalleryPhoto(ui,{group,photo}){
   assert.equal(ui.find(".cctv-photo-image").src,new URL(photo.url,ui.w.location.href).href);
   assert.equal(ui.find(".cctv-photo-site").textContent,group.label);
   assert.equal(ui.find(".cctv-photo-direction").textContent,photo.label);
-  assert.equal(ui.find(".cctv-photo-captured").textContent,photo.capturedAt);
+  assert.equal(ui.find(".cctv-photo-captured").textContent,photo.capturedAt ?? "미확인");
   assert.equal(ui.find(".cctv-photo-site-address").textContent,group.address || "주소 미제공");
   assert.equal(ui.find(".cctv-photo-site-location").textContent,coordinates(group.coordinates));
   assert.equal(ui.find(".cctv-photo-capture-location").textContent,coordinates(photo.captureCoordinates));
@@ -2194,6 +2194,21 @@ test("서버 인증 연결은 사진창에 토큰 입력을 만들지 않고 브
   assert.equal(ui.w.localStorage.length,0);assert.deepEqual(rig.calls.list,[siteWithoutPhotos.properties.cctv_site_id]);
   assert.equal(rig.calls.reset,0);assert.deepEqual(events,[]);
 });
+
+for(const sameFile of [true,false]){
+  test(`시연 녹화일은 같은 파일의 수정본에만 남는다 (동일 파일 ${sameFile})`,async t=>{
+    const group=manifest.groups.find(item=>item.photos.some(photo=>photo.demoRecordedOn));
+    const original=group.photos.find(photo=>photo.demoRecordedOn);
+    const stored=sharedPhoto(group.siteId,{sourcePhotoRef:original.url.replace(/^\.\//,""),version:2,
+      roadId:roadByPhoto.get(original.url),sha256:sameFile ? original.viewBearingSha256 : "b".repeat(64)});
+    const rig=sharedStub({list:async()=>[stored]}),ui=setup(t,{supportOptions:{sharedApi:rig.api}});
+    await Promise.all([ui.photos.ready,ui.photos.roadReady]);
+    ui.fire("m-cctv-sign",{cctv_site_id:group.siteId});await sharedTick();
+    const photos=ui.photos.getCatalog().groups.find(item=>item.siteId===group.siteId).photos;
+    const updated=photos.find(photo=>photo.photoId===stored.photoId);
+    assert.equal(updated.demoRecordedOn,sameFile ? "2026-11-19" : undefined);
+  });
+}
 
 test("DB에 저장된 배포 사진의 설명 수정본은 같은 파일의 방향과 저장 ID를 유지한다",async t=>{
   const group=manifest.groups[0],original=group.photos[0];

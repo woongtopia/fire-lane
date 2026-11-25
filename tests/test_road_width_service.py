@@ -107,6 +107,20 @@ def observation(snapshot):
     return snapshot["roads"][0]["observations"][0]
 
 
+def test_registered_video_frames_keep_recording_date_separate_from_original_capture_date():
+    service = road_width_service.RoadWidthService(
+        road_width_service.REPOSITORY_ROOT / "web", FakeSegmentation(), FakeNode(),
+    )
+    frames = {f"photo-frame-{number:02d}" for number in range(1, 7)}
+    photos = {photo["photo_id"]: photo for road in service.snapshot()["roads"] for photo in road["observations"]}
+    for photo_id in frames:
+        assert photos[photo_id]["demo_recorded_on"] == "2026-11-19"
+        assert photos[photo_id]["captured_at"] is None
+    field_photo = photos["photo-1120-07"]
+    assert field_photo["captured_at"] == "2026-11-20"
+    assert "demo_recorded_on" not in field_photo
+
+
 def test_only_explicit_associations_are_exposed_without_running_or_leaking_paths(tmp_path):
     root, service, segmentation, runner = project(tmp_path)
     (root / "assets" / "demo" / "cctv" / "unregistered.jpg").write_bytes(b"not registered")
