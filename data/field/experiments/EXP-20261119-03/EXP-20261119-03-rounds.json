@@ -1,0 +1,1100 @@
+{
+ "note": "팀 EC2 capture-requests(executor_tab_id=tab-exp-1119)와 분석 결과. ID 앞 8자, UTC. 신고 f257bedb는 잘못된 도착지(마더구스)로 시작해 버린 회차, 4d98395a가 도착 A.",
+ "events_utc": [
+  [
+   "P1 시작(도착 A 지도 지정·연결 시작)",
+   "09:49:27"
+  ],
+  [
+   "P2 차량 배치(GCTV 2-4 서쪽 장동로/GO22-193296)",
+   "09:54:28"
+  ],
+  [
+   "P2 차량 제거(되돌리기)",
+   "09:56:01"
+  ],
+  [
+   "P3 차량 배치(GCTV 3-3 남쪽 193315, 카메라 가까이)",
+   "09:57:24"
+  ],
+  [
+   "P3 차량 제거",
+   "09:59:37"
+  ],
+  [
+   "P4·P5 배치 시도 실패(차량 미리보기가 좁은 길·교차부에서 항상 빨강, 장애물 끌기는 객체 0개)",
+   "10:00-10:01"
+  ],
+  [
+   "GIS 끝내기",
+   "10:01:25"
+  ]
+ ],
+ "gis_route_observed": {
+  "P1": "1.47 km, 제봉로·장동로 → 백서로 219(GCTV 2) → 백서로224번길 2(GCTV 3), 촬영 도로 GO22-193201·GO22-193296·1GLE-193315·U9HZ",
+  "P2": "1.47 km 그대로",
+  "P3": "1.47 km 그대로(193315 green 유지)"
+ },
+ "incident_final_confirmed_roads": [
+  {
+   "road_segment_id": "DM-193296-283454-GO22",
+   "color": "green"
+  },
+  {
+   "road_segment_id": "DM-193315-283468-1GLE",
+   "color": "green"
+  },
+  {
+   "road_segment_id": "DM-193327-283490-U9HZ",
+   "color": "green"
+  }
+ ],
+ "rounds": [
+  {
+   "id": "ddbd86a3",
+   "status": "completed",
+   "created": "09:48:30.690",
+   "incident": "f257bedb",
+   "destination": {
+    "lon": 126.927055515954,
+    "lat": 35.1474706837355
+   },
+   "roads": [
+    "DM-193201-283504-GO22",
+    "DM-193296-283454-GO22",
+    "DM-193333-283435-GO22",
+    "DM-193383-283410-GO22",
+    "DM-193393-283438-GO22"
+   ],
+   "directions": [
+    {
+     "direction": "DM-193296-283454-GO22:west",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "frame_unchanged",
+     "raw_free_width_m": 6.130217172,
+     "color": "green",
+     "photo_id": "photo-afdb11579f0644d7bd9c7d3544ec4d8d"
+    },
+    {
+     "direction": "DM-193333-283435-GO22:east",
+     "status": "succeeded",
+     "reason": null,
+     "publication": null,
+     "raw_free_width_m": 6.744801809,
+     "color": "green",
+     "photo_id": "photo-fb678a2b70d54005a1ea78d2d43b2245"
+    }
+   ]
+  },
+  {
+   "id": "214ef6b0",
+   "status": "cancelled",
+   "created": "09:48:45.745",
+   "incident": "f257bedb",
+   "destination": {
+    "lon": 126.927055515954,
+    "lat": 35.1474706837355
+   },
+   "roads": [
+    "DM-193201-283504-GO22",
+    "DM-193296-283454-GO22",
+    "DM-193333-283435-GO22",
+    "DM-193383-283410-GO22",
+    "DM-193393-283438-GO22"
+   ],
+   "directions": [
+    {
+     "direction": "DM-193296-283454-GO22:west",
+     "status": "pending",
+     "reason": null,
+     "publication": null,
+     "raw_free_width_m": null,
+     "color": null,
+     "photo_id": null
+    },
+    {
+     "direction": "DM-193333-283435-GO22:east",
+     "status": "pending",
+     "reason": null,
+     "publication": null,
+     "raw_free_width_m": null,
+     "color": null,
+     "photo_id": null
+    }
+   ]
+  },
+  {
+   "id": "6a2d2161",
+   "status": "completed",
+   "created": "09:49:27.641",
+   "incident": "4d98395a",
+   "destination": {
+    "lon": 126.92685663700104,
+    "lat": 35.1477752671682
+   },
+   "roads": [
+    "DM-193201-283504-GO22",
+    "DM-193296-283454-GO22",
+    "DM-193315-283468-1GLE",
+    "DM-193327-283490-U9HZ"
+   ],
+   "directions": [
+    {
+     "direction": "DM-193296-283454-GO22:west",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "same_frame",
+     "raw_free_width_m": 6.130217172,
+     "color": "green",
+     "photo_id": "photo-4e1b2a5e1caf42cfbba95037f9aaac23"
+    },
+    {
+     "direction": "DM-193315-283468-1GLE:south",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "frame_unchanged",
+     "raw_free_width_m": 4.570327092,
+     "color": "green",
+     "photo_id": "photo-1c5b1947b457430d9d5182c98097d749"
+    },
+    {
+     "direction": "DM-193315-283468-1GLE:north",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "frame_unchanged",
+     "raw_free_width_m": 5.111494587,
+     "color": "green",
+     "photo_id": "photo-f5022cdb44334ca6aff146b330954efa"
+    },
+    {
+     "direction": "DM-193327-283490-U9HZ:east",
+     "status": "succeeded",
+     "reason": null,
+     "publication": null,
+     "raw_free_width_m": 3.977373888,
+     "color": "green",
+     "photo_id": "photo-551fe7fd88664e33b7605d68da587a21"
+    }
+   ]
+  },
+  {
+   "id": "38575bdd",
+   "status": "completed",
+   "created": "09:49:42.596",
+   "incident": "4d98395a",
+   "destination": {
+    "lon": 126.92685663700104,
+    "lat": 35.1477752671682
+   },
+   "roads": [
+    "DM-193201-283504-GO22",
+    "DM-193296-283454-GO22",
+    "DM-193315-283468-1GLE",
+    "DM-193327-283490-U9HZ"
+   ],
+   "directions": [
+    {
+     "direction": "DM-193296-283454-GO22:west",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "same_frame",
+     "raw_free_width_m": 6.130217172,
+     "color": "green",
+     "photo_id": "photo-07c941b91ad94c69a6f3efbef6db3a3c"
+    },
+    {
+     "direction": "DM-193315-283468-1GLE:south",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "same_frame",
+     "raw_free_width_m": 4.570327092,
+     "color": "green",
+     "photo_id": "photo-e6a9a8818ed0438e85bb5c71e80b259d"
+    },
+    {
+     "direction": "DM-193315-283468-1GLE:north",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "same_frame",
+     "raw_free_width_m": 5.111494587,
+     "color": "green",
+     "photo_id": "photo-74cedfe5487a4cd08210c122a6720dc9"
+    },
+    {
+     "direction": "DM-193327-283490-U9HZ:east",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "same_frame",
+     "raw_free_width_m": 3.977373888,
+     "color": "green",
+     "photo_id": "photo-6296bcabda0c46bd908f54f5d84f5917"
+    }
+   ]
+  },
+  {
+   "id": "21dbc1fe",
+   "status": "completed",
+   "created": "09:49:57.581",
+   "incident": "4d98395a",
+   "destination": {
+    "lon": 126.92685663700104,
+    "lat": 35.1477752671682
+   },
+   "roads": [
+    "DM-193201-283504-GO22",
+    "DM-193296-283454-GO22",
+    "DM-193315-283468-1GLE",
+    "DM-193327-283490-U9HZ"
+   ],
+   "directions": [
+    {
+     "direction": "DM-193296-283454-GO22:west",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "same_frame",
+     "raw_free_width_m": 6.130217172,
+     "color": "green",
+     "photo_id": "photo-ff7ced6081ad49ba8f9399181f72d1a6"
+    },
+    {
+     "direction": "DM-193315-283468-1GLE:south",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "same_frame",
+     "raw_free_width_m": 4.570327092,
+     "color": "green",
+     "photo_id": "photo-616f0974d9264a169aaa2d4a682524ce"
+    },
+    {
+     "direction": "DM-193315-283468-1GLE:north",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "same_frame",
+     "raw_free_width_m": 5.111494587,
+     "color": "green",
+     "photo_id": "photo-434232de3ba14c5083d018027d9a4fcf"
+    },
+    {
+     "direction": "DM-193327-283490-U9HZ:east",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "same_frame",
+     "raw_free_width_m": 3.977373888,
+     "color": "green",
+     "photo_id": "photo-9cd270f16b2b458982c508a3c0222021"
+    }
+   ]
+  },
+  {
+   "id": "24e862f6",
+   "status": "completed",
+   "created": "09:50:12.791",
+   "incident": "4d98395a",
+   "destination": {
+    "lon": 126.92685663700104,
+    "lat": 35.1477752671682
+   },
+   "roads": [
+    "DM-193201-283504-GO22",
+    "DM-193296-283454-GO22",
+    "DM-193315-283468-1GLE",
+    "DM-193327-283490-U9HZ"
+   ],
+   "directions": [
+    {
+     "direction": "DM-193296-283454-GO22:west",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "same_frame",
+     "raw_free_width_m": 6.130217172,
+     "color": "green",
+     "photo_id": "photo-838c1766b5314cd6977361ecda303294"
+    },
+    {
+     "direction": "DM-193315-283468-1GLE:south",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "same_frame",
+     "raw_free_width_m": 4.570327092,
+     "color": "green",
+     "photo_id": "photo-7046e2d72b3a4c0e9e9e57c84cd6abbc"
+    },
+    {
+     "direction": "DM-193315-283468-1GLE:north",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "same_frame",
+     "raw_free_width_m": 5.111494587,
+     "color": "green",
+     "photo_id": "photo-9401bc5ea86c4f91be604077c1fd8300"
+    },
+    {
+     "direction": "DM-193327-283490-U9HZ:east",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "same_frame",
+     "raw_free_width_m": 3.977373888,
+     "color": "green",
+     "photo_id": "photo-69be6c67736148ffb0a41202b9a9bdc0"
+    }
+   ]
+  },
+  {
+   "id": "dedfbba3",
+   "status": "completed",
+   "created": "09:50:42.851",
+   "incident": "4d98395a",
+   "destination": {
+    "lon": 126.92685663700104,
+    "lat": 35.1477752671682
+   },
+   "roads": [
+    "DM-193201-283504-GO22",
+    "DM-193296-283454-GO22",
+    "DM-193315-283468-1GLE",
+    "DM-193327-283490-U9HZ"
+   ],
+   "directions": [
+    {
+     "direction": "DM-193296-283454-GO22:west",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "same_frame",
+     "raw_free_width_m": 6.130217172,
+     "color": "green",
+     "photo_id": "photo-ed7027ebde4a424a9217b557db27a49e"
+    },
+    {
+     "direction": "DM-193315-283468-1GLE:south",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "same_frame",
+     "raw_free_width_m": 4.570327092,
+     "color": "green",
+     "photo_id": "photo-4f99bf1b18ba43779772b09d3f786afa"
+    },
+    {
+     "direction": "DM-193315-283468-1GLE:north",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "same_frame",
+     "raw_free_width_m": 5.111494587,
+     "color": "green",
+     "photo_id": "photo-06124954aec14ee8b1fcb8316e43a849"
+    },
+    {
+     "direction": "DM-193327-283490-U9HZ:east",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "same_frame",
+     "raw_free_width_m": 3.977373888,
+     "color": "green",
+     "photo_id": "photo-7473b1d3d262472ebd1080912cf04153"
+    }
+   ]
+  },
+  {
+   "id": "c875b162",
+   "status": "completed",
+   "created": "09:50:57.590",
+   "incident": "4d98395a",
+   "destination": {
+    "lon": 126.92685663700104,
+    "lat": 35.1477752671682
+   },
+   "roads": [
+    "DM-193201-283504-GO22",
+    "DM-193296-283454-GO22",
+    "DM-193315-283468-1GLE",
+    "DM-193327-283490-U9HZ"
+   ],
+   "directions": [
+    {
+     "direction": "DM-193296-283454-GO22:west",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "same_frame",
+     "raw_free_width_m": 6.130217172,
+     "color": "green",
+     "photo_id": "photo-c9fa6aecf1a444ceb02ea39509687f1e"
+    },
+    {
+     "direction": "DM-193315-283468-1GLE:south",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "same_frame",
+     "raw_free_width_m": 4.570327092,
+     "color": "green",
+     "photo_id": "photo-33459f658a3e4d0aaa79ae23fd2b395d"
+    },
+    {
+     "direction": "DM-193315-283468-1GLE:north",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "same_frame",
+     "raw_free_width_m": 5.111494587,
+     "color": "green",
+     "photo_id": "photo-88be3aebef7f46d58557d8be361784f0"
+    },
+    {
+     "direction": "DM-193327-283490-U9HZ:east",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "same_frame",
+     "raw_free_width_m": 3.977373888,
+     "color": "green",
+     "photo_id": "photo-4e2fd16c643c4d10a7530247fad0221f"
+    }
+   ]
+  },
+  {
+   "id": "b1e509ac",
+   "status": "completed",
+   "created": "09:51:12.580",
+   "incident": "4d98395a",
+   "destination": {
+    "lon": 126.92685663700104,
+    "lat": 35.1477752671682
+   },
+   "roads": [
+    "DM-193201-283504-GO22",
+    "DM-193296-283454-GO22",
+    "DM-193315-283468-1GLE",
+    "DM-193327-283490-U9HZ"
+   ],
+   "directions": [
+    {
+     "direction": "DM-193296-283454-GO22:west",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "same_frame",
+     "raw_free_width_m": 6.130217172,
+     "color": "green",
+     "photo_id": "photo-cc2f2e93d9c8497f88a166b79bb969dd"
+    },
+    {
+     "direction": "DM-193315-283468-1GLE:south",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "same_frame",
+     "raw_free_width_m": 4.570327092,
+     "color": "green",
+     "photo_id": "photo-0f9bde3c982f483eaf2d5efdaeabbe5d"
+    },
+    {
+     "direction": "DM-193315-283468-1GLE:north",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "same_frame",
+     "raw_free_width_m": 5.111494587,
+     "color": "green",
+     "photo_id": "photo-16c3e1fff8e9446ea08423ae08c4a087"
+    },
+    {
+     "direction": "DM-193327-283490-U9HZ:east",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "same_frame",
+     "raw_free_width_m": 3.977373888,
+     "color": "green",
+     "photo_id": "photo-0e3bc0f59e88414aad5498c0bbed5e16"
+    }
+   ]
+  },
+  {
+   "id": "120184b7",
+   "status": "completed",
+   "created": "09:51:42.946",
+   "incident": "4d98395a",
+   "destination": {
+    "lon": 126.92685663700104,
+    "lat": 35.1477752671682
+   },
+   "roads": [
+    "DM-193201-283504-GO22",
+    "DM-193296-283454-GO22",
+    "DM-193315-283468-1GLE",
+    "DM-193327-283490-U9HZ"
+   ],
+   "directions": [
+    {
+     "direction": "DM-193296-283454-GO22:west",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "same_frame",
+     "raw_free_width_m": 6.130217172,
+     "color": "green",
+     "photo_id": "photo-7a18d83213bc44c196a6deceb2a9f77c"
+    },
+    {
+     "direction": "DM-193315-283468-1GLE:south",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "same_frame",
+     "raw_free_width_m": 4.570327092,
+     "color": "green",
+     "photo_id": "photo-4ccca8d73ea347439a86a4de03c3b78f"
+    },
+    {
+     "direction": "DM-193315-283468-1GLE:north",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "same_frame",
+     "raw_free_width_m": 5.111494587,
+     "color": "green",
+     "photo_id": "photo-fd10be2edcb84347bd8b3110d8bfb965"
+    },
+    {
+     "direction": "DM-193327-283490-U9HZ:east",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "same_frame",
+     "raw_free_width_m": 3.977373888,
+     "color": "green",
+     "photo_id": "photo-4d11d72e760b47b49b869f7adbf09a9b"
+    }
+   ]
+  },
+  {
+   "id": "87594b94",
+   "status": "completed",
+   "created": "09:51:58.846",
+   "incident": "4d98395a",
+   "destination": {
+    "lon": 126.92685663700104,
+    "lat": 35.1477752671682
+   },
+   "roads": [
+    "DM-193201-283504-GO22",
+    "DM-193296-283454-GO22",
+    "DM-193315-283468-1GLE",
+    "DM-193327-283490-U9HZ"
+   ],
+   "directions": [
+    {
+     "direction": "DM-193296-283454-GO22:west",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "same_frame",
+     "raw_free_width_m": 6.130217172,
+     "color": "green",
+     "photo_id": "photo-07b92feb8b194ca6992a9448f051b27c"
+    },
+    {
+     "direction": "DM-193315-283468-1GLE:south",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "same_frame",
+     "raw_free_width_m": 4.570327092,
+     "color": "green",
+     "photo_id": "photo-0d79cf7ccb104629b4c1da29567764eb"
+    },
+    {
+     "direction": "DM-193315-283468-1GLE:north",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "same_frame",
+     "raw_free_width_m": 5.111494587,
+     "color": "green",
+     "photo_id": "photo-5d4a6e2d98a446e08645ebfd560dfb0a"
+    },
+    {
+     "direction": "DM-193327-283490-U9HZ:east",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "same_frame",
+     "raw_free_width_m": 3.977373888,
+     "color": "green",
+     "photo_id": "photo-cb3fbc2dece14f04ae26f63447e50ca5"
+    }
+   ]
+  },
+  {
+   "id": "48462e98",
+   "status": "completed",
+   "created": "09:53:02.877",
+   "incident": "4d98395a",
+   "destination": {
+    "lon": 126.92685663700104,
+    "lat": 35.1477752671682
+   },
+   "roads": [
+    "DM-193201-283504-GO22",
+    "DM-193296-283454-GO22",
+    "DM-193315-283468-1GLE",
+    "DM-193327-283490-U9HZ"
+   ],
+   "directions": [
+    {
+     "direction": "DM-193296-283454-GO22:west",
+     "status": "succeeded",
+     "reason": null,
+     "publication": null,
+     "raw_free_width_m": 4.14793386,
+     "color": "green",
+     "photo_id": "photo-524a478ca3ed490dba2521c7a29f59e8"
+    },
+    {
+     "direction": "DM-193315-283468-1GLE:south",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "same_frame",
+     "raw_free_width_m": 4.570327092,
+     "color": "green",
+     "photo_id": "photo-6097c0ece20f4e6fab00a8b4ca6cfce8"
+    },
+    {
+     "direction": "DM-193315-283468-1GLE:north",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "same_frame",
+     "raw_free_width_m": 5.111494587,
+     "color": "green",
+     "photo_id": "photo-d528fe0fcb8841939b23235cd5f8c0b4"
+    },
+    {
+     "direction": "DM-193327-283490-U9HZ:east",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "same_frame",
+     "raw_free_width_m": 3.977373888,
+     "color": "green",
+     "photo_id": "photo-818a077d2192466785f4cd3f49dbb607"
+    }
+   ]
+  },
+  {
+   "id": "c0daeb7b",
+   "status": "completed",
+   "created": "09:55:02.833",
+   "incident": "4d98395a",
+   "destination": {
+    "lon": 126.92685663700104,
+    "lat": 35.1477752671682
+   },
+   "roads": [
+    "DM-193201-283504-GO22",
+    "DM-193296-283454-GO22",
+    "DM-193315-283468-1GLE",
+    "DM-193327-283490-U9HZ"
+   ],
+   "directions": [
+    {
+     "direction": "DM-193296-283454-GO22:west",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "same_frame",
+     "raw_free_width_m": 4.14793386,
+     "color": "green",
+     "photo_id": "photo-cf81596ca9354bdf95d5877cb39ab4a5"
+    },
+    {
+     "direction": "DM-193315-283468-1GLE:south",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "same_frame",
+     "raw_free_width_m": 4.570327092,
+     "color": "green",
+     "photo_id": "photo-5f356ebf755b407f95e7c4ba81296d26"
+    },
+    {
+     "direction": "DM-193315-283468-1GLE:north",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "same_frame",
+     "raw_free_width_m": 5.111494587,
+     "color": "green",
+     "photo_id": "photo-310ec2bb5a5a40d3a3f86700205c4f2c"
+    },
+    {
+     "direction": "DM-193327-283490-U9HZ:east",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "same_frame",
+     "raw_free_width_m": 3.977373888,
+     "color": "green",
+     "photo_id": "photo-e9ee901337b0429a82871bdefd173d92"
+    }
+   ]
+  },
+  {
+   "id": "371b8f8e",
+   "status": "completed",
+   "created": "09:55:35.177",
+   "incident": "4d98395a",
+   "destination": {
+    "lon": 126.92685663700104,
+    "lat": 35.1477752671682
+   },
+   "roads": [
+    "DM-193201-283504-GO22",
+    "DM-193296-283454-GO22",
+    "DM-193315-283468-1GLE",
+    "DM-193327-283490-U9HZ"
+   ],
+   "directions": [
+    {
+     "direction": "DM-193296-283454-GO22:west",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "same_frame",
+     "raw_free_width_m": 4.14793386,
+     "color": "green",
+     "photo_id": "photo-bffde3aca74d4b65a08111534a1232a3"
+    },
+    {
+     "direction": "DM-193315-283468-1GLE:south",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "same_frame",
+     "raw_free_width_m": 4.570327092,
+     "color": "green",
+     "photo_id": "photo-4c9f81f362b445cbaf2817479ba4cae9"
+    },
+    {
+     "direction": "DM-193315-283468-1GLE:north",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "same_frame",
+     "raw_free_width_m": 5.111494587,
+     "color": "green",
+     "photo_id": "photo-8380e41946aa41538dffbda494373db3"
+    },
+    {
+     "direction": "DM-193327-283490-U9HZ:east",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "same_frame",
+     "raw_free_width_m": 3.977373888,
+     "color": "green",
+     "photo_id": "photo-bfbb15d1b64a4ed6aaad9e506e455569"
+    }
+   ]
+  },
+  {
+   "id": "c581c44e",
+   "status": "completed",
+   "created": "09:56:13.001",
+   "incident": "4d98395a",
+   "destination": {
+    "lon": 126.92685663700104,
+    "lat": 35.1477752671682
+   },
+   "roads": [
+    "DM-193201-283504-GO22",
+    "DM-193296-283454-GO22",
+    "DM-193315-283468-1GLE",
+    "DM-193327-283490-U9HZ"
+   ],
+   "directions": [
+    {
+     "direction": "DM-193296-283454-GO22:west",
+     "status": "succeeded",
+     "reason": null,
+     "publication": null,
+     "raw_free_width_m": 6.138413128,
+     "color": "green",
+     "photo_id": "photo-07fe3ed949c24b8cbb9c83b5cfc77ed0"
+    },
+    {
+     "direction": "DM-193315-283468-1GLE:south",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "same_frame",
+     "raw_free_width_m": 4.570327092,
+     "color": "green",
+     "photo_id": "photo-b27605e807214b8bbd2b64a142bdba80"
+    },
+    {
+     "direction": "DM-193315-283468-1GLE:north",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "same_frame",
+     "raw_free_width_m": 5.111494587,
+     "color": "green",
+     "photo_id": "photo-a1664cdd8fac48a891ff3f3e1a3c1ba4"
+    },
+    {
+     "direction": "DM-193327-283490-U9HZ:east",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "same_frame",
+     "raw_free_width_m": 3.977373888,
+     "color": "green",
+     "photo_id": "photo-064b3ff8c4344fcdbb18e2bb4dd6341d"
+    }
+   ]
+  },
+  {
+   "id": "8162c90e",
+   "status": "completed",
+   "created": "09:56:42.892",
+   "incident": "4d98395a",
+   "destination": {
+    "lon": 126.92685663700104,
+    "lat": 35.1477752671682
+   },
+   "roads": [
+    "DM-193201-283504-GO22",
+    "DM-193296-283454-GO22",
+    "DM-193315-283468-1GLE",
+    "DM-193327-283490-U9HZ"
+   ],
+   "directions": [
+    {
+     "direction": "DM-193296-283454-GO22:west",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "same_frame",
+     "raw_free_width_m": 6.138413128,
+     "color": "green",
+     "photo_id": "photo-88c327e4dfb94b61bee268859fce62a4"
+    },
+    {
+     "direction": "DM-193315-283468-1GLE:south",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "same_frame",
+     "raw_free_width_m": 4.570327092,
+     "color": "green",
+     "photo_id": "photo-84d347a0a6064f54a9b999afd5f40ed5"
+    },
+    {
+     "direction": "DM-193315-283468-1GLE:north",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "same_frame",
+     "raw_free_width_m": 5.111494587,
+     "color": "green",
+     "photo_id": "photo-7139c99a34864c06a50f92f10f81f9c0"
+    },
+    {
+     "direction": "DM-193327-283490-U9HZ:east",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "same_frame",
+     "raw_free_width_m": 3.977373888,
+     "color": "green",
+     "photo_id": "photo-56ceeb276cf54f79a945b5e5b82ac43a"
+    }
+   ]
+  },
+  {
+   "id": "11ce17c5",
+   "status": "partial",
+   "created": "09:58:02.908",
+   "incident": "4d98395a",
+   "destination": {
+    "lon": 126.92685663700104,
+    "lat": 35.1477752671682
+   },
+   "roads": [
+    "DM-193201-283504-GO22",
+    "DM-193296-283454-GO22",
+    "DM-193315-283468-1GLE",
+    "DM-193327-283490-U9HZ"
+   ],
+   "directions": [
+    {
+     "direction": "DM-193296-283454-GO22:west",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "same_frame",
+     "raw_free_width_m": 6.138413128,
+     "color": "green",
+     "photo_id": "photo-1eb3c39425b14ca8a710415683aa3efc"
+    },
+    {
+     "direction": "DM-193315-283468-1GLE:south",
+     "status": "failed",
+     "reason": "width_unavailable",
+     "publication": "observation_cleared",
+     "raw_free_width_m": null,
+     "color": null,
+     "photo_id": "photo-b02da3c8953a4b09b9eddee8e0a7755c"
+    },
+    {
+     "direction": "DM-193315-283468-1GLE:north",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "same_frame",
+     "raw_free_width_m": 5.111494587,
+     "color": "green",
+     "photo_id": "photo-e71ef747fe5349dc8ff7a7e82338c172"
+    },
+    {
+     "direction": "DM-193327-283490-U9HZ:east",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "same_frame",
+     "raw_free_width_m": 3.977373888,
+     "color": "green",
+     "photo_id": "photo-8c4b618c4e314b09b90073893675a790"
+    }
+   ]
+  },
+  {
+   "id": "16644b79",
+   "status": "partial",
+   "created": "09:59:02.884",
+   "incident": "4d98395a",
+   "destination": {
+    "lon": 126.92685663700104,
+    "lat": 35.1477752671682
+   },
+   "roads": [
+    "DM-193201-283504-GO22",
+    "DM-193296-283454-GO22",
+    "DM-193315-283468-1GLE",
+    "DM-193327-283490-U9HZ"
+   ],
+   "directions": [
+    {
+     "direction": "DM-193296-283454-GO22:west",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "same_frame",
+     "raw_free_width_m": 6.138413128,
+     "color": "green",
+     "photo_id": "photo-dd788e40c7024ea0b7868a3a6b0c5345"
+    },
+    {
+     "direction": "DM-193315-283468-1GLE:south",
+     "status": "failed",
+     "reason": "width_unavailable",
+     "publication": "observation_cleared",
+     "raw_free_width_m": null,
+     "color": null,
+     "photo_id": "photo-b9aa66cc20804c4f9bc39d076ea66686"
+    },
+    {
+     "direction": "DM-193315-283468-1GLE:north",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "same_frame",
+     "raw_free_width_m": 5.111494587,
+     "color": "green",
+     "photo_id": "photo-080d75a3202445c39867425a7be9db6f"
+    },
+    {
+     "direction": "DM-193327-283490-U9HZ:east",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "same_frame",
+     "raw_free_width_m": 3.977373888,
+     "color": "green",
+     "photo_id": "photo-dd54f8e029b1485a910896d54670f386"
+    }
+   ]
+  },
+  {
+   "id": "15ee7c2a",
+   "status": "completed",
+   "created": "09:59:42.877",
+   "incident": "4d98395a",
+   "destination": {
+    "lon": 126.92685663700104,
+    "lat": 35.1477752671682
+   },
+   "roads": [
+    "DM-193201-283504-GO22",
+    "DM-193296-283454-GO22",
+    "DM-193315-283468-1GLE",
+    "DM-193327-283490-U9HZ"
+   ],
+   "directions": [
+    {
+     "direction": "DM-193296-283454-GO22:west",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "same_frame",
+     "raw_free_width_m": 6.138413128,
+     "color": "green",
+     "photo_id": "photo-72f5b8c06c624d8a89ad10d016042daf"
+    },
+    {
+     "direction": "DM-193315-283468-1GLE:south",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "frame_unchanged",
+     "raw_free_width_m": 4.570327092,
+     "color": "green",
+     "photo_id": "photo-0898408578d44366bd64a20d486206a9"
+    },
+    {
+     "direction": "DM-193315-283468-1GLE:north",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "same_frame",
+     "raw_free_width_m": 5.111494587,
+     "color": "green",
+     "photo_id": "photo-eba1d6d21f45412d9e38e8942ab5e51b"
+    },
+    {
+     "direction": "DM-193327-283490-U9HZ:east",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "same_frame",
+     "raw_free_width_m": 3.977373888,
+     "color": "green",
+     "photo_id": "photo-2c5b715b1ce6405d8ddc5c0ede0d969e"
+    }
+   ]
+  },
+  {
+   "id": "7991183f",
+   "status": "completed",
+   "created": "10:00:27.747",
+   "incident": "4d98395a",
+   "destination": {
+    "lon": 126.92685663700104,
+    "lat": 35.1477752671682
+   },
+   "roads": [
+    "DM-193201-283504-GO22",
+    "DM-193296-283454-GO22",
+    "DM-193315-283468-1GLE",
+    "DM-193327-283490-U9HZ"
+   ],
+   "directions": [
+    {
+     "direction": "DM-193296-283454-GO22:west",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "same_frame",
+     "raw_free_width_m": 6.138413128,
+     "color": "green",
+     "photo_id": "photo-6796bf0ade6e46899e21430f20f5ca6a"
+    },
+    {
+     "direction": "DM-193315-283468-1GLE:south",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "same_frame",
+     "raw_free_width_m": 4.570327092,
+     "color": "green",
+     "photo_id": "photo-d8f5bbab19df4c80bded693b21ec5e92"
+    },
+    {
+     "direction": "DM-193315-283468-1GLE:north",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "same_frame",
+     "raw_free_width_m": 5.111494587,
+     "color": "green",
+     "photo_id": "photo-009e93aa1fd44270b39e8f35fde5accb"
+    },
+    {
+     "direction": "DM-193327-283490-U9HZ:east",
+     "status": "succeeded",
+     "reason": null,
+     "publication": "same_frame",
+     "raw_free_width_m": 3.977373888,
+     "color": "green",
+     "photo_id": "photo-746cd2ba24de466886ff666d3f361383"
+    }
+   ]
+  }
+ ]
+}

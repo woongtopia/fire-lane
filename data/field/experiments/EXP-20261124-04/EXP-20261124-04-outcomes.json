@@ -1,0 +1,1482 @@
+{
+  "experiment": "EXP-20261124-04",
+  "note": "배치별 GIS 관찰. observed_display는 출동의 촬영 4회차가 끝난 뒤 약 6초에 GIS 경로 칸에서 읽은 글자다. last_width_by_direction은 판정에 쓴 회차에서 방향별로 마지막에 나온 분석 값이다.",
+  "batches": {
+    "K1": {
+      "incident": "cbf9e69a-3c33-422b-89c9-81108a41ff32",
+      "scenario_id": "scenario-31437dd7dc1c4b95a14ded4f8be81453",
+      "scenario_name": "시나리오 22",
+      "observed_at_utc": "2026-11-24T08:56:30Z",
+      "observed_display": "1.47 km",
+      "observed_route_type": "normal",
+      "rounds_counted": 4,
+      "round_roads": [
+        [
+          "193201",
+          "193296",
+          "193315",
+          "193327"
+        ],
+        [
+          "193201",
+          "193296",
+          "193315",
+          "193327"
+        ],
+        [
+          "193201",
+          "193296",
+          "193315",
+          "193327"
+        ],
+        [
+          "193201",
+          "193296",
+          "193315",
+          "193327"
+        ]
+      ],
+      "last_width_by_direction": {
+        "DM-193296-283454-GO22:west": {
+          "raw_free_width_m": 6.15344796,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193315-283468-1GLE:south": {
+          "raw_free_width_m": 4.623911168,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193315-283468-1GLE:north": {
+          "raw_free_width_m": 5.119897866,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193327-283490-U9HZ:east": {
+          "raw_free_width_m": 3.844279096,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        }
+      },
+      "deployment": "dev e6dc8b49"
+    },
+    "K2": {
+      "incident": "961ded9d-0181-401c-a30b-267ec56e70e4",
+      "scenario_id": "scenario-c62f4a1a685041f3a078549fe6955064",
+      "scenario_name": "시나리오 23",
+      "observed_at_utc": "2026-11-24T08:58:45Z",
+      "observed_display": "1.47 km",
+      "observed_route_type": "normal",
+      "rounds_counted": 4,
+      "round_roads": [
+        [
+          "193201",
+          "193296",
+          "193315",
+          "193327"
+        ],
+        [
+          "193201",
+          "193296",
+          "193315",
+          "193327"
+        ],
+        [
+          "193201",
+          "193296",
+          "193315",
+          "193327"
+        ],
+        [
+          "193201",
+          "193296",
+          "193315",
+          "193327"
+        ]
+      ],
+      "last_width_by_direction": {
+        "DM-193296-283454-GO22:west": {
+          "raw_free_width_m": 6.15344796,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193315-283468-1GLE:south": {
+          "raw_free_width_m": 4.623911168,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193315-283468-1GLE:north": {
+          "raw_free_width_m": 5.119897866,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193327-283490-U9HZ:east": {
+          "raw_free_width_m": 3.844279096,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        }
+      },
+      "deployment": "dev e6dc8b49"
+    },
+    "K3": {
+      "incident": "8573dc81-728a-446e-8f7d-c4ba48d3a3be",
+      "scenario_id": "scenario-e508da1a85d444018f215854835c24de",
+      "scenario_name": "시나리오 24",
+      "observed_at_utc": "2026-11-24T09:06:45Z",
+      "observed_display": "1.47 km",
+      "observed_route_type": "normal",
+      "rounds_counted": 4,
+      "round_roads": [
+        [
+          "193201",
+          "193296",
+          "193315",
+          "193327"
+        ],
+        [
+          "193201",
+          "193296",
+          "193315",
+          "193327"
+        ],
+        [
+          "193201",
+          "193296",
+          "193315",
+          "193327"
+        ],
+        [
+          "193201",
+          "193296",
+          "193315",
+          "193327"
+        ]
+      ],
+      "last_width_by_direction": {
+        "DM-193296-283454-GO22:west": {
+          "raw_free_width_m": 6.15344796,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193315-283468-1GLE:south": {
+          "raw_free_width_m": 4.623911168,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193315-283468-1GLE:north": {
+          "raw_free_width_m": 5.119897866,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193327-283490-U9HZ:east": {
+          "raw_free_width_m": 3.844279096,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        }
+      },
+      "deployment": "dev 57127a45"
+    },
+    "K4": {
+      "incident": "4294e0f7-6f95-4e15-bedd-c5ad4c540813",
+      "scenario_id": "scenario-540e6c0adedc45e8a60fd07b9e81e2db",
+      "scenario_name": "시나리오 25",
+      "observed_at_utc": "2026-11-24T09:08:53Z",
+      "observed_display": "1.47 km",
+      "observed_route_type": "normal",
+      "rounds_counted": 4,
+      "round_roads": [
+        [
+          "193201",
+          "193296",
+          "193315",
+          "193327"
+        ],
+        [
+          "193201",
+          "193296",
+          "193315",
+          "193327"
+        ],
+        [
+          "193201",
+          "193296",
+          "193315",
+          "193327"
+        ],
+        [
+          "193201",
+          "193296",
+          "193315",
+          "193327"
+        ]
+      ],
+      "last_width_by_direction": {
+        "DM-193296-283454-GO22:west": {
+          "raw_free_width_m": 6.15344796,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193315-283468-1GLE:south": {
+          "raw_free_width_m": 4.623911168,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193315-283468-1GLE:north": {
+          "raw_free_width_m": 5.119897866,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193327-283490-U9HZ:east": {
+          "raw_free_width_m": 3.844279096,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        }
+      },
+      "deployment": "dev 57127a45"
+    },
+    "K5": {
+      "incident": "12299533-6453-4c12-85be-c2bf180db942",
+      "scenario_id": "scenario-a624e1d4c2fa42fcac0c566e40f5855d",
+      "scenario_name": "시나리오 26",
+      "observed_at_utc": "2026-11-24T09:11:04Z",
+      "observed_display": "1.58 km",
+      "observed_route_type": "detour",
+      "rounds_counted": 4,
+      "round_roads": [
+        [
+          "193201",
+          "193296",
+          "193315",
+          "193327"
+        ],
+        [
+          "193267",
+          "193304",
+          "193325",
+          "193322",
+          "193327"
+        ],
+        [
+          "193267",
+          "193304",
+          "193325",
+          "193322",
+          "193327",
+          "193315"
+        ],
+        [
+          "193267",
+          "193304",
+          "193325",
+          "193322",
+          "193327"
+        ]
+      ],
+      "last_width_by_direction": {
+        "DM-193296-283454-GO22:west": {
+          "raw_free_width_m": 6.15344796,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193315-283468-1GLE:south": {
+          "raw_free_width_m": 1.26585752,
+          "color": "red",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193315-283468-1GLE:north": {
+          "raw_free_width_m": 5.119897866,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193327-283490-U9HZ:east": {
+          "raw_free_width_m": 3.844279096,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193304-283639-JFYG:west": {
+          "raw_free_width_m": 10.517130355,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193325-283628-1GLE:south": {
+          "raw_free_width_m": 5.174618751,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193322-283550-1GLE:north": {
+          "raw_free_width_m": 4.88002679,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        }
+      },
+      "deployment": "dev 57127a45"
+    },
+    "K6": {
+      "incident": "2f76bedb-93b6-45b3-9030-e0a31dbdef8e",
+      "scenario_id": "scenario-9903012a3e614b0c851e203e8014a0fa",
+      "scenario_name": "시나리오 27",
+      "observed_at_utc": "2026-11-24T09:13:13Z",
+      "observed_display": "1.58 km",
+      "observed_route_type": "detour",
+      "rounds_counted": 4,
+      "round_roads": [
+        [
+          "193201",
+          "193296",
+          "193315",
+          "193327"
+        ],
+        [
+          "193267",
+          "193304",
+          "193325",
+          "193322",
+          "193327"
+        ],
+        [
+          "193267",
+          "193304",
+          "193325",
+          "193322",
+          "193327",
+          "193315"
+        ],
+        [
+          "193267",
+          "193304",
+          "193325",
+          "193322",
+          "193327"
+        ]
+      ],
+      "last_width_by_direction": {
+        "DM-193296-283454-GO22:west": {
+          "raw_free_width_m": 6.15344796,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193315-283468-1GLE:south": {
+          "raw_free_width_m": 1.38633761,
+          "color": "red",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193315-283468-1GLE:north": {
+          "raw_free_width_m": 5.119897866,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193327-283490-U9HZ:east": {
+          "raw_free_width_m": 3.844279096,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193304-283639-JFYG:west": {
+          "raw_free_width_m": 10.517130355,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193325-283628-1GLE:south": {
+          "raw_free_width_m": 5.174618751,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193322-283550-1GLE:north": {
+          "raw_free_width_m": 4.88002679,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        }
+      },
+      "deployment": "dev 57127a45"
+    },
+    "K7": {
+      "incident": "954d39d0-8266-48c8-8dd7-9c7957ecdb1d",
+      "scenario_id": "scenario-ed977e336454494baeb5940a94aa1817",
+      "scenario_name": "시나리오 28",
+      "observed_at_utc": "2026-11-24T09:15:36Z",
+      "observed_display": "1.58 km",
+      "observed_route_type": "detour",
+      "rounds_counted": 4,
+      "round_roads": [
+        [
+          "193201",
+          "193296",
+          "193315",
+          "193327"
+        ],
+        [
+          "193267",
+          "193304",
+          "193325",
+          "193322",
+          "193327"
+        ],
+        [
+          "193267",
+          "193304",
+          "193325",
+          "193322",
+          "193327",
+          "193315"
+        ],
+        [
+          "193267",
+          "193304",
+          "193325",
+          "193322",
+          "193327"
+        ]
+      ],
+      "last_width_by_direction": {
+        "DM-193296-283454-GO22:west": {
+          "raw_free_width_m": 6.15344796,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193315-283468-1GLE:south": {
+          "raw_free_width_m": 1.470429124,
+          "color": "red",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193315-283468-1GLE:north": {
+          "raw_free_width_m": 5.119897866,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193327-283490-U9HZ:east": {
+          "raw_free_width_m": 3.844279096,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193304-283639-JFYG:west": {
+          "raw_free_width_m": 10.517130355,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193325-283628-1GLE:south": {
+          "raw_free_width_m": 5.174618751,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193322-283550-1GLE:north": {
+          "raw_free_width_m": 4.88002679,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        }
+      },
+      "deployment": "dev 57127a45"
+    },
+    "K8": {
+      "incident": "f0692e40-d9e4-45e6-bf36-b065fead44e9",
+      "scenario_id": "scenario-a4a941078deb4f61adafaccc52c85494",
+      "scenario_name": "시나리오 29",
+      "observed_at_utc": "2026-11-24T09:17:45Z",
+      "observed_display": "1.58 km",
+      "observed_route_type": "detour",
+      "rounds_counted": 4,
+      "round_roads": [
+        [
+          "193201",
+          "193296",
+          "193315",
+          "193327"
+        ],
+        [
+          "193267",
+          "193304",
+          "193325",
+          "193322",
+          "193327"
+        ],
+        [
+          "193267",
+          "193304",
+          "193325",
+          "193322",
+          "193327",
+          "193315"
+        ],
+        [
+          "193267",
+          "193304",
+          "193325",
+          "193322",
+          "193327"
+        ]
+      ],
+      "last_width_by_direction": {
+        "DM-193296-283454-GO22:west": {
+          "raw_free_width_m": 6.15344796,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193315-283468-1GLE:south": {
+          "raw_free_width_m": 4.705436899,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193315-283468-1GLE:north": {
+          "raw_free_width_m": 0.769718339,
+          "color": "red",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193327-283490-U9HZ:east": {
+          "raw_free_width_m": 3.844279096,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193304-283639-JFYG:west": {
+          "raw_free_width_m": 10.517130355,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193325-283628-1GLE:south": {
+          "raw_free_width_m": 5.174618751,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193322-283550-1GLE:north": {
+          "raw_free_width_m": 4.88002679,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        }
+      },
+      "deployment": "dev 57127a45"
+    },
+    "K9": {
+      "incident": "f2d29dc6-afac-492d-aebf-9476bbe2a63d",
+      "scenario_id": "scenario-4f3ed4f7afde4dc2baa61eb8f181f08b",
+      "scenario_name": "시나리오 30",
+      "observed_at_utc": "2026-11-24T09:20:08Z",
+      "observed_display": "1.58 km",
+      "observed_route_type": "detour",
+      "rounds_counted": 4,
+      "round_roads": [
+        [
+          "193201",
+          "193296",
+          "193315",
+          "193327"
+        ],
+        [
+          "193267",
+          "193304",
+          "193325",
+          "193322",
+          "193327"
+        ],
+        [
+          "193267",
+          "193304",
+          "193325",
+          "193322",
+          "193327",
+          "193315"
+        ],
+        [
+          "193267",
+          "193304",
+          "193325",
+          "193322",
+          "193327"
+        ]
+      ],
+      "last_width_by_direction": {
+        "DM-193296-283454-GO22:west": {
+          "raw_free_width_m": 6.15344796,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193315-283468-1GLE:south": {
+          "raw_free_width_m": 4.716443962,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193315-283468-1GLE:north": {
+          "raw_free_width_m": 0.909556888,
+          "color": "red",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193327-283490-U9HZ:east": {
+          "raw_free_width_m": 3.844279096,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193304-283639-JFYG:west": {
+          "raw_free_width_m": 10.517130355,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193325-283628-1GLE:south": {
+          "raw_free_width_m": 5.174618751,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193322-283550-1GLE:north": {
+          "raw_free_width_m": 4.88002679,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        }
+      },
+      "deployment": "dev 57127a45"
+    },
+    "K10": {
+      "incident": "6ac59148-e8e4-4e31-9592-513e93c30809",
+      "scenario_id": "scenario-fb6c77d7faae43d4ba133056380c3c67",
+      "scenario_name": "시나리오 31",
+      "observed_at_utc": "2026-11-24T09:22:31Z",
+      "observed_display": "1.58 km",
+      "observed_route_type": "detour",
+      "rounds_counted": 4,
+      "round_roads": [
+        [
+          "193201",
+          "193296",
+          "193315",
+          "193327"
+        ],
+        [
+          "193267",
+          "193304",
+          "193325",
+          "193322",
+          "193327"
+        ],
+        [
+          "193267",
+          "193304",
+          "193325",
+          "193322",
+          "193327",
+          "193315"
+        ],
+        [
+          "193267",
+          "193304",
+          "193325",
+          "193322",
+          "193327"
+        ]
+      ],
+      "last_width_by_direction": {
+        "DM-193296-283454-GO22:west": {
+          "raw_free_width_m": 6.15344796,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193315-283468-1GLE:south": {
+          "raw_free_width_m": 1.259092007,
+          "color": "red",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193315-283468-1GLE:north": {
+          "raw_free_width_m": 1.04467311,
+          "color": "red",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193327-283490-U9HZ:east": {
+          "raw_free_width_m": 3.844279096,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193304-283639-JFYG:west": {
+          "raw_free_width_m": 10.517130355,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193325-283628-1GLE:south": {
+          "raw_free_width_m": 5.174618751,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193322-283550-1GLE:north": {
+          "raw_free_width_m": 4.88002679,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        }
+      },
+      "deployment": "dev 57127a45"
+    },
+    "K11": {
+      "incident": "f75b0315-3584-4dc9-98f6-58dd375a9406",
+      "scenario_id": "scenario-7130ecb5a7694d75990822e359b62ab2",
+      "scenario_name": "시나리오 32",
+      "observed_at_utc": "2026-11-24T09:24:56Z",
+      "observed_display": "1.58 km",
+      "observed_route_type": "detour",
+      "rounds_counted": 4,
+      "round_roads": [
+        [
+          "193201",
+          "193296",
+          "193315",
+          "193327"
+        ],
+        [
+          "193267",
+          "193304",
+          "193325",
+          "193322",
+          "193327"
+        ],
+        [
+          "193267",
+          "193304",
+          "193325",
+          "193322",
+          "193327",
+          "193315"
+        ],
+        [
+          "193267",
+          "193304",
+          "193325",
+          "193322",
+          "193327"
+        ]
+      ],
+      "last_width_by_direction": {
+        "DM-193296-283454-GO22:west": {
+          "raw_free_width_m": 6.15344796,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193315-283468-1GLE:south": {
+          "raw_free_width_m": 1.281484639,
+          "color": "red",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193315-283468-1GLE:north": {
+          "raw_free_width_m": 5.119897866,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193327-283490-U9HZ:east": {
+          "raw_free_width_m": 3.844279096,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193304-283639-JFYG:west": {
+          "raw_free_width_m": 10.517130355,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193325-283628-1GLE:south": {
+          "raw_free_width_m": 3.788347194,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193322-283550-1GLE:north": {
+          "raw_free_width_m": 4.828332323,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        }
+      },
+      "deployment": "dev 57127a45"
+    },
+    "K12": {
+      "incident": "ec8417cb-c29e-41b9-92b8-19276baf05ba",
+      "scenario_id": "scenario-5a10259c99044fa4a8c7ec730f4814fe",
+      "scenario_name": "시나리오 33",
+      "observed_at_utc": "2026-11-24T09:27:20Z",
+      "observed_display": "1.58 km",
+      "observed_route_type": "detour",
+      "rounds_counted": 4,
+      "round_roads": [
+        [
+          "193201",
+          "193296",
+          "193315",
+          "193327"
+        ],
+        [
+          "193267",
+          "193304",
+          "193325",
+          "193322",
+          "193327"
+        ],
+        [
+          "193267",
+          "193304",
+          "193325",
+          "193322",
+          "193327",
+          "193315"
+        ],
+        [
+          "193267",
+          "193304",
+          "193325",
+          "193322",
+          "193327"
+        ]
+      ],
+      "last_width_by_direction": {
+        "DM-193296-283454-GO22:west": {
+          "raw_free_width_m": 6.15344796,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193315-283468-1GLE:south": {
+          "raw_free_width_m": 4.677005978,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193315-283468-1GLE:north": {
+          "raw_free_width_m": 0.949950855,
+          "color": "red",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193327-283490-U9HZ:east": {
+          "raw_free_width_m": 3.844279096,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193304-283639-JFYG:west": {
+          "raw_free_width_m": 10.517130355,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193325-283628-1GLE:south": {
+          "raw_free_width_m": 3.593758304,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193322-283550-1GLE:north": {
+          "raw_free_width_m": 4.846798588,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        }
+      },
+      "deployment": "dev 57127a45"
+    },
+    "K13": {
+      "incident": "31afb71c-e307-44ea-8e93-47f3f1bcb026",
+      "scenario_id": "scenario-8a48daf0d06c4c5ba37b6f151c2f2559",
+      "scenario_name": "시나리오 34",
+      "observed_at_utc": "2026-11-24T09:29:29Z",
+      "observed_display": "골목 입구까지 · 1.46 km",
+      "observed_route_type": "alley_blocked",
+      "rounds_counted": 4,
+      "round_roads": [
+        [
+          "193201",
+          "193296",
+          "193315",
+          "193327"
+        ],
+        [
+          "193201",
+          "193296",
+          "193315",
+          "193327"
+        ],
+        [
+          "193201",
+          "193296",
+          "193315",
+          "193327"
+        ],
+        [
+          "193201",
+          "193296",
+          "193315",
+          "193327"
+        ]
+      ],
+      "last_width_by_direction": {
+        "DM-193296-283454-GO22:west": {
+          "raw_free_width_m": 6.15344796,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193315-283468-1GLE:south": {
+          "raw_free_width_m": 4.623911168,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193315-283468-1GLE:north": {
+          "raw_free_width_m": 5.119897866,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193327-283490-U9HZ:east": {
+          "raw_free_width_m": 0.977653061,
+          "color": "red",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        }
+      },
+      "deployment": "dev 57127a45"
+    },
+    "K14": {
+      "incident": "e2ebce25-d091-467e-b870-b5cc1a77c196",
+      "scenario_id": "scenario-d25fb66bd1804a219dd17d264eac2852",
+      "scenario_name": "시나리오 35",
+      "observed_at_utc": "2026-11-24T09:31:37Z",
+      "observed_display": "골목 입구까지 · 1.46 km",
+      "observed_route_type": "alley_blocked",
+      "rounds_counted": 4,
+      "round_roads": [
+        [
+          "193201",
+          "193296",
+          "193315",
+          "193327"
+        ],
+        [
+          "193201",
+          "193296",
+          "193315",
+          "193327"
+        ],
+        [
+          "193201",
+          "193296",
+          "193315",
+          "193327"
+        ],
+        [
+          "193201",
+          "193296",
+          "193315",
+          "193327"
+        ]
+      ],
+      "last_width_by_direction": {
+        "DM-193296-283454-GO22:west": {
+          "raw_free_width_m": 6.15344796,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193315-283468-1GLE:south": {
+          "raw_free_width_m": 4.623911168,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193315-283468-1GLE:north": {
+          "raw_free_width_m": 5.119897866,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193327-283490-U9HZ:east": {
+          "raw_free_width_m": 1.057108262,
+          "color": "red",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        }
+      },
+      "deployment": "dev 57127a45"
+    },
+    "K15": {
+      "incident": "4f97b99f-8dd1-48f7-ac67-dddc15acfd13",
+      "scenario_id": "scenario-c1995c6057a44248a7d09a9d1f89124a",
+      "scenario_name": "시나리오 36",
+      "observed_at_utc": "2026-11-24T09:33:50Z",
+      "observed_display": "골목 입구까지 · 1.46 km",
+      "observed_route_type": "alley_blocked",
+      "rounds_counted": 4,
+      "round_roads": [
+        [
+          "193201",
+          "193296",
+          "193315",
+          "193327"
+        ],
+        [
+          "193201",
+          "193296",
+          "193315",
+          "193327"
+        ],
+        [
+          "193201",
+          "193296",
+          "193315",
+          "193327"
+        ],
+        [
+          "193201",
+          "193296",
+          "193315",
+          "193327"
+        ]
+      ],
+      "last_width_by_direction": {
+        "DM-193296-283454-GO22:west": {
+          "raw_free_width_m": 6.15344796,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193315-283468-1GLE:south": {
+          "raw_free_width_m": 4.623911168,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193315-283468-1GLE:north": {
+          "raw_free_width_m": 5.119897866,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193327-283490-U9HZ:east": {
+          "raw_free_width_m": 1.884992012,
+          "color": "red",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        }
+      },
+      "deployment": "dev 57127a45"
+    },
+    "K16": {
+      "incident": "8d8a6397-c52c-4d3c-b4e3-f19dadc7e8d7",
+      "scenario_id": "scenario-87d4cf7fcdbd410bb7c550f51f376ac4",
+      "scenario_name": "시나리오 37",
+      "observed_at_utc": "2026-11-24T09:35:59Z",
+      "observed_display": "골목 입구까지 · 1.46 km",
+      "observed_route_type": "alley_blocked",
+      "rounds_counted": 4,
+      "round_roads": [
+        [
+          "193201",
+          "193296",
+          "193315",
+          "193327"
+        ],
+        [
+          "193201",
+          "193296",
+          "193315",
+          "193327"
+        ],
+        [
+          "193201",
+          "193296",
+          "193315",
+          "193327"
+        ],
+        [
+          "193201",
+          "193296",
+          "193315",
+          "193327"
+        ]
+      ],
+      "last_width_by_direction": {
+        "DM-193296-283454-GO22:west": {
+          "raw_free_width_m": 6.15344796,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193315-283468-1GLE:south": {
+          "raw_free_width_m": 4.623911168,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193315-283468-1GLE:north": {
+          "raw_free_width_m": 5.119897866,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193327-283490-U9HZ:east": {
+          "raw_free_width_m": 0.853659701,
+          "color": "red",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        }
+      },
+      "deployment": "dev 57127a45"
+    },
+    "K17": {
+      "incident": "098ed4bf-b4e1-441f-b0eb-fca93e129cbf",
+      "scenario_id": "scenario-554dea2ca72844379b0c3e016e9918af",
+      "scenario_name": "시나리오 38",
+      "observed_at_utc": "2026-11-24T09:38:10Z",
+      "observed_display": "도로상 경로 없음 · 통행 불가 218구간을 제외하면 선택한 두 도로가 이어지지 않습니다. 다른 도로로 자동 이동하지 않습니다.",
+      "observed_route_type": "no_route",
+      "rounds_counted": 4,
+      "round_roads": [
+        [
+          "193201",
+          "193296",
+          "193315",
+          "193327"
+        ],
+        [
+          "193267",
+          "193304",
+          "193325",
+          "193322",
+          "193327"
+        ],
+        [
+          "193315",
+          "193322"
+        ],
+        [
+          "193315",
+          "193322"
+        ]
+      ],
+      "last_width_by_direction": {
+        "DM-193296-283454-GO22:west": {
+          "raw_free_width_m": 6.15344796,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193315-283468-1GLE:south": {
+          "raw_free_width_m": 1.548932024,
+          "color": "red",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193315-283468-1GLE:north": {
+          "raw_free_width_m": 5.119897866,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193327-283490-U9HZ:east": {
+          "raw_free_width_m": 3.844279096,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193304-283639-JFYG:west": {
+          "raw_free_width_m": 10.517130355,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193325-283628-1GLE:south": {
+          "raw_free_width_m": 5.162822583,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193322-283550-1GLE:north": {
+          "raw_free_width_m": 1.132696582,
+          "color": "red",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        }
+      },
+      "deployment": "dev 57127a45"
+    },
+    "K18": {
+      "incident": "befd75ed-e717-4cb5-b900-31edc0bd747e",
+      "scenario_id": "scenario-d4abaec625b54f2e8e67fbd66a89b6d4",
+      "scenario_name": "시나리오 39",
+      "observed_at_utc": "2026-11-24T09:40:02Z",
+      "observed_display": "도로상 경로 없음 · 통행 불가 218구간을 제외하면 선택한 두 도로가 이어지지 않습니다. 다른 도로로 자동 이동하지 않습니다.",
+      "observed_route_type": "no_route",
+      "rounds_counted": 4,
+      "round_roads": [
+        [
+          "193201",
+          "193296",
+          "193315",
+          "193327"
+        ],
+        [
+          "193267",
+          "193304",
+          "193325",
+          "193322",
+          "193327"
+        ],
+        [
+          "193315",
+          "193325"
+        ],
+        [
+          "193315",
+          "193325"
+        ]
+      ],
+      "last_width_by_direction": {
+        "DM-193296-283454-GO22:west": {
+          "raw_free_width_m": 6.15344796,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193315-283468-1GLE:south": {
+          "raw_free_width_m": 1.203383016,
+          "color": "red",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193315-283468-1GLE:north": {
+          "raw_free_width_m": 5.119897866,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193327-283490-U9HZ:east": {
+          "raw_free_width_m": 3.844279096,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193304-283639-JFYG:west": {
+          "raw_free_width_m": 10.517130355,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193325-283628-1GLE:south": {
+          "raw_free_width_m": 1.567090607,
+          "color": "red",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193322-283550-1GLE:north": {
+          "raw_free_width_m": 4.878638923,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        }
+      },
+      "deployment": "dev 57127a45"
+    },
+    "K19": {
+      "incident": "126f948e-febf-47a6-a312-bc68b9977b92",
+      "scenario_id": "scenario-0ffdc17d05d44c318cbecc4605ed601f",
+      "scenario_name": "시나리오 40",
+      "observed_at_utc": "2026-11-24T09:42:07Z",
+      "observed_display": "도로상 경로 없음 · 통행 불가 218구간을 제외하면 선택한 두 도로가 이어지지 않습니다. 다른 도로로 자동 이동하지 않습니다.",
+      "observed_route_type": "no_route",
+      "rounds_counted": 4,
+      "round_roads": [
+        [
+          "193201",
+          "193296",
+          "193315",
+          "193327"
+        ],
+        [
+          "193267",
+          "193304",
+          "193325",
+          "193322",
+          "193327"
+        ],
+        [
+          "193315",
+          "193322"
+        ],
+        [
+          "193315",
+          "193322"
+        ]
+      ],
+      "last_width_by_direction": {
+        "DM-193296-283454-GO22:west": {
+          "raw_free_width_m": 6.15344796,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193315-283468-1GLE:south": {
+          "raw_free_width_m": 4.696093507,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193315-283468-1GLE:north": {
+          "raw_free_width_m": 1.142658948,
+          "color": "red",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193327-283490-U9HZ:east": {
+          "raw_free_width_m": 3.844279096,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193304-283639-JFYG:west": {
+          "raw_free_width_m": 10.517130355,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193325-283628-1GLE:south": {
+          "raw_free_width_m": 5.150079627,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193322-283550-1GLE:north": {
+          "raw_free_width_m": 1.025137024,
+          "color": "red",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        }
+      },
+      "deployment": "dev 57127a45"
+    },
+    "K20": {
+      "incident": "7d1ff20b-93b3-414e-a6d2-2870d0dc6196",
+      "scenario_id": "scenario-2b9ac1b54b2842fba6f15b9ec811b9dd",
+      "scenario_name": "시나리오 41",
+      "observed_at_utc": "2026-11-24T09:44:13Z",
+      "observed_display": "도로상 경로 없음 · 통행 불가 218구간을 제외하면 선택한 두 도로가 이어지지 않습니다. 다른 도로로 자동 이동하지 않습니다.",
+      "observed_route_type": "no_route",
+      "rounds_counted": 4,
+      "round_roads": [
+        [
+          "193201",
+          "193296",
+          "193315",
+          "193327"
+        ],
+        [
+          "193267",
+          "193304",
+          "193325",
+          "193322",
+          "193327"
+        ],
+        [
+          "193315",
+          "193325"
+        ],
+        [
+          "193315",
+          "193325"
+        ]
+      ],
+      "last_width_by_direction": {
+        "DM-193296-283454-GO22:west": {
+          "raw_free_width_m": 6.15344796,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193315-283468-1GLE:south": {
+          "raw_free_width_m": 4.666516189,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193315-283468-1GLE:north": {
+          "raw_free_width_m": 1.063718985,
+          "color": "red",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193327-283490-U9HZ:east": {
+          "raw_free_width_m": 3.844279096,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193304-283639-JFYG:west": {
+          "raw_free_width_m": 10.517130355,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193325-283628-1GLE:south": {
+          "raw_free_width_m": 1.275433964,
+          "color": "red",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        },
+        "DM-193322-283550-1GLE:north": {
+          "raw_free_width_m": 4.889346745,
+          "color": "green",
+          "analysis_status": "succeeded",
+          "reason_code": null
+        }
+      },
+      "deployment": "dev 57127a45"
+    }
+  }
+}

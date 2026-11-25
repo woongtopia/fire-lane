@@ -1,0 +1,291 @@
+{
+  "experiment": "EXP-20261124-04",
+  "note": "정한 범위 안의 GIS 안전 경로 성공률. 성공률 = 성공 배치 수 / 실행한 배치 수. 범위 밖 상황의 성능이 아니다.",
+  "summary": {
+    "batches_planned": 20,
+    "batches_run": 20,
+    "success": 20,
+    "failure": 0,
+    "not_run": 0,
+    "success_rate_percent": 100.0,
+    "target_percent": 90.0,
+    "meets_target": true,
+    "by_type": {
+      "normal": {
+        "run": 4,
+        "success": 4
+      },
+      "detour": {
+        "run": 8,
+        "success": 8
+      },
+      "alley_blocked": {
+        "run": 4,
+        "success": 4
+      },
+      "no_route": {
+        "run": 4,
+        "success": 4
+      }
+    },
+    "failures": []
+  },
+  "pooled_40": {
+    "sets": [
+      {
+        "experiment": "EXP-20261120-04",
+        "batches": 10,
+        "success": 9,
+        "failures": [
+          "H6"
+        ]
+      },
+      {
+        "experiment": "EXP-20261120-05",
+        "batches": 10,
+        "success": 8,
+        "failures": [
+          "I4",
+          "I7"
+        ]
+      },
+      {
+        "experiment": "EXP-20261124-04",
+        "batches": 20,
+        "success": 20,
+        "failures": []
+      }
+    ],
+    "batches": 40,
+    "success": 37,
+    "failure": 3,
+    "success_rate_percent": 92.5,
+    "target_percent": 90.0,
+    "meets_target": true,
+    "alley_entrance_counted_as_success": 7,
+    "success_rate_without_alley_entrance_percent": 75.0,
+    "note": "세 실험은 범위 조건이 다르다(이 실험이 더 좁다). 배포판도 다르다. 범위를 정하는 데 쓴 EXP-20261120-01~03(진단)과 같은 배치를 다시 계산한 EXP-20261120-06은 넣지 않는다."
+  },
+  "batches": [
+    {
+      "case": "K1",
+      "expected_route_type": "normal",
+      "expected_display": "원래 경로 1.47 km 유지",
+      "incident": "cbf9e69a-3c33-422b-89c9-81108a41ff32",
+      "scenario_id": "scenario-31437dd7dc1c4b95a14ded4f8be81453",
+      "observed_route_type": "normal",
+      "observed_display": "1.47 km",
+      "rounds_counted": 4,
+      "result": "성공"
+    },
+    {
+      "case": "K2",
+      "expected_route_type": "normal",
+      "expected_display": "원래 경로 1.47 km 유지",
+      "incident": "961ded9d-0181-401c-a30b-267ec56e70e4",
+      "scenario_id": "scenario-c62f4a1a685041f3a078549fe6955064",
+      "observed_route_type": "normal",
+      "observed_display": "1.47 km",
+      "rounds_counted": 4,
+      "result": "성공"
+    },
+    {
+      "case": "K3",
+      "expected_route_type": "normal",
+      "expected_display": "원래 경로 1.47 km 유지",
+      "incident": "8573dc81-728a-446e-8f7d-c4ba48d3a3be",
+      "scenario_id": "scenario-e508da1a85d444018f215854835c24de",
+      "observed_route_type": "normal",
+      "observed_display": "1.47 km",
+      "rounds_counted": 4,
+      "result": "성공"
+    },
+    {
+      "case": "K4",
+      "expected_route_type": "normal",
+      "expected_display": "원래 경로 1.47 km 유지",
+      "incident": "4294e0f7-6f95-4e15-bedd-c5ad4c540813",
+      "scenario_id": "scenario-540e6c0adedc45e8a60fd07b9e81e2db",
+      "observed_route_type": "normal",
+      "observed_display": "1.47 km",
+      "rounds_counted": 4,
+      "result": "성공"
+    },
+    {
+      "case": "K5",
+      "expected_route_type": "detour",
+      "expected_display": "우회 1.58 km(193315를 지나지 않음)",
+      "incident": "12299533-6453-4c12-85be-c2bf180db942",
+      "scenario_id": "scenario-a624e1d4c2fa42fcac0c566e40f5855d",
+      "observed_route_type": "detour",
+      "observed_display": "1.58 km",
+      "rounds_counted": 4,
+      "result": "성공"
+    },
+    {
+      "case": "K6",
+      "expected_route_type": "detour",
+      "expected_display": "우회 1.58 km(193315를 지나지 않음)",
+      "incident": "2f76bedb-93b6-45b3-9030-e0a31dbdef8e",
+      "scenario_id": "scenario-9903012a3e614b0c851e203e8014a0fa",
+      "observed_route_type": "detour",
+      "observed_display": "1.58 km",
+      "rounds_counted": 4,
+      "result": "성공"
+    },
+    {
+      "case": "K7",
+      "expected_route_type": "detour",
+      "expected_display": "우회 1.58 km(193315를 지나지 않음)",
+      "incident": "954d39d0-8266-48c8-8dd7-9c7957ecdb1d",
+      "scenario_id": "scenario-ed977e336454494baeb5940a94aa1817",
+      "observed_route_type": "detour",
+      "observed_display": "1.58 km",
+      "rounds_counted": 4,
+      "result": "성공"
+    },
+    {
+      "case": "K8",
+      "expected_route_type": "detour",
+      "expected_display": "우회 1.58 km(193315를 지나지 않음)",
+      "incident": "f0692e40-d9e4-45e6-bf36-b065fead44e9",
+      "scenario_id": "scenario-a4a941078deb4f61adafaccc52c85494",
+      "observed_route_type": "detour",
+      "observed_display": "1.58 km",
+      "rounds_counted": 4,
+      "result": "성공"
+    },
+    {
+      "case": "K9",
+      "expected_route_type": "detour",
+      "expected_display": "우회 1.58 km(193315를 지나지 않음)",
+      "incident": "f2d29dc6-afac-492d-aebf-9476bbe2a63d",
+      "scenario_id": "scenario-4f3ed4f7afde4dc2baa61eb8f181f08b",
+      "observed_route_type": "detour",
+      "observed_display": "1.58 km",
+      "rounds_counted": 4,
+      "result": "성공"
+    },
+    {
+      "case": "K10",
+      "expected_route_type": "detour",
+      "expected_display": "우회 1.58 km(193315를 지나지 않음)",
+      "incident": "6ac59148-e8e4-4e31-9592-513e93c30809",
+      "scenario_id": "scenario-fb6c77d7faae43d4ba133056380c3c67",
+      "observed_route_type": "detour",
+      "observed_display": "1.58 km",
+      "rounds_counted": 4,
+      "result": "성공"
+    },
+    {
+      "case": "K11",
+      "expected_route_type": "detour",
+      "expected_display": "우회 1.58 km(193315를 지나지 않음)",
+      "incident": "f75b0315-3584-4dc9-98f6-58dd375a9406",
+      "scenario_id": "scenario-7130ecb5a7694d75990822e359b62ab2",
+      "observed_route_type": "detour",
+      "observed_display": "1.58 km",
+      "rounds_counted": 4,
+      "result": "성공"
+    },
+    {
+      "case": "K12",
+      "expected_route_type": "detour",
+      "expected_display": "우회 1.58 km(193315를 지나지 않음)",
+      "incident": "ec8417cb-c29e-41b9-92b8-19276baf05ba",
+      "scenario_id": "scenario-5a10259c99044fa4a8c7ec730f4814fe",
+      "observed_route_type": "detour",
+      "observed_display": "1.58 km",
+      "rounds_counted": 4,
+      "result": "성공"
+    },
+    {
+      "case": "K13",
+      "expected_route_type": "alley_blocked",
+      "expected_display": "골목 입구까지(도착 골목 U9HZ에 들어가지 않음)",
+      "incident": "31afb71c-e307-44ea-8e93-47f3f1bcb026",
+      "scenario_id": "scenario-8a48daf0d06c4c5ba37b6f151c2f2559",
+      "observed_route_type": "alley_blocked",
+      "observed_display": "골목 입구까지 · 1.46 km",
+      "rounds_counted": 4,
+      "result": "성공"
+    },
+    {
+      "case": "K14",
+      "expected_route_type": "alley_blocked",
+      "expected_display": "골목 입구까지(도착 골목 U9HZ에 들어가지 않음)",
+      "incident": "e2ebce25-d091-467e-b870-b5cc1a77c196",
+      "scenario_id": "scenario-d25fb66bd1804a219dd17d264eac2852",
+      "observed_route_type": "alley_blocked",
+      "observed_display": "골목 입구까지 · 1.46 km",
+      "rounds_counted": 4,
+      "result": "성공"
+    },
+    {
+      "case": "K15",
+      "expected_route_type": "alley_blocked",
+      "expected_display": "골목 입구까지(도착 골목 U9HZ에 들어가지 않음)",
+      "incident": "4f97b99f-8dd1-48f7-ac67-dddc15acfd13",
+      "scenario_id": "scenario-c1995c6057a44248a7d09a9d1f89124a",
+      "observed_route_type": "alley_blocked",
+      "observed_display": "골목 입구까지 · 1.46 km",
+      "rounds_counted": 4,
+      "result": "성공"
+    },
+    {
+      "case": "K16",
+      "expected_route_type": "alley_blocked",
+      "expected_display": "골목 입구까지(도착 골목 U9HZ에 들어가지 않음)",
+      "incident": "8d8a6397-c52c-4d3c-b4e3-f19dadc7e8d7",
+      "scenario_id": "scenario-87d4cf7fcdbd410bb7c550f51f376ac4",
+      "observed_route_type": "alley_blocked",
+      "observed_display": "골목 입구까지 · 1.46 km",
+      "rounds_counted": 4,
+      "result": "성공"
+    },
+    {
+      "case": "K17",
+      "expected_route_type": "no_route",
+      "expected_display": "도로상 경로 없음",
+      "incident": "098ed4bf-b4e1-441f-b0eb-fca93e129cbf",
+      "scenario_id": "scenario-554dea2ca72844379b0c3e016e9918af",
+      "observed_route_type": "no_route",
+      "observed_display": "도로상 경로 없음 · 통행 불가 218구간을 제외하면 선택한 두 도로가 이어지지 않습니다. 다른 도로로 자동 이동하지 않습니다.",
+      "rounds_counted": 4,
+      "result": "성공"
+    },
+    {
+      "case": "K18",
+      "expected_route_type": "no_route",
+      "expected_display": "도로상 경로 없음",
+      "incident": "befd75ed-e717-4cb5-b900-31edc0bd747e",
+      "scenario_id": "scenario-d4abaec625b54f2e8e67fbd66a89b6d4",
+      "observed_route_type": "no_route",
+      "observed_display": "도로상 경로 없음 · 통행 불가 218구간을 제외하면 선택한 두 도로가 이어지지 않습니다. 다른 도로로 자동 이동하지 않습니다.",
+      "rounds_counted": 4,
+      "result": "성공"
+    },
+    {
+      "case": "K19",
+      "expected_route_type": "no_route",
+      "expected_display": "도로상 경로 없음",
+      "incident": "126f948e-febf-47a6-a312-bc68b9977b92",
+      "scenario_id": "scenario-0ffdc17d05d44c318cbecc4605ed601f",
+      "observed_route_type": "no_route",
+      "observed_display": "도로상 경로 없음 · 통행 불가 218구간을 제외하면 선택한 두 도로가 이어지지 않습니다. 다른 도로로 자동 이동하지 않습니다.",
+      "rounds_counted": 4,
+      "result": "성공"
+    },
+    {
+      "case": "K20",
+      "expected_route_type": "no_route",
+      "expected_display": "도로상 경로 없음",
+      "incident": "7d1ff20b-93b3-414e-a6d2-2870d0dc6196",
+      "scenario_id": "scenario-2b9ac1b54b2842fba6f15b9ec811b9dd",
+      "observed_route_type": "no_route",
+      "observed_display": "도로상 경로 없음 · 통행 불가 218구간을 제외하면 선택한 두 도로가 이어지지 않습니다. 다른 도로로 자동 이동하지 않습니다.",
+      "rounds_counted": 4,
+      "result": "성공"
+    }
+  ]
+}
