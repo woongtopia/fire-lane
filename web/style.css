@@ -441,15 +441,12 @@ kbd{font-family:var(--mono);font-size:calc(11px*var(--fs,1));background:#202834;
 #od .od-swap:focus-visible{outline:2px solid var(--od-to-fill);outline-offset:3px}
 #od .od-swap:disabled{opacity:.45;cursor:default}
 
-#od .od-foot{display:flex;align-items:center;justify-content:space-between;
+#od .od-foot{display:flex;align-items:center;justify-content:flex-end;
   gap:6px;padding:1px 2px}
 #od .od-foot button{font:inherit;font-size:calc(11px*var(--fs,1));padding:3px 6px;color:var(--dim);
   background:transparent;border:1px solid var(--line);border-radius:6px;cursor:pointer}
 #od .od-foot button:hover:not(:disabled){color:var(--text);border-color:var(--dim)}
 #od .od-foot button:disabled{opacity:.4;cursor:default}
-/* '직선' 이라고 적어 둔다. 경로 거리와 구분되지 않으면 숫자가 거짓말이 된다 */
-#od .od-dist{font-family:var(--mono);font-size:calc(11px*var(--fs,1));color:var(--dim)}
-#od .od-dist b{color:var(--text);font-weight:500}
 #od .od-note{font-size:calc(11px*var(--fs,1));color:var(--dim);line-height:1.5;padding:0 2px}
 /* 지정 대기 중에는 지도 전체가 찍는 자리다. 마커 위에서 커서가 pointer 로
    바뀌어도 유지되도록 !important 로 덮는다. */

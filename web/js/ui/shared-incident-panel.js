@@ -6,7 +6,8 @@ export function createSharedIncidentPanel({host,store,input,restore,onBound,onSn
   const doc=host.ownerDocument;
   // 신고 연결·복원은 계속 실행하고, 화면에는 복구가 필요한 오류만 표시한다(#518).
   host.innerHTML=`<p data-notice role="status"></p>
-    <button type="button" data-retry hidden>다시 연결</button>
+    <button type="button" data-retry hidden title="다시 연결" aria-label="다시 연결"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" aria-hidden="true"
+      stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19.4 15a8 8 0 1 1-.9-7.7"/><path d="M20 3.5V8h-4.5"/></svg></button>
     <button type="button" data-leave hidden>새 출동으로 시작</button>`;
   const el=key=>host.querySelector(`[data-${key}]`);
   const seed=new URL(browser.location.href);

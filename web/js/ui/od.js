@@ -94,13 +94,7 @@ const esc = s => String(s ?? "").replace(/[&<>"]/g,
 /* 이름이 없는 지점은 좌표가 곧 이름이다. 소수점 5자리면 1m 남짓이다. */
 const coordText = c => `${c[0].toFixed(5)}, ${c[1].toFixed(5)}`;
 
-/* 직선거리. 거리 공식을 또 구현하지 않고 maplibre 의 LngLat.distanceTo 를
-   쓴다. */
-function straightMeters(){
-  if(!(OD.from && OD.to)) return null;
-  const L = ([lng, lat]) => new maplibregl.LngLat(lng, lat);
-  return L(OD.from.c).distanceTo(L(OD.to.c));
-}
+/* 직선거리 표시는 2026-11-25 사용자 요청으로 뺐다. 경로 요약의 도로 거리만 남긴다. */
 const metersText = m => m == null ? "—"
   : m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(2)} km`;
 
@@ -270,7 +264,6 @@ function render(){
     ${ROUTE_REVIEW ? `<div data-route-review>${ROUTE_REVIEW.buttonHTML()}</div>` : ""}
     ${ROUTE_PHOTOS ? `<div data-route-cctvs>${ROUTE_PHOTOS.summaryHTML()}</div>` : ""}
     <div class="od-foot">
-      <span class="od-dist" title="두 지점 사이의 직선거리입니다. 도로를 따라간 거리가 아닙니다">직선 <b>${metersText(straightMeters())}</b></span>
       <button type="button" data-act="reset"${any ? "" : " disabled"}>비우기</button>
     </div>`;
   /* 목록이 열려 있었으면 다시 채운다 — 119 목록은 innerHTML 을 새로 쓴 뒤에도
