@@ -262,10 +262,7 @@ function render(){
     ${fieldHTML("to")}
     <div data-route-summary>${routeHTML()}</div>
     ${ROUTE_REVIEW ? `<div data-route-review>${ROUTE_REVIEW.buttonHTML()}</div>` : ""}
-    ${ROUTE_PHOTOS ? `<div data-route-cctvs>${ROUTE_PHOTOS.summaryHTML()}</div>` : ""}
-    <div class="od-foot">
-      <button type="button" data-act="reset"${any ? "" : " disabled"}>비우기</button>
-    </div>`;
+    ${ROUTE_PHOTOS ? `<div data-route-cctvs>${ROUTE_PHOTOS.summaryHTML()}</div>` : ""}`;
   /* 목록이 열려 있었으면 다시 채운다 — 119 목록은 innerHTML 을 새로 쓴 뒤에도
      떠 있어야 한다(버튼을 누르면 render 가 도는 구조라서). */
   if(openKey && openMode === "sta") fillDrop(openKey, stationRows(), "sta");
@@ -535,13 +532,7 @@ function swap(){
   redraw(); notifyEndpoints(); recompute(); render();
 }
 
-function reset(){
-  ++routeGeneration;clearTimeout(reviewTimer);reviewTimer=null;priorRoadRoutes.clear();historyContext=null;
-  OD.from = OD.to = null; OD.incidentAt = null; OD.incidentManual = false; ROUTE = null; ROUTE_CHOICES = null;renderedEvidence=null;
-  refreshClock();
-  endPick(); closeDrop(); redraw(); clearRoute(); syncRoutePhotos(); render();
-  notifyEndpoints();
-}
+/* 전체 「비우기」 버튼은 2026-11-25 사용자 요청으로 뺐다. 출발·도착 칸의 지우기(clear)로 각각 비운다. */
 
 function pickRow(key, it){
   if(!it) return;
@@ -620,7 +611,6 @@ function bindPanel(){
       }
       case "clear": return setPoint(key, null);
       case "swap" : return swap();
-      case "reset": return reset();
       case "route-frame": return frameBoth({overview:true});
     }
   });

@@ -5,9 +5,11 @@ export function createSharedIncidentPanel({host,store,input,restore,onBound,onSn
   browser=globalThis.window,pollMs=5000}){
   const doc=host.ownerDocument;
   // 신고 연결·복원은 계속 실행하고, 화면에는 복구가 필요한 오류만 표시한다(#518).
-  host.innerHTML=`<p data-notice role="status"></p>
-    <button type="button" data-retry hidden title="다시 연결" aria-label="다시 연결"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" aria-hidden="true"
-      stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19.4 15a8 8 0 1 1-.9-7.7"/><path d="M20 3.5V8h-4.5"/></svg></button>
+  // 경고 표시와 문구만 둔다. 「다시 연결」 버튼은 2026-11-25 사용자 요청으로 뺐다. 조건 안내(차량·시나리오·
+  // 데이터셋)는 조건을 고치면 바로 다시 연결하고, 서버 요청 실패는 아래 poll 이 pollMs 마다 다시 시도한다.
+  host.innerHTML=`<div data-message><svg viewBox="0 0 24 24" width="16" height="16" fill="none" aria-hidden="true"
+      stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4 2.8 19.5h18.4Z"/><path d="M12 10v4.5M12 17.2v.1"/></svg>
+      <p data-notice role="status"></p></div>
     <button type="button" data-leave hidden>새 출동으로 시작</button>`;
   const el=key=>host.querySelector(`[data-${key}]`);
   const seed=new URL(browser.location.href);
@@ -31,8 +33,6 @@ export function createSharedIncidentPanel({host,store,input,restore,onBound,onSn
     const error=notice || store.state().error || "";
     host.hidden=!error || input().mode!=="shared" && !link;
     el("notice").textContent=error;
-    el("retry").hidden=host.hidden;
-    el("retry").disabled=busy;
     el("leave").hidden=!link || Boolean(bound);
   }
   const unsub=store.subscribe(()=>{render();poll();});
@@ -114,7 +114,7 @@ export function createSharedIncidentPanel({host,store,input,restore,onBound,onSn
   }
   const onFocus=()=>{if(!paused && !doc.hidden && store.state().binding && !task)void sync({force:true});};
   browser.addEventListener("focus",onFocus);doc.addEventListener("visibilitychange",onFocus);
-  el("retry").onclick=()=>void sync({force:true});el("leave").onclick=()=>void sync({user:true});
+  el("leave").onclick=()=>void sync({user:true});
   poll();render();
   return {sync,hasPendingLink:()=>Boolean(link),restoreDataset:()=>link?.dataset ?? null,restoring:()=>restoring,
     boundId:()=>store.state().online ? bound : null,

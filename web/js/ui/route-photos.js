@@ -170,8 +170,10 @@ export function routePhotosHTML(evidence,{iconUrl="",selectedIconUrl=iconUrl,get
       : "경로의 사진 연결을 확인하고 있습니다."}</p>` : "";
   const locationNotice = evidence.cctvStatus !== "ready"
     ? '<p role="status">CCTV 설치 위치 자료를 확인할 수 없습니다.</p>'
-    : !evidence.sites.length ? `<p role="status">${scopeM ? `도착지에서 ${scopeM}m 이내에 추천 경로 구간을 비추는 CCTV가 없습니다.`
+    : !evidence.sites.length ? `<p role="status" class="route-photos-empty">${scopeM ? `도착지에서 ${scopeM}m 이내에 추천 경로 구간을 비추는 CCTV가 없습니다.`
       : `경로에서 ${evidence.nearbyRadiusM}m 이내에 등록된 CCTV가 없습니다.`}</p>` : "";
+  // CCTV가 없으면 「없습니다」 한 줄만 둔다. 같은 내용의 「0개 CCTV」 줄은 2026-11-25 사용자 요청으로 겹치지 않게 뺐다.
+  const emptyList = evidence.cctvStatus === "ready" && !evidence.sites.length;
   const photoStatus = site => site.virtualCamera ? "저장된 시나리오 사진 보기"
     : site.waiting ? "이번 회차 사진 미수신"
     : evidence.status === "error" ? "사진 연결 확인 실패"
@@ -190,7 +192,7 @@ export function routePhotosHTML(evidence,{iconUrl="",selectedIconUrl=iconUrl,get
       title:[`${displayRoadName(site.primaryRoad.label)}: ${PASSABILITY_LABELS[verdict]}`,...others].join(" · ")};
   };
   return `<section class="route-photos" aria-label="${listName}" style="--route-cctv-selected:${PHOTO_ROAD_COLOR}">${heading}
-    <p>${scopeM ? `도착지에서 ${scopeM}m 이내 · 가까운 순서` : "출발 → 목적지 순서"} · ${evidence.sites.length}개 CCTV</p>${locationNotice}${notice}
+    ${emptyList ? "" : `<p>${scopeM ? `도착지에서 ${scopeM}m 이내 · 가까운 순서` : "출발 → 목적지 순서"} · ${evidence.sites.length}개 CCTV</p>`}${locationNotice}${notice}
     <ul class="route-photo-sites">${evidence.sites.map(site => {
       const selected = site.siteId === selectedSiteId, verdict = site.primaryRoad?.verdict ?? null;
       // getIconUrl 을 받으면 CCTV 아이콘 원판을 통행 판단색으로 칠한다(2026-11-10 사용자 요청). 선택하면 테두리만 보라다.
