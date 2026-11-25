@@ -2761,7 +2761,7 @@ outputs:
       2026-08-24 부존재 종결 — "취합·가공" 사유. 재청구 중이나 전건이
       아니다. 분리는 ngii1k_center 중심선으로 한다(PLAN §1-26 · §4-7)
     - ★ 2026-11-20 CCTV 25m 판정(cctv_dist_m·cv_feasible)은 공공 CCTV(cctv)에 팀 추가 지점
-      (team_cctv_sites)을 더해 잰다(DECISIONS §455). 공공 대장 발행·3D 카메라에는 넣지 않는다
+      (team_cctv_sites)을 더해 잰다(DECISIONS §455). 공공 대장 발행은 보존한다. 2026-11-23부터 3D 확장 카메라에도 연결한다(§459)
 
     derives:
       - path: data/processed/segments_5186.gpkg
@@ -2852,9 +2852,9 @@ outputs:
     verified: false
     known_issues:
     - ★ 2026-11-20 등재(DECISIONS §455). 첫 지점은 동명로14번길·동계천로 교차점 CCTV-b2353ec753b15bbb98ab7609644b2641 한 곳이다
-    - 화면·API는 같은 내용의 web/real-cctv-sites.geojson 을 읽는다(real 에서만 표시·등록). 지점을 고칠 때는 두 파일을 함께 고치며
+    - 화면·API는 같은 내용의 web/real-cctv-sites.geojson 을 읽는다(real·simulation 공통 지점, DECISIONS §459). 지점을 고칠 때는 두 파일을 함께 고치며
       다르면 tests/test_team_cctv_sites.py 가 실패한다
-    - 공공 대장 web/data/cctv.geojson 과 3D 카메라 자료에는 넣지 않는다. 25m 판정은 real·simulation 이 같은 segments 를 쓰므로
+    - 공공 대장 web/data/cctv.geojson 은 보존하고 3D 확장 생성기는 화면용 사본을 별도 출처로 읽는다. 25m 판정은 real·simulation 이 같은 segments 를 쓰므로
       두 데이터셋에 함께 반영된다. 촬영 방향은 비어 있고 ID 는 contracts.cctv 좌표 규칙이다
 
   fire_vehicle_cards:

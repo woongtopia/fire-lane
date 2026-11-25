@@ -1,0 +1,387 @@
+{
+  "experiment": "EXP-20261123-10",
+  "snapshots": {
+    "dev": "ec52fb971b7b3740e3420dea34f05fc5f0da0115",
+    "pr": "dae36a0421984d1c04d4bd17f17d63f4ba435756"
+  },
+  "fixed_source_sha256_lf": {
+    "web/js/road-minimum.js": "9b8fad72229aa106b897736c69a49eec798a52b1e30ae9fc1da2eb15b7842866",
+    "web/js/road-roi.js": "57f738e6aa1052312531f968f2f165d42f9476fe665a9d05cf5fd506f62dea13"
+  },
+  "tool": "node tools/estimate_photo_width.mjs",
+  "inputs": "Stored segmentation and reference width for the 21 previously changed simulation analyses and six real frames. Source experiment ordinals are grouped only when all reported outputs agree. No inference.",
+  "units": "width_m in metres; free_px and total_px in source-image pixels; ratio = free_px / total_px.",
+  "input_count": 27,
+  "status_counts": {
+    "dev": {
+      "estimated": 2,
+      "unavailable": 25
+    },
+    "pr": {
+      "estimated": 27
+    },
+    "fixed": {
+      "estimated": 2,
+      "unavailable": 25
+    }
+  },
+  "records": [
+    {
+      "case": "G2",
+      "source_experiment": "EXP-20261120-03",
+      "reference_width_m": 7.28,
+      "dev": {
+        "status": "unavailable",
+        "width_m": null,
+        "ratio": null
+      },
+      "pr": {
+        "status": "estimated",
+        "width_m": 2.1808224213186316,
+        "ratio": 0.2995635194118999
+      },
+      "fixed": {
+        "status": "unavailable",
+        "width_m": null,
+        "ratio": 0.2995635194118999
+      },
+      "fixed_bottleneck": {
+        "kind": "row_overlap",
+        "mask_y": 258,
+        "mask_y_other": 257,
+        "free_px": 305.625,
+        "total_px": 1020.2343749999998
+      },
+      "fixed_reason": "가까운 줄 가운데에 도로가 없어 옆 통로의 픽셀 병목을 구했습니다. GIS 기준 폭과 같은 단면인지 확인되지 않아 미터 폭은 보류합니다.",
+      "inputs": [
+        "G2_1",
+        "G2_2",
+        "G2_3"
+      ]
+    },
+    {
+      "case": "G6",
+      "source_experiment": "EXP-20261120-03",
+      "reference_width_m": 7.28,
+      "dev": {
+        "status": "unavailable",
+        "width_m": null,
+        "ratio": null
+      },
+      "pr": {
+        "status": "estimated",
+        "width_m": 1.9616526821364504,
+        "ratio": 0.26945778600775416
+      },
+      "fixed": {
+        "status": "unavailable",
+        "width_m": null,
+        "ratio": 0.26945778600775416
+      },
+      "fixed_bottleneck": {
+        "kind": "row_overlap",
+        "mask_y": 260,
+        "mask_y_other": 259,
+        "free_px": 260.625,
+        "total_px": 967.2201492537314
+      },
+      "fixed_reason": "가까운 줄 가운데에 도로가 없어 옆 통로의 픽셀 병목을 구했습니다. GIS 기준 폭과 같은 단면인지 확인되지 않아 미터 폭은 보류합니다.",
+      "inputs": [
+        "G6_1",
+        "G6_2",
+        "G6_3",
+        "G6_4"
+      ]
+    },
+    {
+      "case": "G7",
+      "source_experiment": "EXP-20261120-03",
+      "reference_width_m": 7.28,
+      "dev": {
+        "status": "unavailable",
+        "width_m": null,
+        "ratio": null
+      },
+      "pr": {
+        "status": "estimated",
+        "width_m": 3.4384775086505193,
+        "ratio": 0.47231833910034604
+      },
+      "fixed": {
+        "status": "unavailable",
+        "width_m": null,
+        "ratio": 0.47231833910034604
+      },
+      "fixed_bottleneck": {
+        "kind": "row",
+        "mask_y": 281,
+        "mask_y_other": null,
+        "free_px": 511.875,
+        "total_px": 1083.75
+      },
+      "fixed_reason": "가까운 줄 가운데에 도로가 없어 옆 통로의 픽셀 병목을 구했습니다. GIS 기준 폭과 같은 단면인지 확인되지 않아 미터 폭은 보류합니다.",
+      "inputs": [
+        "G7_1",
+        "G7_2",
+        "G7_3",
+        "G7_4",
+        "G7_5"
+      ]
+    },
+    {
+      "case": "I4",
+      "source_experiment": "EXP-20261120-05",
+      "reference_width_m": 5.21,
+      "dev": {
+        "status": "unavailable",
+        "width_m": null,
+        "ratio": null
+      },
+      "pr": {
+        "status": "estimated",
+        "width_m": 1.1181043184760058,
+        "ratio": 0.21460735479385906
+      },
+      "fixed": {
+        "status": "unavailable",
+        "width_m": null,
+        "ratio": 0.21460735479385906
+      },
+      "fixed_bottleneck": {
+        "kind": "row_overlap",
+        "mask_y": 395,
+        "mask_y_other": 394,
+        "free_px": 195,
+        "total_px": 908.6361471036587
+      },
+      "fixed_reason": "가까운 줄 가운데에 도로가 없어 옆 통로의 픽셀 병목을 구했습니다. GIS 기준 폭과 같은 단면인지 확인되지 않아 미터 폭은 보류합니다.",
+      "inputs": [
+        "I4_1",
+        "I4_2",
+        "I4_3",
+        "I4_4",
+        "I4_5"
+      ]
+    },
+    {
+      "case": "I7",
+      "source_experiment": "EXP-20261120-05",
+      "reference_width_m": 4.29,
+      "dev": {
+        "status": "unavailable",
+        "width_m": null,
+        "ratio": null
+      },
+      "pr": {
+        "status": "estimated",
+        "width_m": 0.7495796972267355,
+        "ratio": 0.17472720215075419
+      },
+      "fixed": {
+        "status": "unavailable",
+        "width_m": null,
+        "ratio": 0.17472720215075419
+      },
+      "fixed_bottleneck": {
+        "kind": "row_overlap",
+        "mask_y": 468,
+        "mask_y_other": 467,
+        "free_px": 149.9198190789475,
+        "total_px": 858.0222039473686
+      },
+      "fixed_reason": "가까운 줄 가운데에 도로가 없어 옆 통로의 픽셀 병목을 구했습니다. GIS 기준 폭과 같은 단면인지 확인되지 않아 미터 폭은 보류합니다.",
+      "inputs": [
+        "I7_1",
+        "I7_2",
+        "I7_3",
+        "I7_4"
+      ]
+    },
+    {
+      "case": "A",
+      "source_experiment": "EXP-20261123-01",
+      "reference_width_m": 3.7,
+      "dev": {
+        "status": "estimated",
+        "width_m": 2.3077752553916007,
+        "ratio": 0.6237230419977299
+      },
+      "pr": {
+        "status": "estimated",
+        "width_m": 2.3077752553916007,
+        "ratio": 0.6237230419977299
+      },
+      "fixed": {
+        "status": "estimated",
+        "width_m": 2.3077752553916007,
+        "ratio": 0.6237230419977299
+      },
+      "fixed_bottleneck": {
+        "kind": "row_overlap",
+        "mask_y": 267,
+        "mask_y_other": 266,
+        "free_px": 294.375,
+        "total_px": 471.9642857142857
+      },
+      "fixed_reason": "분기 중 병목이 가장 넓은 완주 통로 후보의 최소 폭입니다. 인접 행 겹침을 포함하며 분기·경계·GIS 단면과 실차 통행은 확인 전입니다.",
+      "inputs": [
+        "A"
+      ]
+    },
+    {
+      "case": "A2",
+      "source_experiment": "EXP-20261123-02",
+      "reference_width_m": 3.7,
+      "dev": {
+        "status": "estimated",
+        "width_m": 3.336340358479417,
+        "ratio": 0.9017136103998424
+      },
+      "pr": {
+        "status": "estimated",
+        "width_m": 3.336340358479417,
+        "ratio": 0.9017136103998424
+      },
+      "fixed": {
+        "status": "estimated",
+        "width_m": 3.336340358479417,
+        "ratio": 0.9017136103998424
+      },
+      "fixed_bottleneck": {
+        "kind": "row_overlap",
+        "mask_y": 354,
+        "mask_y_other": 353,
+        "free_px": 429.1875,
+        "total_px": 475.96875
+      },
+      "fixed_reason": "분기 중 병목이 가장 넓은 완주 통로 후보의 최소 폭입니다. 인접 행 겹침을 포함하며 분기·경계·GIS 단면과 실차 통행은 확인 전입니다.",
+      "inputs": [
+        "A2"
+      ]
+    },
+    {
+      "case": "B",
+      "source_experiment": "EXP-20261123-01",
+      "reference_width_m": 3.7,
+      "dev": {
+        "status": "unavailable",
+        "width_m": null,
+        "ratio": null
+      },
+      "pr": {
+        "status": "estimated",
+        "width_m": 1.0182595345933592,
+        "ratio": 0.27520527961982677
+      },
+      "fixed": {
+        "status": "unavailable",
+        "width_m": null,
+        "ratio": 0.27520527961982677
+      },
+      "fixed_bottleneck": {
+        "kind": "row_overlap",
+        "mask_y": 323,
+        "mask_y_other": 322,
+        "free_px": 99.26930147058829,
+        "total_px": 360.7100183823529
+      },
+      "fixed_reason": "중앙 통로가 도중에 끊겨 옆 통로의 픽셀 병목을 구했습니다. GIS 기준 폭과 같은 단면인지 확인되지 않아 미터 폭은 보류합니다.",
+      "inputs": [
+        "B"
+      ]
+    },
+    {
+      "case": "C",
+      "source_experiment": "EXP-20261123-01",
+      "reference_width_m": 3.7,
+      "dev": {
+        "status": "unavailable",
+        "width_m": null,
+        "ratio": null
+      },
+      "pr": {
+        "status": "estimated",
+        "width_m": 1.0519966641453804,
+        "ratio": 0.2843234227419947
+      },
+      "fixed": {
+        "status": "unavailable",
+        "width_m": null,
+        "ratio": 0.2843234227419947
+      },
+      "fixed_bottleneck": {
+        "kind": "row_overlap",
+        "mask_y": 323,
+        "mask_y_other": 322,
+        "free_px": 101.05698529411757,
+        "total_px": 355.4296875
+      },
+      "fixed_reason": "중앙 통로가 도중에 끊겨 옆 통로의 픽셀 병목을 구했습니다. GIS 기준 폭과 같은 단면인지 확인되지 않아 미터 폭은 보류합니다.",
+      "inputs": [
+        "C"
+      ]
+    },
+    {
+      "case": "B2",
+      "source_experiment": "EXP-20261123-02",
+      "reference_width_m": 3.7,
+      "dev": {
+        "status": "unavailable",
+        "width_m": null,
+        "ratio": null
+      },
+      "pr": {
+        "status": "estimated",
+        "width_m": 1.240634506142036,
+        "ratio": 0.33530662328163136
+      },
+      "fixed": {
+        "status": "unavailable",
+        "width_m": null,
+        "ratio": 0.33530662328163136
+      },
+      "fixed_bottleneck": {
+        "kind": "row_overlap",
+        "mask_y": 331,
+        "mask_y_other": 330,
+        "free_px": 132.9055274566474,
+        "total_px": 396.37012283236993
+      },
+      "fixed_reason": "가까운 줄 가운데에 도로가 없어 옆 통로의 픽셀 병목을 구했습니다. GIS 기준 폭과 같은 단면인지 확인되지 않아 미터 폭은 보류합니다.",
+      "inputs": [
+        "B2"
+      ]
+    },
+    {
+      "case": "C2",
+      "source_experiment": "EXP-20261123-02",
+      "reference_width_m": 3.7,
+      "dev": {
+        "status": "unavailable",
+        "width_m": null,
+        "ratio": null
+      },
+      "pr": {
+        "status": "estimated",
+        "width_m": 1.2466074331905932,
+        "ratio": 0.3369209278893495
+      },
+      "fixed": {
+        "status": "unavailable",
+        "width_m": null,
+        "ratio": 0.3369209278893495
+      },
+      "fixed_bottleneck": {
+        "kind": "row_overlap",
+        "mask_y": 314,
+        "mask_y_other": 313,
+        "free_px": 114.9453125,
+        "total_px": 341.1640624999999
+      },
+      "fixed_reason": "중앙 통로가 도중에 끊겨 옆 통로의 픽셀 병목을 구했습니다. GIS 기준 폭과 같은 단면인지 확인되지 않아 미터 폭은 보류합니다.",
+      "inputs": [
+        "C2"
+      ]
+    }
+  ]
+}

@@ -30,7 +30,7 @@ function initialExecutorId(win){
 
 const REAL_IDLE_STATUS="real 모드는 등록 사진을 사용합니다. 출동하면 도착지 150m 안 CCTV의 등록 사진을 자동으로 분석 요청합니다.";
 
-export function createCapturePanel({host,photos,roadWidths,access,getCctvs,getCaptureRoads,distance,getVehicleProfileId,onJudgmentRound,onJudgmentContext,
+export function createCapturePanel({host,photos,roadWidths,access,getCctvs,prepareCctvs,getCaptureRoads,distance,getVehicleProfileId,onJudgmentRound,onJudgmentContext,
   setDestination,onConnection,onScenarioChange,onScenarioRefresh,isRoutePending,refreshRoundRoute,
   getIncidentId,isIncidentObserver=()=>false,hasPendingIncidentLink=()=>false,
   fetchImpl=(...args)=>fetch(...args),request=apiFetch,session=readSession,createExecutor=createCaptureExecutor,
@@ -41,9 +41,9 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,getCa
   const automaticExecutorId=initialExecutorId(win);
   const section=host.ownerDocument.createElement("section");section.className="capture-panel";
   section.setAttribute("aria-label","도착지 촬영");
-  /* 시험 기간에는 펼친 채로 둔다(2026-11-18 사용자 요청). 예시 JSON·예시 버튼, 촬영 탭 수동 입력, 분석 설정 선택은
-     시험용이며 시험이 끝나면 빼고 이 구역을 「레이어」처럼 접는다(PLAN §4-3, DECISIONS §442). 아래 open 을 지우면 접힌다. */
-  section.innerHTML=`<details class="panel-fold" open><summary>도착지 촬영 · 연결 설정</summary>
+  /* simulation 시험 설정은 펼친 채로 유지한다(PLAN §4-3, DECISIONS §442).
+     real에서는 이 구역을 숨기고 아래 등록 사진 분석 상태만 표시한다(#518). */
+  section.innerHTML=`<details class="panel-fold" open hidden><summary>도착지 촬영 · 연결 설정</summary>
     <p>도착지 150m 안의 CCTV를 15초마다 촬영합니다. 진행 중인 회차가 끝나면 다음 회차를 시작합니다.</p>
     <label>연결<select data-capture="mode"><option value="server">공통 서버</option><option value="example">예시 JSON</option></select></label>
     <label>시나리오<input data-capture="scenario" list="capture-saved-scenarios" placeholder="저장된 시나리오 선택 또는 ID 입력" autocomplete="off"></label>
@@ -272,6 +272,7 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,getCa
   }
   async function configure(){
     const revision=++epoch;
+    details.hidden=true;
     resetExecutor();
     clearChoices();
     stopObserverRead();observerContext=null;observerIncident=null;readShared=null;
@@ -282,11 +283,13 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,getCa
     find("status").textContent="촬영 연결을 확인하고 있습니다.";
     find("example-actions").hidden=mode.value!=="example";
     const isExample=mode.value==="example";
-    find("notice").textContent=isExample ? "예시 JSON 모드 · 실제 촬영·AI 분석·통행 판정이 아닙니다. 상황을 종료하면 반복을 멈춥니다."
-      : "촬영은 simulation 전용 · 같은 시나리오의 3D 촬영 탭을 자동으로 연결합니다. real은 출동 시 등록된 현장 사진을 분석합니다.";
+    // 일반 연결의 안내 문구는 2026-11-20 사용자 요청으로 뺐다. 예시 모드의 "실제 판정이 아님" 안내는 남긴다.
+    find("notice").textContent=isExample ? "예시 JSON 모드 · 실제 촬영·AI 분석·통행 판정이 아닙니다. 상황을 종료하면 반복을 멈춥니다." : "";
+    find("notice").hidden=!isExample;
     try {
       let read;
       if(isExample){
+        details.hidden=false;
         onConnection?.({mode:"example",dataset:"simulation"});
         const data=await loadExample();if(destroyed || revision!==epoch)return;
         example=createCaptureExample(data,{fetchImpl});connection={mode:"shared",dataset:"simulation",serverSession:true};
@@ -296,6 +299,7 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,getCa
         example=null;
         const settings=await access.connection();if(destroyed || revision!==epoch)return;
         connection=settings;onConnection?.(settings);
+        details.hidden=connection.mode!=="shared" || connection.dataset!=="simulation";
         if(connection.mode!=="shared" || connection.dataset!=="simulation"){
           catalog=null;config.replaceChildren();find("status").textContent=connection.mode==="shared" ? REAL_IDLE_STATUS
             : "real 모드는 등록 사진을 사용하므로 촬영 요청을 보내지 않습니다.";
@@ -316,6 +320,9 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,getCa
       catalog=loadedCatalog;
       if(catalog?.dataset_id!=="simulation" || !Array.isArray(catalog.vehicle_profiles) || !Array.isArray(catalog.analysis_configs))
         throw new Error("simulation 차량·분석 설정 목록을 확인할 수 없습니다.");
+      // 첫 회차의 CCTV 목록을 고정하기 전에 늦게 읽은 팀 지점도 포함한다.
+      // 대기 중 연결 전환·종료는 기존 epoch와 update의 상태 검사로 처리한다.
+      if(!isExample){await prepareCctvs?.();if(destroyed || revision!==epoch)return;}
       const selected=config.value;
       config.replaceChildren(...catalog.analysis_configs.map(value=>{
         const option=section.ownerDocument.createElement("option");option.value=value.id;option.textContent=value.id;return option;

@@ -159,11 +159,11 @@ body.ortho-validation #panel .row[data-t]:not([data-t="ortho"]):not([data-t="the
    ui/panel-resize.js 가 이 변수를 바꾸고, 사진창·경로 검토 창 폭도 같은 변수를 읽는다(2026-10-28). */
 :root{--panel-w:288px}
 /* 글자 배율. 모든 font-size 는 calc(Npx*var(--fs,1)) 로 적어 이 한 값으로 함께 커진다.
-   전체 화면(F11)에서는 패널이 화면에 비해 좁고 글자가 작게 보여 글자와 패널 기본 너비를 1.2배로 키운다
-   (2026-11-19 사용자 요청). --panel-w 는 panel-resize.js 가 직접 쓰므로 건드리지 않고,
-   화면에 그리는 너비 --panel-wx 에만 배율을 곱한다. */
-:root{--fs:1;--panel-wx:calc(var(--panel-w,288px)*var(--fs,1))}
-@media(display-mode:fullscreen){:root{--fs:1.2}}
+   글자가 전체적으로 작게 보여 글자와 패널 기본 너비를 1.2배로 키운다(2026-11-19 전체 화면만,
+   2026-11-20 사용자 요청으로 항상). 820px 이하 좁은 화면은 패널 높이가 고정이라 1배로 둔다.
+   --panel-w 는 panel-resize.js 가 직접 쓰므로 건드리지 않고, 화면에 그리는 너비 --panel-wx 에만 배율을 곱한다. */
+:root{--fs:1.2;--panel-wx:calc(var(--panel-w,288px)*var(--fs,1))}
+@media(max-width:820px){:root{--fs:1}}
 /* 패널이 차지하는 가로 공간. 접히면(html.panel-collapsed) 0 이고 아니면 --panel-w 와 같다.
    오른쪽 창의 폭·접기 탭 위치는 --panel-w 대신 이 변수를 읽는다(ui/panel-collapse.js, 2026-10-28). */
 :root{--panel-space:var(--panel-wx,288px)}

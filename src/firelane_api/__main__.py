@@ -225,7 +225,7 @@ def main(argv: list[str] | None = None) -> int:
                         help="등록 가능한 CCTV 대장 GeoJSON. 생략하면 web-root/data/cctv.geojson 또는 개발 저장소 대장")
     parser.add_argument("--real-camera-sites", type=Path,
                         default=os.environ.get("FIRELANE_REAL_CAMERA_SITES") or None,
-                        help="real에서만 받는 팀 추가 CCTV 지점 GeoJSON(web/real-cctv-sites.geojson). "
+                        help="real·simulation에서 받는 팀 추가 CCTV 지점 GeoJSON(web/real-cctv-sites.geojson). "
                              "지정하면 파일이 있어야 한다. 생략하면 web-root의 같은 파일, 둘 다 없으면 빈 목록")
     parser.add_argument("--db-host", default="127.0.0.1", help="Compose에서는 db")
     parser.add_argument("--db-port", type=int, default=15432, help="Compose에서는 5432")

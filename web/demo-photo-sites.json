@@ -123,6 +123,34 @@
           "viewBearingBasis": "동계천로 교차로에서 남쪽 백서로를 바라보는 사진 설명·도로 방향 기준",
           "viewBearingSha256": "5a97a9ea40d678868762a9fa6a2dbcbf4912fa5e2a3e18fc2899863ef335a38a",
           "url": "./assets/demo/cctv/photo-4774.jpg"
+        },
+        {
+          "filename": "동계천로아비오사거리_서쪽방향_10번_빈도로_1.JPG",
+          "label": "동계천로 서쪽 방향 · 빈 도로",
+          "capturedAt": "2026-11-20",
+          "captureCoordinates": [
+            126.926614,
+            35.149128
+          ],
+          "captureAccuracyM": 14.2,
+          "viewBearingDeg": 270,
+          "viewBearingBasis": "사진 EXIF 촬영 방위 약 266도와 교차로에서 서쪽으로 이어지는 동계천로 방향 기준",
+          "viewBearingSha256": "bf7a064c608c89bc4bd04b15e3154ae218ce03d7be403bb53056400eb3b1b6f3",
+          "url": "./assets/demo/cctv/photo-1120-10.jpg"
+        },
+        {
+          "filename": "동계천로아비오사거리_북쪽방향_11번_빈도로_1.JPG",
+          "label": "동계천로 북쪽 방향 · 빈 도로",
+          "capturedAt": "2026-11-20",
+          "captureCoordinates": [
+            126.926614,
+            35.149192
+          ],
+          "captureAccuracyM": 14.2,
+          "viewBearingDeg": 0,
+          "viewBearingBasis": "사진 EXIF 촬영 방위 약 343도와 교차로에서 북쪽으로 이어지는 동계천로 방향 기준",
+          "viewBearingSha256": "47578a83504455942a56dbd23af818913b1df583a04333b70a7ec6adf109a16b",
+          "url": "./assets/demo/cctv/photo-1120-11.jpg"
         }
       ],
       "address": "동구 동계천로 162",
@@ -130,9 +158,174 @@
         126.926774,
         35.149109
       ]
+    },
+    {
+      "siteId": "CCTV-be10604294615894a04e6ad92b5d4e0f",
+      "label": "동계천로 · 장동로 23-16 앞 갈림길",
+      "photos": [
+        {
+          "filename": "동계천로갈림길_북쪽골목방향_7번_빈도로_1.JPG",
+          "label": "북쪽 골목 방향 · 빈 도로",
+          "capturedAt": "2026-11-20",
+          "captureCoordinates": [
+            126.925086,
+            35.148933
+          ],
+          "captureAccuracyM": 14.2,
+          "viewBearingDeg": 0,
+          "viewBearingBasis": "사진 EXIF 촬영 방위 약 9도와 갈림길에서 북쪽으로 이어지는 동계천로 골목 방향 기준",
+          "viewBearingSha256": "c73f899405b4da9ef55a05bd508ee6267a1e72607a7ddd3645f354ed2a3ef0e4",
+          "url": "./assets/demo/cctv/photo-1120-07.jpg"
+        },
+        {
+          "filename": "동계천로갈림길_북서쪽방향_8번_빈도로_4.JPG",
+          "label": "북서쪽 방향 · 빈 도로",
+          "capturedAt": "2026-11-20",
+          "captureCoordinates": [
+            126.924994,
+            35.148844
+          ],
+          "captureAccuracyM": 12.4,
+          "viewBearingDeg": 315,
+          "viewBearingBasis": "사진 EXIF 촬영 방위 약 307도와 갈림길에서 북서쪽으로 이어지는 동계천로 방향 기준",
+          "viewBearingSha256": "4655721c6ef755680d166c7506b1f567a25e7990fde99f2118ad2329e558b5fb",
+          "url": "./assets/demo/cctv/photo-1120-08.jpg"
+        },
+        {
+          "filename": "동계천로갈림길_동쪽방향_9번_빈도로_2.JPG",
+          "label": "동쪽 방향 · 빈 도로",
+          "capturedAt": "2026-11-20",
+          "captureCoordinates": [
+            126.925042,
+            35.1489
+          ],
+          "captureAccuracyM": 14.2,
+          "viewBearingDeg": 90,
+          "viewBearingBasis": "사진 EXIF 촬영 방위 약 109도와 갈림길에서 동쪽으로 이어지는 동계천로 방향 기준",
+          "viewBearingSha256": "adcd66b2a0b66fe75fe955b99ff56a9bffb87986c6212d09bb1f0c53ae0f64f8",
+          "url": "./assets/demo/cctv/photo-1120-09.jpg"
+        }
+      ],
+      "address": "동구 장동로 23-16",
+      "coordinates": [
+        126.925057,
+        35.148828
+      ]
+    },
+    {
+      "siteId": "CCTV-9daf7b24fcde5aed9a4b8bb345629f4b",
+      "label": "동명로14번길 · 동계천로 159-11 앞 교차점",
+      "photos": [
+        {
+          "filename": "1번_빈도로_좌측차량진입_000초.JPG",
+          "label": "동명로14번길 서쪽 방향 · 빈 도로",
+          "capturedAt": "2026-11-19",
+          "captureCoordinates": [
+            126.92636,
+            35.149817
+          ],
+          "captureAccuracyM": 30,
+          "captureLocationBasis": "영상 프레임에 위치 정보가 없어, 교차점에서 바라본 도로 쪽으로 3m 들어간 지점을 추정 위치로 적었다. 실제 촬영 위치·오차는 확인 전이다.",
+          "viewBearingDeg": 270,
+          "viewBearingBasis": "사용자가 지도 캡처에 적은 1번 위치와 CCTV 지점에서 서쪽으로 이어지는 동명로14번길 구간 방향(약 280도) 기준. 프레임에 촬영 방위 기록이 없어 확인 전이다",
+          "viewBearingSha256": "a197d79945b1c8c271a94f2b34f6b43be21710d53230d7487f073789e5a3bad8",
+          "url": "./assets/demo/cctv/photo-frame-01.jpg"
+        },
+        {
+          "filename": "2번_이름확인필요_000초.JPG",
+          "label": "동계천로 남쪽 방향 · 주차 차량이 있는 도로",
+          "capturedAt": "2026-11-19",
+          "captureCoordinates": [
+            126.926402,
+            35.149786
+          ],
+          "captureAccuracyM": 30,
+          "captureLocationBasis": "영상 프레임에 위치 정보가 없어, 교차점에서 바라본 도로 쪽으로 3m 들어간 지점을 추정 위치로 적었다. 실제 촬영 위치·오차는 확인 전이다.",
+          "viewBearingDeg": 180,
+          "viewBearingBasis": "사용자가 지도 캡처에 적은 2번 위치와 CCTV 지점에서 남쪽으로 이어지는 동계천로 구간 방향(약 162도) 기준. 프레임에 촬영 방위 기록이 없어 확인 전이다",
+          "viewBearingSha256": "dfa231789ba9403cffa2916378ac3e25eeee56124fd40cb61c9cf96a4734407f",
+          "url": "./assets/demo/cctv/photo-frame-02.jpg"
+        }
+      ],
+      "address": "동구 동계천로 159-11",
+      "coordinates": [
+        126.926351,
+        35.149821
+      ]
+    },
+    {
+      "siteId": "CCTV-b2353ec753b15bbb98ab7609644b2641",
+      "label": "동명로14번길·동계천로 교차점 (팀 추가 지점)",
+      "photos": [
+        {
+          "filename": "3번_빈도로_좌측차량진입_000초.JPG",
+          "label": "동명로14번길 동쪽 방향 · 빈 도로",
+          "capturedAt": "2026-11-19",
+          "captureCoordinates": [
+            126.925337,
+            35.149969
+          ],
+          "captureAccuracyM": 30,
+          "captureLocationBasis": "영상 프레임에 위치 정보가 없어, 교차점에서 바라본 도로 쪽으로 3m 들어간 지점을 추정 위치로 적었다. 실제 촬영 위치·오차는 확인 전이다.",
+          "viewBearingDeg": 90,
+          "viewBearingBasis": "사용자가 지도 캡처에 적은 3번 위치와 CCTV 지점에서 동쪽으로 이어지는 동명로14번길 구간 방향(약 100도) 기준. 프레임에 촬영 방위 기록이 없어 확인 전이다",
+          "viewBearingSha256": "2649dc578ee96362d9b826a231e6fab6567874178e2a656b947abff70fc93eb8",
+          "url": "./assets/demo/cctv/photo-frame-03.jpg"
+        },
+        {
+          "filename": "4번_좌측차량퇴장_045초.JPG",
+          "label": "동명로14번길 북쪽 방향 · 빈 도로",
+          "capturedAt": "2026-11-19",
+          "captureCoordinates": [
+            126.925311,
+            35.150001
+          ],
+          "captureAccuracyM": 30,
+          "captureLocationBasis": "영상 프레임에 위치 정보가 없어, 교차점에서 바라본 도로 쪽으로 3m 들어간 지점을 추정 위치로 적었다. 실제 촬영 위치·오차는 확인 전이다.",
+          "viewBearingDeg": 0,
+          "viewBearingBasis": "사용자가 지도 캡처에 적은 4번 위치와 CCTV 지점에서 북쪽으로 이어지는 동명로14번길 구간 방향(약 10도) 기준. 프레임에 촬영 방위 기록이 없어 확인 전이다",
+          "viewBearingSha256": "bc77d495898870f496e6a737b9a3989113cfcc1673a15e442887219b5498a7ba",
+          "url": "./assets/demo/cctv/photo-frame-04.jpg"
+        },
+        {
+          "filename": "5번_빈도로_우측차량진입_000초.JPG",
+          "label": "동명로14번길 서쪽 방향 · 빈 도로",
+          "capturedAt": "2026-11-19",
+          "captureCoordinates": [
+            126.925273,
+            35.149979
+          ],
+          "captureAccuracyM": 30,
+          "captureLocationBasis": "영상 프레임에 위치 정보가 없어, 교차점에서 바라본 도로 쪽으로 3m 들어간 지점을 추정 위치로 적었다. 실제 촬영 위치·오차는 확인 전이다.",
+          "viewBearingDeg": 270,
+          "viewBearingBasis": "사용자가 지도 캡처에 적은 5번 위치와 CCTV 지점에서 서쪽으로 이어지는 동명로14번길 구간 방향(약 280도) 기준. 프레임에 촬영 방위 기록이 없어 확인 전이다",
+          "viewBearingSha256": "79cf84ab1235566479d9ab2d78138ec14973ef869f67cbbdce8e1bf3098436fa",
+          "url": "./assets/demo/cctv/photo-frame-05.jpg"
+        },
+        {
+          "filename": "6번_빈도로_좌측차량진입_000초.JPG",
+          "label": "동계천로 남쪽 방향 · 빈 도로",
+          "capturedAt": "2026-11-19",
+          "captureCoordinates": [
+            126.9253,
+            35.149947
+          ],
+          "captureAccuracyM": 30,
+          "captureLocationBasis": "영상 프레임에 위치 정보가 없어, 교차점에서 바라본 도로 쪽으로 3m 들어간 지점을 추정 위치로 적었다. 실제 촬영 위치·오차는 확인 전이다.",
+          "viewBearingDeg": 180,
+          "viewBearingBasis": "사용자가 지도 캡처에 적은 6번 위치와 CCTV 지점에서 남쪽으로 이어지는 동계천로 구간 방향(약 189도) 기준. 프레임에 촬영 방위 기록이 없어 확인 전이다",
+          "viewBearingSha256": "c583f8c81ec8a766c9864f2a94781a6994b181550be63bf9c9d49d8aa96baf7b",
+          "url": "./assets/demo/cctv/photo-frame-06.jpg"
+        }
+      ],
+      "address": null,
+      "coordinates": [
+        126.925305,
+        35.149974
+      ]
     }
   ],
-  "source": "사용자가 제공한 팀원 현장 촬영 사진 · 2026-09-23 촬영",
-  "viewBearingNote": "viewBearingDeg는 북쪽 0도·시계 방향의 지도 관찰 방위다. 기존 사진 방향 설명과 연결 도로의 방향을 기준으로 한 화면용 4방위이며 실측 CCTV 자세나 EXIF 촬영각이 아니다.",
+  "source": "사용자가 제공한 팀원 현장 촬영 사진 · 2026-09-23 촬영 7장, 2026-11-20 촬영 빈 도로 5장, 시나리오 영상에서 뽑은 빈 도로 프레임 6장(촬영일 확인 전)",
+  "viewBearingNote": "viewBearingDeg는 북쪽 0도·시계 방향의 지도 관찰 방위다. 기존 사진 방향 설명과 연결 도로의 방향을 기준으로 한 화면용 방위이며 실측 CCTV 자세나 EXIF 촬영각이 아니다. 2026-11-20 사진은 EXIF 촬영 방위를 가까운 8방위로 옮겨 적었다.",
   "locationNote": "CCTV 설치 좌표와 사진 촬영 GPS는 별개다. 촬영 GPS는 오차가 있으며 실제 CCTV 프레임이나 전 구간 관측을 뜻하지 않는다."
 }

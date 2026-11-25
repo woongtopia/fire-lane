@@ -181,6 +181,8 @@ export function bindAnalysisPanel({ root, site, createRun = createAnalysisRun,
       if (disposed) return;
       selectedCamera = camera ? {site_id:camera.id, source_feature_index:camera.source_feature_index,
         cctv_site_id:camera.source_properties?.cctv_site_id, position_status:camera.position_status,
+        source_path:camera.source_path, source_sha256:camera.source_sha256,
+        team_source_feature_index:camera.team_source_feature_index,
         installation:camera.installation ? structuredClone(camera.installation) : undefined} : null;
       lock();
       if (registrationError() && dialog.open) dialog.close();

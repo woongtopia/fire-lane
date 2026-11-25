@@ -1,0 +1,419 @@
+{
+  "status": "failed",
+  "scope": "Actual local 3D manual capture and GIS page. No shared API, AI, DB, or deployment.",
+  "checks": [
+    {
+      "name": "GCTV105 selectable",
+      "pass": true,
+      "detail": "동명로14번길·동계천로 교차점"
+    },
+    {
+      "name": "Four road directions",
+      "pass": true,
+      "detail": [
+        "GCTV 105-1북쪽 · 10.2°",
+        "GCTV 105-2동쪽 · 99.7°",
+        "GCTV 105-3남쪽 · 189.6°",
+        "GCTV 105-4서쪽 · 280.0°"
+      ]
+    },
+    {
+      "name": "Capture 1 saved",
+      "pass": true,
+      "detail": {
+        "filename": "GCTV105-1_0001.png",
+        "relative_path": "GCTV105/GCTV105-1_0001.png",
+        "metadata_filename": "GCTV105-1_0001.json",
+        "directory": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-team-cctv-captures-20261123",
+        "image_sha256": "7cea736a658405a07485ec683f5a1edc9f53d518d2ee6250d0ae03b56b9c9c38",
+        "width": 1920,
+        "height": 1080,
+        "road_mask": {
+          "width": 1920,
+          "height": 1080,
+          "encoding": "PNG_UINT8",
+          "label_space": "firelane.visible-road.binary.v2",
+          "labels": {
+            "nonroad": 0,
+            "road": 255
+          },
+          "visibility": "VISIBLE_ONLY",
+          "includes": [
+            "ROAD_MARKINGS",
+            "ROAD_SHADOWS"
+          ],
+          "excludes": [
+            "SIDEWALKS",
+            "VEHICLES",
+            "OBSTACLES",
+            "BUILDINGS",
+            "OCCLUDED_ROAD"
+          ],
+          "model_mapping": {
+            "dataset": "Cityscapes",
+            "road_train_id": 0,
+            "sidewalk_train_id": 1,
+            "sidewalk_included": false
+          },
+          "filename": "GCTV105-1_0001_road_mask.png",
+          "relative_path": "GCTV105/GCTV105-1_0001_road_mask.png",
+          "sha256": "2aae7ec33a63f1c2689e32a5e650b14155cb2a3f90badf053d07d066a5bcfffb",
+          "transport_sha256": "a2f948d1c6a7eb4f7dff30aa6c0a301f54e8c2ba6452ace9fb3e7f50754903a3",
+          "paired_image_sha256": "7cea736a658405a07485ec683f5a1edc9f53d518d2ee6250d0ae03b56b9c9c38"
+        }
+      }
+    },
+    {
+      "name": "Capture 1 UI ready",
+      "pass": true,
+      "detail": "저장 완료 · GCTV105-1_0001.png + GCTV105-1_0001_road_mask.png + 촬영 조건 JSON · C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-team-cctv-captures-20261123"
+    },
+    {
+      "name": "Capture 2 saved",
+      "pass": true,
+      "detail": {
+        "filename": "GCTV105-2_0001.png",
+        "relative_path": "GCTV105/GCTV105-2_0001.png",
+        "metadata_filename": "GCTV105-2_0001.json",
+        "directory": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-team-cctv-captures-20261123",
+        "image_sha256": "f6cb3e836c51f30742396b937ba2630e1fd408a043146b79c689eaa354db6af8",
+        "width": 1920,
+        "height": 1080,
+        "road_mask": {
+          "width": 1920,
+          "height": 1080,
+          "encoding": "PNG_UINT8",
+          "label_space": "firelane.visible-road.binary.v2",
+          "labels": {
+            "nonroad": 0,
+            "road": 255
+          },
+          "visibility": "VISIBLE_ONLY",
+          "includes": [
+            "ROAD_MARKINGS",
+            "ROAD_SHADOWS"
+          ],
+          "excludes": [
+            "SIDEWALKS",
+            "VEHICLES",
+            "OBSTACLES",
+            "BUILDINGS",
+            "OCCLUDED_ROAD"
+          ],
+          "model_mapping": {
+            "dataset": "Cityscapes",
+            "road_train_id": 0,
+            "sidewalk_train_id": 1,
+            "sidewalk_included": false
+          },
+          "filename": "GCTV105-2_0001_road_mask.png",
+          "relative_path": "GCTV105/GCTV105-2_0001_road_mask.png",
+          "sha256": "1cfbbee0ddd21fbe6521f68aa2139a79435a7614a0bad7cbc56bd99821ea25ac",
+          "transport_sha256": "a317c82f96371655d4bac07cc1f9fa7548a50b3ce30fe3a03dc4285cff587fbd",
+          "paired_image_sha256": "f6cb3e836c51f30742396b937ba2630e1fd408a043146b79c689eaa354db6af8"
+        }
+      }
+    },
+    {
+      "name": "Capture 2 UI ready",
+      "pass": true,
+      "detail": "저장 완료 · GCTV105-2_0001.png + GCTV105-2_0001_road_mask.png + 촬영 조건 JSON · C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-team-cctv-captures-20261123"
+    },
+    {
+      "name": "Capture 3 saved",
+      "pass": true,
+      "detail": {
+        "filename": "GCTV105-3_0001.png",
+        "relative_path": "GCTV105/GCTV105-3_0001.png",
+        "metadata_filename": "GCTV105-3_0001.json",
+        "directory": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-team-cctv-captures-20261123",
+        "image_sha256": "81a95384c8d754ace1683801b1158e1e48522b727caac0efa020dbf903b15bf9",
+        "width": 1920,
+        "height": 1080,
+        "road_mask": {
+          "width": 1920,
+          "height": 1080,
+          "encoding": "PNG_UINT8",
+          "label_space": "firelane.visible-road.binary.v2",
+          "labels": {
+            "nonroad": 0,
+            "road": 255
+          },
+          "visibility": "VISIBLE_ONLY",
+          "includes": [
+            "ROAD_MARKINGS",
+            "ROAD_SHADOWS"
+          ],
+          "excludes": [
+            "SIDEWALKS",
+            "VEHICLES",
+            "OBSTACLES",
+            "BUILDINGS",
+            "OCCLUDED_ROAD"
+          ],
+          "model_mapping": {
+            "dataset": "Cityscapes",
+            "road_train_id": 0,
+            "sidewalk_train_id": 1,
+            "sidewalk_included": false
+          },
+          "filename": "GCTV105-3_0001_road_mask.png",
+          "relative_path": "GCTV105/GCTV105-3_0001_road_mask.png",
+          "sha256": "de0ceb5f7284bcb5c799ae2f8ed13030f95d2187431fd930b219308c8be9dbe1",
+          "transport_sha256": "dfc6a4a94b3ea2ed02c359ce518dde400960d3b6d42169e18afd9a7a5c109308",
+          "paired_image_sha256": "81a95384c8d754ace1683801b1158e1e48522b727caac0efa020dbf903b15bf9"
+        }
+      }
+    },
+    {
+      "name": "Capture 3 UI ready",
+      "pass": true,
+      "detail": "저장 완료 · GCTV105-3_0001.png + GCTV105-3_0001_road_mask.png + 촬영 조건 JSON · C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-team-cctv-captures-20261123"
+    },
+    {
+      "name": "Capture 4 saved",
+      "pass": true,
+      "detail": {
+        "filename": "GCTV105-4_0001.png",
+        "relative_path": "GCTV105/GCTV105-4_0001.png",
+        "metadata_filename": "GCTV105-4_0001.json",
+        "directory": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-team-cctv-captures-20261123",
+        "image_sha256": "4e775038d32ac7bacc5a270b4041c9223bf96d243b402b9637a42ec041ee91b9",
+        "width": 1920,
+        "height": 1080,
+        "road_mask": {
+          "width": 1920,
+          "height": 1080,
+          "encoding": "PNG_UINT8",
+          "label_space": "firelane.visible-road.binary.v2",
+          "labels": {
+            "nonroad": 0,
+            "road": 255
+          },
+          "visibility": "VISIBLE_ONLY",
+          "includes": [
+            "ROAD_MARKINGS",
+            "ROAD_SHADOWS"
+          ],
+          "excludes": [
+            "SIDEWALKS",
+            "VEHICLES",
+            "OBSTACLES",
+            "BUILDINGS",
+            "OCCLUDED_ROAD"
+          ],
+          "model_mapping": {
+            "dataset": "Cityscapes",
+            "road_train_id": 0,
+            "sidewalk_train_id": 1,
+            "sidewalk_included": false
+          },
+          "filename": "GCTV105-4_0001_road_mask.png",
+          "relative_path": "GCTV105/GCTV105-4_0001_road_mask.png",
+          "sha256": "410eb3668cd6db52a437fd8732f4b5e45491d9faf349b3e46d9a46e4baea46a3",
+          "transport_sha256": "c75ba3d706b7744874611feb013cf5e65093ed43082b89a93796c2e75a72e291",
+          "paired_image_sha256": "4e775038d32ac7bacc5a270b4041c9223bf96d243b402b9637a42ec041ee91b9"
+        }
+      }
+    },
+    {
+      "name": "Capture 4 UI ready",
+      "pass": true,
+      "detail": "저장 완료 · GCTV105-4_0001.png + GCTV105-4_0001_road_mask.png + 촬영 조건 JSON · C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-team-cctv-captures-20261123"
+    }
+  ],
+  "page_errors": [],
+  "console_errors": [
+    {
+      "label": "scene3d",
+      "text": "Failed to load resource: the server responded with a status of 404 (File not found)"
+    }
+  ],
+  "http_failures": [
+    {
+      "label": "scene3d",
+      "url": "http://127.0.0.1:8036/scene3d/deployment.json",
+      "status": 404
+    }
+  ],
+  "network_failures": [
+    {
+      "label": "scene3d",
+      "url": "http://127.0.0.1:8036/scene3d/deployment.json",
+      "error": "net::ERR_ABORTED"
+    }
+  ],
+  "captures": [
+    {
+      "filename": "GCTV105-1_0001.png",
+      "relative_path": "GCTV105/GCTV105-1_0001.png",
+      "metadata_filename": "GCTV105-1_0001.json",
+      "directory": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-team-cctv-captures-20261123",
+      "image_sha256": "7cea736a658405a07485ec683f5a1edc9f53d518d2ee6250d0ae03b56b9c9c38",
+      "width": 1920,
+      "height": 1080,
+      "road_mask": {
+        "width": 1920,
+        "height": 1080,
+        "encoding": "PNG_UINT8",
+        "label_space": "firelane.visible-road.binary.v2",
+        "labels": {
+          "nonroad": 0,
+          "road": 255
+        },
+        "visibility": "VISIBLE_ONLY",
+        "includes": [
+          "ROAD_MARKINGS",
+          "ROAD_SHADOWS"
+        ],
+        "excludes": [
+          "SIDEWALKS",
+          "VEHICLES",
+          "OBSTACLES",
+          "BUILDINGS",
+          "OCCLUDED_ROAD"
+        ],
+        "model_mapping": {
+          "dataset": "Cityscapes",
+          "road_train_id": 0,
+          "sidewalk_train_id": 1,
+          "sidewalk_included": false
+        },
+        "filename": "GCTV105-1_0001_road_mask.png",
+        "relative_path": "GCTV105/GCTV105-1_0001_road_mask.png",
+        "sha256": "2aae7ec33a63f1c2689e32a5e650b14155cb2a3f90badf053d07d066a5bcfffb",
+        "transport_sha256": "a2f948d1c6a7eb4f7dff30aa6c0a301f54e8c2ba6452ace9fb3e7f50754903a3",
+        "paired_image_sha256": "7cea736a658405a07485ec683f5a1edc9f53d518d2ee6250d0ae03b56b9c9c38"
+      }
+    },
+    {
+      "filename": "GCTV105-2_0001.png",
+      "relative_path": "GCTV105/GCTV105-2_0001.png",
+      "metadata_filename": "GCTV105-2_0001.json",
+      "directory": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-team-cctv-captures-20261123",
+      "image_sha256": "f6cb3e836c51f30742396b937ba2630e1fd408a043146b79c689eaa354db6af8",
+      "width": 1920,
+      "height": 1080,
+      "road_mask": {
+        "width": 1920,
+        "height": 1080,
+        "encoding": "PNG_UINT8",
+        "label_space": "firelane.visible-road.binary.v2",
+        "labels": {
+          "nonroad": 0,
+          "road": 255
+        },
+        "visibility": "VISIBLE_ONLY",
+        "includes": [
+          "ROAD_MARKINGS",
+          "ROAD_SHADOWS"
+        ],
+        "excludes": [
+          "SIDEWALKS",
+          "VEHICLES",
+          "OBSTACLES",
+          "BUILDINGS",
+          "OCCLUDED_ROAD"
+        ],
+        "model_mapping": {
+          "dataset": "Cityscapes",
+          "road_train_id": 0,
+          "sidewalk_train_id": 1,
+          "sidewalk_included": false
+        },
+        "filename": "GCTV105-2_0001_road_mask.png",
+        "relative_path": "GCTV105/GCTV105-2_0001_road_mask.png",
+        "sha256": "1cfbbee0ddd21fbe6521f68aa2139a79435a7614a0bad7cbc56bd99821ea25ac",
+        "transport_sha256": "a317c82f96371655d4bac07cc1f9fa7548a50b3ce30fe3a03dc4285cff587fbd",
+        "paired_image_sha256": "f6cb3e836c51f30742396b937ba2630e1fd408a043146b79c689eaa354db6af8"
+      }
+    },
+    {
+      "filename": "GCTV105-3_0001.png",
+      "relative_path": "GCTV105/GCTV105-3_0001.png",
+      "metadata_filename": "GCTV105-3_0001.json",
+      "directory": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-team-cctv-captures-20261123",
+      "image_sha256": "81a95384c8d754ace1683801b1158e1e48522b727caac0efa020dbf903b15bf9",
+      "width": 1920,
+      "height": 1080,
+      "road_mask": {
+        "width": 1920,
+        "height": 1080,
+        "encoding": "PNG_UINT8",
+        "label_space": "firelane.visible-road.binary.v2",
+        "labels": {
+          "nonroad": 0,
+          "road": 255
+        },
+        "visibility": "VISIBLE_ONLY",
+        "includes": [
+          "ROAD_MARKINGS",
+          "ROAD_SHADOWS"
+        ],
+        "excludes": [
+          "SIDEWALKS",
+          "VEHICLES",
+          "OBSTACLES",
+          "BUILDINGS",
+          "OCCLUDED_ROAD"
+        ],
+        "model_mapping": {
+          "dataset": "Cityscapes",
+          "road_train_id": 0,
+          "sidewalk_train_id": 1,
+          "sidewalk_included": false
+        },
+        "filename": "GCTV105-3_0001_road_mask.png",
+        "relative_path": "GCTV105/GCTV105-3_0001_road_mask.png",
+        "sha256": "de0ceb5f7284bcb5c799ae2f8ed13030f95d2187431fd930b219308c8be9dbe1",
+        "transport_sha256": "dfc6a4a94b3ea2ed02c359ce518dde400960d3b6d42169e18afd9a7a5c109308",
+        "paired_image_sha256": "81a95384c8d754ace1683801b1158e1e48522b727caac0efa020dbf903b15bf9"
+      }
+    },
+    {
+      "filename": "GCTV105-4_0001.png",
+      "relative_path": "GCTV105/GCTV105-4_0001.png",
+      "metadata_filename": "GCTV105-4_0001.json",
+      "directory": "C:\\Users\\aica_\\AppData\\Local\\Temp\\firelane-team-cctv-captures-20261123",
+      "image_sha256": "4e775038d32ac7bacc5a270b4041c9223bf96d243b402b9637a42ec041ee91b9",
+      "width": 1920,
+      "height": 1080,
+      "road_mask": {
+        "width": 1920,
+        "height": 1080,
+        "encoding": "PNG_UINT8",
+        "label_space": "firelane.visible-road.binary.v2",
+        "labels": {
+          "nonroad": 0,
+          "road": 255
+        },
+        "visibility": "VISIBLE_ONLY",
+        "includes": [
+          "ROAD_MARKINGS",
+          "ROAD_SHADOWS"
+        ],
+        "excludes": [
+          "SIDEWALKS",
+          "VEHICLES",
+          "OBSTACLES",
+          "BUILDINGS",
+          "OCCLUDED_ROAD"
+        ],
+        "model_mapping": {
+          "dataset": "Cityscapes",
+          "road_train_id": 0,
+          "sidewalk_train_id": 1,
+          "sidewalk_included": false
+        },
+        "filename": "GCTV105-4_0001_road_mask.png",
+        "relative_path": "GCTV105/GCTV105-4_0001_road_mask.png",
+        "sha256": "410eb3668cd6db52a437fd8732f4b5e45491d9faf349b3e46d9a46e4baea46a3",
+        "transport_sha256": "c75ba3d706b7744874611feb013cf5e65093ed43082b89a93796c2e75a72e291",
+        "paired_image_sha256": "4e775038d32ac7bacc5a270b4041c9223bf96d243b402b9637a42ec041ee91b9"
+      }
+    }
+  ],
+  "browser": "157.0.8103.79",
+  "status_text": "통합 화면 준비 완료 · 소방차·일반 차량·장애물을 추가해 시험 배치하세요.",
+  "error": "TimeoutError: locator.waitFor: Timeout 90000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('.real-cctv-site').first() to be visible\u001b[22m\n"
+}

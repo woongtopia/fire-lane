@@ -83,22 +83,60 @@ def test_real_added_sites_are_separate_from_the_public_catalog(tmp_path):
         load_real_camera_ids(empty)
 
 
-def test_real_added_site_is_accepted_only_in_the_real_dataset(client):
-    added = "CCTV-" + "b" * 32
+def test_team_added_site_is_accepted_in_both_datasets_without_mixing_photos(client, monkeypatch):
+    from firelane_api.auth import resolve_context
+    from firelane_api.features import photos
+
+    added = "CCTV-b2353ec753b15bbb98ab7609644b2641"
     query = {"camera_id": added}
     simulation = {**HTTP_HEADERS, "X-Dataset-Id": "simulation"}
 
     def camera_rejected(response):
         return response.status_code == 422 and "metadata.camera_id" in response.json()["error"].get("fields", {})
 
-    # 추가 지점을 연결하지 않은 서버는 real에서도 대장 밖 ID를 거절한다.
-    assert camera_rejected(upload(client, {**METADATA, "camera_id": added}, content=b"not a photo"))
+    # 추가 파일을 연결하지 않은 서버는 두 데이터셋 모두 대장 밖 ID를 거절한다.
+    for request_headers in (HTTP_HEADERS, simulation):
+        assert camera_rejected(client.get("/api/v1/photos", headers=request_headers, params=query))
     client.app.state.real_camera_ids = frozenset({added})
-    # real: CCTV 검사를 지나 사진 형식 검사(415)까지 간다. simulation: 대장 밖 ID로 거절한다.
-    assert upload(client, {**METADATA, "camera_id": added}, content=b"not a photo").status_code == 415
-    assert not camera_rejected(client.get("/api/v1/photos", headers=HTTP_HEADERS, params=query))
-    assert camera_rejected(client.get("/api/v1/photos", headers=simulation, params=query))
-    assert not camera_rejected(client.get("/api/v1/photos", headers=simulation, params={"camera_id": CAMERA_ID}))
+    real_metadata = {**METADATA, "camera_id": added}
+    simulation_metadata = {**real_metadata, "source_kind": "simulation",
+                           "scenario_id": "scenario-added-site", "scene_version": "scene-current"}
+    # 실제 요청 경로에서 지점 검사를 통과하고 사진 형식 검사까지 도달한다. DB 저장은 실행하지 않는다.
+    assert upload(client, real_metadata, content=b"not a photo").status_code == 415
+    assert upload(client, simulation_metadata, content=b"not a photo", headers=simulation).status_code == 415
+    assert upload(client, real_metadata, headers=simulation).status_code == 422
+    assert upload(client, simulation_metadata).status_code == 422
+    no_scenario = {**simulation_metadata, "scenario_id": None}
+    assert upload(client, no_scenario, headers=simulation).status_code == 422
+
+    observed = []
+
+    class ReadTx:
+        def __init__(self, context):
+            self.context = context
+
+        def table(self, name):
+            from psycopg import sql
+            return sql.Identifier(self.context.schema_name, name)
+
+        def execute(self, statement, params):
+            observed.append((self.context.schema_name, statement.as_string(), params))
+            return self
+
+        def fetchall(self):
+            return []
+
+    # DB 조회만 대역. 실제 camera_id·scenario_id 필터와 데이터셋 선택을 검증한다.
+    monkeypatch.setattr(photos, "read_scoped", lambda request, query: query(ReadTx(resolve_context(request))))
+    assert client.get("/api/v1/photos", headers=HTTP_HEADERS, params=query).status_code == 200
+    assert client.get("/api/v1/photos", headers=simulation,
+                      params={**query, "scenario_id": "scenario-added-site"}).status_code == 200
+    assert observed[0][0] == "real" and added in observed[0][2]
+    assert observed[1][0] == "simulation" and added in observed[1][2]
+    assert '"simulation"."photo"' in observed[1][1]
+    assert 'scenario_id = %s' in observed[1][1] and "scenario-added-site" in observed[1][2]
+    assert client.get("/api/v1/photos", headers=HTTP_HEADERS,
+                      params={**query, "scenario_id": "scenario-added-site"}).status_code == 422
 
 
 def test_captured_date_does_not_invent_midnight():

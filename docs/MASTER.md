@@ -945,7 +945,7 @@ lightpoles   1,143점             실제 폴 위치. 구분만 있고 등 수는
 
 ### 7-2. 아직 검증되지 않은 것
 
-- **야장(`obs_points.csv`) 기준 실측 입력은 0건이다.** 2026-09-08 확인에서 `data/field/obs_points.csv`는 후보 25구간에 연결된 75행이며 `measured_m` 입력 행은 0개다. 2026-10-22 장동로43번길 `DM-193292-283547-YR44` 한 구간만 사용자 보고 실측 4.47m를 `data/field/width_measurements.csv`로 반영해 `width_src=field` · `width_verified=true`다(DECISIONS §329). 측정 위치·방법이 없어 독립 검증으로 세지 않으며, 나머지 구간의 `width_verified`는 `false`다. 다른 기계의 수집 완료 여부까지 단정하지 않는다.
+- **야장(`obs_points.csv`) 기준 실측 입력은 0건이다.** 2026-09-08 확인에서 `data/field/obs_points.csv`는 후보 25구간에 연결된 75행이며 `measured_m` 입력 행은 0개다. 사용자 보고 실측을 `data/field/width_measurements.csv`로 반영한 구간은 다섯 곳이며 `width_src=field` · `width_verified=true`다: 2026-10-22 장동로43번길 `DM-193292-283547-YR44` 4.47m(DECISIONS §329), 2026-11-20 동명로14번길 `DM-193243-283727-367J` 4.57m · `DM-193199-283765-367J` 5.02m · `DM-193158-283742-367J` 4.26m와 동계천로 `DM-193192-283724-JFYG` 4.03m(DECISIONS §456). 11-20의 네 구간은 측정일·줄자·잰 양 끝만 기록지에서 옮겼고 측정 지점 좌표·반복이 없어, 다섯 곳 모두 독립 검증으로 세지 않으며, 나머지 구간의 `width_verified`는 `false`다. 다른 기계의 수집 완료 여부까지 단정하지 않는다.
 - 2026-08-06 답사는 GPS 미기록으로 재현 가능한 실측에 포함하지 않는다.
 - 후보 CSV와 현재 웹 GIS는 같은 구간 키라도 폭·소스가 다를 수 있다. `DM-194338-283699-6CJO`의 후보값 6.01m/ngii와 웹값 2.72m/ngii1k는 서로 다른 스냅샷이다. 이를 실측 오차나 전후 개선량으로 계산하지 않는다(PLAN #4).
 - **`CCTV_RANGE` 25m 는 미확인 값이다.** 위치 후보 밖 판정은 이 값에 의존하며, 별도 검토로 제외한 옆길 1구간과 구분한다.
@@ -1375,7 +1375,7 @@ CCTV  cover 실선    "이 범위를 본다"           radius 25m
 
 현재 GIS 기반·분석 연결 인수는 이가연, 경로·사람 검토 기능과 관련 GIS 화면은 우지혜가 맡는다. 아래 필드·색 규칙은 기존 정적 GIS의 실행 계약이다. 새로운 ROI 상태와 차량별 판정을 같은 verdict로 임의 치환하지 않고 별도 매핑을 합의한다.
 
-폭 값은 실측 반영 구간(`width_src: field` · `width_verified: true`, 2026-10-22 현재 1건)을 빼면
+폭 값은 실측 반영 구간(`width_src: field` · `width_verified: true`, 2026-11-20 현재 5건)을 빼면
 **미검증** 상태이고(`width_verified: false`) 실측 후 일부 구간의 `verdict` 가 바뀐다. 그때 UI 를 다시 만들지 않으려면 셋만 지키면 된다.
 
 **1. 숫자가 아니라 `verdict` 문자열로 분기한다**
@@ -1424,7 +1424,7 @@ if (p.width_max_m < 3.0)  …        // 이러면 안 된다
 | `width_cov` | 채택 소스의 커버율. 낮을수록 실측 우선순위가 높다 |
 | `n_sample` | **정규표본 수**(값이 나온 표본). 1이면 `verdict()` 가 통과 확정을 보류한다 |
 | `n_try` | 시도한 표본 수. `n_sample / n_try` 가 곧 커버율이다 |
-| `width_verified` | 현장 실측 폭으로 대체된 구간. `width_src=field` 와 동치. 입력은 `data/field/width_measurements.csv`(DECISIONS §329), 2026-10-22 현재 1건 |
+| `width_verified` | 현장 실측 폭으로 대체된 구간. `width_src=field` 와 동치. 입력은 `data/field/width_measurements.csv`(DECISIONS §329·§456), 2026-11-20 현재 5건 |
 | `midpoint_fallback` | 정규표본이 없어 중점 하나로 잰 구간 |
 | `inherited` | 인접 구간 상속 여부. 폐기됐고 항상 `false` |
 | `road_name` | 겹침 길이 최대 매칭 |
@@ -3599,7 +3599,7 @@ GIS에서 연결을 제거한 개발용 사진 패널의 계산 모듈 `web/js/r
 
 등록 사진의 독립 분석과 데모 결과 연결은 DECISIONS §198에서 추가했으며, 관제 결과는 DECISIONS §199의 사진 ROI 최소폭 v2로 교체했다. `tools/road_width_service.py`는 기존 공개용 JPEG 7장·GIS 5구간의 등록을 확인하고, `tools/serve.py`의 loopback `GET /api/road-widths`와 빈 JSON `POST /api/road-widths/analyze`로 상태 조회·직렬 분석 시작을 제공한다. 임의 파일 경로나 새 사진 업로드를 받지 않으며 원본 개인 사진을 읽지 않는다. SegFormer 결과를 `tools/estimate_photo_width.mjs`의 표준입력 `{preview, reference_width_m}`으로 전달하면 DOM 독립 `road-minimum.js`가 `firelane.photo-width.v2`를 반환한다. 상태 조회 계약은 `firelane.road-widths.v2`이며 구형 대표선 v1 응답을 최소폭으로 수용하지 않는다. 계약은 `src/contracts/photo_width.schema.json`에 두며 사진별 `human_confirmed=false`, `review_required=true`, `whole_road_minimum_width_m=null`, `passability=null`을 유지한다.
 
-`road-minimum.js`는 ROI 안의 모든 마스크 행과 인접 행 통로의 교집합을 검사한다. 가까운 쪽 중앙 출발 후보에서 먼 쪽 ROI 끝까지 빠진 행 없이 이어지는 경로만 완주 후보로 남기며, 복수 후보에서는 병목이 가장 넓은 경로를 선택한다(`selection_policy=widest_complete_corridor`). 결과 `width_m`은 그 선택 경로의 최소 픽셀 비율에 GIS 기준 폭을 곱한 값이다. 끝에서 막히는 가지는 완주 경로가 될 수 없고, 서로 떨어진 틈을 합치거나 행마다 무관한 최대 틈을 이어 붙이지 않는다. `measurement_kind=image_roi_minimum`, `method=connected-road-minimum-v1`과 함께 분석 행 범위·개수·원본 ROI 점, 병목의 행 또는 인접 행·기준선·통로선·픽셀 폭·비율, 분기 진단을 반환한다. ROI 밖 도로 전체의 최소 폭, 차량 회전·실제 통과 검증은 아니다.
+`road-minimum.js`는 ROI 안의 모든 마스크 행과 인접 행 통로의 교집합을 검사한다. 가까운 쪽 중앙 출발 후보에서 먼 쪽 ROI 끝까지 빠진 행 없이 이어지는 경로만 완주 후보로 남기며, 복수 후보에서는 병목이 가장 넓은 경로를 선택한다(`selection_policy=widest_complete_corridor`). 미터 폭을 산출할 때는 선택 경로의 최소 픽셀 비율에 GIS 기준 폭을 곱한다. 가까운 줄에 중앙을 벗어난 통로 하나만 보이면 전체 마스크의 주도로 입구에서 장애물을 피해 그 통로까지 이어지는지 확인한 뒤 기존 출발점으로 쓴다. 기존 출발점으로 완주하지 못하면 전체 마스크에서 장애물을 피해 주도로와 이어지는 옆 통로를 탐색한다. 옆 통로에 적용할 GIS 기준 단면의 근거가 없으므로 이 경우에는 `status=unavailable`, `width_m=null`과 사유를 반환한다. 완주 후보가 있으면 `ratio`와 `bottleneck`을 검토용으로 남긴다. 서버는 이 결과로 도로색을 게시하지 않는다(DECISIONS §460). 끝에서 막히는 가지는 완주 경로가 될 수 없고, 서로 떨어진 틈을 합치거나 행마다 무관한 최대 틈을 이어 붙이지 않는다. `measurement_kind=image_roi_minimum`, `method=connected-road-minimum-v1`과 함께 분석 행 범위·개수·원본 ROI 점, 병목의 행 또는 인접 행·기준선·통로선·픽셀 폭·비율, 분기 진단을 반환한다. ROI 밖 도로 전체의 최소 폭, 차량 회전·실제 통과 검증은 아니다.
 
 `web/demo-road-photos.json`의 사진 URL·`seg_uid` 후보 대응과 `demo-photo-sites.json`의 촬영일·방향을 조합한다. 촬영일은 2026-09-23이고 실제 CCTV 프레임이 아닌 현장 사진이다. 도로 대응은 사용자 설명·지도 형상에 근거한 후보이며, 촬영 GPS 최근접이나 GIS 최소 폭 표본을 같은 촬영 단면의 현장 검증으로 해석하지 않는다. 같은 도로의 두 방향 사진은 각각 결과를 반환하고 최솟값으로 합치지 않는다. 백엔드는 사진·모델·등록·GIS 입력의 파일 수정 시각/크기에 따라 메모리 캐시를 무효화하며 서버 종료 시 결과가 사라진다. 이 캐시는 장면 변화 검사·영속 관측 저장·TTL 정책 구현이 아니다.
 
@@ -3879,6 +3879,7 @@ CCTV 사진창은 관제실 사람이 장애물과 촬영 근거를 확인하는
 2026-10-22 실행 점검에서는 최신 dev `18250c4`의 도로 입력 SHA-256 `8af69c13874f241a5799b13e84672431e5b61b972671702269c472ca1368ca1e`로 파생 자료를 갱신했다.
 실제 원본 변경은 `DM-193292-283547-YR44` 한 곳의 최소폭 3.56→4.47m·출처 ngii1k→field·확인 false→true·width_cov→null이며 도로 1,290개의 ID·순서·중심선은 같다. 생성기와 브라우저가 `field`를 거부하던 누락을 수정하고 기준 장면·카메라·확장 scope·검색·가로등의 지문을 맞췄다. 폭 결측 22곳과 표시 전용 연결부 16곳, 건물·CCTV·장소·가로등의 위치·조건은 보존했다. GIS의 발행값을 표시하는 것이며 연석 경계나 통행 가능 판정을 새로 확정하지 않는다(DECISIONS §334).
 2026-11-20에는 팀 추가 CCTV를 25m 판정에 넣은 도로 자료(DECISIONS §455)에 맞춰 도로 입력 SHA-256 `76339c62f855796ce64b03fec9c8e626972f53f62d10f759970e4fb29be1d9df`로 같은 파생 자료를 다시 만들었다. 기준 장면의 도로·건물·CCTV·장소·가로등 내용은 같고 출처 지문만 바뀌었다. 장면 지문이 바뀌므로 이전 지문의 저장 시나리오는 새 장면에서 다시 저장해야 호환 대상이 된다.
+같은 날 dev 반영 병합에서 이 도로 자료에 동명로14번길 3구간·동계천로 1구간의 실측 폭(DECISIONS §456)을 합쳐 도로 입력 SHA-256 `7717a5e4f293eaf6cf8556347a5c32eabe776f31edacabb77d685fb9f7306f19`로 같은 파생 자료를 한 번 더 만들었다(실측 폭만 반영했던 병합 전 지문은 `c40ce823…`). 기준 장면의 도로·건물·CCTV·장소·가로등 내용은 같고 출처 지문·바이트 수·실행 시간·건축물대장 출처 경로 기록만 바뀌었다. 장면 지문이 바뀌면 이전 지문의 저장 시나리오는 새 장면에서 다시 저장해야 호환 대상이 된다.
 
 확장은 기준 `site.json`과 GCTV 생성물에 별도 `build_expansion.py` → `generated/expansion.json`으로 연결한다. 과거 2026-09-30의 수동 지도 Polygon(도로 220개·건물 957동)은 이전 범위다. 현재 `expansion-scope.json`의 `selection_mode:all_available_gis`는 원본 도로·건물의 전체 범위를 검증하고 모든 객체를 선택하며 임의 Polygon으로 잘라 누락시키지 않는다. 전체란 현재 저장소에 존재하는 GIS 입력 전체로, 도시 전체·행정경계·실측 연석·편집 허용 범위를 뜻하지 않는다. 병합기는 원본 SHA·좌표 frame·공통 원천 해시를 검사한 뒤 같은 도로 source_id의 짧은 문맥 조각을 전체 구간으로 대체하고 기존 선택 3구간·78개 건물을 보존한다. 신규 건물에는 기존 건물대장 높이 연결과 유효 층수×3.3m 규칙만 적용하며 조사하지 않은 펜스·담장·개별 외관·지붕 장식을 만들지 않는다. 두 건물의 사용자 지정 층수 보정은 §21-3으로 구분한다. 개별 GIS·GCTV·독립 차량 시험은 확장 파일을 읽지 않는다. 전체 범위 재생성 절차는 [3D 실행 안내](../scene3d/README.md#자료-재생성), GCTV 임시 배치·N방향 정책은 §21-4를 따른다(DECISIONS §252).
 
@@ -4001,6 +4002,8 @@ timings: load_validate_project_s, extract_hash_verify_s, total_s
 이번 인계는 공개 웹 배포나 재배포 조건의 확인 완료가 아니다. 주소 전자지도 공개 저장소·퍼블릭 버킷 업로드 제한은 §18-3, 공개 조건 보류는 PLAN #105를 유지한다. 현재 배포는 `web`을 대상으로 하며 시연 자료를 그곳으로 복사하지 않는다. 기존 웹 파일의 공개 이력도 새 3D 결과의 재배포 허가 증거가 아니다. 원본 바이트 보존으로 `site.json`에 당시 CSV 파일명과 로컬 절대경로가 남으며, 이는 출처 기록이지 다른 PC가 실행 중 읽어야 하는 경로가 아니다. CSV를 영문명으로 복사해도 해시와 모든 값은 동일하다.
 
 ### 21-4. GCTV 위치·가상 촬영값·방향
+
+2026-11-23 사용자 요청으로 공공 GCTV 104곳에 팀 추가 지점 `CCTV-b2353ec753b15bbb98ab7609644b2641`을 GCTV 105로 연결한다(DECISIONS §459). 공공 대장·기존 번호·원본 좌표는 보존한다. GIS와 API도 real·simulation에 같은 지점을 사용하고 사진 데이터셋은 분리한다. 팀 파일의 출처·지문을 확장 생성·로딩·배포 준비에서 검사하며 신규 가상 CCTV 저장 번호는 106부터다. 기존 시나리오는 장면 지문 불일치로 바로 불러올 수 없고 자동 이전은 구현하지 않는다. 작업 브랜치 구현·로컬 검사와 dev 반영·공용 배포는 구분한다.
 
 `scene3d/cctv/build_cameras.py`는 `web/data/cctv.geojson`의 설치 지점을 같은 EPSG:5186 원점으로 변환한다. 기준 `cameras.json`은 선택 도로 중심선 30m 이내의 기존 4지점이며 거리 기준은 화면 문맥용이다. 위치는 현장 미확인이고 개별 카메라 ID가 없어 원본 feature index·SHA로 식별한다. 원본 속성의 z(DEM 상대 표고)·360도·집계 대수를 설치 높이·실제 화각·개별 카메라로 바꾸지 않는다.
 

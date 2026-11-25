@@ -1,0 +1,4745 @@
+{
+  "experiment_id": "EXP-20261121-01",
+  "input": "C:\\Users\\aica_\\fire-lane\\data\\field\\experiments\\EXP-20261121-01\\EXP-20261121-01-road-widths.json",
+  "purpose": "Saved real AI results through existing display policy and exact on-road bidirectional routing",
+  "scope": "10 roads, 11 new photos; manual interior points; GIS-only positive control; fast and safe both directions",
+  "limitations": [
+    "No physical-width or real-vehicle safety validation",
+    "No complete fire-station-to-destination dispatch trip",
+    "No browser rendering verification; the map adapter is a stub",
+    "Failed/unavailable AI remains failed/unavailable"
+  ],
+  "vehicle": {
+    "id": "pump-js",
+    "width_m": 2.41,
+    "basis": "maximum registered width of the default fleet card group",
+    "raw_pass_line_m": 2.71,
+    "deduction_m": 0.3,
+    "caution_margin_m": 0.3
+  },
+  "response_counts": {
+    "roads": 15,
+    "photos": 18
+  },
+  "overview_counts": {
+    "blocked": 451,
+    "needs_cv": 9,
+    "clear": 596,
+    "unknown": 234
+  },
+  "validation_passed": true,
+  "route_checks": {
+    "total": 40,
+    "passed": 40
+  },
+  "roads": [
+    {
+      "road_id": "DM-193176-283632-JFYG",
+      "road_name": "동계천로",
+      "reference_width_m": 6.33,
+      "length_m": 43.1,
+      "photos": [
+        {
+          "photo_id": "photo-1120-07",
+          "site_id": "CCTV-be10604294615894a04e6ad92b5d4e0f",
+          "label": "북쪽 골목 방향 · 빈 도로",
+          "sha256": "c73f899405b4da9ef55a05bd508ee6267a1e72607a7ddd3645f354ed2a3ef0e4"
+        }
+      ],
+      "errors": [],
+      "route_checks": [
+        {
+          "direction": "forward",
+          "candidate": "fast",
+          "expected": "included",
+          "control": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 21.5500000002067,
+            "cost": 21.5500000002067,
+            "cost_mode": "distance-fast",
+            "road_ids": [
+              "DM-193176-283632-JFYG"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.92509799999999,
+                  35.14894075
+                ],
+                "roadCoordinate": [
+                  126.92509799999999,
+                  35.14894075
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.92513600000001,
+                  35.14913225
+                ],
+                "roadCoordinate": [
+                  126.92513600000001,
+                  35.14913225
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              }
+            ]
+          },
+          "actual": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 21.5500000002067,
+            "cost": 21.5500000002067,
+            "cost_mode": "distance-fast",
+            "road_ids": [
+              "DM-193176-283632-JFYG"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.92509799999999,
+                  35.14894075
+                ],
+                "roadCoordinate": [
+                  126.92509799999999,
+                  35.14894075
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.92513600000001,
+                  35.14913225
+                ],
+                "roadCoordinate": [
+                  126.92513600000001,
+                  35.14913225
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              }
+            ]
+          },
+          "passed": true,
+          "error": null
+        },
+        {
+          "direction": "forward",
+          "candidate": "safe",
+          "expected": "included",
+          "control": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 21.5500000002067,
+            "cost": 21.5500000002067,
+            "cost_mode": "assessment-weighted",
+            "road_ids": [
+              "DM-193176-283632-JFYG"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.92509799999999,
+                  35.14894075
+                ],
+                "roadCoordinate": [
+                  126.92509799999999,
+                  35.14894075
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.92513600000001,
+                  35.14913225
+                ],
+                "roadCoordinate": [
+                  126.92513600000001,
+                  35.14913225
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              }
+            ]
+          },
+          "actual": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 21.5500000002067,
+            "cost": 21.5500000002067,
+            "cost_mode": "assessment-weighted",
+            "road_ids": [
+              "DM-193176-283632-JFYG"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.92509799999999,
+                  35.14894075
+                ],
+                "roadCoordinate": [
+                  126.92509799999999,
+                  35.14894075
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.92513600000001,
+                  35.14913225
+                ],
+                "roadCoordinate": [
+                  126.92513600000001,
+                  35.14913225
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              }
+            ]
+          },
+          "passed": true,
+          "error": null
+        },
+        {
+          "direction": "reverse",
+          "candidate": "fast",
+          "expected": "included",
+          "control": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 21.5500000002067,
+            "cost": 21.5500000002067,
+            "cost_mode": "distance-fast",
+            "road_ids": [
+              "DM-193176-283632-JFYG"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.92513600000001,
+                  35.14913225
+                ],
+                "roadCoordinate": [
+                  126.92513600000001,
+                  35.14913225
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.92509799999999,
+                  35.14894075
+                ],
+                "roadCoordinate": [
+                  126.92509799999999,
+                  35.14894075
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              }
+            ]
+          },
+          "actual": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 21.5500000002067,
+            "cost": 21.5500000002067,
+            "cost_mode": "distance-fast",
+            "road_ids": [
+              "DM-193176-283632-JFYG"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.92513600000001,
+                  35.14913225
+                ],
+                "roadCoordinate": [
+                  126.92513600000001,
+                  35.14913225
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.92509799999999,
+                  35.14894075
+                ],
+                "roadCoordinate": [
+                  126.92509799999999,
+                  35.14894075
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              }
+            ]
+          },
+          "passed": true,
+          "error": null
+        },
+        {
+          "direction": "reverse",
+          "candidate": "safe",
+          "expected": "included",
+          "control": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 21.5500000002067,
+            "cost": 21.5500000002067,
+            "cost_mode": "assessment-weighted",
+            "road_ids": [
+              "DM-193176-283632-JFYG"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.92513600000001,
+                  35.14913225
+                ],
+                "roadCoordinate": [
+                  126.92513600000001,
+                  35.14913225
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.92509799999999,
+                  35.14894075
+                ],
+                "roadCoordinate": [
+                  126.92509799999999,
+                  35.14894075
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              }
+            ]
+          },
+          "actual": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 21.5500000002067,
+            "cost": 21.5500000002067,
+            "cost_mode": "assessment-weighted",
+            "road_ids": [
+              "DM-193176-283632-JFYG"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.92513600000001,
+                  35.14913225
+                ],
+                "roadCoordinate": [
+                  126.92513600000001,
+                  35.14913225
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.92509799999999,
+                  35.14894075
+                ],
+                "roadCoordinate": [
+                  126.92509799999999,
+                  35.14894075
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              }
+            ]
+          },
+          "passed": true,
+          "error": null
+        }
+      ],
+      "evidence": {
+        "kind": "complete",
+        "total": 1,
+        "accepted": 1,
+        "reason": "연결 사진별 AI 추정 폭 비교",
+        "observations": [
+          {
+            "photo_id": "photo-1120-07",
+            "status": "estimated",
+            "width_m": 4.885224301072553,
+            "reason": "분기 중 병목이 가장 넓은 완주 통로 후보의 최소 폭입니다. 인접 행 겹침을 포함하며 분기·경계·GIS 단면과 실차 통행은 확인 전입니다.",
+            "reference_width_m": 6.33,
+            "ratio": 0.7717573935343685
+          }
+        ]
+      },
+      "assessment": {
+        "denied": false,
+        "cost": 43.1,
+        "rgb": [
+          74,
+          209,
+          143
+        ],
+        "passability_label": "통행 가능",
+        "demo_verdict": "clear",
+        "demo_margin_m": 2.175224301,
+        "demo_weight": 1,
+        "demo_effective_verdict": "clear",
+        "demo_effective_weight": 1,
+        "demo_manual_decision": null,
+        "demo_manual_reason": null,
+        "demo_manual_id": null,
+        "demo_manual_expires_at": null,
+        "demo_manual_validity": "deadline",
+        "demo_manual_frame_policy": false,
+        "demo_required_width_m": 2.71,
+        "demo_reason": "연결 사진별 AI 추정 폭에서 0.3m 단회 차감 · 현장 미검증",
+        "demo_vehicle_width_m": 2.41,
+        "demo_width_deduction_m": 0.3,
+        "demo_corrected_width_m": 4.585224301,
+        "demo_width_source": "photo",
+        "demo_effective_width_m": 4.885224301072553,
+        "demo_ai_enabled": true,
+        "demo_shared_width_comparison": false,
+        "demo_source_vehicle_profile_id": null,
+        "demo_source_vehicle_label": null,
+        "demo_source_ai_color": null,
+        "demo_photo_id": "photo-1120-07",
+        "demo_photo_label": "북쪽 골목 방향 · 빈 도로",
+        "demo_analysis_photo_id": null,
+        "demo_analysis_reused": false,
+        "demo_capture_context_id": null,
+        "demo_capture_request_id": null,
+        "demo_photo_ids": "[\"photo-1120-07\"]",
+        "demo_photo_count": 1,
+        "demo_photo_total": 1,
+        "demo_analysis_result_id": null,
+        "demo_status_version": null,
+        "demo_ai_complete": true
+      },
+      "expected_routing": "included",
+      "probe": {
+        "coordinate_span_index": 0,
+        "from": [
+          126.92509799999999,
+          35.14894075
+        ],
+        "to": [
+          126.92513600000001,
+          35.14913225
+        ]
+      },
+      "validation_passed": true
+    },
+    {
+      "road_id": "DM-193141-283638-JFYG",
+      "road_name": "동계천로",
+      "reference_width_m": 9.1,
+      "length_m": 85.8,
+      "photos": [
+        {
+          "photo_id": "photo-1120-08",
+          "site_id": "CCTV-be10604294615894a04e6ad92b5d4e0f",
+          "label": "북서쪽 방향 · 빈 도로",
+          "sha256": "4655721c6ef755680d166c7506b1f567a25e7990fde99f2118ad2329e558b5fb"
+        }
+      ],
+      "errors": [],
+      "route_checks": [
+        {
+          "direction": "forward",
+          "candidate": "fast",
+          "expected": "included",
+          "control": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 39.566072152785445,
+            "cost": 39.566072152785445,
+            "cost_mode": "distance-fast",
+            "road_ids": [
+              "DM-193141-283638-JFYG"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.9245445,
+                  35.14923175
+                ],
+                "roadCoordinate": [
+                  126.9245445,
+                  35.14923175
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.9248555,
+                  35.14898325
+                ],
+                "roadCoordinate": [
+                  126.9248555,
+                  35.14898325
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              }
+            ]
+          },
+          "actual": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 39.566072152785445,
+            "cost": 39.566072152785445,
+            "cost_mode": "distance-fast",
+            "road_ids": [
+              "DM-193141-283638-JFYG"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.9245445,
+                  35.14923175
+                ],
+                "roadCoordinate": [
+                  126.9245445,
+                  35.14923175
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.9248555,
+                  35.14898325
+                ],
+                "roadCoordinate": [
+                  126.9248555,
+                  35.14898325
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              }
+            ]
+          },
+          "passed": true,
+          "error": null
+        },
+        {
+          "direction": "forward",
+          "candidate": "safe",
+          "expected": "included",
+          "control": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 39.566072152785445,
+            "cost": 39.566072152785445,
+            "cost_mode": "assessment-weighted",
+            "road_ids": [
+              "DM-193141-283638-JFYG"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.9245445,
+                  35.14923175
+                ],
+                "roadCoordinate": [
+                  126.9245445,
+                  35.14923175
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.9248555,
+                  35.14898325
+                ],
+                "roadCoordinate": [
+                  126.9248555,
+                  35.14898325
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              }
+            ]
+          },
+          "actual": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 39.566072152785445,
+            "cost": 39.566072152785445,
+            "cost_mode": "assessment-weighted",
+            "road_ids": [
+              "DM-193141-283638-JFYG"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.9245445,
+                  35.14923175
+                ],
+                "roadCoordinate": [
+                  126.9245445,
+                  35.14923175
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.9248555,
+                  35.14898325
+                ],
+                "roadCoordinate": [
+                  126.9248555,
+                  35.14898325
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              }
+            ]
+          },
+          "passed": true,
+          "error": null
+        },
+        {
+          "direction": "reverse",
+          "candidate": "fast",
+          "expected": "included",
+          "control": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 39.566072152785445,
+            "cost": 39.566072152785445,
+            "cost_mode": "distance-fast",
+            "road_ids": [
+              "DM-193141-283638-JFYG"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.9248555,
+                  35.14898325
+                ],
+                "roadCoordinate": [
+                  126.9248555,
+                  35.14898325
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.9245445,
+                  35.14923175
+                ],
+                "roadCoordinate": [
+                  126.9245445,
+                  35.14923175
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              }
+            ]
+          },
+          "actual": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 39.566072152785445,
+            "cost": 39.566072152785445,
+            "cost_mode": "distance-fast",
+            "road_ids": [
+              "DM-193141-283638-JFYG"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.9248555,
+                  35.14898325
+                ],
+                "roadCoordinate": [
+                  126.9248555,
+                  35.14898325
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.9245445,
+                  35.14923175
+                ],
+                "roadCoordinate": [
+                  126.9245445,
+                  35.14923175
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              }
+            ]
+          },
+          "passed": true,
+          "error": null
+        },
+        {
+          "direction": "reverse",
+          "candidate": "safe",
+          "expected": "included",
+          "control": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 39.566072152785445,
+            "cost": 39.566072152785445,
+            "cost_mode": "assessment-weighted",
+            "road_ids": [
+              "DM-193141-283638-JFYG"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.9248555,
+                  35.14898325
+                ],
+                "roadCoordinate": [
+                  126.9248555,
+                  35.14898325
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.9245445,
+                  35.14923175
+                ],
+                "roadCoordinate": [
+                  126.9245445,
+                  35.14923175
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              }
+            ]
+          },
+          "actual": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 39.566072152785445,
+            "cost": 39.566072152785445,
+            "cost_mode": "assessment-weighted",
+            "road_ids": [
+              "DM-193141-283638-JFYG"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.9248555,
+                  35.14898325
+                ],
+                "roadCoordinate": [
+                  126.9248555,
+                  35.14898325
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.9245445,
+                  35.14923175
+                ],
+                "roadCoordinate": [
+                  126.9245445,
+                  35.14923175
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              }
+            ]
+          },
+          "passed": true,
+          "error": null
+        }
+      ],
+      "evidence": {
+        "kind": "complete",
+        "total": 1,
+        "accepted": 1,
+        "reason": "연결 사진별 AI 추정 폭 비교",
+        "observations": [
+          {
+            "photo_id": "photo-1120-08",
+            "status": "estimated",
+            "width_m": 8.439475912917853,
+            "reason": "사진 분석 영역의 연속 통로에서 모든 행과 인접 행 겹침을 검사한 최소 추정 폭입니다. 경계·GIS 단면과 실차 통행은 확인 전입니다.",
+            "reference_width_m": 9.1,
+            "ratio": 0.9274149354854784
+          }
+        ]
+      },
+      "assessment": {
+        "denied": false,
+        "cost": 85.8,
+        "rgb": [
+          74,
+          209,
+          143
+        ],
+        "passability_label": "통행 가능",
+        "demo_verdict": "clear",
+        "demo_margin_m": 5.729475913,
+        "demo_weight": 1,
+        "demo_effective_verdict": "clear",
+        "demo_effective_weight": 1,
+        "demo_manual_decision": null,
+        "demo_manual_reason": null,
+        "demo_manual_id": null,
+        "demo_manual_expires_at": null,
+        "demo_manual_validity": "deadline",
+        "demo_manual_frame_policy": false,
+        "demo_required_width_m": 2.71,
+        "demo_reason": "연결 사진별 AI 추정 폭에서 0.3m 단회 차감 · 현장 미검증",
+        "demo_vehicle_width_m": 2.41,
+        "demo_width_deduction_m": 0.3,
+        "demo_corrected_width_m": 8.139475913,
+        "demo_width_source": "photo",
+        "demo_effective_width_m": 8.439475912917853,
+        "demo_ai_enabled": true,
+        "demo_shared_width_comparison": false,
+        "demo_source_vehicle_profile_id": null,
+        "demo_source_vehicle_label": null,
+        "demo_source_ai_color": null,
+        "demo_photo_id": "photo-1120-08",
+        "demo_photo_label": "북서쪽 방향 · 빈 도로",
+        "demo_analysis_photo_id": null,
+        "demo_analysis_reused": false,
+        "demo_capture_context_id": null,
+        "demo_capture_request_id": null,
+        "demo_photo_ids": "[\"photo-1120-08\"]",
+        "demo_photo_count": 1,
+        "demo_photo_total": 1,
+        "demo_analysis_result_id": null,
+        "demo_status_version": null,
+        "demo_ai_complete": true
+      },
+      "expected_routing": "included",
+      "probe": {
+        "coordinate_span_index": 1,
+        "from": [
+          126.9245445,
+          35.14923175
+        ],
+        "to": [
+          126.9248555,
+          35.14898325
+        ]
+      },
+      "validation_passed": true
+    },
+    {
+      "road_id": "DM-193208-283602-JFYG",
+      "road_name": "동계천로",
+      "reference_width_m": 16.58,
+      "length_m": 72.9,
+      "photos": [
+        {
+          "photo_id": "photo-1120-09",
+          "site_id": "CCTV-be10604294615894a04e6ad92b5d4e0f",
+          "label": "동쪽 방향 · 빈 도로",
+          "sha256": "adcd66b2a0b66fe75fe955b99ff56a9bffb87986c6212d09bb1f0c53ae0f64f8"
+        }
+      ],
+      "errors": [],
+      "route_checks": [
+        {
+          "direction": "forward",
+          "candidate": "fast",
+          "expected": "included",
+          "control": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 18.16574537336499,
+            "cost": 18.16574537336499,
+            "cost_mode": "distance-fast",
+            "road_ids": [
+              "DM-193208-283602-JFYG"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.9251775,
+                  35.14882375
+                ],
+                "roadCoordinate": [
+                  126.9251775,
+                  35.14882375
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.9253705,
+                  35.14878325
+                ],
+                "roadCoordinate": [
+                  126.9253705,
+                  35.14878325
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              }
+            ]
+          },
+          "actual": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 18.16574537336499,
+            "cost": 18.16574537336499,
+            "cost_mode": "distance-fast",
+            "road_ids": [
+              "DM-193208-283602-JFYG"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.9251775,
+                  35.14882375
+                ],
+                "roadCoordinate": [
+                  126.9251775,
+                  35.14882375
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.9253705,
+                  35.14878325
+                ],
+                "roadCoordinate": [
+                  126.9253705,
+                  35.14878325
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              }
+            ]
+          },
+          "passed": true,
+          "error": null
+        },
+        {
+          "direction": "forward",
+          "candidate": "safe",
+          "expected": "included",
+          "control": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 18.16574537336499,
+            "cost": 18.16574537336499,
+            "cost_mode": "assessment-weighted",
+            "road_ids": [
+              "DM-193208-283602-JFYG"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.9251775,
+                  35.14882375
+                ],
+                "roadCoordinate": [
+                  126.9251775,
+                  35.14882375
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.9253705,
+                  35.14878325
+                ],
+                "roadCoordinate": [
+                  126.9253705,
+                  35.14878325
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              }
+            ]
+          },
+          "actual": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 18.16574537336499,
+            "cost": 18.16574537336499,
+            "cost_mode": "assessment-weighted",
+            "road_ids": [
+              "DM-193208-283602-JFYG"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.9251775,
+                  35.14882375
+                ],
+                "roadCoordinate": [
+                  126.9251775,
+                  35.14882375
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.9253705,
+                  35.14878325
+                ],
+                "roadCoordinate": [
+                  126.9253705,
+                  35.14878325
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              }
+            ]
+          },
+          "passed": true,
+          "error": null
+        },
+        {
+          "direction": "reverse",
+          "candidate": "fast",
+          "expected": "included",
+          "control": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 18.16574537336499,
+            "cost": 18.16574537336499,
+            "cost_mode": "distance-fast",
+            "road_ids": [
+              "DM-193208-283602-JFYG"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.9253705,
+                  35.14878325
+                ],
+                "roadCoordinate": [
+                  126.9253705,
+                  35.14878325
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.9251775,
+                  35.14882375
+                ],
+                "roadCoordinate": [
+                  126.9251775,
+                  35.14882375
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              }
+            ]
+          },
+          "actual": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 18.16574537336499,
+            "cost": 18.16574537336499,
+            "cost_mode": "distance-fast",
+            "road_ids": [
+              "DM-193208-283602-JFYG"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.9253705,
+                  35.14878325
+                ],
+                "roadCoordinate": [
+                  126.9253705,
+                  35.14878325
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.9251775,
+                  35.14882375
+                ],
+                "roadCoordinate": [
+                  126.9251775,
+                  35.14882375
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              }
+            ]
+          },
+          "passed": true,
+          "error": null
+        },
+        {
+          "direction": "reverse",
+          "candidate": "safe",
+          "expected": "included",
+          "control": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 18.16574537336499,
+            "cost": 18.16574537336499,
+            "cost_mode": "assessment-weighted",
+            "road_ids": [
+              "DM-193208-283602-JFYG"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.9253705,
+                  35.14878325
+                ],
+                "roadCoordinate": [
+                  126.9253705,
+                  35.14878325
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.9251775,
+                  35.14882375
+                ],
+                "roadCoordinate": [
+                  126.9251775,
+                  35.14882375
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              }
+            ]
+          },
+          "actual": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 18.16574537336499,
+            "cost": 18.16574537336499,
+            "cost_mode": "assessment-weighted",
+            "road_ids": [
+              "DM-193208-283602-JFYG"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.9253705,
+                  35.14878325
+                ],
+                "roadCoordinate": [
+                  126.9253705,
+                  35.14878325
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.9251775,
+                  35.14882375
+                ],
+                "roadCoordinate": [
+                  126.9251775,
+                  35.14882375
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              }
+            ]
+          },
+          "passed": true,
+          "error": null
+        }
+      ],
+      "evidence": {
+        "kind": "complete",
+        "total": 1,
+        "accepted": 1,
+        "reason": "연결 사진별 AI 추정 폭 비교",
+        "observations": [
+          {
+            "photo_id": "photo-1120-09",
+            "status": "estimated",
+            "width_m": 9.572184197790861,
+            "reason": "분기 중 병목이 가장 넓은 완주 통로 후보의 최소 폭입니다. 인접 행 겹침을 포함하며 분기·경계·GIS 단면과 실차 통행은 확인 전입니다.",
+            "reference_width_m": 16.58,
+            "ratio": 0.5773331844264694
+          }
+        ]
+      },
+      "assessment": {
+        "denied": false,
+        "cost": 72.9,
+        "rgb": [
+          74,
+          209,
+          143
+        ],
+        "passability_label": "통행 가능",
+        "demo_verdict": "clear",
+        "demo_margin_m": 6.862184198,
+        "demo_weight": 1,
+        "demo_effective_verdict": "clear",
+        "demo_effective_weight": 1,
+        "demo_manual_decision": null,
+        "demo_manual_reason": null,
+        "demo_manual_id": null,
+        "demo_manual_expires_at": null,
+        "demo_manual_validity": "deadline",
+        "demo_manual_frame_policy": false,
+        "demo_required_width_m": 2.71,
+        "demo_reason": "연결 사진별 AI 추정 폭에서 0.3m 단회 차감 · 현장 미검증",
+        "demo_vehicle_width_m": 2.41,
+        "demo_width_deduction_m": 0.3,
+        "demo_corrected_width_m": 9.272184198,
+        "demo_width_source": "photo",
+        "demo_effective_width_m": 9.572184197790861,
+        "demo_ai_enabled": true,
+        "demo_shared_width_comparison": false,
+        "demo_source_vehicle_profile_id": null,
+        "demo_source_vehicle_label": null,
+        "demo_source_ai_color": null,
+        "demo_photo_id": "photo-1120-09",
+        "demo_photo_label": "동쪽 방향 · 빈 도로",
+        "demo_analysis_photo_id": null,
+        "demo_analysis_reused": false,
+        "demo_capture_context_id": null,
+        "demo_capture_request_id": null,
+        "demo_photo_ids": "[\"photo-1120-09\"]",
+        "demo_photo_count": 1,
+        "demo_photo_total": 1,
+        "demo_analysis_result_id": null,
+        "demo_status_version": null,
+        "demo_ai_complete": true
+      },
+      "expected_routing": "included",
+      "probe": {
+        "coordinate_span_index": 2,
+        "from": [
+          126.9251775,
+          35.14882375
+        ],
+        "to": [
+          126.9253705,
+          35.14878325
+        ]
+      },
+      "validation_passed": true
+    },
+    {
+      "road_id": "DM-193304-283639-JFYG",
+      "road_name": "동계천로",
+      "reference_width_m": 12.94,
+      "length_m": 27.3,
+      "photos": [
+        {
+          "photo_id": "photo-1120-10",
+          "site_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+          "label": "동계천로 서쪽 방향 · 빈 도로",
+          "sha256": "bf7a064c608c89bc4bd04b15e3154ae218ce03d7be403bb53056400eb3b1b6f3"
+        }
+      ],
+      "errors": [],
+      "route_checks": [
+        {
+          "direction": "forward",
+          "candidate": "fast",
+          "expected": "missing_cost",
+          "control": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 9.77305367967659,
+            "cost": 9.77305367967659,
+            "cost_mode": "distance-fast",
+            "road_ids": [
+              "DM-193304-283639-JFYG"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.92651025,
+                  35.1490955
+                ],
+                "roadCoordinate": [
+                  126.92651025,
+                  35.1490955
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.92661075,
+                  35.149126499999994
+                ],
+                "roadCoordinate": [
+                  126.92661075,
+                  35.149126499999994
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              }
+            ]
+          },
+          "actual": {
+            "ok": false,
+            "code": "missing_cost",
+            "reason": "출발지의 도로 지점은 도로 폭 자료 미확인입니다. 직접 지정한 도로를 확인하거나 자동 후보로 되돌려 주세요.",
+            "meters": null,
+            "cost": null,
+            "cost_mode": "distance-fast",
+            "road_ids": [],
+            "contains_target": false,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.92651025,
+                  35.1490955
+                ],
+                "roadCoordinate": [
+                  126.92651025,
+                  35.1490955
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.92661075,
+                  35.149126499999994
+                ],
+                "roadCoordinate": [
+                  126.92661075,
+                  35.149126499999994
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              }
+            ]
+          },
+          "passed": true,
+          "error": null
+        },
+        {
+          "direction": "forward",
+          "candidate": "safe",
+          "expected": "missing_cost",
+          "control": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 9.77305367967659,
+            "cost": 9.77305367967659,
+            "cost_mode": "assessment-weighted",
+            "road_ids": [
+              "DM-193304-283639-JFYG"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.92651025,
+                  35.1490955
+                ],
+                "roadCoordinate": [
+                  126.92651025,
+                  35.1490955
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.92661075,
+                  35.149126499999994
+                ],
+                "roadCoordinate": [
+                  126.92661075,
+                  35.149126499999994
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              }
+            ]
+          },
+          "actual": {
+            "ok": false,
+            "code": "missing_cost",
+            "reason": "출발지의 도로 지점은 도로 폭 자료 미확인입니다. 직접 지정한 도로를 확인하거나 자동 후보로 되돌려 주세요.",
+            "meters": null,
+            "cost": null,
+            "cost_mode": "assessment-weighted",
+            "road_ids": [],
+            "contains_target": false,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.92651025,
+                  35.1490955
+                ],
+                "roadCoordinate": [
+                  126.92651025,
+                  35.1490955
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.92661075,
+                  35.149126499999994
+                ],
+                "roadCoordinate": [
+                  126.92661075,
+                  35.149126499999994
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              }
+            ]
+          },
+          "passed": true,
+          "error": null
+        },
+        {
+          "direction": "reverse",
+          "candidate": "fast",
+          "expected": "missing_cost",
+          "control": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 9.77305367967659,
+            "cost": 9.77305367967659,
+            "cost_mode": "distance-fast",
+            "road_ids": [
+              "DM-193304-283639-JFYG"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.92661075,
+                  35.149126499999994
+                ],
+                "roadCoordinate": [
+                  126.92661075,
+                  35.149126499999994
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.92651025,
+                  35.1490955
+                ],
+                "roadCoordinate": [
+                  126.92651025,
+                  35.1490955
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              }
+            ]
+          },
+          "actual": {
+            "ok": false,
+            "code": "missing_cost",
+            "reason": "출발지의 도로 지점은 도로 폭 자료 미확인입니다. 직접 지정한 도로를 확인하거나 자동 후보로 되돌려 주세요.",
+            "meters": null,
+            "cost": null,
+            "cost_mode": "distance-fast",
+            "road_ids": [],
+            "contains_target": false,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.92661075,
+                  35.149126499999994
+                ],
+                "roadCoordinate": [
+                  126.92661075,
+                  35.149126499999994
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.92651025,
+                  35.1490955
+                ],
+                "roadCoordinate": [
+                  126.92651025,
+                  35.1490955
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              }
+            ]
+          },
+          "passed": true,
+          "error": null
+        },
+        {
+          "direction": "reverse",
+          "candidate": "safe",
+          "expected": "missing_cost",
+          "control": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 9.77305367967659,
+            "cost": 9.77305367967659,
+            "cost_mode": "assessment-weighted",
+            "road_ids": [
+              "DM-193304-283639-JFYG"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.92661075,
+                  35.149126499999994
+                ],
+                "roadCoordinate": [
+                  126.92661075,
+                  35.149126499999994
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.92651025,
+                  35.1490955
+                ],
+                "roadCoordinate": [
+                  126.92651025,
+                  35.1490955
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              }
+            ]
+          },
+          "actual": {
+            "ok": false,
+            "code": "missing_cost",
+            "reason": "출발지의 도로 지점은 도로 폭 자료 미확인입니다. 직접 지정한 도로를 확인하거나 자동 후보로 되돌려 주세요.",
+            "meters": null,
+            "cost": null,
+            "cost_mode": "assessment-weighted",
+            "road_ids": [],
+            "contains_target": false,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.92661075,
+                  35.149126499999994
+                ],
+                "roadCoordinate": [
+                  126.92661075,
+                  35.149126499999994
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.92651025,
+                  35.1490955
+                ],
+                "roadCoordinate": [
+                  126.92651025,
+                  35.1490955
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              }
+            ]
+          },
+          "passed": true,
+          "error": null
+        }
+      ],
+      "evidence": {
+        "kind": "incomplete",
+        "total": 1,
+        "accepted": 0,
+        "reason": "연결 사진 1장 중 1장 산출 불가",
+        "observations": [
+          {
+            "photo_id": "photo-1120-10",
+            "status": "unavailable",
+            "width_m": null,
+            "reason": "사진 가장자리에서 잘리지 않은 도로 경계 단서가 부족합니다. 전체 도로 영역을 직접 지정해 주세요.",
+            "reference_width_m": 12.94,
+            "ratio": null
+          }
+        ]
+      },
+      "assessment": {
+        "denied": false,
+        "cost": null,
+        "rgb": [
+          90,
+          98,
+          114
+        ],
+        "passability_label": "미상",
+        "demo_verdict": "unknown",
+        "demo_margin_m": null,
+        "demo_weight": null,
+        "demo_effective_verdict": "unknown",
+        "demo_effective_weight": null,
+        "demo_manual_decision": null,
+        "demo_manual_reason": null,
+        "demo_manual_id": null,
+        "demo_manual_expires_at": null,
+        "demo_manual_validity": "deadline",
+        "demo_manual_frame_policy": false,
+        "demo_required_width_m": 2.71,
+        "demo_reason": "연결 사진 1장 중 1장 산출 불가 · 미확인 구간은 예상 경로에서 제외",
+        "demo_vehicle_width_m": 2.41,
+        "demo_width_deduction_m": null,
+        "demo_corrected_width_m": null,
+        "demo_width_source": "photo_unavailable",
+        "demo_effective_width_m": null,
+        "demo_ai_enabled": true,
+        "demo_shared_width_comparison": false,
+        "demo_source_vehicle_profile_id": null,
+        "demo_source_vehicle_label": null,
+        "demo_source_ai_color": null,
+        "demo_photo_id": null,
+        "demo_photo_label": null,
+        "demo_analysis_photo_id": null,
+        "demo_analysis_reused": false,
+        "demo_capture_context_id": null,
+        "demo_capture_request_id": null,
+        "demo_photo_ids": "[]",
+        "demo_photo_count": 0,
+        "demo_photo_total": 1,
+        "demo_analysis_result_id": null,
+        "demo_status_version": null,
+        "demo_ai_complete": false
+      },
+      "expected_routing": "missing_cost",
+      "probe": {
+        "coordinate_span_index": 2,
+        "from": [
+          126.92651025,
+          35.1490955
+        ],
+        "to": [
+          126.92661075,
+          35.149126499999994
+        ]
+      },
+      "validation_passed": true
+    },
+    {
+      "road_id": "DM-193314-283654-JFYG",
+      "road_name": "동계천로",
+      "reference_width_m": 7.08,
+      "length_m": 22.5,
+      "photos": [
+        {
+          "photo_id": "photo-1120-11",
+          "site_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+          "label": "동계천로 북쪽 방향 · 빈 도로",
+          "sha256": "47578a83504455942a56dbd23af818913b1df583a04333b70a7ec6adf109a16b"
+        }
+      ],
+      "errors": [],
+      "route_checks": [
+        {
+          "direction": "forward",
+          "candidate": "fast",
+          "expected": "included",
+          "control": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 11.249999999969852,
+            "cost": 11.249999999969852,
+            "cost_mode": "distance-fast",
+            "road_ids": [
+              "DM-193314-283654-JFYG"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.92664149999999,
+                  35.14919025
+                ],
+                "roadCoordinate": [
+                  126.92664149999999,
+                  35.14919025
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.9266025,
+                  35.14928675
+                ],
+                "roadCoordinate": [
+                  126.9266025,
+                  35.14928675
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              }
+            ]
+          },
+          "actual": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 11.249999999969852,
+            "cost": 11.249999999969852,
+            "cost_mode": "distance-fast",
+            "road_ids": [
+              "DM-193314-283654-JFYG"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.92664149999999,
+                  35.14919025
+                ],
+                "roadCoordinate": [
+                  126.92664149999999,
+                  35.14919025
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.9266025,
+                  35.14928675
+                ],
+                "roadCoordinate": [
+                  126.9266025,
+                  35.14928675
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              }
+            ]
+          },
+          "passed": true,
+          "error": null
+        },
+        {
+          "direction": "forward",
+          "candidate": "safe",
+          "expected": "included",
+          "control": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 11.249999999969852,
+            "cost": 11.249999999969852,
+            "cost_mode": "assessment-weighted",
+            "road_ids": [
+              "DM-193314-283654-JFYG"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.92664149999999,
+                  35.14919025
+                ],
+                "roadCoordinate": [
+                  126.92664149999999,
+                  35.14919025
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.9266025,
+                  35.14928675
+                ],
+                "roadCoordinate": [
+                  126.9266025,
+                  35.14928675
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              }
+            ]
+          },
+          "actual": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 11.249999999969852,
+            "cost": 11.249999999969852,
+            "cost_mode": "assessment-weighted",
+            "road_ids": [
+              "DM-193314-283654-JFYG"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.92664149999999,
+                  35.14919025
+                ],
+                "roadCoordinate": [
+                  126.92664149999999,
+                  35.14919025
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.9266025,
+                  35.14928675
+                ],
+                "roadCoordinate": [
+                  126.9266025,
+                  35.14928675
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              }
+            ]
+          },
+          "passed": true,
+          "error": null
+        },
+        {
+          "direction": "reverse",
+          "candidate": "fast",
+          "expected": "included",
+          "control": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 11.249999999969852,
+            "cost": 11.249999999969852,
+            "cost_mode": "distance-fast",
+            "road_ids": [
+              "DM-193314-283654-JFYG"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.9266025,
+                  35.14928675
+                ],
+                "roadCoordinate": [
+                  126.9266025,
+                  35.14928675
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.92664149999999,
+                  35.14919025
+                ],
+                "roadCoordinate": [
+                  126.92664149999999,
+                  35.14919025
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              }
+            ]
+          },
+          "actual": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 11.249999999969852,
+            "cost": 11.249999999969852,
+            "cost_mode": "distance-fast",
+            "road_ids": [
+              "DM-193314-283654-JFYG"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.9266025,
+                  35.14928675
+                ],
+                "roadCoordinate": [
+                  126.9266025,
+                  35.14928675
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.92664149999999,
+                  35.14919025
+                ],
+                "roadCoordinate": [
+                  126.92664149999999,
+                  35.14919025
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              }
+            ]
+          },
+          "passed": true,
+          "error": null
+        },
+        {
+          "direction": "reverse",
+          "candidate": "safe",
+          "expected": "included",
+          "control": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 11.249999999969852,
+            "cost": 11.249999999969852,
+            "cost_mode": "assessment-weighted",
+            "road_ids": [
+              "DM-193314-283654-JFYG"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.9266025,
+                  35.14928675
+                ],
+                "roadCoordinate": [
+                  126.9266025,
+                  35.14928675
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.92664149999999,
+                  35.14919025
+                ],
+                "roadCoordinate": [
+                  126.92664149999999,
+                  35.14919025
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              }
+            ]
+          },
+          "actual": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 11.249999999969852,
+            "cost": 11.249999999969852,
+            "cost_mode": "assessment-weighted",
+            "road_ids": [
+              "DM-193314-283654-JFYG"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.9266025,
+                  35.14928675
+                ],
+                "roadCoordinate": [
+                  126.9266025,
+                  35.14928675
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.92664149999999,
+                  35.14919025
+                ],
+                "roadCoordinate": [
+                  126.92664149999999,
+                  35.14919025
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              }
+            ]
+          },
+          "passed": true,
+          "error": null
+        }
+      ],
+      "evidence": {
+        "kind": "complete",
+        "total": 1,
+        "accepted": 1,
+        "reason": "연결 사진별 AI 추정 폭 비교",
+        "observations": [
+          {
+            "photo_id": "photo-1120-11",
+            "status": "estimated",
+            "width_m": 5.147113051916544,
+            "reason": "분기 중 병목이 가장 넓은 완주 통로 후보의 최소 폭입니다. 인접 행 겹침을 포함하며 분기·경계·GIS 단면과 실차 통행은 확인 전입니다.",
+            "reference_width_m": 7.08,
+            "ratio": 0.7269933689147661
+          }
+        ]
+      },
+      "assessment": {
+        "denied": false,
+        "cost": 22.5,
+        "rgb": [
+          74,
+          209,
+          143
+        ],
+        "passability_label": "통행 가능",
+        "demo_verdict": "clear",
+        "demo_margin_m": 2.437113052,
+        "demo_weight": 1,
+        "demo_effective_verdict": "clear",
+        "demo_effective_weight": 1,
+        "demo_manual_decision": null,
+        "demo_manual_reason": null,
+        "demo_manual_id": null,
+        "demo_manual_expires_at": null,
+        "demo_manual_validity": "deadline",
+        "demo_manual_frame_policy": false,
+        "demo_required_width_m": 2.71,
+        "demo_reason": "연결 사진별 AI 추정 폭에서 0.3m 단회 차감 · 현장 미검증",
+        "demo_vehicle_width_m": 2.41,
+        "demo_width_deduction_m": 0.3,
+        "demo_corrected_width_m": 4.847113052,
+        "demo_width_source": "photo",
+        "demo_effective_width_m": 5.147113051916544,
+        "demo_ai_enabled": true,
+        "demo_shared_width_comparison": false,
+        "demo_source_vehicle_profile_id": null,
+        "demo_source_vehicle_label": null,
+        "demo_source_ai_color": null,
+        "demo_photo_id": "photo-1120-11",
+        "demo_photo_label": "동계천로 북쪽 방향 · 빈 도로",
+        "demo_analysis_photo_id": null,
+        "demo_analysis_reused": false,
+        "demo_capture_context_id": null,
+        "demo_capture_request_id": null,
+        "demo_photo_ids": "[\"photo-1120-11\"]",
+        "demo_photo_count": 1,
+        "demo_photo_total": 1,
+        "demo_analysis_result_id": null,
+        "demo_status_version": null,
+        "demo_ai_complete": true
+      },
+      "expected_routing": "included",
+      "probe": {
+        "coordinate_span_index": 0,
+        "from": [
+          126.92664149999999,
+          35.14919025
+        ],
+        "to": [
+          126.9266025,
+          35.14928675
+        ]
+      },
+      "validation_passed": true
+    },
+    {
+      "road_id": "DM-193243-283727-367J",
+      "road_name": "동명로14번길",
+      "reference_width_m": 4.57,
+      "length_m": 100.8,
+      "photos": [
+        {
+          "photo_id": "photo-frame-01",
+          "site_id": "CCTV-9daf7b24fcde5aed9a4b8bb345629f4b",
+          "label": "동명로14번길 서쪽 방향 · 빈 도로",
+          "sha256": "a197d79945b1c8c271a94f2b34f6b43be21710d53230d7487f073789e5a3bad8"
+        },
+        {
+          "photo_id": "photo-frame-03",
+          "site_id": "CCTV-b2353ec753b15bbb98ab7609644b2641",
+          "label": "동명로14번길 동쪽 방향 · 빈 도로",
+          "sha256": "2649dc578ee96362d9b826a231e6fab6567874178e2a656b947abff70fc93eb8"
+        }
+      ],
+      "errors": [],
+      "route_checks": [
+        {
+          "direction": "forward",
+          "candidate": "fast",
+          "expected": "included",
+          "control": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 46.673482667532234,
+            "cost": 46.673482667532234,
+            "cost_mode": "distance-fast",
+            "road_ids": [
+              "DM-193243-283727-367J"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.92555725,
+                  35.149938500000005
+                ],
+                "roadCoordinate": [
+                  126.92555725,
+                  35.149938500000005
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동명로14번길"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.92606175,
+                  35.1498675
+                ],
+                "roadCoordinate": [
+                  126.92606175,
+                  35.1498675
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동명로14번길"
+              }
+            ]
+          },
+          "actual": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 46.673482667532234,
+            "cost": 46.673482667532234,
+            "cost_mode": "distance-fast",
+            "road_ids": [
+              "DM-193243-283727-367J"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.92555725,
+                  35.149938500000005
+                ],
+                "roadCoordinate": [
+                  126.92555725,
+                  35.149938500000005
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동명로14번길"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.92606175,
+                  35.1498675
+                ],
+                "roadCoordinate": [
+                  126.92606175,
+                  35.1498675
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동명로14번길"
+              }
+            ]
+          },
+          "passed": true,
+          "error": null
+        },
+        {
+          "direction": "forward",
+          "candidate": "safe",
+          "expected": "included",
+          "control": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 46.673482667532234,
+            "cost": 46.673482667532234,
+            "cost_mode": "assessment-weighted",
+            "road_ids": [
+              "DM-193243-283727-367J"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.92555725,
+                  35.149938500000005
+                ],
+                "roadCoordinate": [
+                  126.92555725,
+                  35.149938500000005
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동명로14번길"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.92606175,
+                  35.1498675
+                ],
+                "roadCoordinate": [
+                  126.92606175,
+                  35.1498675
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동명로14번길"
+              }
+            ]
+          },
+          "actual": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 46.673482667532234,
+            "cost": 93.34696533506447,
+            "cost_mode": "assessment-weighted",
+            "road_ids": [
+              "DM-193243-283727-367J"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.92555725,
+                  35.149938500000005
+                ],
+                "roadCoordinate": [
+                  126.92555725,
+                  35.149938500000005
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동명로14번길"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.92606175,
+                  35.1498675
+                ],
+                "roadCoordinate": [
+                  126.92606175,
+                  35.1498675
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동명로14번길"
+              }
+            ]
+          },
+          "passed": true,
+          "error": null
+        },
+        {
+          "direction": "reverse",
+          "candidate": "fast",
+          "expected": "included",
+          "control": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 46.673482667532234,
+            "cost": 46.673482667532234,
+            "cost_mode": "distance-fast",
+            "road_ids": [
+              "DM-193243-283727-367J"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.92606175,
+                  35.1498675
+                ],
+                "roadCoordinate": [
+                  126.92606175,
+                  35.1498675
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동명로14번길"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.92555725,
+                  35.149938500000005
+                ],
+                "roadCoordinate": [
+                  126.92555725,
+                  35.149938500000005
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동명로14번길"
+              }
+            ]
+          },
+          "actual": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 46.673482667532234,
+            "cost": 46.673482667532234,
+            "cost_mode": "distance-fast",
+            "road_ids": [
+              "DM-193243-283727-367J"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.92606175,
+                  35.1498675
+                ],
+                "roadCoordinate": [
+                  126.92606175,
+                  35.1498675
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동명로14번길"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.92555725,
+                  35.149938500000005
+                ],
+                "roadCoordinate": [
+                  126.92555725,
+                  35.149938500000005
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동명로14번길"
+              }
+            ]
+          },
+          "passed": true,
+          "error": null
+        },
+        {
+          "direction": "reverse",
+          "candidate": "safe",
+          "expected": "included",
+          "control": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 46.673482667532234,
+            "cost": 46.673482667532234,
+            "cost_mode": "assessment-weighted",
+            "road_ids": [
+              "DM-193243-283727-367J"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.92606175,
+                  35.1498675
+                ],
+                "roadCoordinate": [
+                  126.92606175,
+                  35.1498675
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동명로14번길"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.92555725,
+                  35.149938500000005
+                ],
+                "roadCoordinate": [
+                  126.92555725,
+                  35.149938500000005
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동명로14번길"
+              }
+            ]
+          },
+          "actual": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 46.673482667532234,
+            "cost": 93.34696533506447,
+            "cost_mode": "assessment-weighted",
+            "road_ids": [
+              "DM-193243-283727-367J"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.92606175,
+                  35.1498675
+                ],
+                "roadCoordinate": [
+                  126.92606175,
+                  35.1498675
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동명로14번길"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.92555725,
+                  35.149938500000005
+                ],
+                "roadCoordinate": [
+                  126.92555725,
+                  35.149938500000005
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동명로14번길"
+              }
+            ]
+          },
+          "passed": true,
+          "error": null
+        }
+      ],
+      "evidence": {
+        "kind": "complete",
+        "total": 2,
+        "accepted": 2,
+        "reason": "연결 사진별 AI 추정 폭 비교",
+        "observations": [
+          {
+            "photo_id": "photo-frame-01",
+            "status": "estimated",
+            "width_m": 3.895010134758882,
+            "reason": "분기 중 병목이 가장 넓은 완주 통로 후보의 최소 폭입니다. 인접 행 겹침을 포함하며 분기·경계·GIS 단면과 실차 통행은 확인 전입니다.",
+            "reference_width_m": 4.57,
+            "ratio": 0.8522998106693396
+          },
+          {
+            "photo_id": "photo-frame-03",
+            "status": "estimated",
+            "width_m": 2.7549791760750666,
+            "reason": "사진 분석 영역의 연속 통로에서 모든 행과 인접 행 겹침을 검사한 최소 추정 폭입니다. 경계·GIS 단면과 실차 통행은 확인 전입니다.",
+            "reference_width_m": 4.57,
+            "ratio": 0.602840082292137
+          }
+        ]
+      },
+      "assessment": {
+        "denied": false,
+        "cost": 201.6,
+        "rgb": [
+          255,
+          171,
+          46
+        ],
+        "passability_label": "통행 가능 · 주의",
+        "demo_verdict": "needs_cv",
+        "demo_margin_m": 0.044979176,
+        "demo_weight": 2,
+        "demo_effective_verdict": "needs_cv",
+        "demo_effective_weight": 2,
+        "demo_manual_decision": null,
+        "demo_manual_reason": null,
+        "demo_manual_id": null,
+        "demo_manual_expires_at": null,
+        "demo_manual_validity": "deadline",
+        "demo_manual_frame_policy": false,
+        "demo_required_width_m": 2.71,
+        "demo_reason": "연결 사진별 AI 추정 폭에서 0.3m 단회 차감 · 현장 미검증",
+        "demo_vehicle_width_m": 2.41,
+        "demo_width_deduction_m": 0.3,
+        "demo_corrected_width_m": 2.454979176,
+        "demo_width_source": "photo",
+        "demo_effective_width_m": 2.7549791760750666,
+        "demo_ai_enabled": true,
+        "demo_shared_width_comparison": false,
+        "demo_source_vehicle_profile_id": null,
+        "demo_source_vehicle_label": null,
+        "demo_source_ai_color": null,
+        "demo_photo_id": "photo-frame-03",
+        "demo_photo_label": "동명로14번길 동쪽 방향 · 빈 도로",
+        "demo_analysis_photo_id": null,
+        "demo_analysis_reused": false,
+        "demo_capture_context_id": null,
+        "demo_capture_request_id": null,
+        "demo_photo_ids": "[\"photo-frame-01\",\"photo-frame-03\"]",
+        "demo_photo_count": 2,
+        "demo_photo_total": 2,
+        "demo_analysis_result_id": null,
+        "demo_status_version": null,
+        "demo_ai_complete": true
+      },
+      "expected_routing": "included",
+      "probe": {
+        "coordinate_span_index": 0,
+        "from": [
+          126.92555725,
+          35.149938500000005
+        ],
+        "to": [
+          126.92606175,
+          35.1498675
+        ]
+      },
+      "validation_passed": true
+    },
+    {
+      "road_id": "DM-193299-283699-JFYG",
+      "road_name": "동계천로",
+      "reference_width_m": 7.15,
+      "length_m": 40.5,
+      "photos": [
+        {
+          "photo_id": "photo-frame-02",
+          "site_id": "CCTV-9daf7b24fcde5aed9a4b8bb345629f4b",
+          "label": "동계천로 남쪽 방향 · 주차 차량이 있는 도로",
+          "sha256": "dfa231789ba9403cffa2916378ac3e25eeee56124fd40cb61c9cf96a4734407f"
+        }
+      ],
+      "errors": [],
+      "route_checks": [
+        {
+          "direction": "forward",
+          "candidate": "fast",
+          "expected": "blocked_endpoint",
+          "control": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 20.249999999625516,
+            "cost": 20.249999999625516,
+            "cost_mode": "distance-fast",
+            "road_ids": [
+              "DM-193299-283699-JFYG"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.92649625,
+                  35.14955175
+                ],
+                "roadCoordinate": [
+                  126.92649625,
+                  35.14955175
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.92642675,
+                  35.149725249999996
+                ],
+                "roadCoordinate": [
+                  126.92642675,
+                  35.149725249999996
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              }
+            ]
+          },
+          "actual": {
+            "ok": false,
+            "code": "blocked_endpoint",
+            "reason": "출발지의 도로 지점은 기준 차량 통행 불가입니다. 직접 지정한 도로를 확인하거나 자동 후보로 되돌려 주세요.",
+            "meters": null,
+            "cost": null,
+            "cost_mode": "distance-fast",
+            "road_ids": [],
+            "contains_target": false,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.92649625,
+                  35.14955175
+                ],
+                "roadCoordinate": [
+                  126.92649625,
+                  35.14955175
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.92642675,
+                  35.149725249999996
+                ],
+                "roadCoordinate": [
+                  126.92642675,
+                  35.149725249999996
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              }
+            ]
+          },
+          "passed": true,
+          "error": null
+        },
+        {
+          "direction": "forward",
+          "candidate": "safe",
+          "expected": "blocked_endpoint",
+          "control": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 20.249999999625516,
+            "cost": 20.249999999625516,
+            "cost_mode": "assessment-weighted",
+            "road_ids": [
+              "DM-193299-283699-JFYG"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.92649625,
+                  35.14955175
+                ],
+                "roadCoordinate": [
+                  126.92649625,
+                  35.14955175
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.92642675,
+                  35.149725249999996
+                ],
+                "roadCoordinate": [
+                  126.92642675,
+                  35.149725249999996
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              }
+            ]
+          },
+          "actual": {
+            "ok": false,
+            "code": "blocked_endpoint",
+            "reason": "출발지의 도로 지점은 기준 차량 통행 불가입니다. 직접 지정한 도로를 확인하거나 자동 후보로 되돌려 주세요.",
+            "meters": null,
+            "cost": null,
+            "cost_mode": "assessment-weighted",
+            "road_ids": [],
+            "contains_target": false,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.92649625,
+                  35.14955175
+                ],
+                "roadCoordinate": [
+                  126.92649625,
+                  35.14955175
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.92642675,
+                  35.149725249999996
+                ],
+                "roadCoordinate": [
+                  126.92642675,
+                  35.149725249999996
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              }
+            ]
+          },
+          "passed": true,
+          "error": null
+        },
+        {
+          "direction": "reverse",
+          "candidate": "fast",
+          "expected": "blocked_endpoint",
+          "control": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 20.249999999625516,
+            "cost": 20.249999999625516,
+            "cost_mode": "distance-fast",
+            "road_ids": [
+              "DM-193299-283699-JFYG"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.92642675,
+                  35.149725249999996
+                ],
+                "roadCoordinate": [
+                  126.92642675,
+                  35.149725249999996
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.92649625,
+                  35.14955175
+                ],
+                "roadCoordinate": [
+                  126.92649625,
+                  35.14955175
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              }
+            ]
+          },
+          "actual": {
+            "ok": false,
+            "code": "blocked_endpoint",
+            "reason": "출발지의 도로 지점은 기준 차량 통행 불가입니다. 직접 지정한 도로를 확인하거나 자동 후보로 되돌려 주세요.",
+            "meters": null,
+            "cost": null,
+            "cost_mode": "distance-fast",
+            "road_ids": [],
+            "contains_target": false,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.92642675,
+                  35.149725249999996
+                ],
+                "roadCoordinate": [
+                  126.92642675,
+                  35.149725249999996
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.92649625,
+                  35.14955175
+                ],
+                "roadCoordinate": [
+                  126.92649625,
+                  35.14955175
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              }
+            ]
+          },
+          "passed": true,
+          "error": null
+        },
+        {
+          "direction": "reverse",
+          "candidate": "safe",
+          "expected": "blocked_endpoint",
+          "control": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 20.249999999625516,
+            "cost": 20.249999999625516,
+            "cost_mode": "assessment-weighted",
+            "road_ids": [
+              "DM-193299-283699-JFYG"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.92642675,
+                  35.149725249999996
+                ],
+                "roadCoordinate": [
+                  126.92642675,
+                  35.149725249999996
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.92649625,
+                  35.14955175
+                ],
+                "roadCoordinate": [
+                  126.92649625,
+                  35.14955175
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              }
+            ]
+          },
+          "actual": {
+            "ok": false,
+            "code": "blocked_endpoint",
+            "reason": "출발지의 도로 지점은 기준 차량 통행 불가입니다. 직접 지정한 도로를 확인하거나 자동 후보로 되돌려 주세요.",
+            "meters": null,
+            "cost": null,
+            "cost_mode": "assessment-weighted",
+            "road_ids": [],
+            "contains_target": false,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.92642675,
+                  35.149725249999996
+                ],
+                "roadCoordinate": [
+                  126.92642675,
+                  35.149725249999996
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.92649625,
+                  35.14955175
+                ],
+                "roadCoordinate": [
+                  126.92649625,
+                  35.14955175
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              }
+            ]
+          },
+          "passed": true,
+          "error": null
+        }
+      ],
+      "evidence": {
+        "kind": "complete",
+        "total": 1,
+        "accepted": 1,
+        "reason": "연결 사진별 AI 추정 폭 비교",
+        "observations": [
+          {
+            "photo_id": "photo-frame-02",
+            "status": "estimated",
+            "width_m": 2.5712960577170842,
+            "reason": "분기 중 병목이 가장 넓은 완주 통로 후보의 최소 폭입니다. 인접 행 겹침을 포함하며 분기·경계·GIS 단면과 실차 통행은 확인 전입니다.",
+            "reference_width_m": 7.15,
+            "ratio": 0.35962182625413763
+          }
+        ]
+      },
+      "assessment": {
+        "denied": true,
+        "cost": 40.5,
+        "rgb": [
+          255,
+          77,
+          61
+        ],
+        "passability_label": "통행 불가",
+        "demo_verdict": "blocked",
+        "demo_margin_m": -0.138703942,
+        "demo_weight": null,
+        "demo_effective_verdict": "blocked",
+        "demo_effective_weight": null,
+        "demo_manual_decision": null,
+        "demo_manual_reason": null,
+        "demo_manual_id": null,
+        "demo_manual_expires_at": null,
+        "demo_manual_validity": "deadline",
+        "demo_manual_frame_policy": false,
+        "demo_required_width_m": 2.71,
+        "demo_reason": "연결 사진 중 단회 차감 후 폭이 차량 전폭보다 좁음 · 예상 경로 제외",
+        "demo_vehicle_width_m": 2.41,
+        "demo_width_deduction_m": 0.3,
+        "demo_corrected_width_m": 2.271296058,
+        "demo_width_source": "photo",
+        "demo_effective_width_m": 2.5712960577170842,
+        "demo_ai_enabled": true,
+        "demo_shared_width_comparison": false,
+        "demo_source_vehicle_profile_id": null,
+        "demo_source_vehicle_label": null,
+        "demo_source_ai_color": null,
+        "demo_photo_id": "photo-frame-02",
+        "demo_photo_label": "동계천로 남쪽 방향 · 주차 차량이 있는 도로",
+        "demo_analysis_photo_id": null,
+        "demo_analysis_reused": false,
+        "demo_capture_context_id": null,
+        "demo_capture_request_id": null,
+        "demo_photo_ids": "[\"photo-frame-02\"]",
+        "demo_photo_count": 1,
+        "demo_photo_total": 1,
+        "demo_analysis_result_id": null,
+        "demo_status_version": null,
+        "demo_ai_complete": true
+      },
+      "expected_routing": "blocked_endpoint",
+      "probe": {
+        "coordinate_span_index": 0,
+        "from": [
+          126.92649625,
+          35.14955175
+        ],
+        "to": [
+          126.92642675,
+          35.149725249999996
+        ]
+      },
+      "validation_passed": true
+    },
+    {
+      "road_id": "DM-193199-283765-367J",
+      "road_name": "동명로14번길",
+      "reference_width_m": 5.02,
+      "length_m": 59.2,
+      "photos": [
+        {
+          "photo_id": "photo-frame-04",
+          "site_id": "CCTV-b2353ec753b15bbb98ab7609644b2641",
+          "label": "동명로14번길 북쪽 방향 · 빈 도로",
+          "sha256": "bc77d495898870f496e6a737b9a3989113cfcc1673a15e442887219b5498a7ba"
+        }
+      ],
+      "errors": [],
+      "route_checks": [
+        {
+          "direction": "forward",
+          "candidate": "fast",
+          "expected": "included",
+          "control": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 18.85976199365475,
+            "cost": 18.85976199365475,
+            "cost_mode": "distance-fast",
+            "road_ids": [
+              "DM-193199-283765-367J"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.92532324999999,
+                  35.15005775
+                ],
+                "roadCoordinate": [
+                  126.92532324999999,
+                  35.15005775
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동명로14번길"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.92535975,
+                  35.15022525
+                ],
+                "roadCoordinate": [
+                  126.92535975,
+                  35.15022525
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동명로14번길"
+              }
+            ]
+          },
+          "actual": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 18.85976199365475,
+            "cost": 18.85976199365475,
+            "cost_mode": "distance-fast",
+            "road_ids": [
+              "DM-193199-283765-367J"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.92532324999999,
+                  35.15005775
+                ],
+                "roadCoordinate": [
+                  126.92532324999999,
+                  35.15005775
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동명로14번길"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.92535975,
+                  35.15022525
+                ],
+                "roadCoordinate": [
+                  126.92535975,
+                  35.15022525
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동명로14번길"
+              }
+            ]
+          },
+          "passed": true,
+          "error": null
+        },
+        {
+          "direction": "forward",
+          "candidate": "safe",
+          "expected": "included",
+          "control": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 18.85976199365475,
+            "cost": 18.85976199365475,
+            "cost_mode": "assessment-weighted",
+            "road_ids": [
+              "DM-193199-283765-367J"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.92532324999999,
+                  35.15005775
+                ],
+                "roadCoordinate": [
+                  126.92532324999999,
+                  35.15005775
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동명로14번길"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.92535975,
+                  35.15022525
+                ],
+                "roadCoordinate": [
+                  126.92535975,
+                  35.15022525
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동명로14번길"
+              }
+            ]
+          },
+          "actual": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 18.85976199365475,
+            "cost": 18.85976199365475,
+            "cost_mode": "assessment-weighted",
+            "road_ids": [
+              "DM-193199-283765-367J"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.92532324999999,
+                  35.15005775
+                ],
+                "roadCoordinate": [
+                  126.92532324999999,
+                  35.15005775
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동명로14번길"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.92535975,
+                  35.15022525
+                ],
+                "roadCoordinate": [
+                  126.92535975,
+                  35.15022525
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동명로14번길"
+              }
+            ]
+          },
+          "passed": true,
+          "error": null
+        },
+        {
+          "direction": "reverse",
+          "candidate": "fast",
+          "expected": "included",
+          "control": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 18.85976199365475,
+            "cost": 18.85976199365475,
+            "cost_mode": "distance-fast",
+            "road_ids": [
+              "DM-193199-283765-367J"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.92535975,
+                  35.15022525
+                ],
+                "roadCoordinate": [
+                  126.92535975,
+                  35.15022525
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동명로14번길"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.92532324999999,
+                  35.15005775
+                ],
+                "roadCoordinate": [
+                  126.92532324999999,
+                  35.15005775
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동명로14번길"
+              }
+            ]
+          },
+          "actual": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 18.85976199365475,
+            "cost": 18.85976199365475,
+            "cost_mode": "distance-fast",
+            "road_ids": [
+              "DM-193199-283765-367J"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.92535975,
+                  35.15022525
+                ],
+                "roadCoordinate": [
+                  126.92535975,
+                  35.15022525
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동명로14번길"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.92532324999999,
+                  35.15005775
+                ],
+                "roadCoordinate": [
+                  126.92532324999999,
+                  35.15005775
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동명로14번길"
+              }
+            ]
+          },
+          "passed": true,
+          "error": null
+        },
+        {
+          "direction": "reverse",
+          "candidate": "safe",
+          "expected": "included",
+          "control": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 18.85976199365475,
+            "cost": 18.85976199365475,
+            "cost_mode": "assessment-weighted",
+            "road_ids": [
+              "DM-193199-283765-367J"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.92535975,
+                  35.15022525
+                ],
+                "roadCoordinate": [
+                  126.92535975,
+                  35.15022525
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동명로14번길"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.92532324999999,
+                  35.15005775
+                ],
+                "roadCoordinate": [
+                  126.92532324999999,
+                  35.15005775
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동명로14번길"
+              }
+            ]
+          },
+          "actual": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 18.85976199365475,
+            "cost": 18.85976199365475,
+            "cost_mode": "assessment-weighted",
+            "road_ids": [
+              "DM-193199-283765-367J"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.92535975,
+                  35.15022525
+                ],
+                "roadCoordinate": [
+                  126.92535975,
+                  35.15022525
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동명로14번길"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.92532324999999,
+                  35.15005775
+                ],
+                "roadCoordinate": [
+                  126.92532324999999,
+                  35.15005775
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동명로14번길"
+              }
+            ]
+          },
+          "passed": true,
+          "error": null
+        }
+      ],
+      "evidence": {
+        "kind": "complete",
+        "total": 1,
+        "accepted": 1,
+        "reason": "연결 사진별 AI 추정 폭 비교",
+        "observations": [
+          {
+            "photo_id": "photo-frame-04",
+            "status": "estimated",
+            "width_m": 4.425787795867355,
+            "reason": "분기 중 병목이 가장 넓은 완주 통로 후보의 최소 폭입니다. 인접 행 겹침을 포함하며 분기·경계·GIS 단면과 실차 통행은 확인 전입니다.",
+            "reference_width_m": 5.02,
+            "ratio": 0.8816310350333376
+          }
+        ]
+      },
+      "assessment": {
+        "denied": false,
+        "cost": 59.2,
+        "rgb": [
+          74,
+          209,
+          143
+        ],
+        "passability_label": "통행 가능",
+        "demo_verdict": "clear",
+        "demo_margin_m": 1.715787796,
+        "demo_weight": 1,
+        "demo_effective_verdict": "clear",
+        "demo_effective_weight": 1,
+        "demo_manual_decision": null,
+        "demo_manual_reason": null,
+        "demo_manual_id": null,
+        "demo_manual_expires_at": null,
+        "demo_manual_validity": "deadline",
+        "demo_manual_frame_policy": false,
+        "demo_required_width_m": 2.71,
+        "demo_reason": "연결 사진별 AI 추정 폭에서 0.3m 단회 차감 · 현장 미검증",
+        "demo_vehicle_width_m": 2.41,
+        "demo_width_deduction_m": 0.3,
+        "demo_corrected_width_m": 4.125787796,
+        "demo_width_source": "photo",
+        "demo_effective_width_m": 4.425787795867355,
+        "demo_ai_enabled": true,
+        "demo_shared_width_comparison": false,
+        "demo_source_vehicle_profile_id": null,
+        "demo_source_vehicle_label": null,
+        "demo_source_ai_color": null,
+        "demo_photo_id": "photo-frame-04",
+        "demo_photo_label": "동명로14번길 북쪽 방향 · 빈 도로",
+        "demo_analysis_photo_id": null,
+        "demo_analysis_reused": false,
+        "demo_capture_context_id": null,
+        "demo_capture_request_id": null,
+        "demo_photo_ids": "[\"photo-frame-04\"]",
+        "demo_photo_count": 1,
+        "demo_photo_total": 1,
+        "demo_analysis_result_id": null,
+        "demo_status_version": null,
+        "demo_ai_complete": true
+      },
+      "expected_routing": "included",
+      "probe": {
+        "coordinate_span_index": 0,
+        "from": [
+          126.92532324999999,
+          35.15005775
+        ],
+        "to": [
+          126.92535975,
+          35.15022525
+        ]
+      },
+      "validation_passed": true
+    },
+    {
+      "road_id": "DM-193158-283742-367J",
+      "road_name": "동명로14번길",
+      "reference_width_m": 4.26,
+      "length_m": 71.5,
+      "photos": [
+        {
+          "photo_id": "photo-frame-05",
+          "site_id": "CCTV-b2353ec753b15bbb98ab7609644b2641",
+          "label": "동명로14번길 서쪽 방향 · 빈 도로",
+          "sha256": "79cf84ab1235566479d9ab2d78138ec14973ef869f67cbbdce8e1bf3098436fa"
+        }
+      ],
+      "errors": [],
+      "route_checks": [
+        {
+          "direction": "forward",
+          "candidate": "fast",
+          "expected": "included",
+          "control": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 32.19038652632302,
+            "cost": 32.19038652632302,
+            "cost_mode": "distance-fast",
+            "road_ids": [
+              "DM-193158-283742-367J"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.924706,
+                  35.15006075
+                ],
+                "roadCoordinate": [
+                  126.924706,
+                  35.15006075
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동명로14번길"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.925054,
+                  35.15001025
+                ],
+                "roadCoordinate": [
+                  126.925054,
+                  35.15001025
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동명로14번길"
+              }
+            ]
+          },
+          "actual": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 32.19038652632302,
+            "cost": 32.19038652632302,
+            "cost_mode": "distance-fast",
+            "road_ids": [
+              "DM-193158-283742-367J"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.924706,
+                  35.15006075
+                ],
+                "roadCoordinate": [
+                  126.924706,
+                  35.15006075
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동명로14번길"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.925054,
+                  35.15001025
+                ],
+                "roadCoordinate": [
+                  126.925054,
+                  35.15001025
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동명로14번길"
+              }
+            ]
+          },
+          "passed": true,
+          "error": null
+        },
+        {
+          "direction": "forward",
+          "candidate": "safe",
+          "expected": "included",
+          "control": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 32.19038652632302,
+            "cost": 32.19038652632302,
+            "cost_mode": "assessment-weighted",
+            "road_ids": [
+              "DM-193158-283742-367J"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.924706,
+                  35.15006075
+                ],
+                "roadCoordinate": [
+                  126.924706,
+                  35.15006075
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동명로14번길"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.925054,
+                  35.15001025
+                ],
+                "roadCoordinate": [
+                  126.925054,
+                  35.15001025
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동명로14번길"
+              }
+            ]
+          },
+          "actual": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 32.19038652632302,
+            "cost": 64.38077305264603,
+            "cost_mode": "assessment-weighted",
+            "road_ids": [
+              "DM-193158-283742-367J"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.924706,
+                  35.15006075
+                ],
+                "roadCoordinate": [
+                  126.924706,
+                  35.15006075
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동명로14번길"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.925054,
+                  35.15001025
+                ],
+                "roadCoordinate": [
+                  126.925054,
+                  35.15001025
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동명로14번길"
+              }
+            ]
+          },
+          "passed": true,
+          "error": null
+        },
+        {
+          "direction": "reverse",
+          "candidate": "fast",
+          "expected": "included",
+          "control": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 32.19038652632302,
+            "cost": 32.19038652632302,
+            "cost_mode": "distance-fast",
+            "road_ids": [
+              "DM-193158-283742-367J"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.925054,
+                  35.15001025
+                ],
+                "roadCoordinate": [
+                  126.925054,
+                  35.15001025
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동명로14번길"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.924706,
+                  35.15006075
+                ],
+                "roadCoordinate": [
+                  126.924706,
+                  35.15006075
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동명로14번길"
+              }
+            ]
+          },
+          "actual": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 32.19038652632302,
+            "cost": 32.19038652632302,
+            "cost_mode": "distance-fast",
+            "road_ids": [
+              "DM-193158-283742-367J"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.925054,
+                  35.15001025
+                ],
+                "roadCoordinate": [
+                  126.925054,
+                  35.15001025
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동명로14번길"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.924706,
+                  35.15006075
+                ],
+                "roadCoordinate": [
+                  126.924706,
+                  35.15006075
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동명로14번길"
+              }
+            ]
+          },
+          "passed": true,
+          "error": null
+        },
+        {
+          "direction": "reverse",
+          "candidate": "safe",
+          "expected": "included",
+          "control": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 32.19038652632302,
+            "cost": 32.19038652632302,
+            "cost_mode": "assessment-weighted",
+            "road_ids": [
+              "DM-193158-283742-367J"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.925054,
+                  35.15001025
+                ],
+                "roadCoordinate": [
+                  126.925054,
+                  35.15001025
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동명로14번길"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.924706,
+                  35.15006075
+                ],
+                "roadCoordinate": [
+                  126.924706,
+                  35.15006075
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동명로14번길"
+              }
+            ]
+          },
+          "actual": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 32.19038652632302,
+            "cost": 64.38077305264603,
+            "cost_mode": "assessment-weighted",
+            "road_ids": [
+              "DM-193158-283742-367J"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.925054,
+                  35.15001025
+                ],
+                "roadCoordinate": [
+                  126.925054,
+                  35.15001025
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동명로14번길"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.924706,
+                  35.15006075
+                ],
+                "roadCoordinate": [
+                  126.924706,
+                  35.15006075
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동명로14번길"
+              }
+            ]
+          },
+          "passed": true,
+          "error": null
+        }
+      ],
+      "evidence": {
+        "kind": "complete",
+        "total": 1,
+        "accepted": 1,
+        "reason": "연결 사진별 AI 추정 폭 비교",
+        "observations": [
+          {
+            "photo_id": "photo-frame-05",
+            "status": "estimated",
+            "width_m": 2.966912664565178,
+            "reason": "분기 중 병목이 가장 넓은 완주 통로 후보의 최소 폭입니다. 인접 행 겹침을 포함하며 분기·경계·GIS 단면과 실차 통행은 확인 전입니다.",
+            "reference_width_m": 4.26,
+            "ratio": 0.6964583719636569
+          }
+        ]
+      },
+      "assessment": {
+        "denied": false,
+        "cost": 143,
+        "rgb": [
+          255,
+          171,
+          46
+        ],
+        "passability_label": "통행 가능 · 주의",
+        "demo_verdict": "needs_cv",
+        "demo_margin_m": 0.256912665,
+        "demo_weight": 2,
+        "demo_effective_verdict": "needs_cv",
+        "demo_effective_weight": 2,
+        "demo_manual_decision": null,
+        "demo_manual_reason": null,
+        "demo_manual_id": null,
+        "demo_manual_expires_at": null,
+        "demo_manual_validity": "deadline",
+        "demo_manual_frame_policy": false,
+        "demo_required_width_m": 2.71,
+        "demo_reason": "연결 사진별 AI 추정 폭에서 0.3m 단회 차감 · 현장 미검증",
+        "demo_vehicle_width_m": 2.41,
+        "demo_width_deduction_m": 0.3,
+        "demo_corrected_width_m": 2.666912665,
+        "demo_width_source": "photo",
+        "demo_effective_width_m": 2.966912664565178,
+        "demo_ai_enabled": true,
+        "demo_shared_width_comparison": false,
+        "demo_source_vehicle_profile_id": null,
+        "demo_source_vehicle_label": null,
+        "demo_source_ai_color": null,
+        "demo_photo_id": "photo-frame-05",
+        "demo_photo_label": "동명로14번길 서쪽 방향 · 빈 도로",
+        "demo_analysis_photo_id": null,
+        "demo_analysis_reused": false,
+        "demo_capture_context_id": null,
+        "demo_capture_request_id": null,
+        "demo_photo_ids": "[\"photo-frame-05\"]",
+        "demo_photo_count": 1,
+        "demo_photo_total": 1,
+        "demo_analysis_result_id": null,
+        "demo_status_version": null,
+        "demo_ai_complete": true
+      },
+      "expected_routing": "included",
+      "probe": {
+        "coordinate_span_index": 0,
+        "from": [
+          126.924706,
+          35.15006075
+        ],
+        "to": [
+          126.925054,
+          35.15001025
+        ]
+      },
+      "validation_passed": true
+    },
+    {
+      "road_id": "DM-193192-283724-JFYG",
+      "road_name": "동계천로",
+      "reference_width_m": 4.03,
+      "length_m": 23.4,
+      "photos": [
+        {
+          "photo_id": "photo-frame-06",
+          "site_id": "CCTV-b2353ec753b15bbb98ab7609644b2641",
+          "label": "동계천로 남쪽 방향 · 빈 도로",
+          "sha256": "c583f8c81ec8a766c9864f2a94781a6994b181550be63bf9c9d49d8aa96baf7b"
+        }
+      ],
+      "errors": [],
+      "route_checks": [
+        {
+          "direction": "forward",
+          "candidate": "fast",
+          "expected": "included",
+          "control": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 11.700000000673104,
+            "cost": 11.700000000673104,
+            "cost_mode": "distance-fast",
+            "road_ids": [
+              "DM-193192-283724-JFYG"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.9252735,
+                  35.149817999999996
+                ],
+                "roadCoordinate": [
+                  126.9252735,
+                  35.149817999999996
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.92529449999999,
+                  35.149922000000004
+                ],
+                "roadCoordinate": [
+                  126.92529449999999,
+                  35.149922000000004
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              }
+            ]
+          },
+          "actual": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 11.700000000673104,
+            "cost": 11.700000000673104,
+            "cost_mode": "distance-fast",
+            "road_ids": [
+              "DM-193192-283724-JFYG"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.9252735,
+                  35.149817999999996
+                ],
+                "roadCoordinate": [
+                  126.9252735,
+                  35.149817999999996
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.92529449999999,
+                  35.149922000000004
+                ],
+                "roadCoordinate": [
+                  126.92529449999999,
+                  35.149922000000004
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              }
+            ]
+          },
+          "passed": true,
+          "error": null
+        },
+        {
+          "direction": "forward",
+          "candidate": "safe",
+          "expected": "included",
+          "control": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 11.700000000673104,
+            "cost": 11.700000000673104,
+            "cost_mode": "assessment-weighted",
+            "road_ids": [
+              "DM-193192-283724-JFYG"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.9252735,
+                  35.149817999999996
+                ],
+                "roadCoordinate": [
+                  126.9252735,
+                  35.149817999999996
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.92529449999999,
+                  35.149922000000004
+                ],
+                "roadCoordinate": [
+                  126.92529449999999,
+                  35.149922000000004
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              }
+            ]
+          },
+          "actual": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 11.700000000673104,
+            "cost": 23.400000001346207,
+            "cost_mode": "assessment-weighted",
+            "road_ids": [
+              "DM-193192-283724-JFYG"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.9252735,
+                  35.149817999999996
+                ],
+                "roadCoordinate": [
+                  126.9252735,
+                  35.149817999999996
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.92529449999999,
+                  35.149922000000004
+                ],
+                "roadCoordinate": [
+                  126.92529449999999,
+                  35.149922000000004
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              }
+            ]
+          },
+          "passed": true,
+          "error": null
+        },
+        {
+          "direction": "reverse",
+          "candidate": "fast",
+          "expected": "included",
+          "control": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 11.700000000673104,
+            "cost": 11.700000000673104,
+            "cost_mode": "distance-fast",
+            "road_ids": [
+              "DM-193192-283724-JFYG"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.92529449999999,
+                  35.149922000000004
+                ],
+                "roadCoordinate": [
+                  126.92529449999999,
+                  35.149922000000004
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.9252735,
+                  35.149817999999996
+                ],
+                "roadCoordinate": [
+                  126.9252735,
+                  35.149817999999996
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              }
+            ]
+          },
+          "actual": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 11.700000000673104,
+            "cost": 11.700000000673104,
+            "cost_mode": "distance-fast",
+            "road_ids": [
+              "DM-193192-283724-JFYG"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.92529449999999,
+                  35.149922000000004
+                ],
+                "roadCoordinate": [
+                  126.92529449999999,
+                  35.149922000000004
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.9252735,
+                  35.149817999999996
+                ],
+                "roadCoordinate": [
+                  126.9252735,
+                  35.149817999999996
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              }
+            ]
+          },
+          "passed": true,
+          "error": null
+        },
+        {
+          "direction": "reverse",
+          "candidate": "safe",
+          "expected": "included",
+          "control": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 11.700000000673104,
+            "cost": 11.700000000673104,
+            "cost_mode": "assessment-weighted",
+            "road_ids": [
+              "DM-193192-283724-JFYG"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.92529449999999,
+                  35.149922000000004
+                ],
+                "roadCoordinate": [
+                  126.92529449999999,
+                  35.149922000000004
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.9252735,
+                  35.149817999999996
+                ],
+                "roadCoordinate": [
+                  126.9252735,
+                  35.149817999999996
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              }
+            ]
+          },
+          "actual": {
+            "ok": true,
+            "code": null,
+            "reason": null,
+            "meters": 11.700000000673104,
+            "cost": 23.400000001346207,
+            "cost_mode": "assessment-weighted",
+            "road_ids": [
+              "DM-193192-283724-JFYG"
+            ],
+            "contains_target": true,
+            "access": [
+              {
+                "role": "from",
+                "placeCoordinate": [
+                  126.92529449999999,
+                  35.149922000000004
+                ],
+                "roadCoordinate": [
+                  126.92529449999999,
+                  35.149922000000004
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              },
+              {
+                "role": "to",
+                "placeCoordinate": [
+                  126.9252735,
+                  35.149817999999996
+                ],
+                "roadCoordinate": [
+                  126.9252735,
+                  35.149817999999996
+                ],
+                "distance": 0,
+                "unverified": false,
+                "selection": "manual",
+                "roadName": "동계천로"
+              }
+            ]
+          },
+          "passed": true,
+          "error": null
+        }
+      ],
+      "evidence": {
+        "kind": "complete",
+        "total": 1,
+        "accepted": 1,
+        "reason": "연결 사진별 AI 추정 폭 비교",
+        "observations": [
+          {
+            "photo_id": "photo-frame-06",
+            "status": "estimated",
+            "width_m": 2.9415242535111537,
+            "reason": "분기 중 병목이 가장 넓은 완주 통로 후보의 최소 폭입니다. 인접 행 겹침을 포함하며 분기·경계·GIS 단면과 실차 통행은 확인 전입니다.",
+            "reference_width_m": 4.03,
+            "ratio": 0.7299067626578545
+          }
+        ]
+      },
+      "assessment": {
+        "denied": false,
+        "cost": 46.8,
+        "rgb": [
+          255,
+          171,
+          46
+        ],
+        "passability_label": "통행 가능 · 주의",
+        "demo_verdict": "needs_cv",
+        "demo_margin_m": 0.231524254,
+        "demo_weight": 2,
+        "demo_effective_verdict": "needs_cv",
+        "demo_effective_weight": 2,
+        "demo_manual_decision": null,
+        "demo_manual_reason": null,
+        "demo_manual_id": null,
+        "demo_manual_expires_at": null,
+        "demo_manual_validity": "deadline",
+        "demo_manual_frame_policy": false,
+        "demo_required_width_m": 2.71,
+        "demo_reason": "연결 사진별 AI 추정 폭에서 0.3m 단회 차감 · 현장 미검증",
+        "demo_vehicle_width_m": 2.41,
+        "demo_width_deduction_m": 0.3,
+        "demo_corrected_width_m": 2.641524254,
+        "demo_width_source": "photo",
+        "demo_effective_width_m": 2.9415242535111537,
+        "demo_ai_enabled": true,
+        "demo_shared_width_comparison": false,
+        "demo_source_vehicle_profile_id": null,
+        "demo_source_vehicle_label": null,
+        "demo_source_ai_color": null,
+        "demo_photo_id": "photo-frame-06",
+        "demo_photo_label": "동계천로 남쪽 방향 · 빈 도로",
+        "demo_analysis_photo_id": null,
+        "demo_analysis_reused": false,
+        "demo_capture_context_id": null,
+        "demo_capture_request_id": null,
+        "demo_photo_ids": "[\"photo-frame-06\"]",
+        "demo_photo_count": 1,
+        "demo_photo_total": 1,
+        "demo_analysis_result_id": null,
+        "demo_status_version": null,
+        "demo_ai_complete": true
+      },
+      "expected_routing": "included",
+      "probe": {
+        "coordinate_span_index": 0,
+        "from": [
+          126.9252735,
+          35.149817999999996
+        ],
+        "to": [
+          126.92529449999999,
+          35.149922000000004
+        ]
+      },
+      "validation_passed": true
+    }
+  ]
+}
