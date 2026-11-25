@@ -15,12 +15,11 @@ import { createIncidentFrameReview } from "./road-assessment/incident-frame-revi
 import { setServerVehicleProfiles,setVehicle,onVehicleChange,registeredVehicleId } from "./ui/vehicle.js";
 import { blockedIncidentRoads,createSharedIncident,incidentRoadColors } from "./shared-incident.js";
 import { createSharedIncidentPanel } from "./ui/shared-incident-panel.js";
-import { createSharedReviewQuestion } from "./ui/shared-review-question.js";
 import { apartmentPlaces } from "./apartment-candidates.js";
 import { createMapAssessment } from "./ui/map-assessment.js";
 import { cctvPhotoAccess } from "./ui/cctv-photo-access.js";
 import { mountLoginStatus, mountPublicDataset, mountTokenForm, newBrowserId,useLoginAccount,usePublicAccess } from "./api-client.js";
-import { widthEdgePolicy, widthOriginalText, widthPassabilityText } from "./road-assessment/width-policy.js";
+import { widthEdgePolicy, widthOriginalText, widthPassabilityText, describeRealPhotoOriginal } from "./road-assessment/width-policy.js";
 import { initPanelResize } from "./ui/panel-resize.js";
 import { initPanelCollapse } from "./ui/panel-collapse.js";
 import { createCapturePanel } from "./ui/capture-panel.js";
@@ -65,7 +64,9 @@ const sharedJudgments=createSharedManualJudgments({request:sharedPhotoApi.readWi
 const sharedIncident=createSharedIncident({request:sharedPhotoApi.readWidths});
 const manualReview = createPhotoReview({frames:judgmentFrames,sharedApi:sharedJudgments,dispatch:sharedIncident,
   photoStore:roadWidths,getFeatures:() => S.DATA.segRaw || [],fetchImpl:sharedPhotoApi.fetchEvidence,
-  describeOriginal:(_roadId,vehicle,feature)=>{
+  describeOriginal:(_roadId,vehicle,feature,photo,proof)=>{
+    if(photo?.shared && photo.dataset==="real")return describeRealPhotoOriginal(photo,_roadId,vehicle,
+      {photoStore:roadWidths,directionSnapshot:sharedIncident.state().snapshot,proof});
     if(!feature)return "AI 원본: 확인할 결과 없음";
     const original=widthEdgePolicy(vehicle?.width,{photoStore:roadWidths,
       vehicleProfileId:roadWidths.getVehicleSelection().id,sharedWidthComparison:true})
@@ -280,7 +281,6 @@ if(!jisanComparison){
     }});
   virtualCameras.attachToMap(S.map);
 }
-const question=createSharedReviewQuestion({document,store:sharedIncident,request:sharedPhotoApi.readWidths,proof:sharedJudgments});
 const incidentHost=document.getElementById("shared-incident");
 function recoveredPoint(snapshot,prefix){
   const c=snapshot[prefix],roadC=snapshot[prefix+"_road"],name=snapshot[prefix+"_name"] || (prefix==="origin" ? "신고 출발지" : "신고 지점");
@@ -309,10 +309,9 @@ if(incidentHost && !jisanComparison)incidentPanel=createSharedIncidentPanel({
     routing.restoreEndpoints(from,to);
     endpoints={from,to};
   },
-  onBound:id=>{boundIncidentId=id;manualReview.setIncident(id);question.close();void capture?.refreshVehicle();
+  onBound:id=>{boundIncidentId=id;manualReview.setIncident(id);void capture?.refreshVehicle();
     if(id===null)syncRealAnalysis();},
-  onSnapshot:snapshot=>{void capture?.observeSharedIncident?.(snapshot);syncRealAnalysis();},
-  onReview:row=>void question.open(row)
+  onSnapshot:snapshot=>{void capture?.observeSharedIncident?.(snapshot);syncRealAnalysis();}
 });
 const stopIncidentVehicle=onVehicleChange(()=>void syncIncident());
 const vehiclePicker=document.getElementById("veh");
@@ -402,7 +401,7 @@ S.map.on("remove", () => {
   connectionClosed=true;connectionPanel?.remove();connectionPanel=null;
   virtualSuspended=true;scheduleVirtualRefresh();virtualCameras?.destroy();
   unsubscribeSharedPhotos?.();
-  stopIncidentVehicle();incidentPanel?.destroy();realAnalysis.destroy();question.close();
+  stopIncidentVehicle();incidentPanel?.destroy();realAnalysis.destroy();
   vehiclePicker?.removeEventListener("change",onIncidentVehicleChange);
   sharedPhotoApi.cancelAnalyses?.();
   capture?.destroy();

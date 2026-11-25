@@ -107,7 +107,7 @@ test("통신이 늦어도 현재 신고와 최신 슬롯 버전을 보존하며 
   await wrong;assert.equal(store.state().snapshot,null);
 });
 
-test("다른 브라우저에서 같은 신고 링크를 열면 서버 위치·차량과 재검토 요구를 복원하고 서버 쓰기 없이 사진을 요청한다",async t=>{
+test("같은 신고 링크의 위치·차량과 재검토 요구는 복원하되 공용 신고 구역·재확인 목록은 표시하지 않는다",async t=>{
   const dom=new JSDOM('<section id="panel"></section>',{url:`https://test.invalid/gis/?incident=${id}&incidentDataset=real`});
   const w=dom.window,calls=[],bound=[],review=[],restored=[];let input={...selection,to:null};
   const pending={...row,status:"needs_review",version:2};
@@ -119,10 +119,55 @@ test("다른 브라우저에서 같은 신고 링크를 열면 서버 위치·�
   await panel.sync();
   assert.equal(bound.at(-1),id);assert.equal(store.state().observer,true);
   assert.deepEqual(restored[0].destination_road,selection.to.roadC);
-  const button=w.document.querySelector("[data-review] button");
-  assert.match(button.textContent,/다시 판단/);button.click();assert.equal(review[0].judgment_id,row.judgment_id);
+  assert.equal(store.current("road-a").status,"needs_review","지도 CCTV와 사진창에서 재판단할 근거는 보존한다");
+  assert.equal(w.document.querySelector("[data-review],[data-copy],[data-link]"),null);
+  assert.equal(w.document.getElementById("panel").hidden,true,"정상 연결에는 별도 안내 구역이 없다");
+  assert.deepEqual(review,[]);
   assert.equal(calls.length,1);assert.equal(calls[0].method,undefined);
-  assert.equal(w.document.querySelector("[data-copy]").hidden,false);
+});
+
+test("출동 연결 오류에만 안내와 다시 연결을 표시하고 복구 뒤 숨긴다",async t=>{
+  const dom=new JSDOM('<section id="panel"></section>',{url:"https://test.invalid/gis/"}),w=dom.window;
+  let failed=true,calls=0;
+  const store=createSharedIncident({makeId:()=>id,request:async()=>{
+    calls++;if(failed)throw new Error("출동 정보를 불러오지 못했습니다.");return base;
+  }});
+  const host=w.document.getElementById("panel");
+  const panel=createSharedIncidentPanel({host,browser:w,store,input:()=>selection,
+    restore(){},onBound(){},onSnapshot(){}});
+  t.after(()=>{panel.destroy();w.close();});
+  assert.equal(host.hidden,true,"연결 전에는 불필요한 내부 안내를 표시하지 않는다");
+  await panel.sync();
+  assert.equal(host.hidden,false);assert.match(host.textContent,/출동 정보를 불러오지 못했습니다/);
+  const retry=host.querySelector("[data-retry]");assert.equal(retry.hidden,false);
+  failed=false;retry.click();await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(calls,2);assert.equal(panel.boundId(),id);assert.equal(host.hidden,true);
+});
+
+test("잘못된 신고 링크에서도 오류를 알리고 새 출동으로 복구할 수 있다",async t=>{
+  const dom=new JSDOM('<section></section>',{url:"https://test.invalid/gis/?incident=invalid&incidentDataset=real"}),w=dom.window;
+  const store=createSharedIncident({makeId:()=>id,request:async()=>base}),host=w.document.querySelector("section");
+  const panel=createSharedIncidentPanel({host,browser:w,store,input:()=>selection,
+    restore(){},onBound(){},onSnapshot(){}});
+  t.after(()=>{panel.destroy();w.close();});
+  await panel.sync();assert.equal(host.hidden,false);assert.match(host.textContent,/올바른 신고 링크/);
+  host.querySelector("[data-leave]").click();await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(panel.boundId(),id);assert.equal(host.hidden,true);
+  assert.equal(new URL(w.location.href).searchParams.get("incident"),id);
+});
+
+test("출발·도착 입력 전 안내는 숨기되 출동 연결을 막는 차량 설정 오류는 표시한다",async t=>{
+  const dom=new JSDOM('<section></section>',{url:"https://test.invalid/gis/"}),w=dom.window;
+  let input={...selection,to:null,registered:false};
+  const store=createSharedIncident({makeId:()=>id,request:async()=>base}),host=w.document.querySelector("section");
+  const panel=createSharedIncidentPanel({host,browser:w,store,input:()=>input,
+    restore(){},onBound(){},onSnapshot(){}});
+  t.after(()=>{panel.destroy();w.close();});
+  await panel.sync();assert.equal(host.hidden,true);
+  input={...input,to:selection.to};await panel.sync();
+  assert.equal(host.hidden,false);assert.match(host.textContent,/서버에 등록된 기준 차량/);
+  input={...input,registered:true};await panel.sync();
+  assert.equal(panel.boundId(),id);assert.equal(host.hidden,true);
 });
 
 test("입력 변경 중 옛 신고 PUT이 끝나도 선택된 신고의 ID·URL을 오염시키지 않는다",async t=>{

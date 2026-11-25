@@ -25,7 +25,7 @@ import {createRealDispatchAnalysis} from "../web/js/ui/real-dispatch-analysis.js
 const {JSDOM}=createRequire(import.meta.url)("jsdom");
 globalThis.CONFIG=vm.runInNewContext(readFileSync(new URL("../web/config.js",import.meta.url),"utf8")+"\nCONFIG;");
 const {createRealCctvSites}=await import("../web/js/layers/real-cctv-sites.js");
-const {widthEdgePolicy,widthOriginalText,widthPassabilityText}=await import("../web/js/road-assessment/width-policy.js");
+const {widthEdgePolicy,widthOriginalText,widthPassabilityText,describeRealPhotoOriginal}=await import("../web/js/road-assessment/width-policy.js");
 const {onVehicleChange,setServerVehicleProfiles,registeredVehicleId,setVehicle}=await import("../web/js/ui/vehicle.js");
 const SCENE_FINGERPRINT="a".repeat(64);
 const settle=async()=>{for(let n=0;n<4;n++)await new Promise(resolve=>setImmediate(resolve));};
@@ -73,6 +73,7 @@ function mainUiHarness(){
   return {calls,photoWindow,clickDispatch(){assert.equal(typeof dispatch,"function");dispatch();},
     globals:{
       createIncidentFrameReview,createSharedManualJudgments,createSharedIncident,blockedIncidentRoads,incidentRoadColors,createSharedIncidentPanel,createSharedReviewQuestion,
+      describeRealPhotoOriginal,
       createVirtualCameras(options){
         const cameras=createVirtualCameras(options);
         // 이 VM의 지도 대역은 출동·종료 사건만 구현한다. symbol 동작은 web_virtual_cameras에서 확인한다.
@@ -280,7 +281,9 @@ for(const dataset of ["real","simulation"])test(dataset==="real"
   assert.equal(captureOptions.getIncidentId(),id);assert.equal(captureOptions.isIncidentObserver(),true);
   assert.equal(panel.scenarioId(),snapshot.scenario_id);
   assert.equal(od.routeOptions().reviewedRoad.judgmentId,"confirmed");
-  assert.equal(dom.window.document.querySelector("#shared-incident [data-copy]").hidden,false);
+  assert.equal(dom.window.document.querySelector("#shared-incident [data-copy],[data-review]"),null);
+  assert.equal(dom.window.document.querySelector("#shared-incident").hidden,true,
+    "신고 복원과 판단 반영은 유지하면서 공용 신고 구역은 표시하지 않는다");
 });
 
 test("#462 GIS는 현재 신고의 확정 판정을 OD에 전달하고 그 경로의 렌더가 끝날 때까지 기다린다",async t=>{
@@ -392,6 +395,166 @@ test("#401 기본 진입점의 simulation 사진 설명은 도면 비교·분석
   assert.equal(review.getState(photo,road).originalSource,"shared");
   assert.equal(dom.window.document.querySelector(".photo-evidence-caption"),caption,"같은 열린 사진창을 구독 알림으로 갱신한다");
   assert.equal(feature.properties.width_min_m,4);assert.equal(feature.properties.verdict,"clear","원본 도면 판정은 보존한다");
+});
+
+test("#519 실제 main의 real 사진창은 선택 사진의 근거만 표시하고 실패 사진의 판단 버튼을 유지한다",async t=>{
+  const source=readFileSync(new URL("../web/js/main.js",import.meta.url),"utf8").replace(/^import .+;\r?$/gm,"");
+  const dom=new JSDOM('<!doctype html><body></body>',{url:"http://localhost:8000/index.html"});
+  const previousDocument=globalThis.document;globalThis.document=dom.window.document;
+  const vehicle={id:ANALYSIS_DEFAULTS.vehicleProfileId,name:"합성 시험 차량",input_width_m:2.5};
+  const feature={type:"Feature",geometry:{type:"LineString",coordinates:[[127,37],[127.001,37]]},
+    properties:{seg_uid:"r1",width_min_m:5,verdict:"clear",length_m:10}};
+  const incidentId="3adbd430-d917-4996-883f-b5b287292e59";
+  const observed={camera_id:"camera-1",road_segment_id:"r1",direction_id:"north",photo_id:"photo-1",photo_version:1,
+    analysis_result_id:null,ai_color:null,free_width_m:null};
+  const snapshot={incident_id:incidentId,dataset:"real",vehicle_profile_id:vehicle.id,scenario_id:null,
+    origin:[127,37],destination:[127.001,37],judgments:[],direction_observations:[observed],confirmed_roads:[]};
+  const success={status:"succeeded",photo_id:"photo-1",version:1,is_current:true,
+    result:{status:"succeeded",analysis_result_id:"own-result",road_segment_id:"r1",vehicle_profile_id:vehicle.id,
+      vehicle_width_state:"confirmed",vehicle_width_m:2.5,passage_deduction_state:"applied",passage_deduction_m:0.3,
+      raw_free_width_m:1.3,free_width_m:1,color:"red"}};
+  const photo={shared:true,dataset:"real",siteId:"camera-1",photoId:"photo-1",roadId:"r1",version:1,
+    url:"./synthetic-selected.jpg",label:"합성 선택 사진",analysis:{...success,
+      result:{...success.result,analysis_result_id:"cached-old-result",raw_free_width_m:4,free_width_m:3.7,color:"green"}}};
+  const groups=[{siteId:photo.siteId,label:"합성 CCTV",photos:[photo]}],road={status:"ready",roadId:"r1"};
+  const raw={photo_id:photo.photoId,version:1,road_segment_id:"r1",camera_id:photo.siteId,source_kind:"field_photo"};
+  let published={road_segment_id:"r1",vehicle_profile_id:vehicle.id,version:1,observation_state:"current",
+    analysis_result_id:"other-photo-result",ai_color:"green",raw_free_width_m:4,free_width_m:3.7};
+  const writes=[];
+  const request=async (path,options={})=>{
+    if(path==="/catalog")return {dataset_id:"real",vehicle_profiles:[vehicle]};
+    if(path==="/roads/status")return {items:[{...published}],next_cursor:null};
+    if(path==="/photos/photo-1")return structuredClone(raw);
+    if(path===`/incidents/${incidentId}`)return structuredClone(snapshot);
+    if(path===`/incidents/${incidentId}/judgments`){
+      assert.equal(options.method,"POST");writes.push(structuredClone(options.body));
+      return {...options.body,judgment_id:`saved-${writes.length}`,status:"active",version:options.body.expected_version+1,
+        created_at:"2026-11-24T08:00:00Z",updated_at:"2026-11-24T08:00:00Z"};
+    }
+    throw new Error(`예상하지 않은 요청 ${path}`);
+  };
+  const dispatch=createSharedIncident({request});await dispatch.open(incidentId,"real");
+  const store=createSharedPhotoWidths({base:{get:()=>({}),subscribe:()=>()=>{},start(){},stop(){}},
+    schedule:()=>1,cancel(){},request});
+  let review,viewer;
+  t.after(()=>{viewer?.destroy();review?.destroy();store.stop();dispatch.reset();dom.window.close();
+    if(previousDocument===undefined)delete globalThis.document;else globalThis.document=previousDocument;});
+  await vm.runInNewContext(`(async()=>{\n${source}\n})()`,{
+    ...mainUiHarness().globals,S:{DATA:{segRaw:[feature]},map:{on(){}}},CONFIG:{markers:[]},getCctvIconUrl:()=>"",
+    window:dom.window,document:dom.window.document,roadWidths:store,stopRoadWidthsOnPageHide(){},
+    cctvPhotoAccess:{readWidths:request},widthEdgePolicy,widthOriginalText,widthPassabilityText,
+    createSharedIncident:()=>dispatch,
+    createSharedIncidentPanel:()=>({sync(){},hasPendingLink:()=>false}),
+    createPhotoReview(options){
+      review=createPhotoReview({...options,store:createManualJudgments({storage:dom.window.sessionStorage}),
+        pageUrl:()=>dom.window.location.href,fetchImpl:async()=>new Response(new Uint8Array([1,2,3])),digest:async()=>"a".repeat(64)});
+      review.setPhotos(groups);review.setRoadLinks([{photo_url:photo.url,road_id:"r1"}]);
+      review.setVehicle({id:vehicle.id,label:vehicle.name,width:2.5,required:2.8});
+      review.setConnection({mode:"shared",dataset:"real"});review.setIncident(incidentId);return review;
+    },
+    createCctvPhotoSupport(options){
+      viewer=createCctvPhotoViewer({groups,analysis:options.analysis,review:options.review,getPhotoRoad:()=>road});viewer.init();
+      return {ready:Promise.resolve(),onMarkerClick(){},attachToMap(){},getCatalog:()=>({groups}),subscribeCatalog:()=>()=>{}};
+    },startMap:async()=>{},initPanelResize(){},initPanelCollapse(){},createCapturePanel:captureHarness().create,
+  });
+  const settle=async()=>{for(let n=0;n<3;n++)await new Promise(resolve=>setImmediate(resolve));};
+  await settle();
+  assert.equal(viewer.open({spec:{id:"m-cctv"},properties:{cctv_site_id:photo.siteId}}),true);
+  dom.window.document.querySelector(".cctv-photo-image").dispatchEvent(new dom.window.Event("load"));await settle();
+  const width=dom.window.document.querySelector(".cctv-photo-fact-width");
+  const facts=dom.window.document.querySelector(".cctv-photo-fact-status");
+  const decisions=dom.window.document.querySelector(".cctv-photo-review-decisions");
+  const state=review.getState(photo,road);
+  assert.equal(state.enabled,true,"정확한 최신 방향의 실패 사진은 관제자가 판단할 수 있다");
+  assert.equal(state.originalWidthM,null,"같은 도로의 다른 성공 사진 4m를 선택한 실패 사진에 표시하지 않는다");
+  assert.equal(state.originalVerdict,"unknown");assert.equal(state.originalReason,"width_unavailable");
+  assert.equal(width.textContent,"미산출");assert.equal(facts.dataset.verdict,"unknown");
+  assert.equal(decisions.disabled,false,"폭 미산출과 사람의 판단 가능 여부를 구분한다");
+
+  photo.analysis={status:"failed",photo_id:photo.photoId,version:1,
+    result:{road_segment_id:"r1",reason_code:"width_unavailable"}};
+  review.setPhotos(groups);await settle();
+  assert.equal(review.getState(photo,road).originalWidthM,null);
+  assert.equal(review.getState(photo,road).enabled,true);
+
+  photo.analysis=structuredClone(success);
+  snapshot.direction_observations=[{...observed,analysis_result_id:"own-result",ai_color:"red",free_width_m:1}];
+  snapshot.confirmed_roads=[{road_segment_id:"r1",color:"red"}];
+  await dispatch.refresh();await settle();
+  assert.equal(review.getState(photo,road).originalWidthM,1.3,"성공한 선택 사진의 차감 전 폭을 표시한다");
+  assert.equal(width.textContent,"1.30 m");assert.equal(facts.dataset.verdict,"blocked");
+  assert.equal(store.get("r1").road.road_status.raw_free_width_m,4,"도로 대표값과 사진의 측정값을 별도로 유지한다");
+  raw.version=2;published.version++;
+  await store.refreshShared();await settle();
+  const replaced=review.getState(photo,road);
+  assert.equal(replaced.originalWidthM,null,"서버 사진이 교체되면 선택 사진의 과거 성공 폭도 표시하지 않는다");
+  assert.equal(replaced.originalVerdict,"unknown");assert.equal(replaced.enabled,false);
+  assert.equal(width.textContent,"미산출");assert.equal(facts.dataset.verdict,"unknown");
+  assert.equal(decisions.disabled,true,"최신 서버 사진과 버전이 다르면 판단도 막는다");
+  raw.version=1;published.version++;
+  await store.refreshShared();await settle();
+  assert.equal(review.getState(photo,road).originalWidthM,1.3);
+  assert.equal(review.getState(photo,road).enabled,true);
+  for(const patch of [{photo_id:"other-photo"},{version:2},{is_current:false},{status:"running"},
+    {result:{...success.result,analysis_result_id:"wrong-result"}},
+    {result:{...success.result,road_segment_id:"other-road"}},
+    {result:{...success.result,vehicle_profile_id:"other-vehicle"}}]){
+    photo.analysis={...success,...patch};
+    const invalid=review.getState(photo,road);
+    assert.equal(invalid.originalWidthM,null,JSON.stringify(patch));assert.equal(invalid.originalVerdict,"unknown");
+  }
+  photo.analysis={...success};delete photo.analysis.version;
+  assert.equal(review.getState(photo,road).originalWidthM,1.3,"버전을 생략하는 현재 작업 응답은 같은 사진 근거로 허용한다");
+
+  delete photo.analysis;snapshot.direction_observations=[];
+  raw.published_analysis={photo_id:photo.photoId,photo_version:1,road_segment_id:"r1",vehicle_profile_id:vehicle.id,
+    analysis_result_id:"cold-result"};
+  published={...published,version:published.version+1,analysis_result_id:"cold-result",ai_color:"red",raw_free_width_m:2.6,free_width_m:2.3};
+  await dispatch.refresh();await store.refreshShared();review.getState(photo,road);await settle();
+  assert.equal(review.getState(photo,road).originalWidthM,2.6,"새 탭도 서버가 증명한 동일 사진·버전의 게시 근거를 표시한다");
+  assert.equal(review.getState(photo,road).enabled,true);
+  assert.equal(width.textContent,"2.60 m");
+
+  // 방향 관측 유무와 관계없이 같은 사진의 재분석 표시·UI 저장이 최신 서버 근거를 함께 쓴다.
+  for(const hasDirection of [false,true])await t.test(`재분석된 사진의 방향 관측 ${hasDirection ? "있음" : "없음"}`,async()=>{
+    photo.analysis={...success,result:{...success.result,analysis_result_id:"cached-old-result",
+      raw_free_width_m:4,free_width_m:3.7,color:"green"}};
+    raw.published_analysis={...raw.published_analysis,analysis_result_id:"latest-result"};
+    published={...published,version:published.version+1,analysis_result_id:"latest-result",
+      ai_color:"red",raw_free_width_m:1.3,free_width_m:1};
+    snapshot.direction_observations=hasDirection ? [{...observed,analysis_result_id:"latest-result",ai_color:"red",free_width_m:1}] : [];
+    await dispatch.refresh();await store.refreshShared();review.setPhotos(groups);review.getState(photo,road);await settle();
+    const displayed={state:review.getState(photo,road),width:width.textContent,verdict:facts.dataset.verdict,status:facts.textContent};
+    assert.equal(displayed.state.enabled,true);assert.equal(decisions.disabled,false);
+    const before=writes.length,decision=hasDirection ? "impassable" : "passable";
+    decisions.querySelector(`input[value="${decision}"]`).click();await settle();
+    assert.equal(writes.length,before+1,"실제 사진창의 판단 버튼이 공용 신고 저장을 호출한다");
+    const saved=writes.at(-1);
+    assert.equal(saved.based_on_analysis_result_id,"latest-result");assert.equal(saved.decision,decision);
+    assert.equal(saved.expected_status_version,published.version);
+    assert.equal(saved.photo_id,photo.photoId);assert.equal(saved.photo_version,photo.version);
+    assert.equal(saved.direction_id,hasDirection ? "north" : null);
+    assert.equal(displayed.state.originalWidthM,1.3,"저장 근거와 같은 최신 서버 결과를 캐시 성공 폭보다 우선한다");
+    assert.equal(displayed.state.originalVerdict,"blocked");
+    assert.equal(displayed.width,"1.30 m");assert.equal(displayed.verdict,"blocked");assert.match(displayed.status,/통행 불가/);
+    assert.equal(photo.analysis.result.raw_free_width_m,4,"표시 선택으로 기존 캐시 원본을 고치지 않는다");
+  });
+
+  for(const [label,direction,resultId] of [
+    ["최신 방향 분석 실패",observed,"latest-result"],
+    ["최신 방향과 게시 결과 불일치",{...observed,analysis_result_id:"direction-result",ai_color:"red",free_width_m:1},"other-result"],
+    ["같은 결과의 방향 색 불일치",{...observed,analysis_result_id:"latest-result",ai_color:"green",free_width_m:1},"latest-result"],
+    ["같은 결과의 방향 폭 불일치",{...observed,analysis_result_id:"latest-result",ai_color:"red",free_width_m:0.9},"latest-result"],
+  ])await t.test(label,async()=>{
+    snapshot.direction_observations=[direction];
+    raw.published_analysis={...raw.published_analysis,analysis_result_id:resultId};
+    published={...published,version:published.version+1,analysis_result_id:resultId};
+    await dispatch.refresh();await store.refreshShared();review.getState(photo,road);await settle();
+    const invalid=review.getState(photo,road);
+    assert.equal(invalid.originalWidthM,null,"서버 게시 증명이 있어도 최신 방향의 실패·결과 불일치를 성공 폭으로 대체하지 않는다");
+    assert.equal(invalid.originalVerdict,"unknown");
+    assert.equal(width.textContent,"미산출");assert.equal(facts.dataset.verdict,"unknown");
+  });
 });
 
 test("새로고침한 simulation 사진창은 도로색을 회색으로 유지하며 저장된 분석 근거를 찾는다",async t=>{

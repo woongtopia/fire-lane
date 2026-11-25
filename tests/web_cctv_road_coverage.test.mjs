@@ -110,3 +110,20 @@ test("실제 제봉로212번길 CCTV는 인접한 212·222번길 중 25m 안의 
   }
   assert.equal(JSON.stringify(features),before);
 });
+
+test("같은 도로를 양쪽으로 찍는 CCTV는 고른 촬영 방위의 앞쪽 구간만 남긴다",async()=>{
+  const {clipRoadToCctvBearing}=await import("../web/js/ui/cctv-road-coverage.js");
+  for(const center of [[0,0],[126.926428,35.148349]]){
+    const feature=road([[2,-50],[2,-10],[2,30],[2,80]],undefined,center);
+    close(pieces(clipRoadToCctvBearing(feature,center,0),center),[[[2,0],[2,30],[2,80]]],1e-4);
+    close(pieces(clipRoadToCctvBearing(feature,center,180),center),[[[2,-50],[2,-10],[2,0]]],1e-4);
+    assert.deepEqual(clipRoadToCctvBearing(feature,center,0).features[0].properties,feature.properties);
+    // 도로와 나란한 방위에는 앞쪽 구간이 없다. 호출한 쪽이 도로 전체 표시로 되돌린다.
+    assert.equal(clipRoadToCctvBearing(feature,center,270).features.length,0);
+  }
+  // 굽은 도로가 경계를 나갔다 다시 들어오면 조각끼리 직선으로 잇지 않는다.
+  close(pieces(clipRoadToCctvBearing(road([[-20,10],[0,-10],[20,10]]),[0,0],0)),[[[-20,10],[-10,0]],[[10,0],[20,10]]],1e-4);
+  for(const [value,origin,bearing] of [[null,[0,0],0],[road([[0,0],[0,10]]),null,0],[road([[0,0],[0,10]]),[0,0],360],
+    [road([[0,0],[0,10]]),[0,0],null],[{type:"Feature",properties:{},geometry:{type:"Point",coordinates:[0,0]}},[0,0],0]])
+    assert.equal(clipRoadToCctvBearing(value,origin,bearing).features.length,0);
+});
