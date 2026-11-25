@@ -42,7 +42,7 @@ GROUPS = [
         ("analysis_job", ["id", "photo_id", "config_id", "vehicle_profile_id", "client_run_id", "input_sequence", "publish_base_version", "status"], "비동기 작업 · 중복 수령과 역순 게시 제어"),
         ("analysis_result", ["id", "analysis_job_id", "photo_id", "config_id", "vehicle_profile_id", "raw_free_width_m", "free_width_m", "publication_status"], "AI 원본 보존 · 작업·차량별 결과 최대 1개"),
         ("analysis_measurement", ["analysis_result_id", "line_no", ("road_px", "free_px"), "reference_width_m", "raw_free_width_m"], "측정선별 환산 근거 · 복합 PK"),
-        ("validation_sample", ["id", "photo_id", "analysis_result_id", "measured_free_width_m", "measurement_ref", "method", "dataset_role"], "가상·현실 독립 정답 · 각각 평균 95% 이상"),
+        ("validation_sample", ["id", "photo_id", "analysis_result_id", "measured_free_width_m", "measurement_ref", "method", "dataset_role"], "가상·현실 독립 정답 · 각각 평균 90% 이상"),
     ]),
     ("03", "유효 판단과 경로 조회", "AI 원본과 사람 판단을 분리", [
         ("manual_judgment", ["id", "road_segment_id", "vehicle_profile_id", "based_on_analysis_result_id", "based_on_status_version", "decision", "expires_at", "status"], "사람 판단 · 사유·기한·철회 이력 보존"),
@@ -206,7 +206,7 @@ def render():
     text(76, footer + 39, "비공개 S3  |  PostgreSQL 테이블 밖의 파일 저장소", 28, 700)
     text(76, footer + 77, "photo.object_key / object_version_id · photo.experiment_manifest_key · evidence.object_key · route_query.state_snapshot_key", 23)
     text(76, footer + 113, "파일 키는 DB 외래키가 아닌 객체 참조다. API 권한 확인 · 파일/DB 부분 실패 · 보관/파기 상태 · 백업 복구를 함께 관리한다.", 23)
-    text(54, 2353, "평가: 가상 폭 평균 ≥95% / 현실 폭 평균 ≥95% / 3D 경로 성공률 ≥95% — 자료와 분모를 각각 분리", 26, 700)
+    text(54, 2353, "평가: 가상 폭 평균 ≥90% / 현실 폭 평균 ≥90% / 3D 경로 성공률 ≥90% — 자료와 분모를 각각 분리", 26, 700)
     text(54, 2395, "폭 일치율 = 100 − |차감 전 AI 폭 − 독립 정답 폭| ÷ 독립 정답 폭 × 100  ·  ±30cm 통과율 아님  ·  추가 학습 없음", 24)
     text(54, 2437, "실제/가상 고정 데이터셋 분리 · simulation이면 시나리오/장면/manifest 필수 · 미산출은 NULL+사유 · 세부 열/복합 FK/제약은 03 §3·4", 23)
     parts.append("</svg>\n")
