@@ -399,7 +399,7 @@ ECS가 목표 리비전에 안정화되면 실행 중인 컨테이너의 이미�
 
 생성 결과가 [운영 장면 지문](../ecs/release/scene-fingerprint.txt)과 다르면 ECS 갱신 전에 중단한다. 장면 자료를 의도적으로 바꾸는 버전은 기존 시나리오의 호환본을 확인한 뒤 태그 소스에 새 기준을 반영한다. 배포 후에는 운영 도메인의 실제 지문도 빌드 결과와 대조한다.
 
-**장면이 바뀌는 릴리스의 시나리오 준비**
+#### 장면이 바뀌는 릴리스의 시나리오 준비
 
 1. 운영의 `/scene3d/integrated/scene-version.json`에서 현재 지문을 확인한다. `X-Dataset-Id: simulation`으로 `GET /api/v1/scenarios`의 마지막 페이지까지 조회하고, 현재 지문과 일치하는 각 시나리오의 `content_path`에서 원본 JSON을 별도 폴더에 보관한다.
 2. 릴리스할 커밋의 Windows 작업 폴더에서 다음 명령을 실행한다. 원본마다 다른 출력 이름을 사용한다. 결과가 `blocked`이면 보고서에 나온 배치·가상 CCTV·방향을 검토한다.
@@ -413,7 +413,21 @@ ECS가 목표 리비전에 안정화되면 실행 중인 컨테이너의 이미�
 3. 후보 버전의 3D 화면에서 **파일 불러오기**로 호환 사본을 열고 배치·카메라·시점을 확인한다. 검증한 사본의 장면 지문을 Windows 릴리스 웹 패키지의 `scene-version.json`과 대조한다.
 4. 운영 반영 시 원본은 보존하고 호환 사본을 **새 시나리오**로 등록한다. 태그를 찍기 전에 `POST /api/v1/scenarios`로 검증한 JSON과 해당 장면의 PNG 미리보기를 `simulation`에 등록한다. 같은 등록을 재시도할 때는 같은 멱등 키를 사용한다. 새 ID·지문과 다시 조회한 내용을 사본과 대조한다. 가상 카메라가 있으면 새 시나리오의 카메라 목록도 확인한다. [시나리오 API §3.6](../../outputs/09_API명세서.md#36-3d-시나리오-저장미리보기-목록)
 
-운영 보관함에 저장본이 있으면 배포 작업은 새 지문에 맞는 항목이 한 개 이상 있는지 **새 ECS 태스크 정의 등록 전** 확인한다. 운영 도메인의 장면과 API 목록은 교체 후에도 다시 검사한다. [배포 코드](../ecs/release/deploy.py)
+#### 공개 사이트가 읽기 전용일 때의 운영자 등록
+
+위 1~3단계를 마친 운영자는 원본의 `scenario_id`, 호환 JSON, 그 장면에서 캡처한 PNG를 준비한다. 아래 명령은 로컬에서 제출할 묶음의 SHA-256을 계산한다. `--bucket`을 추가하면 서울 리전의 `firelane` AWS 프로필로 제출한다. 버킷 이름은 운영 Terraform이 참조하는 비공개 미디어 버킷을 사용한다.
+
+```powershell
+uv run --locked --extra api python infra/ecs/release/submit_scenario.py --source-id $sourceId --document $document --thumbnail $thumbnail
+uv run --locked --extra api python infra/ecs/release/submit_scenario.py --source-id $sourceId --document $document --thumbnail $thumbnail --bucket $mediaBucket
+aws stepfunctions describe-execution --execution-arn $executionArn --profile firelane --region ap-northeast-2 --query status
+```
+
+두 번째 명령이 출력한 실행 ARN을 `$executionArn`에 넣는다. Terraform 출력 `scenario_registration_operator_policy`에는 지정 운영자에게 필요한 S3 조건부 업로드, 해당 Step Functions 실행·상태 조회 권한이 들어 있다. 등록 작업은 묶음의 지문을 대조하고, 작업 정의에 고정된 운영 API 이미지에서 `simulation` 시나리오를 등록하고 다시 읽는다. 가상 카메라가 들어간 사본은 카메라 등록도 필요해서 이 작업이 저장 전에 중단한다. 호출자는 AWS의 `StartExecution` 기록에서, 새 시나리오 ID와 API 작업 주체는 전용 CloudWatch 로그에서 확인한다. 같은 파일로 재시도하면 같은 멱등 키를 사용한다.
+
+작업이 `SUCCEEDED`이면 공개 보관함에서 새 ID의 문서·미리보기와 기존 목록을 확인한다. 실패한 실행은 전용 로그 `/firelane/main/scenario-registration`를 확인한다. 썸네일 생성 후 DB 저장이 실패해 보상 삭제가 필요한 경우에는 기존 저장소 장부의 실패 기록을 따라 별도로 처리한다. [제출 도구](../ecs/release/submit_scenario.py) · [등록 작업의 권한과 네트워크](../ecs/service/scenario_registration.tf)
+
+운영 보관함에 저장본이 있으면 배포 작업은 새 지문에 맞는 항목이 한 개 이상 있는지 **새 서비스 태스크 정의 등록 전** 확인한다. 운영 도메인의 장면과 API 목록은 교체 후에도 다시 검사한다. [배포 코드](../ecs/release/deploy.py)
 
 이미지 빌드 중 하나가 실패하면 ECS는 기존 버전을 계속 제공한다. 실패한 실행을 GitHub에서 재실행하면 이미 올라간 이미지의 Git 커밋·버전 라벨을 확인하고 남은 작업을 진행한다. ECR의 운영 태그는 덮어쓸 수 없다. 실행 중인 서비스보다 낮은 버전의 재배포는 거부한다.
 

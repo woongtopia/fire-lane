@@ -103,7 +103,7 @@ dev의 기초번호 라벨 문제 #94를 보존하고 초안의 #94~103은 #95~1
 | 발표 뒤: 원근 보정·학습 안 된 장애물 대안. DaCUP 전후 비교·전처리 조사는 이전 보류 이력 | [#437](https://github.com/woongtopia/fire-lane/issues/437), [#426](https://github.com/woongtopia/fire-lane/issues/426), [#427](https://github.com/woongtopia/fire-lane/issues/427) | #95·#96 |
 | 분석 속도: 3D 촬영 병행·작업자 유지·묶음 분석·회차 15초 | [#396](https://github.com/woongtopia/fire-lane/issues/396), [#397](https://github.com/woongtopia/fire-lane/issues/397), [#412](https://github.com/woongtopia/fire-lane/issues/412), [#418](https://github.com/woongtopia/fire-lane/issues/418) | #106·#107 |
 | 3D 가상 CCTV GIS 연결·경계 벽 기준·CCTV 사진 시각 표시 | [#421](https://github.com/woongtopia/fire-lane/issues/421), [#423](https://github.com/woongtopia/fire-lane/issues/423), [#417](https://github.com/woongtopia/fire-lane/issues/417) | #102·#98 |
-| 기능 완성 뒤 main 배포 ECS·승인 규칙 변경·결정 기록 | [#424](https://github.com/woongtopia/fire-lane/issues/424), [#425](https://github.com/woongtopia/fire-lane/issues/425), [#428](https://github.com/woongtopia/fire-lane/issues/428), [#510](https://github.com/woongtopia/fire-lane/issues/510) | #112 |
+| 기능 완성 뒤 main 배포 ECS·승인 규칙 변경·결정 기록·운영 시나리오 등록 | [#424](https://github.com/woongtopia/fire-lane/issues/424), [#425](https://github.com/woongtopia/fire-lane/issues/425), [#428](https://github.com/woongtopia/fire-lane/issues/428), [#510](https://github.com/woongtopia/fire-lane/issues/510), [#530](https://github.com/woongtopia/fire-lane/issues/530) | #112 |
 
 문서·CI #341과 사진 API 통합 #352는 dev에 반영됐다. #328을 다시 병합하는 순서는 사용하지 않으며, 남은 CCTV ID 전달·GIS 공통 API 연결·실제 전체 실행은 #342와 CONNECT §4를 따른다. 즉시 촬영 요청은 #347의 선택 범위이며 #342 첫 실행의 선행 조건이 아니다.
 
