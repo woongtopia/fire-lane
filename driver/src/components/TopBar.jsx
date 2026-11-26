@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { SearchIcon } from "./BottomPill.jsx";
+import VehicleIcon from "./VehicleIcon.jsx";
 
 /* 주행 화면 상단 바. 왼쪽부터 다음 안내, 음성 단추, 기준 차량과 목적지, 시간, 관제실 단추.
    지금 상태(준비 중·실패)는 왼쪽 안내 문구로 알린다(2026-11-23 사용자 결정으로 상태 칸을 없앰).
@@ -29,26 +30,6 @@ function TurnIcon({ kind }) {
   );
 }
 
-/* 면으로 채운 소방차. 바퀴 둘레는 차량 칩 바탕색(흰색)으로 띄워 차체와 구분한다. */
-export function TruckIcon() {
-  return (
-    <svg viewBox="0 0 48 34" className="vehicle-icon" aria-hidden="true">
-      <g fill="currentColor">
-        <rect x="2" y="5" width="25" height="4" rx="2" />
-        <rect x="5" y="8" width="3" height="5" />
-        <rect x="20" y="8" width="3" height="5" />
-        <rect x="1" y="12" width="28" height="14" rx="2.5" />
-        <rect x="32" y="3" width="5" height="4" rx="1.5" />
-        <path fillRule="evenodd" d="M30 9.5A2.5 2.5 0 0 1 32.5 7h5.4a2.5 2.5 0 0 1 1.9.9l6.100 7a2.5 2.5 0 0 1 .6 1.6v7a2.5 2.5 0 0 1-2.500 2.5H30zM33.5 10.5V16h9l-4.800-5.500z" />
-        <circle cx="10" cy="26.5" r="5" stroke="var(--neutral-0)" strokeWidth="2.2" />
-        <circle cx="37" cy="26.5" r="5" stroke="var(--neutral-0)" strokeWidth="2.2" />
-      </g>
-      <circle cx="10" cy="26.5" r="1.6" fill="var(--neutral-0)" />
-      <circle cx="37" cy="26.5" r="1.6" fill="var(--neutral-0)" />
-    </svg>
-  );
-}
-
 /* 목적지를 뜻하는 지도 핀. 면으로 채우고 가운데를 뚫는다. */
 const PinIcon = () => (
   <svg viewBox="0 0 24 24" className="pin-icon" aria-hidden="true">
@@ -68,7 +49,7 @@ function useNow() {
   return now;
 }
 
-export default function TopBar({ guidance, destinationName, vehicleNote, onSearch, onVehicle }) {
+export default function TopBar({ guidance, destinationName, vehicleKind, vehicleNote, onSearch, onVehicle }) {
   const now = useNow();
   const { instruction, vehicleLabel, startedAt, etaText, etaNote } = guidance;
 
@@ -94,7 +75,7 @@ export default function TopBar({ guidance, destinationName, vehicleNote, onSearc
       <div className="trip-info">
         <button type="button" className="trip-vehicle" title={vehicleNote || undefined}
           onClick={onVehicle || undefined} disabled={!onVehicle} aria-label={`기준 차량 ${vehicleLabel} · 차량 선택`}>
-          <TruckIcon />
+          <VehicleIcon kind={vehicleKind} />
           <span>{vehicleLabel}</span>
         </button>
         <button type="button" className="trip-destination" onClick={onSearch || undefined} disabled={!onSearch}

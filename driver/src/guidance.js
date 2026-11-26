@@ -68,23 +68,55 @@ function pointAlong(coordinates, index, meters, step) {
   return coordinates[i];
 }
 
-/* 지금 자리(travelled m 지점)에서 가장 먼저 만나는 회전. 없으면 도착 안내를 돌려준다.
-   distanceM 은 지금 자리에서 그 회전까지 남은 거리다. */
-export function nextInstruction(line, travelled = 0) {
+/* 회전 뒤 이 거리 안에 다음 회전이나 목적지가 있으면 한 번에 묶어 안내한다("좌회전 후 우회전").
+   따로 말하면 앞 안내가 끝나기 전에 다음 회전이 온다. 45 는 다른 팀원의 내비(web/navi 의 MERGE_M)가 쓰던
+   안내용 값이며 측정해서 정한 값이 아니다. 도로 판정과는 관계없다. */
+const FOLLOW_M = 45;
+
+/* 경로의 회전들을 앞에서부터 찾는다. atM 은 출발점에서 그 회전까지의 거리다.
+   앞뒤 LOOK_M 의 방향을 비교하므로 모퉁이 하나에서 가까운 점 여러 개가 함께 걸린다.
+   같은 쪽으로 꺾이는 점이 LOOK_M 안에 이어지면 한 모퉁이로 보고, 그중 가장 크게 꺾이는 점을 그 회전의 자리로 삼는다. */
+const turnsByLine = new WeakMap();
+function turnsOf(line) {
+  if (turnsByLine.has(line)) return turnsByLine.get(line);
   const { coordinates, roadNames, distances } = line;
+  const turns = [];
+  let lastAtM = null;
   for (let i = 1; i < coordinates.length - 1; i++) {
-    if (distances[i] <= travelled) continue;
     const before = pointAlong(coordinates, i, LOOK_M, -1);
     const after = pointAlong(coordinates, i, LOOK_M, 1);
     const change = ((bearingOf(coordinates[i], after) - bearingOf(before, coordinates[i]) + 540) % 360) - 180;
     if (Math.abs(change) < TURN_MIN_DEG) continue;
-    return {
+    const turn = {
       kind: change < 0 ? "left" : "right",
-      distanceM: distances[i] - travelled,
+      atM: distances[i],
       roadName: roadNames[Math.min(i + 1, roadNames.length - 1)] || roadNames[i],
+      degrees: Math.abs(change),
     };
+    const previous = turns.at(-1);
+    const sameCorner = previous && previous.kind === turn.kind && distances[i] - lastAtM <= LOOK_M;
+    if (!sameCorner) turns.push(turn);
+    else if (turn.degrees > previous.degrees) turns[turns.length - 1] = turn;
+    lastAtM = distances[i];
   }
-  return { kind: "arrive", distanceM: Math.max(0, line.meters - travelled), roadName: roadNames.at(-1) || "" };
+  turnsByLine.set(line, turns);
+  return turns;
+}
+
+/* 지금 자리(travelled m 지점)에서 가장 먼저 만나는 회전. 없으면 도착 안내를 돌려준다.
+   distanceM 은 지금 자리에서 그 회전까지 남은 거리다.
+   then: 그 회전 바로 뒤에 이어지는 것("left", "right", "arrive"). 이어지는 것이 없으면 null. */
+export function nextInstruction(line, travelled = 0) {
+  const turns = turnsOf(line);
+  const index = turns.findIndex(candidate => candidate.atM > travelled);
+  if (index < 0) {
+    return { kind: "arrive", distanceM: Math.max(0, line.meters - travelled), roadName: line.roadNames.at(-1) || "", then: null };
+  }
+  const turn = turns[index];
+  const follow = turns[index + 1] || null;
+  const then = follow ? (follow.atM - turn.atM <= FOLLOW_M ? follow.kind : null)
+    : (line.meters - turn.atM <= FOLLOW_M ? "arrive" : null);
+  return { kind: turn.kind, distanceM: turn.atM - travelled, roadName: turn.roadName, then };
 }
 
 export function instructionText(instruction) {

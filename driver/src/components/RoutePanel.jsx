@@ -26,6 +26,14 @@ export const CloseIcon = () => (
   </svg>
 );
 
+/* 둥글게 도는 화살표 한 쌍. '경로 변경' 단추에 붙여 경로를 바꾼다는 뜻을 보인다. */
+const SwapIcon = () => (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M21 12a9 9 0 0 0-16.8-4.5M3.8 3v4.8h4.8M3 12a9 9 0 0 0 16.8 4.5M20.2 21v-4.8h-4.8"
+      fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+
 export default function RoutePanel({ od, search, onApply, onClose }) {
   const [draft, setDraft] = useState(od);
   const [active, setActive] = useState("to");
@@ -46,7 +54,15 @@ export default function RoutePanel({ od, search, onApply, onClose }) {
   const activeLabel = FIELDS.find(field => field.key === active).label;
   const changed = !samePlace(draft.from, od.from) || !samePlace(draft.to, od.to);
 
-  const focusField = key => { setActive(key); setQuery(null); setFailure(null); };
+  /* 칸을 누르면 채워져 있던 이름을 비워 바로 새로 검색할 수 있게 한다(2026-11-26 사용자 요청).
+     비우는 것은 화면의 글자뿐이다. 새 장소를 고르기 전까지 고른 장소(draft)는 그대로이고,
+     다른 칸으로 옮기면 이 칸에는 고른 장소 이름이 다시 보인다. 이미 검색어를 치는 중이면 건드리지 않는다. */
+  const clearField = key => {
+    if (active === key && query !== null) return;
+    setActive(key);
+    setQuery("");
+    setFailure(null);
+  };
   const choose = place => { setDraft({ ...draft, [active]: place }); setQuery(null); setFailure(null); };
   const apply = async () => {
     setApplying(true);
@@ -64,12 +80,13 @@ export default function RoutePanel({ od, search, onApply, onClose }) {
       <p className="route-panel-lead">출발지와 도착지를 다시 설정하세요.</p>
 
       {FIELDS.map(field => (
-        <label key={field.key} className={`place-field${active === field.key ? " is-active" : ""}`}>
+        <label key={field.key} className={`place-field place-field-${field.key}${active === field.key ? " is-active" : ""}`}>
           <span className="place-field-text">
             <small>{field.label}</small>
             <input type="search" enterKeyHint="search" autoComplete="off" placeholder={`${field.label} 검색`}
               value={active === field.key && query !== null ? query : draft[field.key].name}
-              onFocus={event => { if (active !== field.key || query === null) focusField(field.key); event.target.select(); }}
+              onFocus={() => clearField(field.key)}
+              onClick={() => clearField(field.key)}
               onChange={event => { setActive(field.key); setQuery(event.target.value); }} />
           </span>
           <SearchIcon />
@@ -128,7 +145,7 @@ export default function RoutePanel({ od, search, onApply, onClose }) {
         <div className="route-panel-actions">
           <button type="button" className="outline-button" onClick={onClose}>취소</button>
           <button type="button" className="primary-button" onClick={apply} disabled={!changed || applying}>
-            {applying ? "경로 계산 중" : "경로 변경"}
+            {applying ? "경로 계산 중" : <><SwapIcon />경로 변경</>}
           </button>
         </div>
       </footer>

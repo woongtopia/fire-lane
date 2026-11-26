@@ -12,6 +12,7 @@
    반영되지 않는다. 신고에서 아직 확정되지 않은 도로는 도면 폭으로만 비교한다
    (관제 화면은 서버의 도로 상태도 참고하므로 그 도로에서는 판정이 다를 수 있다). */
 import { CONFIG, GIS_URL } from "./gis.js";
+import { vehicleKind } from "./components/VehicleIcon.jsx";
 
 let ready = null;
 
@@ -112,7 +113,7 @@ export async function vehicleChoices(data) {
   return (CONFIG.fleet || []).map(entry => {
     const { width, basis } = vehicle.widthInfo(entry);
     const assumed = width == null;
-    return { id: entry.id, label: entry.label, group: entry.group || "그 외", count: entry.count,
+    return { id: entry.id, label: entry.label, group: entry.group || "그 외", count: entry.count, kind: vehicleKind(entry.profile),
       width: assumed ? ASSUMED_MAX_WIDTH_M : width, basis: assumed ? ASSUMED_WIDTH_BASIS : basis, assumed };
   });
 }

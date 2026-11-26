@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { CloseIcon } from "./RoutePanel.jsx";
-import { TruckIcon } from "./TopBar.jsx";
+import VehicleIcon from "./VehicleIcon.jsx";
 
 /* 기준 차량 선택 창. 상단 바의 차량 칩을 누르면 열린다.
    차량 목록·전폭·근거는 팀 GIS 의 것을 그대로 보여 준다(routing.js 의 vehicleChoices).
@@ -38,7 +38,7 @@ export default function VehiclePanel({ choices, currentId, onApply, onClose }) {
                   <button type="button" className={`place-row${selected === choice.id ? " is-selected" : ""}`}
                     onClick={() => { setSelected(choice.id); setFailure(null); }}
                     title={choice.basis}>
-                    <TruckIcon />
+                    <VehicleIcon kind={choice.kind} />
                     <span className="place-row-text">
                       <strong>{choice.label}</strong>
                       <small>{choice.assumed ? `전폭 자료 없음 · ${choice.width.toFixed(2)}m 로 가정 · ${choice.count}대`

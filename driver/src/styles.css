@@ -234,6 +234,7 @@ p { margin: 0; }
 .map-control svg { width: 52%; height: 52%; }
 .map-control:first-child { color: var(--red-500); }
 .map-control:active { background: var(--neutral-200); }
+.map-control.is-off { color: var(--neutral-500); }
 
 .bottom-pill {
   position: absolute;
@@ -291,6 +292,8 @@ p { margin: 0; }
 
 .map-notice-info { background: var(--color-route-reroute); color: var(--navy-950); }
 .map-notice-danger { background: var(--color-bg-danger); color: var(--neutral-0); }
+/* 주의 알림(과속방지턱, 어린이보호구역 부근). 노란색은 tokens.css 의 --yellow-500 이다. */
+.map-notice-caution { background: var(--yellow-500); color: var(--navy-950); }
 
 /* ── 경로 변경 창 ────────────────────────────────────── */
 .route-panel {
@@ -374,6 +377,8 @@ p { margin: 0; }
 }
 
 .primary-button:disabled { opacity: 0.4; cursor: default; }
+.route-panel-actions .primary-button { display: flex; align-items: center; justify-content: center; gap: calc(10 * var(--u)); }
+.primary-button svg { flex: none; width: calc(30 * var(--u)); height: calc(30 * var(--u)); }
 
 .place-field {
   flex: none;
@@ -391,6 +396,12 @@ p { margin: 0; }
 .place-field svg { flex: none; width: calc(30 * var(--u)); height: calc(30 * var(--u)); }
 .place-field-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .place-field small { font-size: calc(16 * var(--u)); font-weight: 500; color: var(--blue-700); }
+
+/* 도착지 칸은 지도의 경로 선과 같은 파랑(--color-route-safe) 바탕에 흰 글씨로 구분한다. 고른 칸은 바깥 테두리로 표시한다. */
+.place-field-to { border-color: var(--color-route-safe); background: var(--color-route-safe); color: var(--neutral-0); }
+.place-field-to small { color: var(--neutral-0); opacity: 0.9; }
+.place-field-to input::placeholder { color: var(--neutral-0); opacity: 0.7; }
+.place-field-to.is-active { box-shadow: 0 0 0 calc(3 * var(--u)) var(--cyan-500); }
 
 .place-field input {
   width: 100%;
