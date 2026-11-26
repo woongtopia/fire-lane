@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import {createRequire} from "node:module";
 import test from "node:test";
 import {createCctvPhotoViewer} from "../web/js/ui/cctv-photos.js";
-import {createPhotoWindow,photoWindowFeatures,activatedWindow,registerAuxiliaryWindow,unregisterAuxiliaryWindow} from "../web/js/ui/photo-window.js";
+import {createPhotoWindow,photoWindowFeatures,sameWindowFeatures,activatedWindow,registerAuxiliaryWindow,unregisterAuxiliaryWindow} from "../web/js/ui/photo-window.js";
 
 const {JSDOM} = createRequire(import.meta.url)("jsdom");
 const groups = [{siteId:"site-a",label:"합성 A 지점",address:"합성 주소 1",coordinates:[126.9,35.1],
@@ -177,4 +177,57 @@ test("이미 열린 사진창에서 다른 CCTV를 열면 창을 앞으로 가�
   t.after(() => unregisterAuxiliaryWindow(stranger));
   ui.photoWindow.focus();
   assert.equal(other.focused,0);assert.equal(win.focused,4);
+});
+
+test("이미 열린 사진창에서 CCTV를 다시 누르면 같은 자리의 새 창으로 다시 띄우고 옛 창을 닫는다",t => {
+  // 이름이 다르면 새 창을 여는 브라우저 동작을 흉내 낸다.
+  const base = windowFactory(), calls = [];
+  let named = null;
+  const windows = {
+    windows:base.windows,
+    get current(){return named ?? base.current;},
+    open(options){
+      calls.push(options ?? null);
+      if(!options?.name) return base.open();
+      const w = new JSDOM("",{url:"https://example.test/cctv-photo"}).window;
+      let closed = false;
+      Object.defineProperty(w,"closed",{get:() => closed,configurable:true});
+      w.close = () => { if(closed) return; closed = true; w.dispatchEvent(new w.Event("pagehide")); };
+      w.focus = () => { w.focused = (w.focused || 0)+1; };
+      named = w; base.windows.push(w);
+      return w;
+    },
+  };
+  const ui = setup(t,{windows});
+  const steps = [];
+  ui.viewer.setCameraNavigation(delta => steps.push(delta));
+  assert.equal(ui.viewer.open(context),true);
+  const first = base.current, dialog = first.document.querySelector("dialog");
+  assert.equal(ui.viewer.open(context,{preferredPhotoUrl:"./a-south.jpg"}),true);
+  const second = named;
+  assert.ok(second && second !== first,"새 창을 연다");
+  assert.equal(first.closed,true,"옛 창은 닫는다");
+  assert.equal(calls[1].name,"firelane-cctv-photo-1");
+  assert.match(calls[1].features,/^popup=yes,width=1024,height=768,left=0,top=0,/,"옛 창의 자리와 크기를 그대로 쓴다");
+  assert.equal(dialog.ownerDocument,second.document,"사진창 요소를 새 창으로 옮긴다");
+  assert.equal(dialog.open,true,"옛 창을 닫아도 사진창은 열린 채다");
+  assert.equal(ui.closes.length,0,"닫힘으로 처리하지 않는다");
+  assert.equal(ui.viewer.getSelection().photo.url,"./a-south.jpg");
+  assert.equal(second.document.title,"CCTV 사진 · Fire-Lane");
+  assert.equal(second.focused,1);
+  // 키보드 연결도 새 창으로 옮긴다.
+  second.document.body.dispatchEvent(new second.KeyboardEvent("keydown",{key:"ArrowRight",bubbles:true,cancelable:true}));
+  assert.deepEqual(steps,[1]);
+  // 새 창을 닫으면 종전처럼 요소가 본 화면으로 돌아온다.
+  ui.viewer.close();
+  assert.equal(second.closed,true);
+  assert.equal(dialog.ownerDocument,ui.main.document);
+});
+
+test("최소화되었거나 크기를 읽을 수 없는 창은 기본 자리로 다시 연다",() => {
+  assert.equal(sameWindowFeatures({innerWidth:600,innerHeight:700,screenX:-32000,screenY:-32000}),null);
+  assert.equal(sameWindowFeatures({innerWidth:0,innerHeight:0,screenX:10,screenY:10}),null);
+  assert.equal(sameWindowFeatures(null),null);
+  assert.equal(sameWindowFeatures({innerWidth:600.4,innerHeight:700,screenX:-1200,screenY:40}),
+    "popup=yes,width=600,height=700,left=-1200,top=40,resizable=yes,scrollbars=yes");
 });

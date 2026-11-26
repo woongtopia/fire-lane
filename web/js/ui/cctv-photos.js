@@ -158,13 +158,28 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
   /* 사진창을 별도 창으로 옮긴다. 창을 열지 못하면(팝업 차단·문서 없음) 본 화면 안에 그대로 띄운다. */
   function hostInWindow(){
     if(!photoWindow || !dialog) return;
-    if(photoWindow.hosts?.(dialog)){ photoWindow.focus?.(); return; }
+    if(photoWindow.hosts?.(dialog)){ raiseWindow(); return; }
     unhost();
     const mounted = photoWindow.mount(dialog,{onClosed(){
       // 브라우저가 창을 닫을 때 이미지부터 정리하면 호스트가 빈 사진창을 본 화면으로 되돌린다.
       if(dialog?.open) close();
     }});
     if(!mounted) return;
+    hostedWindow = dialog.ownerDocument.defaultView;
+    hostedWindow.document.addEventListener("keydown",onKeyDown);
+    hostedWindow.addEventListener("resize",zoom.refresh);
+  }
+
+  /* 이미 별도 창에 떠 있으면 같은 자리의 새 창으로 다시 띄운다(2026-11-25 사용자 요청). 창이 바뀌면
+     키보드·크기 변경 연결을 새 창으로 옮긴다. 새 창을 못 열면 호스트가 기존 창을 앞으로 가져오기만 한다. */
+  function raiseWindow(){
+    if(typeof photoWindow.reopen !== "function"){ photoWindow.focus?.(); return; }
+    const before = hostedWindow;
+    if(!photoWindow.reopen()) return;
+    try {
+      before?.document.removeEventListener("keydown",onKeyDown);
+      before?.removeEventListener("resize",zoom.refresh);
+    } catch { /* 이미 닫힌 창 */ }
     hostedWindow = dialog.ownerDocument.defaultView;
     hostedWindow.document.addEventListener("keydown",onKeyDown);
     hostedWindow.addEventListener("resize",zoom.refresh);
@@ -902,8 +917,9 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
         dialog.setAttribute("open", "");
       }
     } else if(photoWindow?.hosts?.(dialog)){
-      // 이미 별도 창에 열려 있을 때 다른 CCTV를 누르면 사진만 바뀌고 창은 본 화면 뒤에 남았다(2026-11-10 사용자 요청).
-      photoWindow.focus?.();
+      // 이미 별도 창에 열려 있을 때 CCTV를 누르면 사진만 바뀌고 창은 본 화면 뒤에 남았다(2026-11-10 사용자 요청).
+      // 앞으로 가져오기만으로는 안 보이는 경우가 있어 같은 자리에 다시 띄운다(2026-11-25 사용자 요청).
+      raiseWindow();
     }
     refs.infoToggle.focus({preventScroll:true});
     notifyPhotoChange();
