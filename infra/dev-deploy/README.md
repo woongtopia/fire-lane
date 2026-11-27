@@ -1,14 +1,14 @@
 # 기존 EC2의 dev 자동 배포
 
-`dev` push의 `contract`가 성공하면 `.github/workflows/ec2-dev.yml`이 그 커밋을 기존 팀 시험 EC2에 배포한다. `main` 발표 배포와 GitHub Pages는 기존 절차를 유지한다. 구현·원격 설정·dev 반영·실제 첫 배포는 [이슈 #365](https://github.com/woongtopia/fire-lane/issues/365)의 근거로 구분한다. 현재 변경에는 기존 EC2 팀 화면의 HTTPS·인증 구성과 커밋 패키저를 재사용하기 위한 선행 파일, dev에 없던 3D 공통 API 촬영 분기가 포함된다. 최신 dev의 시나리오 저장·복원을 보존하며 3D 담당의 지정 승인을 거쳐 반영한다.
+`dev` push의 `contract`가 성공하면 `.github/workflows/ec2-dev.yml`이 그 커밋을 기존 팀 시험 EC2에 배포한다. `main` 릴리스 태그(v0.11~v0.13)는 별도 workflow로 ECS(https://firelane.co.kr)에 배포하며, 이 문서는 dev→팀 EC2 배포만 다룬다. GitHub Pages는 기존 절차를 유지한다. 자동 배포는 [이슈 #365](https://github.com/woongtopia/fire-lane/issues/365)에서 구현·반영했다.
 
-마지막으로 확인한 실제 배포 기록은 2026-11-11의 dev `23de477e`·DB head `62d54a7c83bf`다([EXP-20261111-02](../../data/field/experiments/EXP-20261111-02/inputs.md)). PR #450의 DB 변경을 백업·격리 복원 확인 뒤 수동 적용하고 같은 커밋의 API 이미지·GIS/3D 마운트·배포 state를 검증했다. [Actions `42975839671`의 2회차](https://github.com/woongtopia/fire-lane/actions/runs/42975839671/attempts/2) 성공은 이 수동 배포 버전의 재검증이다.
+현재 배포 버전은 Actions `ec2-dev.yml` 실행 기록과 서버 state로 확인한다. 아래 날짜별 기록은 당시 상태다. 2026-11-11 수동 배포 기록은 dev `23de477e`·DB head `62d54a7c83bf`다([EXP-20261111-02](../../data/field/experiments/EXP-20261111-02/inputs.md)). PR #450의 DB 변경을 백업·격리 복원 확인 뒤 수동 적용하고 같은 커밋의 API 이미지·GIS/3D 마운트·배포 state를 검증했다. [Actions `42975839671`의 2회차](https://github.com/woongtopia/fire-lane/actions/runs/42975839671/attempts/2) 성공은 이 수동 배포 버전의 재검증이다.
 
 PR #432 자동 배포 당시 기록(2026-11-10 15:18 KST)은 dev `2b01bbce`다. PR #432 병합 후 자동 배포가 `outcome=deployed`로 완료됐다([배포 로그](https://github.com/woongtopia/fire-lane/actions/runs/42767465713/job/129667208329)). DB 마이그레이션 변경은 없으며 DB head는 `e7c41a9d3b52`를 유지한다.
 
-PR #438의 DB 복구·배포 당시 기록(2026-11-10)은 dev `b43ad672`·DB `e7c41a9d3b52`다(EXP-20261110-02, [MASTER §12-8](../../docs/MASTER.md#12-8-배포)). PR #438의 새 열을 백업·격리 복원 검증 뒤 적용하고 같은 커밋의 API·GIS·3D를 반영했다. 로그인 없는 공통 공개 시연 모드를 유지하며 양쪽 dataset catalog는 SegFormer B2만 새 분석 선택으로 제공한다. 자동 배포 재실행은 `already_current`로 같은 버전의 재검증에 성공했다. 현재 실행 버전은 서버의 배포 state·이미지와 대조하며, 아래 날짜별 기록은 각 작업 당시 상태로 읽는다. 실제 브라우저의 사진→AI→경로 전체 흐름은 미검증이다.
+PR #438의 DB 복구·배포 당시 기록(2026-11-10)은 dev `b43ad672`·DB `e7c41a9d3b52`다(EXP-20261110-02, [MASTER §12-8](../../docs/MASTER.md#12-8-배포)). PR #438의 새 열을 백업·격리 복원 검증 뒤 적용하고 같은 커밋의 API·GIS·3D를 반영했다. 로그인 없는 공통 공개 시연 모드를 유지하며 양쪽 dataset catalog는 SegFormer B2만 새 분석 선택으로 제공한다. 자동 배포 재실행은 `already_current`로 같은 버전의 재검증에 성공했다. 현재 실행 버전은 서버의 배포 state·이미지와 대조하며, 아래 날짜별 기록은 각 작업 당시 상태로 읽는다. 2026-11-10 당시 실제 브라우저의 사진→AI→경로 전체 흐름은 미검증이었다.
 
-2026-11-11 개발 도구 분리([#451](https://github.com/woongtopia/fire-lane/issues/451), DECISIONS §423): API 점검 페이지와 3D 합성 편집기는 저장소·로컬 실행에 남기고 새 EC2 릴리스의 공개 경로와 배포 파일에서 제외한다. GIS·3D 통합 화면에 필요한 공용 코드는 계속 배포한다. 아래 설명은 작업 브랜치 구현 기준이며 dev 반영·실제 EC2 배포는 이슈의 완료 조건으로 별도 확인한다.
+2026-11-11 개발 도구 분리([#451](https://github.com/woongtopia/fire-lane/issues/451), DECISIONS §423): API 점검 페이지와 3D 합성 편집기는 저장소·로컬 실행에 남기고 새 EC2 릴리스의 공개 경로와 배포 파일에서 제외한다. GIS·3D 통합 화면에 필요한 공용 코드는 계속 배포한다. 이 분리는 dev와 EC2에 반영됐다.
 
 ## 흐름과 보호 조건
 
@@ -31,7 +31,7 @@ PR #438의 DB 복구·배포 당시 기록(2026-11-10)은 dev `b43ad672`·DB `e7
 
 `infra/dev-deploy`의 Terraform은 기존 인스턴스·버킷을 입력받아 GitHub OIDC와 배포 IAM만 관리하는 별도 state다. 기존 `infra/ec2-ai-test`의 EC2·네트워크 state를 옮기지 않는다. `terraform.tfvars.example`을 참고해 Git 제외 설정을 만들고 계획이 IAM/OIDC 추가만 포함하는지 확인한 뒤 적용한다. state·실제 계정 연결값은 Git에 넣지 않는다. 기존 OIDC가 있으면 `oidc_provider_arn`으로 재사용한다.
 
-출력 `github_repository_variables`의 여섯 값을 저장소 Actions Variables에 설정한다. 이 값은 대상·역할 식별자이며 비밀키가 아니다. workflow에 environment를 추가하면 OIDC subject가 바뀌므로 현재 dev ref 전용 신뢰 정책도 함께 검토해야 한다.
+출력 `github_repository_variables`의 다섯 값을 저장소 Actions Variables에 설정한다. 이 값은 대상·역할 식별자이며 비밀키가 아니다. workflow에 environment를 추가하면 OIDC subject가 바뀌므로 현재 dev ref 전용 신뢰 정책도 함께 검토해야 한다.
 
 IAM 신뢰 조건은 저장소의 실제 OIDC 형식과 일치해야 한다. `gh api repos/woongtopia/fire-lane/actions/oidc/customization/sub`로 확인하며, 현재 저장소는 `use_immutable_subject=true`이므로 소유자·저장소 고유 ID가 포함된 `repo:woongtopia@311095118/fire-lane@1317423769:ref:refs/heads/dev`만 허용한다. ID 없는 예전 형식은 인증에 실패한다([GitHub 공식 안내](https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws#configuring-the-role-and-trust-policy)). 다른 저장소·브랜치까지 허용하는 와일드카드로 넓히지 않는다. `configure-aws-credentials@v4`에는 지원하지 않는 `allowed-account-ids`를 전달하지 않으며 전송 도구의 STS 계정 확인으로 다른 계정의 S3·SSM 실행을 차단한다.
 
@@ -61,7 +61,7 @@ IAM 신뢰 조건은 저장소의 실제 OIDC 형식과 일치해야 한다. `gh
 }
 ```
 
-GitHub Actions는 매번 정확한 커밋의 서버 배포 도구를 전달하고 해시를 확인한다. 고정 fetch helper의 변경은 인프라 담당이 같은 경로에 별도 설치한다. 실제 첫 성공 전에는 자동 배포가 완료됐다고 기록하지 않는다.
+GitHub Actions는 매번 정확한 커밋의 서버 배포 도구를 전달하고 해시를 확인한다. 고정 fetch helper의 변경은 인프라 담당이 같은 경로에 별도 설치한다.
 
 ## 비용과 보관
 
@@ -69,7 +69,7 @@ GitHub Actions는 매번 정확한 커밋의 서버 배포 도구를 전달하�
 
 새 EC2·S3 버킷·ECR·CodeBuild·CodePipeline은 만들지 않는다. EC2의 SSM Run Command와 IAM/OIDC 자체는 추가 이용료가 없다([AWS SSM](https://docs.aws.amazon.com/systems-manager/latest/userguide/run-command.html), [AWS IAM](https://docs.aws.amazon.com/IAM/latest/UserGuide/introduction.html)). 기존 EC2·디스크·S3 사용량은 기존 요금 기준이며 임시 객체의 요청·보관 비용은 발생할 수 있다. 전송 객체와 서버의 전송 임시 폴더는 완료·실패 후 정리한다. S3 버전 관리가 켜지면 삭제 뒤 버전 보관 비용을 별도 확인한다.
 
-이 저장소는 비공개이므로 GitHub Actions는 계정의 무료 할당량을 사용하고 초과하면 GitHub 비용이 발생할 수 있다([공식 안내](https://docs.github.com/en/billing/concepts/product-billing/github-actions)). 기존 contract를 재사용하고 중복 검사·주기적 polling workflow를 추가하지 않는다. UV 캐시와 기존 EC2 Docker 캐시를 사용하며 API 입력이 같으면 재빌드하지 않는다.
+공개 저장소의 표준 GitHub Actions runner는 무료다([공식 안내](https://docs.github.com/en/billing/concepts/product-billing/github-actions)). 기존 contract를 재사용하고 중복 검사·주기적 polling workflow를 추가하지 않는다. UV 캐시와 기존 EC2 Docker 캐시를 사용하며 API 입력이 같으면 재빌드하지 않는다.
 
 2026-10-27 조회에서 조직의 기존 Actions 과금 예산은 월 10달러이며 `prevent_further_usage=true`였다. 이 상한은 변경하지 않았다. 한도에 도달하면 Actions 검사·배포가 중단될 수 있으며 EC2는 마지막 성공 버전을 유지한다. 실제 사용료는 GitHub Billing에서 확인한다.
 
@@ -100,7 +100,7 @@ gh workflow run ec2-dev.yml --ref dev --repo woongtopia/fire-lane
 
 2026-11-10 실제 수동 적용(EXP-20261110-02): PR #438의 `e7c41a9d3b52`로 멈춘 dev `b43ad672`를 사용자 승인 아래 반영했다. 변경 전후 백업의 격리 복원은 각각 잔여 불일치 0(원시 12는 기존 PostgreSQL CHECK 표기 차이)이었고 기존 46개 업무 표·14,070행의 원래 열 지문과 권한 검사 1,100개 통과를 확인했다. DB·인증서 볼륨·환경·비밀 설정을 보존하고 새 API 이미지·웹 마운트·상태 검증 뒤 state를 갱신했다. 외부 GIS·3D·API 점검 화면과 photo-mode는 200, 두 catalog는 B2 한 개를 반환했다. [Actions `42761790178`의 재실행 2회차](https://github.com/woongtopia/fire-lane/actions/runs/42761790178/attempts/2)와 SSM이 성공했다. 서버의 `already_current`는 수동 배포한 버전의 재검증이며 새로운 서비스 교체는 아니다. 공개 GIS·3D와 변경 JS 자산의 SHA-256이 목표 커밋과 일치했고 이번 서버 전송 폴더·S3 임시 객체 정리도 확인했다. 실제 촬영·AI·경로 전체 시연은 미검증이며 세부는 [MASTER §12-8](../../docs/MASTER.md#12-8-배포)을 따른다.
 
-2026-11-03 당시 dev EC2는 팀원 4명의 로그인만 허용하는 개발 환경이었고, 같은 날 PR #403의 공개 시연 모드가 자동 배포된 뒤 11/5 dev `02494eb2`까지 로그인 없는 공개 모드로 운영한 기록이 있다. 당시 사용자 요청으로 멘토 계정을 제거한 뒤 해당 로그인 401과 팀원 4명의 정상 로그인을 재확인했다. main은 이후 누구나 도착지 입력·촬영·AI 분석·경로 결과의 같은 흐름을 사용하게 하는 방향이며 공개 기능을 조회만으로 제한하지 않는다. 이 임시 개발용 접근 제한을 main 공개 정책으로 확정하지 않는다. 앞의 11/3 수동 배포 자체에는 공개 모드 전환·DaCUP 런타임·브라우저 전체 시연 검증이 포함되지 않았다.
+2026-11-03 당시 dev EC2는 팀원 4명의 로그인만 허용하는 개발 환경이었고, 같은 날 PR #403의 공개 시연 모드가 자동 배포된 뒤 11/5 dev `02494eb2`까지 로그인 없는 공개 모드로 운영한 기록이 있다. 당시 사용자 요청으로 멘토 계정을 제거한 뒤 해당 로그인 401과 팀원 4명의 정상 로그인을 재확인했다. main은 ECS 운영 버전으로 배포됐다(v0.11~v0.13). 누구나 도착지 입력·촬영·AI 분석·경로 결과의 같은 흐름을 사용하며 공개 기능을 조회만으로 제한하지 않는다. 이 임시 개발용 접근 제한을 main 공개 정책으로 확정하지 않는다. 앞의 11/3 수동 배포 자체에는 공개 모드 전환·DaCUP 런타임·브라우저 전체 시연 검증이 포함되지 않았다.
 
 ## 로컬 확인
 
