@@ -75,7 +75,7 @@ uv run python tools/serve.py
 이 단계는 웹 확인용이다. AI 모델·원천 데이터·DB·토큰은 필요한 기능에 맞춰 별도로 준비한다.
 잠금 파일·설치 조건은 [개발 환경 준비](docs/MASTER.md#14-1-받자마자-한-번),
 사진 AI는 [웹 안내](web/README.md#로컬-사진-ai-실행),
-DB→API→웹 연결은 [로컬 시연 순서](infra/api/README.md#로컬-시연-순서db--api--웹--분석-작업자)를 따른다.
+DB→API→웹 연결은 [로컬 시연 순서](infra/api/DETAILS.md#로컬-시연-순서db--api--웹--분석-작업자)를 따른다.
 
 ## 필요한 문서 찾기
 

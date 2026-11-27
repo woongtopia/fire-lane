@@ -44,6 +44,8 @@ DOCS = [ROOT / "README.md", ROOT / "docs/MASTER.md",
         ROOT / "docs/PLAN.md", ROOT / "docs/DECISIONS.md",
         ROOT / "src/firelane/README.md", ROOT / "web/README.md",
         ROOT / "infra/api/README.md", ROOT / "scene3d/README.md",
+        ROOT / "src/firelane/DETAILS.md", ROOT / "web/DETAILS.md",
+        ROOT / "infra/api/DETAILS.md", ROOT / "scene3d/DETAILS.md",
         ROOT / ".github/pull_request_template.md"]
 NUMBERED_DOCS = [ROOT / "docs/MASTER.md", ROOT / "docs/PLAN.md",
                  ROOT / "docs/DECISIONS.md"]

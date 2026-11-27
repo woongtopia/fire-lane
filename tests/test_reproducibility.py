@@ -206,6 +206,9 @@ def test_no_fifth_doc():
         "scene3d/README.md",            # 3D 편집·시연·촬영 실행 안내
         "infra/dev-deploy/README.md",   # 기존 EC2 자동 배포 설치·실행·중지 안내
         "src/firelane/README.md",       # 대장 작성법 · kind 표
+        # README를 짧게 줄이며 옮긴 개발자용 상세 기록. 각 README가 가리킨다
+        "web/DETAILS.md", "scene3d/DETAILS.md", "infra/api/DETAILS.md",
+        "infra/dev-deploy/DETAILS.md", "infra/s3-test/DETAILS.md", "src/firelane/DETAILS.md",
         "data/field/fieldsheet.md",     # 야장. 들고 나가는 종이다
         # 관리카드 전사·제원 출처 참고자료다. 판정 규약 정본이 아니다(DECISIONS §269).
         "data/field/fire_vehicle_cards_README.md",

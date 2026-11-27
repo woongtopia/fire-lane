@@ -584,7 +584,7 @@ def test_docs_point_at_the_real_package():
     """
     stale = []
     targets = ["README.md", "docs/MASTER.md", "docs/PLAN.md",
-               "sources.yaml", "web/config.js", "web/README.md"]
+               "sources.yaml", "web/config.js", "web/README.md", "web/DETAILS.md"]
     for rel in targets:
         p = ROOT / rel
         if not p.exists():

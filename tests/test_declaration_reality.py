@@ -244,7 +244,7 @@ COUNTS = (
     ("제공기관 폴더", _count_providers,
      ("README.md", "docs/MASTER.md", "tools/scan_data.py"), "{n}폴더"),
     ("web/js 모듈", _count_js_modules,
-     ("README.md", "docs/MASTER.md", "web/README.md"), "{n}개 모듈"),
+     ("README.md", "docs/MASTER.md", "web/README.md", "web/DETAILS.md"), "{n}개 모듈"),
 )
 
 
