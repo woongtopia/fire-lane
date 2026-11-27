@@ -115,6 +115,9 @@ LINK_SOURCES = (
     *RUN_READMES, "docs/MASTER.md", "docs/PLAN.md", "docs/PRD.md", "docs/CONNECT.md",
     "docs/ROI_PROGRESS.md", "outputs/*.md", "web/README.md", "src/firelane/README.md",
     "infra/s3-test/README.md", "AGENTS.md", "CLAUDE.md",
+    # README를 짧게 줄이며 옮긴 개발자용 상세 기록도 같은 링크 규칙을 따른다.
+    "web/DETAILS.md", "scene3d/DETAILS.md", "infra/api/DETAILS.md",
+    "infra/dev-deploy/DETAILS.md", "infra/s3-test/DETAILS.md", "src/firelane/DETAILS.md",
 )
 
 
