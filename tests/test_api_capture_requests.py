@@ -259,6 +259,45 @@ def create(client, key="round-1", **values):
     return client.post("/api/v1/capture-requests", headers=headers(key=key), json=create_body(**values))
 
 
+def test_team_added_site_can_enter_simulation_capture_round_without_opening_other_ids(monkeypatch):
+    """저장만 대역으로 바꾸고 실제 라우터·데이터셋·카메라 검사를 통과시킨다."""
+    from firelane_api.features import capture_requests as routes
+
+    added = "CCTV-b2353ec753b15bbb98ab7609644b2641"
+    calls = []
+    tx = object()
+
+    def save(transaction, values):
+        assert transaction is tx
+        calls.append(values)
+        return {"capture_request_id": "capture-request-" + "a" * 32, "camera_ids": values["camera_ids"]}
+
+    def execute(request, *, payload, action):
+        assert payload["camera_ids"] == [added]
+        return action(tx)
+
+    monkeypatch.setattr(capture_requests, "create", save)
+    monkeypatch.setattr(routes, "execute_idempotent", execute)
+    app = create_app(public_demo=True, photo_camera_ids=frozenset({CAMERA_ID}),
+                     real_camera_ids=frozenset({added}))
+    with TestClient(app) as client:
+        stamp = {"X-Dataset-Id": "simulation", "Idempotency-Key": "team-added-site"}
+        body = create_body(camera_ids=[added])
+        response = client.post("/api/v1/capture-requests", headers=stamp, json=body)
+        assert response.status_code == 201, response.text
+        assert response.json()["camera_ids"] == [added]
+        assert calls[0]["camera_ids"] == [added]
+        assert calls[0]["scenario_id"] == body["scenario_id"]
+        unknown = client.post("/api/v1/capture-requests", headers=stamp,
+                              json=create_body(camera_ids=["CCTV-" + "f" * 32]))
+        assert unknown.status_code == 422
+        assert unknown.json()["error"]["fields"]["camera_ids"]
+        real = client.post("/api/v1/capture-requests", headers=stamp | {"X-Dataset-Id": "real"}, json=body)
+        assert real.status_code == 422
+        assert real.json()["error"]["fields"]["X-Dataset-Id"]
+        assert len(calls) == 1
+
+
 @pytest.mark.parametrize("old", ["cfg-segformer-b0-corridor-v1", DACUP_CONFIG_ID])
 def test_retired_config_replays_accepted_response_but_cannot_create_round(pg, monkeypatch, old):
     body = create_body(config_id=old)

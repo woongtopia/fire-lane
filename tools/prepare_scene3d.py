@@ -65,6 +65,7 @@ def _inputs(repo, gis, cameras):
         site=repo / gis.BASE_PATH, scope=repo / gis.SCOPE_PATH,
         building_ledger=repo / gis.LEDGER_PATH,
         base_cameras=repo / cameras.BASE_CAMERAS_PATH, source=repo / cameras.SOURCE_PATH,
+        team_source=repo / cameras.TEAM_SOURCE_PATH,
     )
     snapshots = {key: path.read_bytes() for key, path in paths.items()}
     parsed = {key: _json(data) for key, data in snapshots.items() if key != "building_ledger"}
@@ -269,7 +270,7 @@ def prepare_scene3d(repo: Path = REPO) -> tuple[str, ...]:
     hashes_for_camera = {**hashes, "gis_expansion": _digest(gis_data)}
     expected_camera = cameras.make_payload(
         parsed["site"], parsed["base_cameras"], expansion, parsed["scope"],
-        parsed["source"], hashes_for_camera,
+        parsed["source"], hashes_for_camera, parsed["team_source"],
     )
     _, existing_camera = _read_output(repo / CAMERA_OUTPUT)
     if existing_camera != expected_camera:

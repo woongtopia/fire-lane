@@ -1,0 +1,126 @@
+{
+  "experiment_id": "EXP-20261124-01",
+  "source_commit": "9ad05adcc39b9ba1c4a523a4d6e37a0fc97aadf5",
+  "scope": "Local Windows ECS web package, read-only simulation import. No live API or deployment.",
+  "browser": "Chrome/157.0.8103.79",
+  "canvas": true,
+  "original_rejected": true,
+  "rows": [
+    {
+      "name": "시나리오 20",
+      "ok": true,
+      "objects": 1,
+      "virtual_cameras": 0,
+      "faults": 0,
+      "differences": [],
+      "changed_subfields": {},
+      "numeric_view_max": 0,
+      "non_view_or_non_numeric": false
+    },
+    {
+      "name": "시나리오 19",
+      "ok": true,
+      "objects": 0,
+      "virtual_cameras": 0,
+      "faults": 0,
+      "differences": [],
+      "changed_subfields": {},
+      "numeric_view_max": 0,
+      "non_view_or_non_numeric": false
+    },
+    {
+      "name": "시나리오 18",
+      "ok": true,
+      "objects": 5,
+      "virtual_cameras": 0,
+      "faults": 0,
+      "differences": [
+        "view"
+      ],
+      "changed_subfields": {
+        "view": [
+          "position"
+        ]
+      },
+      "numeric_view_max": 7.105427357601002e-15,
+      "non_view_or_non_numeric": false
+    },
+    {
+      "name": "시나리오 17",
+      "ok": true,
+      "objects": 0,
+      "virtual_cameras": 0,
+      "faults": 0,
+      "differences": [],
+      "changed_subfields": {},
+      "numeric_view_max": 0,
+      "non_view_or_non_numeric": false
+    },
+    {
+      "name": "시나리오 16",
+      "ok": true,
+      "objects": 891,
+      "virtual_cameras": 0,
+      "faults": 0,
+      "differences": [],
+      "changed_subfields": {},
+      "numeric_view_max": 0,
+      "non_view_or_non_numeric": false
+    },
+    {
+      "name": "시나리오 15",
+      "ok": true,
+      "objects": 891,
+      "virtual_cameras": 0,
+      "faults": 0,
+      "differences": [],
+      "changed_subfields": {},
+      "numeric_view_max": 0,
+      "non_view_or_non_numeric": false
+    },
+    {
+      "name": "시나리오 14",
+      "ok": true,
+      "objects": 0,
+      "virtual_cameras": 0,
+      "faults": 0,
+      "differences": [],
+      "changed_subfields": {},
+      "numeric_view_max": 0,
+      "non_view_or_non_numeric": false
+    },
+    {
+      "name": "시나리오 13",
+      "ok": true,
+      "objects": 1,
+      "virtual_cameras": 0,
+      "faults": 0,
+      "differences": [],
+      "changed_subfields": {},
+      "numeric_view_max": 0,
+      "non_view_or_non_numeric": false
+    },
+    {
+      "name": "시나리오 12",
+      "ok": true,
+      "objects": 0,
+      "virtual_cameras": 0,
+      "faults": 0,
+      "differences": [],
+      "changed_subfields": {},
+      "numeric_view_max": 0,
+      "non_view_or_non_numeric": false
+    }
+  ],
+  "http_errors": [
+    {
+      "url": "/favicon.ico",
+      "status": 404
+    }
+  ],
+  "page_errors": [],
+  "console_errors": [],
+  "network_failures": [],
+  "blocked_requests": [],
+  "code": 0
+}

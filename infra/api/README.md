@@ -315,7 +315,7 @@ uv run --no-sync python tools/storage_reconcile.py --dataset simulation --older-
 
 Docker는 API와 라이브러리를 같은 실행 환경으로 묶고, Compose는 API와 DB를 함께 실행한다. `infra/api/Dockerfile`은 API용이고 기존 루트 `Dockerfile`은 GIS 데이터 생성용이다. 이 단계는 #256의 로컬 실행 기반이며 AWS 배포·사진 분석 통합 완료가 아니다.
 
-먼저 위의 DB 계정·마이그레이션과 `.secrets/api_tokens.json`을 준비한다. 기본 구성의 API에는 이 토큰 설정과 `postgres_api_password.txt` 두 파일만 읽기 전용으로 제공한다. S3를 선택하면 아래 절의 두 파일을 추가한다. 관리자·마이그레이션 계정 비밀번호는 API에 제공하지 않는다. 비밀 파일과 Terraform state는 API 빌드 입력에서 제외한다. 사진·촬영 요청의 `camera_id` 검사용 CCTV 대장(`web/data/cctv.geojson`)과 real 전용 팀 추가 지점(`web/real-cctv-sites.geojson`)은 이미지에 복사하고 `docker-compose.yml`이 `--photo-camera-catalog`·`--real-camera-sites`로 그 경로를 넘긴다(DECISIONS §347·§453). 개발용 검사 도구 없이 기존 잠금 파일의 `api`·`db` 의존성을 설치하며, 현재 프로젝트 공통 GIS 의존성도 함께 설치된다.
+먼저 위의 DB 계정·마이그레이션과 `.secrets/api_tokens.json`을 준비한다. 기본 구성의 API에는 이 토큰 설정과 `postgres_api_password.txt` 두 파일만 읽기 전용으로 제공한다. S3를 선택하면 아래 절의 두 파일을 추가한다. 관리자·마이그레이션 계정 비밀번호는 API에 제공하지 않는다. 비밀 파일과 Terraform state는 API 빌드 입력에서 제외한다. 사진·촬영 요청의 `camera_id` 검사용 CCTV 대장(`web/data/cctv.geojson`)과 real·simulation 공통 팀 추가 지점(`web/real-cctv-sites.geojson`, 기존 옵션명 유지, DECISIONS §459)은 이미지에 복사하고 `docker-compose.yml`이 `--photo-camera-catalog`·`--real-camera-sites`로 그 경로를 넘긴다(DECISIONS §347·§453). 개발용 검사 도구 없이 기존 잠금 파일의 `api`·`db` 의존성을 설치하며, 현재 프로젝트 공통 GIS 의존성도 함께 설치된다.
 
 ```powershell
 $env:FIRELANE_API_IDEMPOTENCY_WAIT_MS = "1000" # 로컬 시험값. 운영값은 #243에서 결정
@@ -373,6 +373,78 @@ EC2처럼 프로젝트 가상환경이 없는 서버는 기본 `python3`(3.9 이
 2026-10-21 로컬 DB와 기존 EC2 DB에서 실제 백업·격리 복원 대조를 통과했다. 로컬은 마이그레이션 적용 전후 각각 확인했고, 변조한 백업은 복원 전에 거부되며 지문을 바꾼 manifest는 해당 표 이름으로 불일치가 보고되는 것도 확인했다. 상세 결과는 [MASTER §18-9](../../docs/MASTER.md#18-9-db-확장)를 따른다.
 
 2026-11-03 복원 비교 보완(DECISIONS §408): 새 백업은 원시 CHECK 정의·snapshot 지문을 보존하면서 PostgreSQL의 `pg_get_constraintdef(oid, true)` 보조 비교값을 함께 기록한다. 같은 PostgreSQL 이미지에서 복원했고 양쪽에 확인 가능한 보조값이 있을 때만 CHECK의 괄호 표현 차이를 구분한다. 원시 불일치 수와 보조 비교로 일치한 제약을 결과에 남기며 행·권한·그 밖의 구조 차이는 그대로 실패한다. 보조값이 없는 기존 백업은 엄격 비교를 유지한다. 기존 백업의 manifest나 지문을 고쳐 통과시키지 말고, 원본 DB를 사용할 수 있으면 최신 도구로 새 백업을 받아 다시 확인한다. `schema_changed_manual_backup_migration_required`는 이 복원 실패와 별개인 배포 사전 중단이며 [자동 배포 절차](../dev-deploy/README.md#중지와-실패-확인)를 따른다.
+
+## 운영 ECS 버전 태그 배포
+
+팀원 승인과 검사를 마친 dev → main 릴리스에 사람이 새 버전 태그를 붙인다. 버전은 `v0.12`, `v0.12.1` 형태를 쓴다. 운영 대상은 서울 리전의 `firelane-main` 서비스다. 개발 EC2는 기존의 dev 검사 성공 이벤트로 배포한다. [팀 릴리스 절차](../../docs/MASTER.md#12-8b-릴리즈-절차)
+
+### 배포 시작
+
+GitHub에서 릴리스 PR이 main에 병합된 것을 확인한다. 로컬에서 아래와 같이 병합된 커밋과 선택한 버전 번호를 확인한 뒤 태그 하나를 올린다. 예시의 버전 번호는 사용할 새 버전으로 바꾼다.
+
+```bash
+git fetch origin main --tags
+git log -1 --oneline origin/main
+git tag -a v0.12 origin/main -m "FireLane v0.12"
+git push origin refs/tags/v0.12
+```
+
+GitHub Actions의 **운영 버전 태그 배포**에서 결과를 확인한다. 워크플로는 GitHub의 현재 태그, 이벤트 커밋과 main의 병합 이력을 대조한다. 웹은 태그의 GIS·3D 자료를 생성하고, API는 태그의 코드와 체크섬이 고정된 모델을 사용한다. 두 이미지를 `firelane/main-web`과 `firelane/main-api`에 올린 뒤, 현재 태스크 정의의 배포 설정을 복사해 두 이미지 주소만 새 다이제스트로 교체한다.
+
+ECS가 목표 리비전에 안정화되면 실행 중인 컨테이너의 이미지, 운영 HTTPS의 GIS·3D 문서와 시나리오 API를 확인한다. UI에서 장면을 복원하는 전체 브라우저 검증은 버전별 시연 검수에서 수행한다. 운영 데이터베이스 마이그레이션이 필요한 릴리스는 기존 서비스와 호환되도록 별도로 준비한다.
+
+### 재시도와 복구
+
+운영 3D 자료는 태그 소스와 잠금 파일을 사용해 Windows에서 생성한다. 같은 자료를 Linux에서 생성했을 때 표시 좌표 한 곳이 1mm 달라져 저장 시나리오의 지문이 바뀐 사례가 있다. Linux는 같은 실행에서 받은 웹 빌드 파일의 SHA-256을 검증하고 이미지를 만든다. GitHub의 중간 빌드 파일 보관 기간은 하루다. 보관 기간이 지난 실패 건은 전체 작업을 다시 실행한다.
+
+생성 결과가 [운영 장면 지문](../ecs/release/scene-fingerprint.txt)과 다르면 ECS 갱신 전에 중단한다. 장면 자료를 의도적으로 바꾸는 버전은 기존 시나리오의 호환본을 확인한 뒤 태그 소스에 새 기준을 반영한다. 배포 후에는 운영 도메인의 실제 지문도 빌드 결과와 대조한다.
+
+#### 장면이 바뀌는 릴리스의 시나리오 준비
+
+1. 운영의 `/scene3d/integrated/scene-version.json`에서 현재 지문을 확인한다. `X-Dataset-Id: simulation`으로 `GET /api/v1/scenarios`의 마지막 페이지까지 조회하고, 현재 지문과 일치하는 각 시나리오의 `content_path`에서 원본 JSON을 별도 폴더에 보관한다.
+2. 릴리스할 커밋의 Windows 작업 폴더에서 다음 명령을 실행한다. 원본마다 다른 출력 이름을 사용한다. 결과가 `blocked`이면 보고서에 나온 배치·가상 CCTV·방향을 검토한다.
+
+   ```powershell
+   uv run --locked python tools/prepare_scene3d.py
+   node tools/build_scene_version.mjs --check
+   node tools/migrate_scene_scenario.mjs --input C:/Temp/scenarios/source.json --output C:/Temp/scenarios/candidate.json --report C:/Temp/scenarios/check.json
+   ```
+
+3. 후보 버전의 3D 화면에서 **파일 불러오기**로 호환 사본을 열고 배치·카메라·시점을 확인한다. 검증한 사본의 장면 지문을 Windows 릴리스 웹 패키지의 `scene-version.json`과 대조한다.
+4. 운영 반영 시 원본은 보존하고 호환 사본을 **새 시나리오**로 등록한다. 태그를 찍기 전에 `POST /api/v1/scenarios`로 검증한 JSON과 해당 장면의 PNG 미리보기를 `simulation`에 등록한다. 같은 등록을 재시도할 때는 같은 멱등 키를 사용한다. 새 ID·지문과 다시 조회한 내용을 사본과 대조한다. 가상 카메라가 있으면 새 시나리오의 카메라 목록도 확인한다. [시나리오 API §3.6](../../outputs/09_API명세서.md#36-3d-시나리오-저장미리보기-목록)
+
+#### 공개 사이트가 읽기 전용일 때의 운영자 등록
+
+위 1~3단계를 마친 운영자는 원본의 `scenario_id`, 호환 JSON, 그 장면에서 캡처한 PNG를 준비한다. 아래 명령은 로컬에서 제출할 묶음의 SHA-256을 계산한다. `--bucket`을 추가하면 서울 리전의 `firelane` AWS 프로필로 제출한다. 버킷 이름은 운영 Terraform이 참조하는 비공개 미디어 버킷을 사용한다.
+
+```powershell
+uv run --locked --extra api python infra/ecs/release/submit_scenario.py --source-id $sourceId --document $document --thumbnail $thumbnail
+uv run --locked --extra api python infra/ecs/release/submit_scenario.py --source-id $sourceId --document $document --thumbnail $thumbnail --bucket $mediaBucket
+aws stepfunctions describe-execution --execution-arn $executionArn --profile firelane --region ap-northeast-2 --query status
+```
+
+두 번째 명령이 출력한 실행 ARN을 `$executionArn`에 넣는다. Terraform 출력 `scenario_registration_operator_policy`에는 지정 운영자에게 필요한 S3 조건부 업로드, 해당 Step Functions 실행·상태 조회 권한이 들어 있다. 등록 작업은 묶음의 지문을 대조하고, 작업 정의에 고정된 운영 API 이미지에서 `simulation` 시나리오를 등록하고 다시 읽는다. 가상 카메라가 들어간 사본은 카메라 등록도 필요해서 이 작업이 저장 전에 중단한다. 호출자는 AWS의 `StartExecution` 기록에서, 새 시나리오 ID와 API 작업 주체는 전용 CloudWatch 로그에서 확인한다. 같은 파일로 재시도하면 같은 멱등 키를 사용한다.
+
+작업이 `SUCCEEDED`이면 공개 보관함에서 새 ID의 문서·미리보기와 기존 목록을 확인한다. 실패한 실행은 전용 로그 `/firelane/main/scenario-registration`를 확인한다. 썸네일 생성 후 DB 저장이 실패해 보상 삭제가 필요한 경우에는 기존 저장소 장부의 실패 기록을 따라 별도로 처리한다. [제출 도구](../ecs/release/submit_scenario.py) · [등록 작업의 권한과 네트워크](../ecs/service/scenario_registration.tf)
+
+운영 보관함에 저장본이 있으면 배포 작업은 새 지문에 맞는 항목이 한 개 이상 있는지 **새 서비스 태스크 정의 등록 전** 확인한다. 운영 도메인의 장면과 API 목록은 교체 후에도 다시 검사한다. [배포 코드](../ecs/release/deploy.py)
+
+이미지 빌드 중 하나가 실패하면 ECS는 기존 버전을 계속 제공한다. 실패한 실행을 GitHub에서 재실행하면 이미 올라간 이미지의 Git 커밋·버전 라벨을 확인하고 남은 작업을 진행한다. ECR의 운영 태그는 덮어쓸 수 없다. 실행 중인 서비스보다 낮은 버전의 재배포는 거부한다.
+
+ECS는 새 태스크의 상태 검사가 실패하면 이전 정상 배포로 복구한다. 배포 스크립트도 실제 태스크와 운영 HTTPS를 확인하고, 검사가 실패하면 이전 리비전으로 복구를 요청한 뒤 상태를 확인한다. GitHub 실행 로그에서 복구 결과를 확인하고 원인을 수정한 후 재시도한다. [태그 이벤트](../../.github/workflows/ecs-main-tag.yml) · [배포 작업](../../.github/workflows/ecs-main-release.yml) · [검증·복구 코드](../ecs/release/deploy.py)
+
+### AWS 연결
+
+GitHub에는 기존 저장소 변수 `AWS_DEPLOY_ACCOUNT_ID`를 사용한다. AWS는 저장소의 버전 태그와 보호된 main에 있는 재사용 워크플로가 일치할 때만 `firelane-github-main-release` 역할의 임시 권한을 발급한다. 개발 역할과 운영 역할은 별도로 관리한다. 서비스 주소는 [운영 GIS](https://firelane.co.kr/)와 [3D 보관함](https://firelane.co.kr/scene3d/integrated/)이다.
+
+### ECS 인프라 변경
+
+1. 운영 프로필 `firelane`로 로그인하고 `TF_VAR_aws_account_id`에 팀이 확인한 운영 AWS 계정 번호를 설정한다. 공용 S3 backend 설정 파일의 경로를 사용해 `infra/ecs/service/`에서 `terraform init -backend-config="<backend.hcl 경로>" -backend-config="key=main/service.tfstate"`를 실행한다.
+2. 실행 중인 GitHub 운영 태그 배포가 끝난 뒤 `terraform plan`으로 변경 범위를 검토한다. 인프라를 적용하는 동안 운영 태그 배포를 시작하지 않는다. 새 릴리스나 롤백이 생기면 계획을 다시 만든다.
+3. Terraform은 서비스가 실제 사용하는 태스크 리비전에서 두 이미지 digest를 읽는다. 환경 변수, 헬스체크, 메모리 등 실행 설정을 변경할 때도 이 이미지를 이어 쓴다. 최신 ACTIVE 리비전이 서비스와 다르면 적용을 중단한다. 실패한 배포가 롤백된 경우 서비스와 작업 이력을 확인하고 미사용 리비전을 정리하거나 후속 태그가 정상 배포된 뒤 다시 계획한다.
+4. 서비스가 없는 빈 클러스터에 최초 구성할 때만 `bootstrap_image_digests`에 검증된 `api`, `web`의 ECR digest를 제공하고, 성공하면 해당 입력을 제거한다. 기존 서비스가 있으면 현재 서비스에서 읽는 기본 동작을 사용한다.
+
+[서비스 구성](../ecs/service/service.tf) · [운영 배포 역할](../ecs/service/release_iam.tf) · [서울 RDS 공개 CA](https://truststore.pki.rds.amazonaws.com/ap-northeast-2/ap-northeast-2-bundle.pem)
 
 ## 선택형 AI Docker 실행환경 준비
 

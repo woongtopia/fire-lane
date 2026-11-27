@@ -122,10 +122,10 @@ export function createPhotoReview({store=createManualJudgments(),photoStore,getF
 
   // 목록의 상태 조회는 모든 사진의 원본 다운로드를 시작하지 않는다.
   // 유효한 사람 판단은 기존 currentRecord의 차량·사진·도로 근거 검증을 그대로 거친다.
-  function getRoadState(roadId){
+  function getRoadState(roadId,photo=null,proof=null){
     const record = roadId ? currentRecord(roadId) : null;
     const feature = roadId && getFeatures()?.find(item=>item.properties?.seg_uid === roadId);
-    const described = describeOriginal(roadId,vehicle,feature);
+    const described = describeOriginal(roadId,vehicle,feature,photo,proof);
     return {
       originalText:typeof described === "string" ? described : described?.text || "AI 원본: 확인할 결과 없음",
       originalPassability:typeof described === "object" && described?.passability || "미상",
@@ -188,9 +188,11 @@ export function createPhotoReview({store=createManualJudgments(),photoStore,getF
       if(photo?.example) return {enabled:false,record:null,message:"예시 사진은 판단을 저장할 수 없습니다."};
       const roadId = road?.status === "ready" ? road.roadId : null;
       const bound = roadId && photo ? context(photo.url,roadId) : null;
-      const original = getRoadState(roadId), {record} = original;
+      const record = roadId ? currentRecord(roadId) : null;
+      const shared = incident?.usesServer ? incident.state(photo,roadId,vehicle,record) : null;
+      // 사진창에는 선택 사진의 검증 근거를 전달한다. 목록·경로의 도로별 요약은 그대로 둔다.
+      const original = getRoadState(roadId,photo,shared?.photoEvidence);
       if(incident?.usesServer){
-        const shared=incident.state(photo,roadId,vehicle,record);
         const reassess=!incident.authoritative && roadId && frames.inspect(roadId,reviewVehicleKey(vehicle))?.reviewReason==="persistent_frame_change";
         const message=shared.enabled && !bound ? (evidence.get(photo?.url)?.status==="error"
           ? "근거 사진을 불러오지 못했습니다." : "사진 근거를 확인하는 중입니다.") : shared.message;

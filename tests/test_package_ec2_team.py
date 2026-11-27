@@ -34,6 +34,7 @@ cameras = {"kind":"CCTV_AREA_EXPANSION", "version":1,
            "base_cameras_sha256":sha("scene3d/cctv/generated/cameras.json"),
            "gis_expansion_sha256":sha("scene3d/gis/generated/expansion.json"),
            "source":{"path":"web/data/cctv.geojson", "sha256":sha("web/data/cctv.geojson")},
+           "team_source":{"path":"web/real-cctv-sites.geojson", "sha256":sha("web/real-cctv-sites.geojson")},
            "selection":scope}
 (root / "scene3d/cctv/generated/camera-expansion.json").write_text(json.dumps(cameras), encoding="utf-8")
 version = {"format":"firelane.scene3d-version", "version":1,
@@ -85,6 +86,8 @@ def source(tmp_path):
         "Dockerfile": "FROM scratch\n",
         "sources.yaml": "sources: []\n",
         "src/firelane_api/__init__.py": "# API code\n",
+        "src/contracts/__init__.py": "# committed contract package\n",
+        "src/contracts/cctv.py": "CONTRACT_ORIGIN = 'committed'\n",
         "src/contracts/scene_package_draft.json": "{}\n",
         "src/contracts/placement_policy_draft.json": "{}\n",
         "tools/serve.py": "from console_output import safe_stdout\n",
@@ -98,6 +101,7 @@ def source(tmp_path):
         "web/data/buildings.geojson": '{"features":[]}\n',
         "web/data/poi.geojson": '{"features":[]}\n',
         "web/data/cctv.geojson": '{"features":[]}\n',
+        "web/real-cctv-sites.geojson": '{"type":"FeatureCollection","features":[]}\n',
         "web/assets/demo/cctv/published.jpg": b"published derivative",
         "web/data/ortho/1/2/3.jpg": b"runtime map tile",
         "web/README.md": "not a runtime file",
@@ -160,6 +164,8 @@ def test_package_uses_commit_and_excludes_local_settings_raw_inputs_and_document
                 "tools/console_output.py", "migrations/script.py.mako", *GENERATED} <= paths
         assert "web/assets/demo/cctv/published.jpg" in paths
         assert "web/data/ortho/1/2/3.jpg" in paths
+        for camera_source in ("web/data/cctv.geojson", "web/real-cctv-sites.geojson"):
+            assert archive.extractfile(camera_source).read() == (repo / camera_source).read_bytes()
         assert "scene3d/vehicles/generated/vehicle.glb" in paths
         assert "tools/unrelated_report.py" not in paths
         assert "data/processed/segments.geojson" not in paths
@@ -177,7 +183,7 @@ def test_package_uses_commit_and_excludes_local_settings_raw_inputs_and_document
     assert all(item["origin"] == "generated" for item in manifest["files"] if item["path"] in GENERATED)
     assert {item["path"] for item in manifest["preparation_inputs"]} >= {
         "data/processed/segments.geojson", "scene3d/data/building_ledger.csv",
-        "tools/build_scene_version.mjs"}
+        "tools/build_scene_version.mjs", "web/data/cctv.geojson", "web/real-cctv-sites.geojson"}
     for line in (output / "SHA256SUMS").read_text().splitlines():
         digest, name = line.split("  ", 1)
         assert hashlib.sha256((output / name).read_bytes()).hexdigest() == digest
@@ -246,7 +252,8 @@ def test_dirty_runtime_sources_cannot_be_mislabeled_with_a_commit(source, tmp_pa
     assert not (tmp_path / "output").exists()
 
 
-def test_preparation_cannot_change_archived_committed_sources(source, tmp_path, monkeypatch):
+@pytest.mark.parametrize("relative", ["web/index.html", "web/data/cctv.geojson", "web/real-cctv-sites.geojson"])
+def test_preparation_cannot_change_archived_committed_sources(source, tmp_path, monkeypatch, relative):
     import package_ec2_team as module
 
     repo, commit = source
@@ -254,7 +261,7 @@ def test_preparation_cannot_change_archived_committed_sources(source, tmp_path, 
 
     def mutate(snapshot):
         original(snapshot)
-        (snapshot / "web/index.html").write_text("changed by generator")
+        (snapshot / relative).write_text("changed by generator")
 
     monkeypatch.setattr(module, "_prepare", mutate)
     with pytest.raises(PackagingError, match="changed a committed source"):
@@ -292,6 +299,76 @@ def test_wrong_generated_input_hash_is_not_shipped(source, tmp_path, monkeypatch
     monkeypatch.setattr(module, "_prepare", corrupt)
     with pytest.raises(PackagingError, match="Generated scene fingerprints"):
         package(repo, commit, tmp_path / "output")
+
+
+@pytest.mark.parametrize("relative", [
+    "web/real-cctv-sites.geojson", "src/contracts/__init__.py", "src/contracts/cctv.py",
+])
+def test_missing_committed_cctv_input_cannot_use_an_untracked_local_copy(source, tmp_path, relative):
+    repo, _ = source
+    input_path = repo / relative
+    original = input_path.read_bytes()
+    input_path.unlink()
+    commit = _commit(repo)
+    input_path.write_bytes(original)
+    with pytest.raises(PackagingError, match="committed scene preparation input is absent"):
+        package(repo, commit, tmp_path / "output")
+    assert not (tmp_path / "output").exists()
+
+
+def test_preparation_imports_the_committed_contract_not_external_pythonpath(source, tmp_path, monkeypatch):
+    repo, _ = source
+    external = tmp_path / "outside"
+    _write(external, "contracts/__init__.py", "# unrelated contract package\n")
+    _write(external, "contracts/cctv.py", "raise RuntimeError('external contract must not run')\n")
+    monkeypatch.setenv("PYTHONPATH", str(external))
+    _write(repo, "tools/prepare_scene3d.py", PREPARE_HELPER + '''
+from contracts import cctv
+assert Path(cctv.__file__).resolve() == (root / "src/contracts/cctv.py").resolve()
+assert cctv.CONTRACT_ORIGIN == "committed"
+''')
+    commit = _commit(repo)
+    result = package(repo, commit, tmp_path / "output")
+    manifest = json.loads((Path(result["output_dir"]) / "manifest.json").read_bytes())
+    assert {item["path"] for item in manifest["preparation_inputs"]} >= {
+        "src/contracts/__init__.py", "src/contracts/cctv.py",
+    }
+
+
+def test_generated_cameras_using_previous_team_cctv_hash_are_not_shipped(source, tmp_path):
+    repo, _ = source
+    team_path = "web/real-cctv-sites.geojson"
+    old_hash = hashlib.sha256((repo / team_path).read_bytes()).hexdigest()
+    _write(repo, team_path, '{"type":"FeatureCollection","features":[],"revision":2}\n')
+    _write(repo, "tools/prepare_scene3d.py", PREPARE_HELPER + f'''
+cameras["team_source"]["sha256"] = "{old_hash}"
+(root / "scene3d/cctv/generated/camera-expansion.json").write_text(json.dumps(cameras), encoding="utf-8")
+''')
+    commit = _commit(repo)
+    with pytest.raises(PackagingError, match="Generated scene fingerprints"):
+        package(repo, commit, tmp_path / "output")
+    assert not (tmp_path / "output").exists()
+
+
+@pytest.mark.parametrize("team_source", [None, {}, {"path": "web/data/cctv.geojson"}])
+def test_missing_or_wrong_team_cctv_provenance_is_not_shipped(source, tmp_path, monkeypatch, team_source):
+    import package_ec2_team as module
+
+    repo, commit = source
+    original = module._prepare
+
+    def corrupt(snapshot):
+        original(snapshot)
+        target = snapshot / GENERATED[1]
+        cameras = json.loads(target.read_bytes())
+        cameras["team_source"] = ({**team_source, "sha256": cameras["team_source"]["sha256"]}
+                                  if team_source else team_source)
+        target.write_text(json.dumps(cameras), encoding="utf-8")
+
+    monkeypatch.setattr(module, "_prepare", corrupt)
+    with pytest.raises(PackagingError, match="Generated scene fingerprints"):
+        package(repo, commit, tmp_path / "output")
+    assert not (tmp_path / "output").exists()
 
 
 def test_different_scene_input_fingerprints_are_rejected(source, tmp_path):
@@ -434,6 +511,8 @@ def test_real_scene_generators_repackage_identically_and_retry_failed_release(so
         "scene3d/cctv/generated/cameras.json", "scene3d/data/building_ledger.csv",
         "data/processed/segments.geojson", "web/data/segments.geojson",
         "web/data/buildings.geojson", "web/data/poi.geojson", "web/data/cctv.geojson",
+        "web/real-cctv-sites.geojson",
+        "src/contracts/__init__.py", "src/contracts/cctv.py",
         *deployer.COMPOSE_FILES, *deployer.AI_SHARED_JS,
     }
     for relative in real_files:
@@ -451,12 +530,18 @@ def test_real_scene_generators_repackage_identically_and_retry_failed_release(so
         expansion = json.loads(expansion_bytes)
         cameras = json.loads(archive.extractfile(GENERATED[1]).read())
         version = json.loads(archive.extractfile(GENERATED[2]).read())
+        for camera_source in ("web/data/cctv.geojson", "web/real-cctv-sites.geojson"):
+            assert archive.extractfile(camera_source).read() == (actual / camera_source).read_bytes()
     assert version["format"] == "firelane.scene3d-version"
     assert version["version"] == 1
     assert len(version["scene_fingerprint"]) == 64
     ledger = next(item for item in expansion["sources"] if item["role"] == "building_ledger")
     assert ledger["local_input_path"] == "scene3d/data/building_ledger.csv"
     assert cameras["gis_expansion_sha256"] == hashlib.sha256(expansion_bytes).hexdigest()
+    assert cameras["team_source"] == {
+        "path": "web/real-cctv-sites.geojson",
+        "sha256": hashlib.sha256((actual / "web/real-cctv-sites.geojson").read_bytes()).hexdigest(),
+    }
     assert len(expansion["roads"]) == len(json.loads((actual / "data/processed/segments.geojson").read_bytes())["features"])
 
     release_root = tmp_path / "releases"

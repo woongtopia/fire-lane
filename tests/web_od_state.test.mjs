@@ -125,6 +125,12 @@ async function routeChoiceFixture(){
     "blocked-red":{passable:0,cost:null}});
 }
 
+/* 전체 「비우기」 버튼은 2026-11-25 사용자 요청으로 뺐다. 두 칸을 각각 지워 같은 상태를 만든다. */
+function clearBoth(ui){
+  assert.equal(ui.find('[data-act="reset"]'),null,"전체 비우기 버튼은 두지 않는다");
+  for(const role of ["to","from"]) ui.find(`[data-act="clear"][data-role="${role}"]`)?.click();
+}
+
 test("공용 촬영 회차는 확정 차단이 반영된 우회 경로가 그려진 프레임까지 기다린다",async t=>{
   const incidentId="3adbd430-d917-4996-883f-b5b287292e59";
   const from={name:"센터",c:[126.9208,35.1501]},to={name:"신고",c:[126.92,35.15]};
@@ -408,7 +414,7 @@ test("신고 입력 변경만 외부 반복에 알리고 분석 재계산·같�
   assert.equal(changes.length,5);
   ui.find('[data-act="clear"][data-role="to"]').click();
   assert.equal(changes.at(-1).to,null);
-  ui.find('[data-act="reset"]').click();
+  clearBoth(ui);
   assert.deepEqual(changes.at(-1),{from:null,to:null});
 });
 
@@ -1073,7 +1079,7 @@ test("원본 CCTV 목록은 역방향·도로 접근점 변경을 따르고 실�
   chooseShop(ui,"from");
   assert.ok(ui.find(".od-rt-top .od-rt-km"),"경로 요약을 표시한다");
   assert.deepEqual(routeCctvIds(ui),["safe-later","safe-first"]);
-  ui.find('[data-act="reset"]').click();
+  clearBoth(ui);
   assert.equal(S.od.from,null); assert.equal(S.od.to,null);
   assert.equal(ui.find(".route-photos"),null);
   assert.equal(cctv.coverage,null);
@@ -1156,7 +1162,7 @@ test("일반 GIS는 맞바꾸기·도로 수정·한쪽 재입력·전체 비우
   for(const source of ["od-route","od-route-arrows","od-access","od-road-points"])
     assert.deepEqual(ui.sources.get(source).data.features,[]);
   chooseShop(ui,"from"); assertSafe();
-  ui.find('[data-act="reset"]').click();
+  clearBoth(ui);
   chooseStation(ui.find); chooseShop(ui);
   assertSafe();
   assert.equal(ui.find(".od-route-status"),null,"카드 아래 안내 중 문구를 표시하지 않는다");
@@ -1323,7 +1329,7 @@ test("자동 입구 경로를 비우면 입구와 미확인 접근 표시도 남
   await entranceFixture();
   chooseStation(ui.find);
   chooseShop(ui);
-  ui.find('[data-act="reset"]').click();
+  clearBoth(ui);
   assert.equal(S.od.from, null);
   assert.equal(S.od.to, null);
   assert.equal(ui.find(".od-route"), null);
@@ -1458,7 +1464,7 @@ test("최근접 도로가 차단된 경우 도로 경로 실패와 시설 접근
   assert.equal(ui.find(".od-access-warning"), null, "시설 접근 블록은 2026-10-28 화면에서 뺐다(DECISIONS §365)");
 });
 
-for(const action of ["clear", "reset"]){
+for(const action of ["clear"]){
   test(`${action}: 장소를 지우면 도로 지정과 경로·접근 선도 지운다`, async t => {
     const ui = await setup(t);
     await roadFixture();
@@ -1594,7 +1600,7 @@ test("도착(신고 지점)을 넣으면 발생 시간을 남기고, 같은 곳 
   assert.equal(S.od.incidentAt, null, "도착지를 비우면 시각도 비운다");
   chooseShop(ui, "to", "동명");
   assert.ok(S.od.incidentAt != null);
-  ui.find('[data-act="reset"]').click();
+  clearBoth(ui);
   assert.equal(S.od.incidentAt, null, "전체 비우기도 시각을 지운다");
 });
 

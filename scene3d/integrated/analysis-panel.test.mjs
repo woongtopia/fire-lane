@@ -121,6 +121,23 @@ test('analysis waits for a captured image; original capture stays fixed across l
   f.ui.dispose();
 });
 
+test('team camera selection retains source evidence and can submit its captured image',()=>{
+  const f=fixture(),camera={...makeRegistered(),id:CAMERA_ID,source_feature_index:null,
+    team_source_feature_index:0,source_path:'web/real-cctv-sites.geojson',source_sha256:HASH};
+  const capture=makeCapture();
+  Object.assign(capture.metadata.camera,{site_id:camera.id,source_feature_index:null,
+    source_path:camera.source_path,source_sha256:camera.source_sha256,team_source_feature_index:0,
+    direction_id:`${camera.id}:${ROAD}:north`});
+  f.ui.setSelection(camera);f.load(capture);f.valid();f.ui.open();
+  assert.equal(f.get('dialog').open,true);
+  assert.equal(f.get('submit').disabled,false);
+  f.submit();
+  assert.equal(f.runs.length,1);
+  assert.equal(f.runs[0].options.input.metadata.camera_id,CAMERA_ID);
+  assert.equal(f.runs[0].options.input.manifest.capture.camera.source_path,camera.source_path);
+  f.ui.dispose();
+});
+
 test('virtual selection immediately blocks a prior registered capture and local virtual captures stay unregistrable',()=>{
   const f=fixture(), registered=makeRegistered();
   const virtual={id:'virtual-cctv-1',position_status:'USER_PLACED_VIRTUAL'};

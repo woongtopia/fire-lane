@@ -1,0 +1,179 @@
+{
+  "experiment_id": "EXP-20261124-01",
+  "source_commit": "9ad05adcc39b9ba1c4a523a4d6e37a0fc97aadf5",
+  "release_reference": "661db4260f25c117a175fb864d1a7f56be46de6d18e069155abd8dfba5b2093c",
+  "previous_experiment_scene": "661db4260f25c117a175fb864d1a7f56be46de6d18e069155abd8dfba5b2093c",
+  "scenarios": [
+    {
+      "name": "시나리오 12",
+      "input_sha256": "76657db690291bd36ad5b4148feb380175f32704110b991d12ea49e3682727cd",
+      "candidate_sha256": "e3a16b4a973502ee2a9bd27ebe53d6985c1786815ad9d485373df253a509c360",
+      "placements": 0,
+      "virtual_cameras": 0,
+      "faults": 0,
+      "changed_fields": [
+        "scene_fingerprint"
+      ],
+      "first_status": "migrated",
+      "repeat_status": "already_current",
+      "repeat_output_created": false,
+      "server_version_match": true,
+      "all_restore_checks_passed": true,
+      "matches_previous_candidate_sha256": false,
+      "passed": true
+    },
+    {
+      "name": "시나리오 13",
+      "input_sha256": "1753846820eb1a9fdcff1856d57ab04c9f4ce7ebd0e5fffb7ac0b6e5e4e94279",
+      "candidate_sha256": "3851f682d2c4b5b169be0395efc7c6db2c90d834a53f63333c4542d93b25208b",
+      "placements": 1,
+      "virtual_cameras": 0,
+      "faults": 0,
+      "changed_fields": [
+        "scene_fingerprint"
+      ],
+      "first_status": "migrated",
+      "repeat_status": "already_current",
+      "repeat_output_created": false,
+      "server_version_match": true,
+      "all_restore_checks_passed": true,
+      "matches_previous_candidate_sha256": false,
+      "passed": true
+    },
+    {
+      "name": "시나리오 14",
+      "input_sha256": "c268bec4bb8c528a6fe52bf22f88da06fbc5ac3763b6281b60293bd0f332f51c",
+      "candidate_sha256": "653601b1fe734de16a95532254df29a149f6e97010bcfc172bfcfb3c7dfe6c1f",
+      "placements": 0,
+      "virtual_cameras": 0,
+      "faults": 0,
+      "changed_fields": [
+        "scene_fingerprint"
+      ],
+      "first_status": "migrated",
+      "repeat_status": "already_current",
+      "repeat_output_created": false,
+      "server_version_match": true,
+      "all_restore_checks_passed": true,
+      "matches_previous_candidate_sha256": false,
+      "passed": true
+    },
+    {
+      "name": "시나리오 15",
+      "input_sha256": "ccef40b0baf75d294af731efd192989085fb691e2561116192b0e953543eb30e",
+      "candidate_sha256": "773c3a31eb4fbd490a32ada99219f78ae689fb339dfd6e92413417288e45a753",
+      "placements": 891,
+      "virtual_cameras": 0,
+      "faults": 0,
+      "changed_fields": [
+        "scene_fingerprint"
+      ],
+      "first_status": "migrated",
+      "repeat_status": "already_current",
+      "repeat_output_created": false,
+      "server_version_match": true,
+      "all_restore_checks_passed": true,
+      "matches_previous_candidate_sha256": false,
+      "passed": true
+    },
+    {
+      "name": "시나리오 16",
+      "input_sha256": "64e1a74f095217005cb4f00e0f746ca5826f3156dcce46cbb67c5950ac505a47",
+      "candidate_sha256": "f63e02de1abe05bbd2f7dcf1659272fda48f7e92e5317c1807742c7edf11810d",
+      "placements": 891,
+      "virtual_cameras": 0,
+      "faults": 0,
+      "changed_fields": [
+        "scene_fingerprint"
+      ],
+      "first_status": "migrated",
+      "repeat_status": "already_current",
+      "repeat_output_created": false,
+      "server_version_match": true,
+      "all_restore_checks_passed": true,
+      "matches_previous_candidate_sha256": false,
+      "passed": true
+    },
+    {
+      "name": "시나리오 17",
+      "input_sha256": "30db674f4c81cee5e51460d266e79d39a76b89a7930f3f7c27a5d318d37b32ec",
+      "candidate_sha256": "b3cf19ec3c6822d2f54bad23b05951fc47bb1c037aa277d7246c950c1a54b2ea",
+      "placements": 0,
+      "virtual_cameras": 0,
+      "faults": 0,
+      "changed_fields": [
+        "scene_fingerprint"
+      ],
+      "first_status": "migrated",
+      "repeat_status": "already_current",
+      "repeat_output_created": false,
+      "server_version_match": true,
+      "all_restore_checks_passed": true,
+      "matches_previous_candidate_sha256": false,
+      "passed": true
+    },
+    {
+      "name": "시나리오 18",
+      "input_sha256": "83cbe1a8e28f64ccd640fd78a382154937ffdf43a5e89e37a61b94f201ce2353",
+      "candidate_sha256": "408b8fe4716f017c4226aa1abc47c6852bf16627fd9b28e365b7bc7e2421cc90",
+      "placements": 5,
+      "virtual_cameras": 0,
+      "faults": 0,
+      "changed_fields": [
+        "scene_fingerprint"
+      ],
+      "first_status": "migrated",
+      "repeat_status": "already_current",
+      "repeat_output_created": false,
+      "server_version_match": true,
+      "all_restore_checks_passed": true,
+      "matches_previous_candidate_sha256": false,
+      "passed": true
+    },
+    {
+      "name": "시나리오 19",
+      "input_sha256": "e3c42d9ca1a9aee8c059edae8072eec1943e3df2b9d0c89d8edaa71b8e814640",
+      "candidate_sha256": "bd348009bc550bd3a3336178c6b799d1c8ae1d211ef1243d1d8cca5992f5de15",
+      "placements": 0,
+      "virtual_cameras": 0,
+      "faults": 0,
+      "changed_fields": [
+        "scene_fingerprint"
+      ],
+      "first_status": "migrated",
+      "repeat_status": "already_current",
+      "repeat_output_created": false,
+      "server_version_match": true,
+      "all_restore_checks_passed": true,
+      "matches_previous_candidate_sha256": false,
+      "passed": true
+    },
+    {
+      "name": "시나리오 20",
+      "input_sha256": "282e73139c94a76a219578877b662cb0c65d2cf3cd99c1fd24182bf366940cd0",
+      "candidate_sha256": "ec4ab2e693a7861252b41fd860581ce73b79c56a76577b1f73e9451c3208921b",
+      "placements": 1,
+      "virtual_cameras": 0,
+      "faults": 0,
+      "changed_fields": [
+        "scene_fingerprint"
+      ],
+      "first_status": "migrated",
+      "repeat_status": "already_current",
+      "repeat_output_created": false,
+      "server_version_match": true,
+      "all_restore_checks_passed": true,
+      "matches_previous_candidate_sha256": false,
+      "passed": true
+    }
+  ],
+  "http_errors": [],
+  "package_fingerprint": "661db4260f25c117a175fb864d1a7f56be46de6d18e069155abd8dfba5b2093c",
+  "scene_file_count": 139,
+  "counts": {
+    "cases": 9,
+    "passed": 9,
+    "placements": 1789
+  },
+  "browser_retested": false
+}

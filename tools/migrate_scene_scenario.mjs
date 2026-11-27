@@ -4,16 +4,16 @@
    자료와 무관한 화면 설정은 3D 「파일 불러오기」가 지문과 함께 다시 검사한다.
    결과 파일을 3D에서 불러와 「서버에 저장」해야 새 시나리오가 생기며 3D의 지문 차단은 그대로다. */
 import {createHash,randomUUID} from 'node:crypto';
-import {readFile} from 'node:fs/promises';
-import {resolve} from 'node:path';
+import {lstat,mkdir,open,readFile,realpath,unlink} from 'node:fs/promises';
+import {basename,dirname,relative,resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
-import {loadSceneReview,writeSceneVersion,SCENE_VERSION_PATH} from './build_scene_version.mjs';
+import {loadSceneReview,SCENE_VERSION_PATH} from './build_scene_version.mjs';
 import {sceneFingerprint} from '../scene3d/integrated/scene-fingerprint.js';
 import {readScenario,scenarioDocument,MAX_SCENARIO_BYTES} from '../scene3d/integrated/scenario-session.js';
 import {virtualCameraView} from '../scene3d/integrated/virtual-camera-editor.js';
 import {createTrialState} from '../scene3d/vehicles/playground/state.js';
 import {createVirtualCameraState} from '../scene3d/cctv/virtual-camera-state.js';
-import {describeCctvFault} from '../scene3d/cctv/fault-simulation.js';
+import {createCctvFaultSimulation} from '../scene3d/cctv/fault-simulation.js';
 
 export const MIGRATION_REPORT_FORMAT='firelane.scene3d-scenario-migration';
 const FIELDS=['format','version','saved_at','placements','virtual_cameras','environment','view','faults','selection','panels'];
@@ -69,12 +69,13 @@ export function checkScenarioOnScene(document,{site,profiles,cameras,roadSites})
     selection.push({field:'object_id',code:'UNKNOWN_OBJECT',reason:'저장된 선택 객체가 없습니다.'});
   }
   const seen=new Set();
+  const faultSimulation=createCctvFaultSimulation();
   for(const fault of document.faults) {
     let reason=null;
     if(!fault || directions.get(fault.direction_id)!==fault.site_id || seen.has(fault.direction_id)) {
       reason='저장된 CCTV 장애 설정이 현재 CCTV 방향과 맞지 않습니다.';
     } else {
-      try{describeCctvFault(fault.site_id,fault.mode,fault.direction_id);}
+      try{faultSimulation.set(fault.site_id,fault.direction_id,fault.mode);}
       catch(error){reason=error.message;}
     }
     if(reason)faults.push({direction_id:fault?.direction_id ?? null,code:'INVALID_FAULT',reason});
@@ -90,14 +91,22 @@ export function checkScenarioOnScene(document,{site,profiles,cameras,roadSites})
   return {ok:Object.values(checks).every(check=>check.ok),checks};
 }
 
-/** 원본 문자열을 현재 장면용 문서로 옮긴다. 통과하지 못하면 문서를 만들지 않는다. */
-export async function migrateScenario(text,options={}) {
-  if(typeof text!=='string')throw new Error('시나리오 원문은 문자열이어야 합니다.');
-  let stored;
-  try{stored=JSON.parse(text)?.scene_fingerprint;}catch{stored=undefined;}
+/** 원본 문자열 또는 UTF-8 파일을 현재 장면용 문서로 옮기고, 받은 원본의 해시를 기록한다. */
+export async function migrateScenario(contents,options={}) {
+  const text=Buffer.isBuffer(contents) ? new TextDecoder('utf-8',{fatal:true}).decode(contents) : contents;
+  if(typeof text!=='string')throw new Error('시나리오 원문은 문자열 또는 UTF-8 파일이어야 합니다.');
+  let input;
+  try{input=JSON.parse(text);}catch{throw new Error('저장본 JSON을 읽을 수 없습니다.');}
+  const stored=input?.scene_fingerprint;
   if(typeof stored!=='string' || !/^[0-9a-f]{64}$/.test(stored))throw new Error('저장본의 장면 지문을 읽을 수 없습니다.');
+  // readScenario는 알 수 없는 필드를 제거하고 시각을 ISO UTC로 정규화한다.
+  // 이 도구는 지문만 바꾸므로 읽기 단계에서 값이 달라지는 입력을 거절한다.
+  if(Object.keys(input).some(key=>key!=='scene_fingerprint' && !FIELDS.includes(key))) {
+    throw new Error('저장본에 지원하지 않는 최상위 필드가 있습니다.');
+  }
   // 형식·크기·목록 검사는 3D 불러오기와 같은 함수로 하고, 지문만 저장본 자신의 값으로 맞춘다.
   const original=readScenario(text,stored);
+  if(original.saved_at!==input.saved_at)throw new Error('저장 시각은 3D 내보내기의 ISO UTC 형식이어야 합니다.');
   const review=await loadSceneReview(options);
   options.signal?.throwIfAborted();
   const current=await sceneFingerprint(review.inputs);
@@ -106,7 +115,7 @@ export async function migrateScenario(text,options={}) {
     server=await readServerVersion(options);
     if(server!==current)throw new Error('서버 scene-version.json과 이 도구가 계산한 지문이 다릅니다. 서버와 같은 커밋의 도구로 실행해 주세요.');
   }
-  const source={scene_fingerprint:stored,saved_at:original.saved_at,document_sha256:sha256(Buffer.from(text,'utf8')),
+  const source={scene_fingerprint:stored,saved_at:original.saved_at,document_sha256:sha256(contents),
     placements:original.placements.length,virtual_cameras:original.virtual_cameras.length,faults:original.faults.length};
   const scene={scene_fingerprint:current,inputs:options.baseUrl===undefined ? 'local' : 'remote',
     server_version_match:server===null ? null : true,roadside_walls:review.inputs.roadsideWalls?.revision ?? null};
@@ -116,7 +125,7 @@ export async function migrateScenario(text,options={}) {
     cameras:review.cameras,roadSites:review.roadSites});
   if(!ok)return {report:{...report,status:'blocked',checks},document:null};
   const document=scenarioDocument(original,current,new Date(original.saved_at));
-  const changed=FIELDS.filter(key=>canonical(document[key])!==canonical(original[key]));
+  const changed=FIELDS.filter(key=>canonical(document[key])!==canonical(input[key]));
   if(changed.length)throw new Error(`지문 외 항목이 바뀌었습니다: ${changed.join(', ')}`);
   return {report:{...report,status:'migrated',checks,output:{unchanged_fields:FIELDS}},document};
 }
@@ -158,18 +167,46 @@ async function main(args) {
   }
   if(!values['--input'] || !values['--output'])throw new Error('Invalid option');
   const input=resolve(values['--input']),output=resolve(values['--output']);
-  if(input===output)throw new Error('Output must differ from input');
+  const reportPath=values['--report'] ? resolve(values['--report']) : null;
+  const paths=[await realpath(input)];
+  for(const destination of [output, reportPath].filter(Boolean)) {
+    await mkdir(dirname(destination),{recursive:true});
+    const canonicalPath=resolve(await realpath(dirname(destination)),basename(destination));
+    if(paths.some(path=>relative(path,canonicalPath)===''))throw new Error('Input, output and report must be different files');
+    paths.push(canonicalPath);
+    // 거부된 입력에 오래된 결과가 남아 이번 출력처럼 보이지 않도록 먼저 확인한다.
+    try {
+      await lstat(destination);
+      throw new Error('Output and report must be new files');
+    } catch(error) {
+      if(error.code!=='ENOENT')throw error;
+    }
+  }
   const bytes=await readFile(input);
   if(bytes.length>MAX_SCENARIO_BYTES)throw new Error('Input over 2 MiB');
-  const {report,document}=await migrateScenario(new TextDecoder('utf-8',{fatal:true}).decode(bytes),
-    {baseUrl:values['--base-url'],signal:AbortSignal.timeout(120000)});
+  const {report,document}=await migrateScenario(bytes,{baseUrl:values['--base-url'],signal:AbortSignal.timeout(120000)});
+  const results=[];
   if(document) {
     const text=`${JSON.stringify(document,null,2)}\n`;
     if(Buffer.byteLength(text)>MAX_SCENARIO_BYTES)throw new Error('Output over 2 MiB');
-    await writeSceneVersion(output,document);
+    results.push({path:output,text});
     report.output={...report.output,bytes:Buffer.byteLength(text),sha256:sha256(Buffer.from(text,'utf8'))};
   }
-  if(values['--report'])await writeSceneVersion(resolve(values['--report']),report);
+  if(reportPath)results.push({path:reportPath,text:`${JSON.stringify(report,null,2)}\n`});
+  // wx는 동시 실행·하드 링크·심볼릭 링크도 덮어쓰지 않는다. 한쪽이라도 실패하면
+  // 이 실행에서 직접 만든 파일만 정리해 완성되지 않은 결과가 남지 않게 한다.
+  const created=[];
+  try {
+    for(const {path,text} of results) {
+      const handle=await open(path,'wx');
+      created.push(path);
+      try {await handle.writeFile(text,'utf8');}
+      finally {await handle.close();}
+    }
+  } catch(error) {
+    await Promise.all(created.map(path=>unlink(path)));
+    throw error;
+  }
   // Windows 콘솔에서도 읽히도록 요약은 ASCII로 쓰고 한국어 사유는 보고서 파일에 둔다.
   process.stdout.write(`${summary(report)}\n`);
   if(report.scene.inputs==='local')process.stdout.write('note: local inputs; use the same machine\'s 3D page\n');

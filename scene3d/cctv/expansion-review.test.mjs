@@ -10,6 +10,7 @@ import { cameraGeometry } from "./camera-math.js";
 import { trialSettings } from "./review-data.js";
 import { createDirectionSelection } from "./direction-selection.js";
 import { createCameraSearchIndex, filterCameraSites } from "./camera-search.js";
+import { createVirtualCameraState } from "./virtual-camera-state.js";
 
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const encode = (value) => new TextEncoder().encode(JSON.stringify(value));
@@ -34,6 +35,10 @@ const camera = (index, position) => ({
   height_m: null, heading_deg: null, tilt_deg: null, horizontal_fov_deg: null,
   source_properties: { "카메라대수": 3, "촬영방면": "360도" },
 });
+const teamCamera = () => ({...camera(0, [500, 20]),
+  id:"CCTV-b2353ec753b15bbb98ab7609644b2641", source_feature_index:null,
+  team_source_feature_index:0, source_path:"web/real-cctv-sites.geojson", source_sha256:"e".repeat(64),
+  source_properties:{cctv_site_id:"CCTV-b2353ec753b15bbb98ab7609644b2641"}});
 const freezeDeep = (value) => {
   if (value && typeof value === "object") {
     Object.values(value).forEach(freezeDeep);
@@ -140,6 +145,29 @@ test("explicit display order appends new sites without renumbering retained expa
   assert.equal(filterCameraSites(search, "GCTV 5")[0].cameraId, "gis-cctv-site-99");
   assert.equal(filterCameraSites(search, "GCTV 6")[0].cameraId, "gis-cctv-site-5");
   assert.deepEqual(d.extension.cameras, before.extension.cameras, "display order does not edit source records");
+});
+
+test("team source appends after public cameras and rejects missing provenance or duplicate site IDs", () => {
+  const d=fixture(), original=merge(d).cameras, team=teamCamera();
+  d.extension.team_source={path:team.source_path,sha256:team.source_sha256};
+  d.extension.cameras.push(team);
+  d.extension.display_order=[...original.slice(4).map(item=>item.id),team.id];
+  const result=merge(d);
+  assert.deepEqual(result.cameras.slice(0,-1),original);
+  assert.equal(result.cameras.at(-1).id,team.id);
+  assert.deepEqual(result.data.team_source,d.extension.team_source);
+  for(const change of [
+    value=>{delete value.extension.team_source;},
+    value=>{value.extension.team_source.sha256='f'.repeat(64);},
+    value=>{value.extension.cameras.at(-1).source_path='web/data/cctv.geojson';},
+    value=>{value.extension.cameras.at(-1).source_feature_index=0;},
+    value=>{value.extension.cameras.at(-1).team_source_feature_index=-1;},
+    value=>{value.extension.cameras.at(-1).source_properties.cctv_site_id='CCTV-'+'f'.repeat(32);},
+    value=>{value.baseData.cameras[0].source_properties.cctv_site_id=team.id;},
+  ]) {
+    const invalid=structuredClone(d);change(invalid);
+    assert.throws(()=>merge(invalid),/자료 오류/);
+  }
 });
 
 test("reject missing full-scope ordering, duplicate, partial or unrelated display IDs", () => {
@@ -385,16 +413,27 @@ test("local full snapshot preserves sixteen numbers and connects every source re
   const before = JSON.stringify(d);
   freezeDeep(d);
   const result = merge(d);
-  assert.equal(result.cameras.length, 104);
-  assert.equal(d.extension.cameras.length, 100);
-  assert.equal(new Set(result.cameras.map((item) => item.id)).size, 104);
-  assert.deepEqual(new Set(result.cameras.map((item) => item.source_feature_index)), new Set(Array.from({ length: 104 }, (_, i) => i)));
+  assert.equal(result.cameras.length, 105);
+  assert.equal(d.extension.cameras.length, 101);
+  assert.equal(new Set(result.cameras.map((item) => item.id)).size, 105);
+  assert.deepEqual(new Set(result.cameras.slice(0,104).map((item) => item.source_feature_index)), new Set(Array.from({ length: 104 }, (_, i) => i)));
   assert.ok(JSON.stringify(result.cameras.slice(0, 4)) === JSON.stringify(d.baseData.cameras), "original rows or numbering changed");
   assert.deepEqual(result.cameras.slice(4, 16).map((item) => item.source_feature_index),
     [36, 40, 41, 45, 46, 49, 58, 62, 63, 65, 67, 68]);
   assert.deepEqual(result.cameras.slice(4).map((item) => item.id), d.extension.display_order);
   assert.equal(result.cameras[13].id, "gis-cctv-site-65");
-  assert.equal(result.roadSites.size, 104);
+  assert.equal(result.roadSites.size, 105);
+  const team=result.cameras[104];
+  assert.equal(team.id,'CCTV-b2353ec753b15bbb98ab7609644b2641');
+  const directions=result.roadSites.get(team.id).directions;
+  assert.equal(directions.length,4);
+  assert.deepEqual(new Set(directions.map(direction=>direction.id.split(':')[1])),new Set([
+    'DM-193243-283727-367J','DM-193199-283765-367J','DM-193158-283742-367J','DM-193192-283724-JFYG']));
+  const virtual=createVirtualCameraState({roads:d.expandedSite.roads,firstNumber:result.cameras.length+1,sessionId:'team-regression'});
+  const added=virtual.add(result.roadSites.get(team.id).trial_position,0);
+  assert.equal(added.ok,true);
+  assert.equal(added.record.number,106);
+  assert.equal(added.record.display_number,1);
   const originals = new Map([...d.baseData.cameras, ...d.extension.cameras].map((item) => [item.id, item]));
   const ids = new Set(), modes = new Set();
   let movedDirections = 0;
@@ -445,7 +484,7 @@ test("local full snapshot preserves sixteen numbers and connects every source re
       assert.ok(Math.abs(geometry.forward[1] + Math.sin(20 * Math.PI / 180)) < 1e-12);
     }
   }
-  assert.equal(ids.size, 305, "the original GIS surfaces and endpoint connections retain all 305 derived branches");
+  assert.equal(ids.size, 309, "the original 305 directions and four team-site directions remain available");
   assert.ok(movedDirections > 0, "registered positions must not silently replace virtual road placements");
   assert.ok(modes.has("NEAREST_ROAD_PROJECTION"), "real snapshot must exercise road projection");
   assert.ok(modes.has("NEAREST_JUNCTION"), "real snapshot must exercise junction placement");

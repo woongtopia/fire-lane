@@ -14,9 +14,12 @@ import build_cameras as base_builder
 from shapely.geometry import Point, shape
 from shapely.ops import transform
 
+from contracts.cctv import cctv_site_id
+
 REPO = base_builder.REPO
 SITE_PATH = base_builder.SITE_PATH
 SOURCE_PATH = base_builder.SOURCE_PATH
+TEAM_SOURCE_PATH = "web/real-cctv-sites.geojson"
 BASE_CAMERAS_PATH = base_builder.OUTPUT_PATH
 GIS_EXPANSION_PATH = "scene3d/gis/generated/expansion.json"
 SCOPE_PATH = "scene3d/gis/expansion-scope.json"
@@ -63,7 +66,37 @@ def _scope_area(scope):
     return metric.buffer(buffer_m) if buffer_m else metric, buffer_m
 
 
-def make_payload(site, base_cameras, expansion, scope, source, hashes):
+def _team_cameras(site, source, team_source, hashes, area):
+    # Reuse the complete GeoJSON/coordinate checks, not its public-road selection.
+    base_builder.make_payload(site, team_source, hashes["site"], hashes["team_source"])
+    seen = {cctv_site_id(*feature["geometry"]["coordinates"]) for feature in source["features"]}
+    origin = site["frame"]["origin"]
+    cameras = []
+    for index, feature in enumerate(team_source["features"]):
+        props = feature["properties"]
+        lonlat = feature["geometry"]["coordinates"]
+        camera_id = cctv_site_id(*lonlat)
+        if props.get("cctv_site_id") != camera_id or camera_id in seen:
+            raise ValueError(f"Team CCTV feature {index}: stale or duplicate coordinate-based site ID")
+        seen.add(camera_id)
+        east, north = base_builder.FORWARD.transform(*lonlat, errcheck=True)
+        if not area.covers(Point(east, north)):
+            raise ValueError(f"Team CCTV feature {index}: outside the prepared GIS scope")
+        label = props.get("소재지도로명주소") or props.get("위치설명")
+        cameras.append({
+            "id": camera_id, "source_feature_index": None,
+            "team_source_feature_index": index, "source_path": TEAM_SOURCE_PATH,
+            "source_sha256": hashes["team_source"],
+            "position": [round(east - origin[0], 3), round(north - origin[1], 3)],
+            "lonlat": list(lonlat), "label": label.strip() if isinstance(label, str) and label.strip() else f"팀 추가 CCTV 지점 {index + 1}",
+            "position_status": "GIS_POSITION_UNVERIFIED",
+            "height_m": None, "heading_deg": None, "tilt_deg": None, "horizontal_fov_deg": None,
+            "source_properties": copy.deepcopy(props),
+        })
+    return cameras
+
+
+def make_payload(site, base_cameras, expansion, scope, source, hashes, team_source):
     # Reuse the complete source validation, including features outside the scope.
     # Its old road-distance selection is used only to verify the retained records.
     expected = base_builder.make_payload(site, source, hashes["site"], hashes["source"])
@@ -120,12 +153,14 @@ def make_payload(site, base_cameras, expansion, scope, source, hashes):
         if hashes["source"] == PRESERVED_NUMBER_SOURCE_SHA256 else {}
     cameras.sort(key=lambda camera: (0, priority[camera["source_feature_index"]])
                  if camera["source_feature_index"] in priority else (1, camera["source_feature_index"]))
+    cameras.extend(_team_cameras(site, source, team_source, hashes, area))
     full_scope = scope.get("selection_mode") == "all_available_gis"
     return {
         "kind": "CCTV_AREA_EXPANSION", "version": 1, "frame": copy.deepcopy(site["frame"]),
         "site_sha256": hashes["site"], "base_cameras_sha256": hashes["base_cameras"],
         "gis_expansion_sha256": hashes["gis_expansion"],
         "source": {"path": SOURCE_PATH, "sha256": hashes["source"]},
+        "team_source": {"path": TEAM_SOURCE_PATH, "sha256": hashes["team_source"]},
         "selection": {
             "scope_sha256": hashes["scope"], "display_buffer_m": buffer_m,
             "meaning": f"{'현재 보유한 GIS 전체 범위' if full_scope else '기존 GIS 확장 표시 경계'}와 동일한 {buffer_m:g}m 여유 안의 GIS 지점을 선택하고 기존 지점을 제외한다. 촬영 범위·설치 추천·현장 경계가 아니다.",
@@ -136,6 +171,7 @@ def make_payload(site, base_cameras, expansion, scope, source, hashes):
             "원본 GIS 등록 위치의 추가 지점이다. 현장 확인을 하지 않았으며 개별 카메라가 아닌 좌표별 집계 지점이다.",
             "실제 설치 높이·방향·기울기·화각은 null로 유지한다. 원본 z·360도·집계 대수를 촬영값으로 바꾸지 않는다.",
             "원본 feature index 기반 ID를 source.sha256과 함께 식별한다. display_order는 기존 GCTV 번호를 보존하고 신규 지점만 뒤에 추가한다. 기존 지점·광학 설정·GIS 형상은 변경하지 않는다.",
+            "팀 추가 지점은 좌표 기반 CCTV ID와 별도 team_source 출처를 사용하며 공공 지점 뒤에 표시한다. 실제 설치 제원은 미확인이다.",
             "확장 표시 경계의 여유는 화면 문맥용이다. 실제 촬영 가능 범위·차폐·통행 가능 여부를 판정하지 않는다.",
         ],
     }
@@ -145,7 +181,7 @@ def _prepare(repo):
     paths = {
         "site": repo / SITE_PATH, "base_cameras": repo / BASE_CAMERAS_PATH,
         "gis_expansion": repo / GIS_EXPANSION_PATH, "source": repo / SOURCE_PATH,
-        "scope": repo / SCOPE_PATH,
+        "scope": repo / SCOPE_PATH, "team_source": repo / TEAM_SOURCE_PATH,
     }
     snapshots = {key: path.read_bytes() for key, path in paths.items()}
     hashes = {key: sha256(data) for key, data in snapshots.items()}
@@ -162,7 +198,7 @@ def _prepare(repo):
         hashes["scope_boundary"] = sha256(paths["scope_boundary"].read_bytes())
         if boundary.get("sha256") != hashes["scope_boundary"]:
             raise ValueError("scope: actual boundary source SHA-256 differs")
-    payload = make_payload(parsed["site"], parsed["base_cameras"], parsed["gis_expansion"], scope, parsed["source"], hashes)
+    payload = make_payload(parsed["site"], parsed["base_cameras"], parsed["gis_expansion"], scope, parsed["source"], hashes, parsed["team_source"])
     verify_inputs(paths, hashes)
     return payload, paths, hashes
 

@@ -159,11 +159,11 @@ body.ortho-validation #panel .row[data-t]:not([data-t="ortho"]):not([data-t="the
    ui/panel-resize.js 가 이 변수를 바꾸고, 사진창·경로 검토 창 폭도 같은 변수를 읽는다(2026-10-28). */
 :root{--panel-w:288px}
 /* 글자 배율. 모든 font-size 는 calc(Npx*var(--fs,1)) 로 적어 이 한 값으로 함께 커진다.
-   전체 화면(F11)에서는 패널이 화면에 비해 좁고 글자가 작게 보여 글자와 패널 기본 너비를 1.2배로 키운다
-   (2026-11-19 사용자 요청). --panel-w 는 panel-resize.js 가 직접 쓰므로 건드리지 않고,
-   화면에 그리는 너비 --panel-wx 에만 배율을 곱한다. */
-:root{--fs:1;--panel-wx:calc(var(--panel-w,288px)*var(--fs,1))}
-@media(display-mode:fullscreen){:root{--fs:1.2}}
+   글자가 전체적으로 작게 보여 글자와 패널 기본 너비를 1.2배로 키운다(2026-11-19 전체 화면만,
+   2026-11-20 사용자 요청으로 항상). 820px 이하 좁은 화면은 패널 높이가 고정이라 1배로 둔다.
+   --panel-w 는 panel-resize.js 가 직접 쓰므로 건드리지 않고, 화면에 그리는 너비 --panel-wx 에만 배율을 곱한다. */
+:root{--fs:1.2;--panel-wx:calc(var(--panel-w,288px)*var(--fs,1))}
+@media(max-width:820px){:root{--fs:1}}
 /* 패널이 차지하는 가로 공간. 접히면(html.panel-collapsed) 0 이고 아니면 --panel-w 와 같다.
    오른쪽 창의 폭·접기 탭 위치는 --panel-w 대신 이 변수를 읽는다(ui/panel-collapse.js, 2026-10-28). */
 :root{--panel-space:var(--panel-wx,288px)}
@@ -171,6 +171,10 @@ html.panel-collapsed{--panel-space:0px}
 #panel{position:absolute;top:0;left:0;bottom:0;width:var(--panel-wx,288px);z-index:10;
   background:var(--panel);backdrop-filter:blur(12px);
   border-right:1px solid var(--line);overflow-y:auto;padding:20px 18px 28px}
+/* 화면의 모든 문구(패널·툴팁·팝업·사진창·목록 창)는 어절(띄어쓰기) 단위로 줄을 바꾼다(2026-11-25 사용자 요청).
+   한글은 기본값이면 낱말 중간에서 끊긴다. 사진창·목록 창은 이 스타일시트를 그대로 읽어 같은 규칙을 따른다.
+   띄어쓰기 없는 긴 ID·URL은 영향이 없다. 칸을 넘을 때만 종전처럼 낱말 안에서 끊는다. */
+body{word-break:keep-all;overflow-wrap:break-word}
 h1{font-size:calc(15px*var(--fs,1));font-weight:700;letter-spacing:-.01em}
 .sub{font-size:calc(11px*var(--fs,1));color:var(--dim);margin-top:3px}
 /* 로고 블록. 패널이 스크롤돼도 위에 남는다(2026-10-27 사용자 요청).
@@ -312,6 +316,8 @@ kbd{font-family:var(--mono);font-size:calc(11px*var(--fs,1));background:#202834;
 .route-photos{margin-top:14px;border-top:1px solid var(--line);padding-top:12px;font-size:calc(11px*var(--fs,1));line-height:1.6}
 .route-photos h3{font-size:calc(13px*var(--fs,1));margin:0 0 6px}
 .route-photos p{margin:6px 0}
+/* CCTV가 없다는 안내는 붉은 글자로 눈에 띄게 한다(2026-11-25 사용자 요청). 테마별 값은 --blocked 를 따른다. */
+.route-photos .route-photos-empty{color:var(--blocked);font-weight:600}
 .route-photo-sites{list-style:none;padding:0;margin:8px 0;display:grid;gap:5px}
 .route-photos button{display:grid;gap:3px;width:100%;box-sizing:border-box;text-align:left;padding:8px;font:inherit;color:var(--text);background:var(--panel-up);border:1px solid var(--line);border-radius:6px;cursor:pointer}
 .route-photos button:hover,.route-photos button:focus-visible{border-color:var(--accent);outline:2px solid var(--accent);outline-offset:1px}
@@ -441,15 +447,6 @@ kbd{font-family:var(--mono);font-size:calc(11px*var(--fs,1));background:#202834;
 #od .od-swap:focus-visible{outline:2px solid var(--od-to-fill);outline-offset:3px}
 #od .od-swap:disabled{opacity:.45;cursor:default}
 
-#od .od-foot{display:flex;align-items:center;justify-content:space-between;
-  gap:6px;padding:1px 2px}
-#od .od-foot button{font:inherit;font-size:calc(11px*var(--fs,1));padding:3px 6px;color:var(--dim);
-  background:transparent;border:1px solid var(--line);border-radius:6px;cursor:pointer}
-#od .od-foot button:hover:not(:disabled){color:var(--text);border-color:var(--dim)}
-#od .od-foot button:disabled{opacity:.4;cursor:default}
-/* '직선' 이라고 적어 둔다. 경로 거리와 구분되지 않으면 숫자가 거짓말이 된다 */
-#od .od-dist{font-family:var(--mono);font-size:calc(11px*var(--fs,1));color:var(--dim)}
-#od .od-dist b{color:var(--text);font-weight:500}
 #od .od-note{font-size:calc(11px*var(--fs,1));color:var(--dim);line-height:1.5;padding:0 2px}
 /* 지정 대기 중에는 지도 전체가 찍는 자리다. 마커 위에서 커서가 pointer 로
    바뀌어도 유지되도록 !important 로 덮는다. */

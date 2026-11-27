@@ -1,0 +1,7 @@
+NVIDIA SegFormer B2, fine-tuned on Cityscapes
+https://huggingface.co/nvidia/segformer-b2-finetuned-cityscapes-1024-1024
+Model revision: 0c7deb3b8c00f93d13c5e2d69763810e2114df0d
+safetensors conversion: https://huggingface.co/nvidia/segformer-b2-finetuned-cityscapes-1024-1024/discussions/3
+License: NVIDIA Source Code License for SegFormer (included as LICENSE-SegFormer.txt).
+License source: https://github.com/NVlabs/SegFormer/blob/65fa8cfa9b52b6ee7e8897a98705abf8570f9e32/LICENSE
+This private FireLane image is used for noncommercial research and evaluation.

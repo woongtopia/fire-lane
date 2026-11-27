@@ -75,8 +75,8 @@ uv run --no-sync python tools/api_tokens.py list --token-file .secrets/api_token
 | 도로 `road_segment_id` | `DM-192892-283592-W4QT` (기존 `seg_uid` 그대로) | `web/data/segments.geojson`, DB `road_segment.id`(`tools/db_load_roads.py`) |
 | 차량 `vehicle_profile_id` | `vehicle-midsize-pumper-team-v1`(중형 2.5m) · `vehicle-narrow-pumper-team-v1`(경형 1.9m) | 경로 성공률 KPI의 팀 임시 차량 2종. `src/contracts/navigation.py` `TEAM_VEHICLE_WIDTHS_M`, DB 행은 `tools/db_load_roads.py`(DECISIONS §317·§372). 서버 반영 여부는 §5.1 차량 표 |
 | 분석 설정 `config_id` | `cfg-segformer-b2-corridor-v1` | 3D 클라이언트 기본값(`scene3d/cctv/analysis-input.js`). 0.3m 차감·노랑 상한 0.3m는 이 설정에 묶인다 |
-| GIS CCTV 지점 `cctv_site_id` | `CCTV-46d1bd3bd3915152b3c79e1ca8087a76` (`CCTV-` + 32자리) | `web/data/cctv.geojson` 104개, 동구 90개. 팀 추가 지점은 `web/real-cctv-sites.geojson`(현재 1개, `CCTV-b2353ec753b15bbb98ab7609644b2641`)이며 real에서만 표시·등록한다(DECISIONS §448) |
-| 등록 GCTV | 내부 지점 `gis-cctv-site-<n>`, 서버 등록에는 위 GIS CCTV ID 사용 | `scene3d/cctv/generated/cameras.json`. `<n>`과 `source_feature_index`는 GIS feature 순번이며 화면 GCTV 번호와 다르다(§5.1 대응표) |
+| GIS CCTV 지점 `cctv_site_id` | `CCTV-46d1bd3bd3915152b3c79e1ca8087a76` (`CCTV-` + 32자리) | 공공 `web/data/cctv.geojson` 104개와 `web/real-cctv-sites.geojson`의 팀 추가 1개를 real·simulation에서 같은 ID로 표시·등록한다. 팀 지점 `CCTV-b2353ec753b15bbb98ab7609644b2641`은 3D GCTV 105로 연결한다. 현장 사진과 가상 사진은 데이터셋별로 분리한다(DECISIONS §459) |
+| 등록 GCTV | 공공 내부 지점은 `gis-cctv-site-<n>`, 팀 내부 지점은 GIS의 `CCTV-<32자리>` 그대로. 서버 등록에는 모두 GIS CCTV ID 사용 | 기준 `scene3d/cctv/generated/cameras.json`과 확장 `camera-expansion.json`. 공공의 `<n>`·`source_feature_index`는 feature 순번이며 화면 번호와 다르다. 팀은 `source_feature_index: null`과 별도 `team_source_feature_index`·출처를 쓴다(§5.1, DECISIONS §459) |
 | 사용자 설치 가상 CCTV | `virtual-cctv-{session_id}-{number}`, 화면 이름 `가상 CCTV n` | 설치 세션은 영문·숫자·`_`·`.`·`-` 1~128자, 저장 번호는 1~999999. 이동·회전 확정은 새 설치 ID이며 표시 번호와 Undo는 보존한다. 서버 연결·배포 조건은 §5.2 |
 | 서버 시나리오 `scenario_id` | `POST /scenarios` 응답의 새 ID와 자동 이름 `시나리오 N` | 새 저장은 새 시나리오다. 부분 카메라 등록의 재시도는 기존 응답 ID를 유지하며 로컬 장면 파일만으로 서버 등록을 대신하지 않는다 |
 | 실행 추적 `client_run_id` | 화면이 만드는 UUID | 09 §7.1. 사진 등록부터 경로 표시까지 같은 값을 유지 |
@@ -269,6 +269,8 @@ GIS 화면(PR #335)은 공유 모드에서 `POST /analysis-jobs`와 `GET /roads/
 
 GIS가 15초 **시험 간격**으로 새 회차를 요청하되 이전 회차가 진행 중이면 건너뛴다. 이 간격은 분석·경로 표시 완료시간 보장이 아니다. 사진 등록 뒤 분석 전에도 사진창을 갱신하며, 내용이 같아도 최신 촬영 시각과 실제 분석 시각·원본 분석 사진을 구분한다. 파일 저장 중복 제거를 새로 구현하는 범위는 아니다.
 
+simulation의 첫 촬영은 팀 추가 CCTV 목록 읽기가 끝난 뒤 대상을 고른다(2026-11-23, PR #514 리뷰 수정). 목록이 늦게 와도 공공 CCTV만으로 대상을 먼저 고정하지 않는다. 읽기는 15초에 시간 초과되며, 실패하면 기존처럼 공공 대장으로 진행하고 콘솔에 실패를 남긴다. 준비 중 연결 변경·종료·일시정지로 무효가 된 설정에서 촬영을 시작하지 않으며, 이미 시작한 회차의 `camera_ids`는 유지한다.
+
 우회 후보를 찾으며 같은 도로를 중복 분석하지 않는 것과 관제 중의 후속 촬영은 별개다. 한 번 분석한 도로도 이후 15초 회차의 촬영 대상이 될 수 있으며, 새 사진의 변화 여부에 따라 기존 분석을 재사용하거나 다시 분석한다. 신고 판단의 유지·재확인 조건은 바꾸지 않는다.
 
 같은 회차의 여러 방향이 같은 도로를 가리킬 때 더 나쁜 결과를 합치는 GIS 동작은 [#430](https://github.com/woongtopia/fire-lane/pull/430)으로 구현됐다. 빨강 우선, 빨강 없이 실패·대기·근거 불일치가 있으면 미확인, 모두 초록·노랑이면 가장 좁은 차감 후 폭의 색을 사용하며 근거 사진을 모두 남긴다. [#448](https://github.com/woongtopia/fire-lane/issues/448)에서는 서버가 한 신고의 방향별 최신 관측과 도로별 확정 색을 함께 보낸다. GIS는 최신 관측으로 CCTV를 표시하고, 도로별 확정 색을 사용해 경로와 다음 촬영 대상을 정한다. 도로 목록 전달과 3D 방향 선택을 로컬에서 연결했으며 팀 배포 환경에서의 전체 촬영 검수는 남아 있다.
@@ -318,15 +320,6 @@ HTTP·DB 계약과 150m·15초 회차·방향 선택·분석 규칙은 그대로
 같은 촬영 문맥에서는 새 회차 대기·사진 0장 취소·상황 종료에도 마지막으로 받은 사진과 원래 촬영 시각을 표시한다. 이전 사진은 미수신 안내와 함께 표시용으로만 남기며 새 회차의 분석·판단 근거에는 넣지 않는다. 새 사진을 받으면 교체하고 신고 문맥·시나리오·차량/분석 설정이 바뀌면 초기화한다. 호환성 확인 때문에 촬영을 보류한 동안에도 현재 입력을 비교한다. 같은 입력의 재조회는 마지막 사진을 유지하지만 신고·도착지·상황 키·시나리오·차량·분석 설정·촬영 탭이 바뀌면 이전 촬영 문맥과 화면의 사진·판단 연결을 해제한다. 보류 사유가 해소되기 전에는 새 촬영을 시작하지 않으며 저장된 사진·판단 자체를 삭제하지 않는다.
 
 기존 시나리오 4의 지문은 현재 입력에 과거 `roadside-walls-v4` 규격을 적용해 정확히 재현했다. 2026-11-19 공용 3D에서 배치 891건을 현재 미리보기와 함께 시나리오 5로 새 저장하고, 서버 재조회로 원본 보존과 전체 배치·환경·보기 설정 동일성을 확인했다. 실제 실행은 7개 partial 회차에서 사진 14장을 등록했으며 매회 서쪽 분석은 성공하고 북쪽은 `width_unavailable`로 폭을 산출하지 못했다. 원 GIS의 사진 2장 목록·방향별 상태 문구까지 대조했다([EXP-20261118-03](../data/field/experiments/EXP-20261118-03/inputs.md#확인-결과--2026-11-19-이어서-실행)). 이번 재발 방지·사진 유지 코드는 아직 공용 서버에 배포하지 않았고, 실제 이미지 픽셀 표시·종료 후 사진 유지는 미검증이다. 구형 저장본·기존 사진·분석을 보존하며 3D 최종 지문 검사는 유지한다.
-
-**지문이 달라진 저장본 옮기기(DECISIONS §456).** 도로 자료나 외벽 규격이 바뀌어 저장본을 불러올 수 없으면 원본은 그대로 두고 다음 순서로 새 저장본을 만든다.
-
-1. 원본을 파일로 받는다. `GET /api/v1/scenarios/{scenario_id}/content`에 `X-Dataset-Id: simulation`을 붙인다. 공개 시연 모드는 인증 없이, 보호 모드는 Bearer 토큰으로 부른다.
-2. 서버에 배포된 것과 같은 커밋에서 `node tools/migrate_scene_scenario.mjs --input <원본.json> --output <새.json> --base-url <서버 주소>/ --report <보고서.json>`을 실행한다. 도구는 서버의 장면 파일과 `scene-version.json`을 읽고 지문이 같을 때만 검사한다. 종료 코드 0은 통과 또는 이미 같은 지문, 2는 실패이며 실패한 기록과 사유가 보고서에 있다.
-3. 서버 3D 통합 화면에서 「파일 불러오기」로 새 파일을 열고 「서버에 저장」한다. 3D가 지문과 복원 조건을 다시 확인하고 미리보기를 새로 만든다.
-4. 목록을 다시 읽어 새 항목의 지문·객체 수와 원본이 남아 있는지 확인한다.
-
-2026-11-20 시나리오 5는 891개 모두 통과했다. 서버 저장 결과는 [EXP-20261120-08](../data/field/experiments/EXP-20261120-08/inputs.md)에 남긴다.
 
 <a id="live-view-flow"></a>
 
