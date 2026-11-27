@@ -6,6 +6,9 @@
 이 허용을 다른 실제 사진이나 운영 자료의 업로드 허용으로 확대하지 않는다.
 기준은 `outputs/05_시스템및연동설계서.md` §7과 `docs/MASTER.md` §18-9다.
 
+현재 상태: 이 구성은 시험으로 시작했으나 `infra/s3-aica-test`가 모듈로 사용하며,
+그 버킷을 팀 EC2가 사진 저장에 사용한다. main(ECS)은 별도 버킷을 사용한다.
+
 실행 위치는 계정별로 구분한다. `infra/s3-test`의 기존 state·tfvars·plan은 이전 시험
 계정의 기록이다. **인공지능사관학교 계정은 `infra/s3-aica-test`에서 실행한다.**
 새 실행 위치는 이 폴더의 코드만 모듈로 재사용하며 기존 계정의 관리 기록은 읽지 않는다.
@@ -53,10 +56,8 @@ terraform '-chdir=infra/s3-test' apply review.tfplan
 terraform '-chdir=infra/s3-test' output
 ```
 
-이번 PC에는 공식 ZIP과 SHA-256을 확인한 Terraform 실행 파일을
-`$env:TEMP\firelane-terraform-1.16.6\terraform.exe`에 두었다.
-임시 도구가 없어지면 [공식 다운로드](https://releases.hashicorp.com/terraform/1.16.6/)에서
-같은 버전을 준비한다. state는 임시 폴더가 아닌 이 디렉터리에 남긴다.
+Terraform 1.16.6은 [공식 다운로드](https://releases.hashicorp.com/terraform/1.16.6/)에서
+받아 SHA-256을 확인한 뒤 PATH에 둔다. state는 임시 폴더가 아닌 이 디렉터리에 남긴다.
 
 ## 이전 시험 계정의 역할로 접속
 
@@ -104,7 +105,7 @@ terraform '-chdir=infra/s3-aica-test' plan -input=false '-out=review.tfplan'
 terraform '-chdir=infra/s3-aica-test' show review.tfplan
 ```
 
-현재 PC의 Terraform 실행 파일은 앞 절의 임시 도구 경로에 있다. 최초 초기화에서는
+Terraform 실행 파일은 앞 절처럼 준비한다. 2026-10-19 최초 초기화에서는
 기존 provider 캐시를 `-plugin-dir=../s3-test/.terraform/providers`로 재사용하고
 새 위치의 잠금 파일로 일치 여부를 검사했다. 다른 PC는 위의 일반 `init`을 사용한다.
 
@@ -165,9 +166,7 @@ aws sts get-caller-identity --profile firelane-storage
 storage/worker/model unknown인 503이었다. 설정·임시 인증 파일은 읽기 전용 연결이며
 호스트의 전체 AWS 폴더는 제공하지 않았다.
 
-실행은 OS 임시 폴더의 `firelane_aica_s3_trial_20261019.py`와
-`firelane_aica_docker_verify.py`로 각각 종료 코드 0을 확인했다. 두 번째 도구는
-`firelane_aica_container_s3_trial.py`를 컨테이너 표준입력으로 전달한다.
+PC 시험과 Docker 시험 모두 종료 코드 0이었다. 일회성 시험 파일은 저장소에 넣지 않았다.
 일회성 실제 AWS 시험으로 상시 CI나 사진 API 통합 시험이 아니다.
 시험용 설정은 사진 69바이트·manifest 43바이트와 연결/읽기 5초/30초·총 2회이며
 운영 상한(#243)은 확정하지 않았다. 마지막 목록 조회는 KeyCount 0·IsTruncated false였다.
@@ -193,31 +192,17 @@ storage/worker/model unknown인 503이었다. 설정·임시 인증 파일은 �
 TestClient의 시험 라우터이며 정식 `POST /photos`나 실행 중 Docker API를 통과한 검사가 아니다.
 기존 합성 `test_photo` 표는 파일 참조 확인용으로만 사용했고 정식 photo DDL을 만들지 않았다.
 
-이번 PC에서 사용한 일회성 모듈은 OS 임시 폴더의
-`test_firelane_aica_storage_integration.py`다. 해당 파일과 AWS 로그인·제한 역할,
-실행 중인 로컬 DB가 있어야 다음 명령을 재현할 수 있다. 다른 PC의 상시 검사 명령은 아니다.
-
-```powershell
-$previousPytestAddopts = $env:PYTEST_ADDOPTS
-$previousLiveTrial = $env:FIRELANE_RUN_LIVE_STORAGE_TRIAL
-try {
-    $trialFile = Join-Path $env:TEMP 'test_firelane_aica_storage_integration.py'
-    $env:PYTEST_ADDOPTS = '-p no:cacheprovider -k aica_storage_integration -s "' + $trialFile + '"'
-    $env:FIRELANE_RUN_LIVE_STORAGE_TRIAL = '1'
-    uv run --no-sync python tools/test_api_postgres.py
-} finally {
-    $env:PYTEST_ADDOPTS = $previousPytestAddopts
-    $env:FIRELANE_RUN_LIVE_STORAGE_TRIAL = $previousLiveTrial
-}
-```
+기존 `tools/test_api_postgres.py`에 일회성 시험 모듈을 추가해 실행했다.
+일회성 시험 파일은 저장소에 넣지 않았으며 상시 검사 명령은 아니다.
 
 결과는 **3 passed, 67 deselected**였다. 기존 67개를 이번에 다시 통과한 것으로 세지 않는다.
 이번 실행의 S3 객체 4개와 임시 DB를 정리했고, 최종 객체 수와 남은 시험 DB 수는 모두 0개였다.
 DB는 원래 중지 상태로 돌리고 기존 업무 DB와 볼륨을 보존했다. 시험값은 합성 JSON의 실제
 바이트 수를 상한으로 사용했으며 운영값을 확정하거나 로컬 API의 저장 설정을 바꾸지 않았다.
 
-정식 사진 HTTP API·photo 행 저장/조회 연결·마스킹 승인 정책·S3 health·운영 버전/보관 정책,
-실제 S3 장애·삭제 실패 후 재처리·프로세스 종료·백업 복구 시험은 남아 있다.
+2026-10-19 당시에는 정식 사진 HTTP API·photo 행 저장/조회 연결·마스킹 승인 정책·S3 health·운영 버전/보관 정책,
+실제 S3 장애·삭제 실패 후 재처리·프로세스 종료·백업 복구 시험이 남아 있었다.
+이후 사진 API(`POST /photos`)와 S3 상태 확인은 구현했다. 마스킹 정식 검증·사진 파기·백업 복구는 구현하지 않았다.
 
 ## 비용과 정리 범위
 
@@ -249,11 +234,11 @@ GET 등 $0.0035/10,000회다. 예를 들어 0.01GB를 한 달 저장하고 PUT 1
 - 정리: 두 시험이 생성한 객체 2개 모두 삭제 확인, 버킷 0개→0개, 임시 DB 제거, 원본 불변.
 
 기존 `tools/test_api_postgres.py`가 별도 시험 DB를 만들고 제거하도록 사용했다.
-OS 임시 폴더의 `test_firelane_reviewed_photo_s3_trial.py`를 `PYTEST_ADDOPTS`로 추가하고
-`-k reviewed_photo_s3_trial -s`로 선택해 **2 passed, 67 deselected**였다.
+일회성 시험 모듈을 추가해 실행한 결과는 **2 passed, 67 deselected**였다.
 기존 67개 회귀 검사를 이번 실행에서 다시 통과한 것으로 세지 않는다. 사진·검토 해시·객체 키
 기록과 일회성 시험 모듈은 Git에 넣지 않았으며, 이 실행은 상시 CI 검사가 아니다.
 
 사진 상한은 확인한 사본 크기, 연결/읽기 제한시간은 5초/30초, 전체 시도는 2회인 시험 조건이다.
-운영 값(#243), 사진 API·multipart·파일 전달 API, 일반 자료의 마스킹 승인 정책,
-manifest·simulation 경로의 실제 시험, S3 장애·프로세스 강제 종료·백업 복구는 별도로 남아 있다.
+2026-10-16 당시에는 운영 값(#243), 사진 API·multipart·파일 전달 API, 일반 자료의 마스킹 승인 정책,
+manifest·simulation 경로의 실제 시험, S3 장애·프로세스 강제 종료·백업 복구가 별도로 남아 있었다.
+이후 사진 API는 구현했고, 마스킹 정식 검증·백업 복구는 구현하지 않았다.
