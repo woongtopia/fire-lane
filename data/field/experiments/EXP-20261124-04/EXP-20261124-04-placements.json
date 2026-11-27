@@ -1,0 +1,821 @@
+{
+  "experiment": "EXP-20261124-04",
+  "obstacle": "car only: sportage-2020-simplified-v1 (4.485 x 2.1 m incl. mirrors)",
+  "frame": "scene3d/gis/generated/expansion.json local metres (east, north), heading deg clockwise from north (0~360)",
+  "placements": {
+    "K1": {
+      "expected_route_type": "normal",
+      "expected_display": "원래 경로 1.47 km 유지",
+      "description": "장애물 없음",
+      "cars": []
+    },
+    "K2": {
+      "expected_route_type": "normal",
+      "expected_display": "원래 경로 1.47 km 유지",
+      "description": "원래 경로 밖 193322 가운데 차량",
+      "cars": [
+        {
+          "camera": "3-1",
+          "direction_id": "DM-193322-283550-1GLE:north",
+          "road_id": "DM-193322-283550-1GLE",
+          "role": "off",
+          "design": {
+            "centerline_distance_m": 13.1,
+            "lateral_offset_m": 0.0,
+            "angle_deg": 0
+          },
+          "center_m": [
+            0.398,
+            11.265
+          ],
+          "heading_deg": 2.02,
+          "camera_distance_m": 13.1,
+          "truth": {
+            "road_width_m": 5.08,
+            "lateral_offset_m": 0.0,
+            "angle_to_road_deg": 0.0,
+            "gap_left_m": 1.49,
+            "gap_right_m": 1.49,
+            "remaining_width_m": 1.49
+          }
+        }
+      ]
+    },
+    "K3": {
+      "expected_route_type": "normal",
+      "expected_display": "원래 경로 1.47 km 유지",
+      "description": "원래 경로 밖 193325 가운데 차량 5°",
+      "cars": [
+        {
+          "camera": "4-3",
+          "direction_id": "DM-193325-283628-1GLE:south",
+          "road_id": "DM-193325-283628-1GLE",
+          "role": "off",
+          "design": {
+            "centerline_distance_m": 12.4,
+            "lateral_offset_m": 0.0,
+            "angle_deg": 5
+          },
+          "center_m": [
+            4.998,
+            139.698
+          ],
+          "heading_deg": 6.32,
+          "camera_distance_m": 12.4,
+          "truth": {
+            "road_width_m": 6.77,
+            "lateral_offset_m": -0.0,
+            "angle_to_road_deg": 5.0,
+            "gap_left_m": 2.144,
+            "gap_right_m": 2.143,
+            "remaining_width_m": 2.144
+          }
+        }
+      ]
+    },
+    "K4": {
+      "expected_route_type": "normal",
+      "expected_display": "원래 경로 1.47 km 유지",
+      "description": "원래 경로 밖 193322 8° + 193325 10° 두 대",
+      "cars": [
+        {
+          "camera": "3-1",
+          "direction_id": "DM-193322-283550-1GLE:north",
+          "road_id": "DM-193322-283550-1GLE",
+          "role": "off",
+          "design": {
+            "centerline_distance_m": 14.2,
+            "lateral_offset_m": 0.0,
+            "angle_deg": 8
+          },
+          "center_m": [
+            0.437,
+            12.364
+          ],
+          "heading_deg": 10.02,
+          "camera_distance_m": 14.2,
+          "truth": {
+            "road_width_m": 5.08,
+            "lateral_offset_m": 0.0,
+            "angle_to_road_deg": 8.0,
+            "gap_left_m": 1.188,
+            "gap_right_m": 1.188,
+            "remaining_width_m": 1.188
+          }
+        },
+        {
+          "camera": "4-3",
+          "direction_id": "DM-193325-283628-1GLE:south",
+          "road_id": "DM-193325-283628-1GLE",
+          "role": "off",
+          "design": {
+            "centerline_distance_m": 16.6,
+            "lateral_offset_m": 0.0,
+            "angle_deg": 10
+          },
+          "center_m": [
+            4.9,
+            135.441
+          ],
+          "heading_deg": 11.32,
+          "camera_distance_m": 16.6,
+          "truth": {
+            "road_width_m": 6.77,
+            "lateral_offset_m": -0.0,
+            "angle_to_road_deg": 10.0,
+            "gap_left_m": 1.961,
+            "gap_right_m": 1.961,
+            "remaining_width_m": 1.961
+          }
+        }
+      ]
+    },
+    "K5": {
+      "expected_route_type": "detour",
+      "expected_display": "우회 1.58 km(193315를 지나지 않음)",
+      "description": "193315 가운데 차량 -6°",
+      "cars": [
+        {
+          "camera": "3-3",
+          "direction_id": "DM-193315-283468-1GLE:south",
+          "road_id": "DM-193315-283468-1GLE",
+          "role": "block",
+          "design": {
+            "centerline_distance_m": 10.15,
+            "lateral_offset_m": 0.0,
+            "angle_deg": -6
+          },
+          "center_m": [
+            -1.638,
+            -11.829
+          ],
+          "heading_deg": 6.59,
+          "camera_distance_m": 10.15,
+          "truth": {
+            "road_width_m": 5.21,
+            "lateral_offset_m": -0.0,
+            "angle_to_road_deg": 6.0,
+            "gap_left_m": 1.327,
+            "gap_right_m": 1.326,
+            "remaining_width_m": 1.327
+          }
+        }
+      ]
+    },
+    "K6": {
+      "expected_route_type": "detour",
+      "expected_display": "우회 1.58 km(193315를 지나지 않음)",
+      "description": "193315 가운데 차량",
+      "cars": [
+        {
+          "camera": "3-3",
+          "direction_id": "DM-193315-283468-1GLE:south",
+          "road_id": "DM-193315-283468-1GLE",
+          "role": "block",
+          "design": {
+            "centerline_distance_m": 10.75,
+            "lateral_offset_m": 0.0,
+            "angle_deg": 0
+          },
+          "center_m": [
+            -1.769,
+            -12.416
+          ],
+          "heading_deg": 12.59,
+          "camera_distance_m": 10.75,
+          "truth": {
+            "road_width_m": 5.21,
+            "lateral_offset_m": -0.0,
+            "angle_to_road_deg": 0.0,
+            "gap_left_m": 1.555,
+            "gap_right_m": 1.555,
+            "remaining_width_m": 1.555
+          }
+        }
+      ]
+    },
+    "K7": {
+      "expected_route_type": "detour",
+      "expected_display": "우회 1.58 km(193315를 지나지 않음)",
+      "description": "193315 가운데 차량 8°",
+      "cars": [
+        {
+          "camera": "3-3",
+          "direction_id": "DM-193315-283468-1GLE:south",
+          "road_id": "DM-193315-283468-1GLE",
+          "role": "block",
+          "design": {
+            "centerline_distance_m": 11.55,
+            "lateral_offset_m": 0.0,
+            "angle_deg": 8
+          },
+          "center_m": [
+            -1.944,
+            -13.196
+          ],
+          "heading_deg": 20.59,
+          "camera_distance_m": 11.55,
+          "truth": {
+            "road_width_m": 5.21,
+            "lateral_offset_m": 0.001,
+            "angle_to_road_deg": 8.0,
+            "gap_left_m": 1.252,
+            "gap_right_m": 1.254,
+            "remaining_width_m": 1.254
+          }
+        }
+      ]
+    },
+    "K8": {
+      "expected_route_type": "detour",
+      "expected_display": "우회 1.58 km(193315를 지나지 않음)",
+      "description": "193315 가운데 차량 -6°",
+      "cars": [
+        {
+          "camera": "2-1",
+          "direction_id": "DM-193315-283468-1GLE:north",
+          "road_id": "DM-193315-283468-1GLE",
+          "role": "block",
+          "design": {
+            "centerline_distance_m": 15.6,
+            "lateral_offset_m": 0.0,
+            "angle_deg": -6
+          },
+          "center_m": [
+            -10.205,
+            -31.16
+          ],
+          "heading_deg": 19.93,
+          "camera_distance_m": 15.6,
+          "truth": {
+            "road_width_m": 5.21,
+            "lateral_offset_m": -0.001,
+            "angle_to_road_deg": 6.0,
+            "gap_left_m": 1.327,
+            "gap_right_m": 1.326,
+            "remaining_width_m": 1.327
+          }
+        }
+      ]
+    },
+    "K9": {
+      "expected_route_type": "detour",
+      "expected_display": "우회 1.58 km(193315를 지나지 않음)",
+      "description": "193315 가운데 차량",
+      "cars": [
+        {
+          "camera": "2-1",
+          "direction_id": "DM-193315-283468-1GLE:north",
+          "road_id": "DM-193315-283468-1GLE",
+          "role": "block",
+          "design": {
+            "centerline_distance_m": 16.25,
+            "lateral_offset_m": 0.0,
+            "angle_deg": 0
+          },
+          "center_m": [
+            -9.905,
+            -30.543
+          ],
+          "heading_deg": 25.93,
+          "camera_distance_m": 16.25,
+          "truth": {
+            "road_width_m": 5.21,
+            "lateral_offset_m": -0.001,
+            "angle_to_road_deg": 0.0,
+            "gap_left_m": 1.555,
+            "gap_right_m": 1.554,
+            "remaining_width_m": 1.555
+          }
+        }
+      ]
+    },
+    "K10": {
+      "expected_route_type": "detour",
+      "expected_display": "우회 1.58 km(193315를 지나지 않음)",
+      "description": "193315 양쪽에 차량 두 대(-10°·6°)",
+      "cars": [
+        {
+          "camera": "3-3",
+          "direction_id": "DM-193315-283468-1GLE:south",
+          "road_id": "DM-193315-283468-1GLE",
+          "role": "block",
+          "design": {
+            "centerline_distance_m": 12.05,
+            "lateral_offset_m": 0.0,
+            "angle_deg": -10
+          },
+          "center_m": [
+            -2.053,
+            -13.685
+          ],
+          "heading_deg": 2.59,
+          "camera_distance_m": 12.05,
+          "truth": {
+            "road_width_m": 5.21,
+            "lateral_offset_m": 0.0,
+            "angle_to_road_deg": 10.0,
+            "gap_left_m": 1.181,
+            "gap_right_m": 1.182,
+            "remaining_width_m": 1.182
+          }
+        },
+        {
+          "camera": "2-1",
+          "direction_id": "DM-193315-283468-1GLE:north",
+          "road_id": "DM-193315-283468-1GLE",
+          "role": "block",
+          "design": {
+            "centerline_distance_m": 17.2,
+            "lateral_offset_m": 0.0,
+            "angle_deg": 6
+          },
+          "center_m": [
+            -9.47,
+            -29.646
+          ],
+          "heading_deg": 31.93,
+          "camera_distance_m": 17.2,
+          "truth": {
+            "road_width_m": 5.21,
+            "lateral_offset_m": 0.0,
+            "angle_to_road_deg": 6.0,
+            "gap_left_m": 1.326,
+            "gap_right_m": 1.327,
+            "remaining_width_m": 1.327
+          }
+        }
+      ]
+    },
+    "K11": {
+      "expected_route_type": "detour",
+      "expected_display": "우회 1.58 km(193315를 지나지 않음)",
+      "description": "193315 가운데 차량 12° + 우회로 193325 가장자리 주차",
+      "cars": [
+        {
+          "camera": "3-3",
+          "direction_id": "DM-193315-283468-1GLE:south",
+          "road_id": "DM-193315-283468-1GLE",
+          "role": "block",
+          "design": {
+            "centerline_distance_m": 10.45,
+            "lateral_offset_m": 0.0,
+            "angle_deg": 12
+          },
+          "center_m": [
+            -1.704,
+            -12.122
+          ],
+          "heading_deg": 24.59,
+          "camera_distance_m": 10.45,
+          "truth": {
+            "road_width_m": 5.21,
+            "lateral_offset_m": 0.0,
+            "angle_to_road_deg": 12.0,
+            "gap_left_m": 1.111,
+            "gap_right_m": 1.112,
+            "remaining_width_m": 1.112
+          }
+        },
+        {
+          "camera": "4-3",
+          "direction_id": "DM-193325-283628-1GLE:south",
+          "road_id": "DM-193325-283628-1GLE",
+          "role": "pass",
+          "design": {
+            "centerline_distance_m": 14.6,
+            "lateral_offset_m": -2.1,
+            "angle_deg": 0
+          },
+          "center_m": [
+            7.046,
+            137.416
+          ],
+          "heading_deg": 1.32,
+          "camera_distance_m": 14.41,
+          "truth": {
+            "road_width_m": 6.77,
+            "lateral_offset_m": -2.1,
+            "angle_to_road_deg": 0.0,
+            "gap_left_m": 4.435,
+            "gap_right_m": 0.235,
+            "remaining_width_m": 4.435
+          }
+        }
+      ]
+    },
+    "K12": {
+      "expected_route_type": "detour",
+      "expected_display": "우회 1.58 km(193315를 지나지 않음)",
+      "description": "193315 가운데 차량 10° + 우회로 193325 가장자리 주차",
+      "cars": [
+        {
+          "camera": "2-1",
+          "direction_id": "DM-193315-283468-1GLE:north",
+          "road_id": "DM-193315-283468-1GLE",
+          "role": "block",
+          "design": {
+            "centerline_distance_m": 16.85,
+            "lateral_offset_m": 0.0,
+            "angle_deg": 10
+          },
+          "center_m": [
+            -9.63,
+            -29.976
+          ],
+          "heading_deg": 35.93,
+          "camera_distance_m": 16.85,
+          "truth": {
+            "road_width_m": 5.21,
+            "lateral_offset_m": 0.0,
+            "angle_to_road_deg": 10.0,
+            "gap_left_m": 1.181,
+            "gap_right_m": 1.182,
+            "remaining_width_m": 1.182
+          }
+        },
+        {
+          "camera": "4-3",
+          "direction_id": "DM-193325-283628-1GLE:south",
+          "road_id": "DM-193325-283628-1GLE",
+          "role": "pass",
+          "design": {
+            "centerline_distance_m": 16.9,
+            "lateral_offset_m": -2.1,
+            "angle_deg": 0
+          },
+          "center_m": [
+            6.992,
+            135.09
+          ],
+          "heading_deg": 1.32,
+          "camera_distance_m": 16.74,
+          "truth": {
+            "road_width_m": 6.77,
+            "lateral_offset_m": -2.1,
+            "angle_to_road_deg": 0.0,
+            "gap_left_m": 4.434,
+            "gap_right_m": 0.235,
+            "remaining_width_m": 4.434
+          }
+        }
+      ]
+    },
+    "K13": {
+      "expected_route_type": "alley_blocked",
+      "expected_display": "골목 입구까지(도착 골목 U9HZ에 들어가지 않음)",
+      "description": "도착 골목 U9HZ 가운데 차량",
+      "cars": [
+        {
+          "camera": "3-2",
+          "direction_id": "DM-193327-283490-U9HZ:east",
+          "road_id": "DM-193327-283490-U9HZ",
+          "role": "block",
+          "design": {
+            "centerline_distance_m": 10.3,
+            "lateral_offset_m": 0.0,
+            "angle_deg": 0
+          },
+          "center_m": [
+            9.591,
+            2.23
+          ],
+          "heading_deg": 76.91,
+          "camera_distance_m": 10.3,
+          "truth": {
+            "road_width_m": 4.29,
+            "lateral_offset_m": 0.0,
+            "angle_to_road_deg": 0.0,
+            "gap_left_m": 1.095,
+            "gap_right_m": 1.095,
+            "remaining_width_m": 1.095
+          }
+        }
+      ]
+    },
+    "K14": {
+      "expected_route_type": "alley_blocked",
+      "expected_display": "골목 입구까지(도착 골목 U9HZ에 들어가지 않음)",
+      "description": "U9HZ 가운데 차량 -10°",
+      "cars": [
+        {
+          "camera": "3-2",
+          "direction_id": "DM-193327-283490-U9HZ:east",
+          "road_id": "DM-193327-283490-U9HZ",
+          "role": "block",
+          "design": {
+            "centerline_distance_m": 10.55,
+            "lateral_offset_m": 0.0,
+            "angle_deg": -10
+          },
+          "center_m": [
+            9.839,
+            2.288
+          ],
+          "heading_deg": 66.91,
+          "camera_distance_m": 10.55,
+          "truth": {
+            "road_width_m": 4.29,
+            "lateral_offset_m": 0.0,
+            "angle_to_road_deg": 10.0,
+            "gap_left_m": 0.721,
+            "gap_right_m": 0.722,
+            "remaining_width_m": 0.722
+          }
+        }
+      ]
+    },
+    "K15": {
+      "expected_route_type": "alley_blocked",
+      "expected_display": "골목 입구까지(도착 골목 U9HZ에 들어가지 않음)",
+      "description": "U9HZ 한쪽으로 0.7m 치우친 차량",
+      "cars": [
+        {
+          "camera": "3-2",
+          "direction_id": "DM-193327-283490-U9HZ:east",
+          "road_id": "DM-193327-283490-U9HZ",
+          "role": "block",
+          "design": {
+            "centerline_distance_m": 11.2,
+            "lateral_offset_m": 0.7,
+            "angle_deg": 0
+          },
+          "center_m": [
+            10.322,
+            3.119
+          ],
+          "heading_deg": 76.91,
+          "camera_distance_m": 11.33,
+          "truth": {
+            "road_width_m": 4.29,
+            "lateral_offset_m": 0.7,
+            "angle_to_road_deg": 0.0,
+            "gap_left_m": 0.395,
+            "gap_right_m": 1.795,
+            "remaining_width_m": 1.795
+          }
+        }
+      ]
+    },
+    "K16": {
+      "expected_route_type": "alley_blocked",
+      "expected_display": "골목 입구까지(도착 골목 U9HZ에 들어가지 않음)",
+      "description": "U9HZ 가운데 차량 8°",
+      "cars": [
+        {
+          "camera": "3-2",
+          "direction_id": "DM-193327-283490-U9HZ:east",
+          "road_id": "DM-193327-283490-U9HZ",
+          "role": "block",
+          "design": {
+            "centerline_distance_m": 11.65,
+            "lateral_offset_m": 0.0,
+            "angle_deg": 8
+          },
+          "center_m": [
+            10.925,
+            2.54
+          ],
+          "heading_deg": 84.91,
+          "camera_distance_m": 11.65,
+          "truth": {
+            "road_width_m": 4.29,
+            "lateral_offset_m": -0.0,
+            "angle_to_road_deg": 8.0,
+            "gap_left_m": 0.793,
+            "gap_right_m": 0.793,
+            "remaining_width_m": 0.793
+          }
+        }
+      ]
+    },
+    "K17": {
+      "expected_route_type": "no_route",
+      "expected_display": "도로상 경로 없음",
+      "description": "193315 가운데 차량 5° + 우회로 193322 가운데 차량",
+      "cars": [
+        {
+          "camera": "3-3",
+          "direction_id": "DM-193315-283468-1GLE:south",
+          "road_id": "DM-193315-283468-1GLE",
+          "role": "block",
+          "design": {
+            "centerline_distance_m": 11.25,
+            "lateral_offset_m": 0.0,
+            "angle_deg": 5
+          },
+          "center_m": [
+            -1.878,
+            -12.904
+          ],
+          "heading_deg": 17.59,
+          "camera_distance_m": 11.25,
+          "truth": {
+            "road_width_m": 5.21,
+            "lateral_offset_m": -0.0,
+            "angle_to_road_deg": 5.0,
+            "gap_left_m": 1.364,
+            "gap_right_m": 1.363,
+            "remaining_width_m": 1.364
+          }
+        },
+        {
+          "camera": "3-1",
+          "direction_id": "DM-193322-283550-1GLE:north",
+          "road_id": "DM-193322-283550-1GLE",
+          "role": "block",
+          "design": {
+            "centerline_distance_m": 12.3,
+            "lateral_offset_m": 0.0,
+            "angle_deg": 0
+          },
+          "center_m": [
+            0.37,
+            10.465
+          ],
+          "heading_deg": 2.02,
+          "camera_distance_m": 12.3,
+          "truth": {
+            "road_width_m": 5.08,
+            "lateral_offset_m": -0.0,
+            "angle_to_road_deg": 0.0,
+            "gap_left_m": 1.49,
+            "gap_right_m": 1.49,
+            "remaining_width_m": 1.49
+          }
+        }
+      ]
+    },
+    "K18": {
+      "expected_route_type": "no_route",
+      "expected_display": "도로상 경로 없음",
+      "description": "193315 가운데 차량 15° + 우회로 193325 가운데 차량 8°",
+      "cars": [
+        {
+          "camera": "3-3",
+          "direction_id": "DM-193315-283468-1GLE:south",
+          "road_id": "DM-193315-283468-1GLE",
+          "role": "block",
+          "design": {
+            "centerline_distance_m": 11.0,
+            "lateral_offset_m": 0.0,
+            "angle_deg": 15
+          },
+          "center_m": [
+            -1.824,
+            -12.66
+          ],
+          "heading_deg": 27.59,
+          "camera_distance_m": 11.0,
+          "truth": {
+            "road_width_m": 5.21,
+            "lateral_offset_m": 0.0,
+            "angle_to_road_deg": 15.0,
+            "gap_left_m": 1.01,
+            "gap_right_m": 1.011,
+            "remaining_width_m": 1.011
+          }
+        },
+        {
+          "camera": "4-3",
+          "direction_id": "DM-193325-283628-1GLE:south",
+          "road_id": "DM-193325-283628-1GLE",
+          "role": "block",
+          "design": {
+            "centerline_distance_m": 14.0,
+            "lateral_offset_m": 0.0,
+            "angle_deg": 8
+          },
+          "center_m": [
+            4.96,
+            138.073
+          ],
+          "heading_deg": 9.32,
+          "camera_distance_m": 14.0,
+          "truth": {
+            "road_width_m": 6.77,
+            "lateral_offset_m": 0.0,
+            "angle_to_road_deg": 8.0,
+            "gap_left_m": 2.033,
+            "gap_right_m": 2.033,
+            "remaining_width_m": 2.033
+          }
+        }
+      ]
+    },
+    "K19": {
+      "expected_route_type": "no_route",
+      "expected_display": "도로상 경로 없음",
+      "description": "193315 가운데 차량 5° + 우회로 193322 가운데 차량 -6°",
+      "cars": [
+        {
+          "camera": "2-1",
+          "direction_id": "DM-193315-283468-1GLE:north",
+          "road_id": "DM-193315-283468-1GLE",
+          "role": "block",
+          "design": {
+            "centerline_distance_m": 15.15,
+            "lateral_offset_m": 0.0,
+            "angle_deg": 5
+          },
+          "center_m": [
+            -10.414,
+            -31.589
+          ],
+          "heading_deg": 30.93,
+          "camera_distance_m": 15.15,
+          "truth": {
+            "road_width_m": 5.21,
+            "lateral_offset_m": -0.0,
+            "angle_to_road_deg": 5.0,
+            "gap_left_m": 1.364,
+            "gap_right_m": 1.363,
+            "remaining_width_m": 1.364
+          }
+        },
+        {
+          "camera": "3-1",
+          "direction_id": "DM-193322-283550-1GLE:north",
+          "road_id": "DM-193322-283550-1GLE",
+          "role": "block",
+          "design": {
+            "centerline_distance_m": 15.3,
+            "lateral_offset_m": 0.0,
+            "angle_deg": -6
+          },
+          "center_m": [
+            0.476,
+            13.464
+          ],
+          "heading_deg": 356.02,
+          "camera_distance_m": 15.3,
+          "truth": {
+            "road_width_m": 5.08,
+            "lateral_offset_m": -0.0,
+            "angle_to_road_deg": 6.0,
+            "gap_left_m": 1.261,
+            "gap_right_m": 1.261,
+            "remaining_width_m": 1.261
+          }
+        }
+      ]
+    },
+    "K20": {
+      "expected_route_type": "no_route",
+      "expected_display": "도로상 경로 없음",
+      "description": "193315 가운데 차량 12° + 우회로 193325 가운데 차량 -5°",
+      "cars": [
+        {
+          "camera": "2-1",
+          "direction_id": "DM-193315-283468-1GLE:north",
+          "road_id": "DM-193315-283468-1GLE",
+          "role": "block",
+          "design": {
+            "centerline_distance_m": 15.45,
+            "lateral_offset_m": 0.0,
+            "angle_deg": 12
+          },
+          "center_m": [
+            -10.275,
+            -31.303
+          ],
+          "heading_deg": 37.93,
+          "camera_distance_m": 15.45,
+          "truth": {
+            "road_width_m": 5.21,
+            "lateral_offset_m": -0.0,
+            "angle_to_road_deg": 12.0,
+            "gap_left_m": 1.112,
+            "gap_right_m": 1.112,
+            "remaining_width_m": 1.112
+          }
+        },
+        {
+          "camera": "4-3",
+          "direction_id": "DM-193325-283628-1GLE:south",
+          "road_id": "DM-193325-283628-1GLE",
+          "role": "block",
+          "design": {
+            "centerline_distance_m": 16.2,
+            "lateral_offset_m": 0.0,
+            "angle_deg": -5
+          },
+          "center_m": [
+            4.909,
+            135.846
+          ],
+          "heading_deg": 356.32,
+          "camera_distance_m": 16.2,
+          "truth": {
+            "road_width_m": 6.77,
+            "lateral_offset_m": 0.0,
+            "angle_to_road_deg": 5.0,
+            "gap_left_m": 2.143,
+            "gap_right_m": 2.144,
+            "remaining_width_m": 2.144
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,261 @@
+{
+  "experiment_id": "EXP-20261119-07",
+  "source": "GET /api/v1/capture-requests scoped to rehearsal executor",
+  "dataset": "simulation",
+  "scenario_id": "scenario-5d36fdc54e164c359f7983d4274e3675",
+  "vehicle_width_m": 2.5,
+  "config_id": "cfg-segformer-b2-corridor-v1",
+  "cloudwatch_elapsed_ms": {
+    "capture-request-14cd57de": 128352,
+    "capture-request-c0734553": 10776,
+    "capture-request-466f8dcf": 8278
+  },
+  "gis_result_display_confirmed": true,
+  "gis_automatic_capture_stopped": true,
+  "rounds": [
+    {
+      "round_id_prefix": "capture-request-14cd57de",
+      "status": "partial",
+      "created_at": "2026-11-19T05:21:57.452458Z",
+      "updated_at": "2026-11-19T05:24:05.804553Z",
+      "version": 7,
+      "items": [
+        {
+          "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+          "direction_id": "gis-cctv-site-56:DM-193304-283639-JFYG:west",
+          "road_segment_id": "DM-193304-283639-JFYG",
+          "analysis_status": "succeeded",
+          "reason_code": null,
+          "photo_id": "photo-acab36a04607447c977910c57df77480",
+          "analysis_result_id": "analysis-3f50bba355f94926bb870456fe3375b1",
+          "captured_at": "2026-11-19T05:23:54.862Z"
+        },
+        {
+          "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+          "direction_id": "gis-cctv-site-56:DM-193314-283654-JFYG:north",
+          "road_segment_id": "DM-193314-283654-JFYG",
+          "analysis_status": "failed",
+          "reason_code": "width_unavailable",
+          "photo_id": "photo-bace1a3e150244e8b9727d13ba42199b",
+          "analysis_result_id": null,
+          "captured_at": "2026-11-19T05:23:58.683Z"
+        },
+        {
+          "camera_id": "CCTV-0ce720a141aa5b33b2a4f94b09ae2bc6",
+          "direction_id": null,
+          "road_segment_id": null,
+          "analysis_status": "failed",
+          "reason_code": "no_requested_road",
+          "photo_id": null,
+          "analysis_result_id": null,
+          "captured_at": null
+        },
+        {
+          "camera_id": "CCTV-1198976540e158cf8d32e5a83a5ca80e",
+          "direction_id": null,
+          "road_segment_id": null,
+          "analysis_status": "failed",
+          "reason_code": "no_requested_road",
+          "photo_id": null,
+          "analysis_result_id": null,
+          "captured_at": null
+        },
+        {
+          "camera_id": "CCTV-8454759931c6561c9f369e69254f02ce",
+          "direction_id": null,
+          "road_segment_id": null,
+          "analysis_status": "failed",
+          "reason_code": "no_requested_road",
+          "photo_id": null,
+          "analysis_result_id": null,
+          "captured_at": null
+        },
+        {
+          "camera_id": "CCTV-9daf7b24fcde5aed9a4b8bb345629f4b",
+          "direction_id": null,
+          "road_segment_id": null,
+          "analysis_status": "failed",
+          "reason_code": "no_requested_road",
+          "photo_id": null,
+          "analysis_result_id": null,
+          "captured_at": null
+        },
+        {
+          "camera_id": "CCTV-d8ee17fb2ce35220a3712293059f5952",
+          "direction_id": null,
+          "road_segment_id": null,
+          "analysis_status": "failed",
+          "reason_code": "no_requested_road",
+          "photo_id": null,
+          "analysis_result_id": null,
+          "captured_at": null
+        }
+      ]
+    },
+    {
+      "round_id_prefix": "capture-request-c0734553",
+      "status": "partial",
+      "created_at": "2026-11-19T05:24:12.359054Z",
+      "updated_at": "2026-11-19T05:24:23.134983Z",
+      "version": 7,
+      "items": [
+        {
+          "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+          "direction_id": "gis-cctv-site-56:DM-193304-283639-JFYG:west",
+          "road_segment_id": "DM-193304-283639-JFYG",
+          "analysis_status": "succeeded",
+          "reason_code": null,
+          "photo_id": "photo-597fc92b96624b939cf3eca51df92338",
+          "analysis_result_id": "analysis-107be3d8a93947d4b0ad6557a7e53797",
+          "captured_at": "2026-11-19T05:24:14.307Z"
+        },
+        {
+          "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+          "direction_id": "gis-cctv-site-56:DM-193314-283654-JFYG:north",
+          "road_segment_id": "DM-193314-283654-JFYG",
+          "analysis_status": "failed",
+          "reason_code": "width_unavailable",
+          "photo_id": "photo-72ee11ed75a547aead5d2dc1242409de",
+          "analysis_result_id": null,
+          "captured_at": "2026-11-19T05:24:17.977Z"
+        },
+        {
+          "camera_id": "CCTV-0ce720a141aa5b33b2a4f94b09ae2bc6",
+          "direction_id": null,
+          "road_segment_id": null,
+          "analysis_status": "failed",
+          "reason_code": "no_requested_road",
+          "photo_id": null,
+          "analysis_result_id": null,
+          "captured_at": null
+        },
+        {
+          "camera_id": "CCTV-1198976540e158cf8d32e5a83a5ca80e",
+          "direction_id": null,
+          "road_segment_id": null,
+          "analysis_status": "failed",
+          "reason_code": "no_requested_road",
+          "photo_id": null,
+          "analysis_result_id": null,
+          "captured_at": null
+        },
+        {
+          "camera_id": "CCTV-8454759931c6561c9f369e69254f02ce",
+          "direction_id": null,
+          "road_segment_id": null,
+          "analysis_status": "failed",
+          "reason_code": "no_requested_road",
+          "photo_id": null,
+          "analysis_result_id": null,
+          "captured_at": null
+        },
+        {
+          "camera_id": "CCTV-9daf7b24fcde5aed9a4b8bb345629f4b",
+          "direction_id": null,
+          "road_segment_id": null,
+          "analysis_status": "failed",
+          "reason_code": "no_requested_road",
+          "photo_id": null,
+          "analysis_result_id": null,
+          "captured_at": null
+        },
+        {
+          "camera_id": "CCTV-d8ee17fb2ce35220a3712293059f5952",
+          "direction_id": null,
+          "road_segment_id": null,
+          "analysis_status": "failed",
+          "reason_code": "no_requested_road",
+          "photo_id": null,
+          "analysis_result_id": null,
+          "captured_at": null
+        }
+      ]
+    },
+    {
+      "round_id_prefix": "capture-request-466f8dcf",
+      "status": "partial",
+      "created_at": "2026-11-19T05:24:27.337774Z",
+      "updated_at": "2026-11-19T05:24:35.615813Z",
+      "version": 7,
+      "items": [
+        {
+          "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+          "direction_id": "gis-cctv-site-56:DM-193304-283639-JFYG:west",
+          "road_segment_id": "DM-193304-283639-JFYG",
+          "analysis_status": "succeeded",
+          "reason_code": null,
+          "photo_id": "photo-b0450c432a86406ab8597163a6759f6b",
+          "analysis_result_id": "analysis-558e4c04c5d5432fabacd230643eb5a4",
+          "captured_at": "2026-11-19T05:24:28.636Z"
+        },
+        {
+          "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+          "direction_id": "gis-cctv-site-56:DM-193314-283654-JFYG:north",
+          "road_segment_id": "DM-193314-283654-JFYG",
+          "analysis_status": "failed",
+          "reason_code": "width_unavailable",
+          "photo_id": "photo-1805c13a4af84bbc98df8e5b73e9f262",
+          "analysis_result_id": null,
+          "captured_at": "2026-11-19T05:24:29.957Z"
+        },
+        {
+          "camera_id": "CCTV-0ce720a141aa5b33b2a4f94b09ae2bc6",
+          "direction_id": null,
+          "road_segment_id": null,
+          "analysis_status": "failed",
+          "reason_code": "no_requested_road",
+          "photo_id": null,
+          "analysis_result_id": null,
+          "captured_at": null
+        },
+        {
+          "camera_id": "CCTV-1198976540e158cf8d32e5a83a5ca80e",
+          "direction_id": null,
+          "road_segment_id": null,
+          "analysis_status": "failed",
+          "reason_code": "no_requested_road",
+          "photo_id": null,
+          "analysis_result_id": null,
+          "captured_at": null
+        },
+        {
+          "camera_id": "CCTV-8454759931c6561c9f369e69254f02ce",
+          "direction_id": null,
+          "road_segment_id": null,
+          "analysis_status": "failed",
+          "reason_code": "no_requested_road",
+          "photo_id": null,
+          "analysis_result_id": null,
+          "captured_at": null
+        },
+        {
+          "camera_id": "CCTV-9daf7b24fcde5aed9a4b8bb345629f4b",
+          "direction_id": null,
+          "road_segment_id": null,
+          "analysis_status": "failed",
+          "reason_code": "no_requested_road",
+          "photo_id": null,
+          "analysis_result_id": null,
+          "captured_at": null
+        },
+        {
+          "camera_id": "CCTV-d8ee17fb2ce35220a3712293059f5952",
+          "direction_id": null,
+          "road_segment_id": null,
+          "analysis_status": "failed",
+          "reason_code": "no_requested_road",
+          "photo_id": null,
+          "analysis_result_id": null,
+          "captured_at": null
+        }
+      ]
+    }
+  ],
+  "cloudwatch_display_ms": {
+    "capture-request-14cd57de": 131458,
+    "capture-request-c0734553": 13962,
+    "capture-request-466f8dcf": 14170
+  },
+  "first_claim_ms": 116796,
+  "last_successful_deploy_sha": "4b4b126a10cf07da4f50bdb1ef60abdf9bf46ead"
+}

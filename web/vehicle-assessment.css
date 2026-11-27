@@ -19,6 +19,10 @@
 #shared-incident{margin:10px 0;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel-up);font-size:calc(12px*var(--fs,1))}
 #shared-incident p{margin:5px 0;color:var(--dim);line-height:1.5}
 #shared-incident button{padding:5px 8px;border:1px solid var(--line);border-radius:5px;background:var(--panel);color:var(--text);cursor:pointer}
+#shared-incident [data-message]{display:flex;align-items:flex-start;gap:8px}
+#shared-incident [data-message] svg{flex:none;margin-top:calc(6px*var(--fs,1));color:var(--dim)}
+#shared-incident [data-message] p{flex:1;min-width:0}
+#shared-incident [data-leave]:not([hidden]){display:block;margin:8px auto 0}
 #shared-incident [data-review]{margin-top:8px;border-top:1px solid var(--line);padding-top:7px}
 #shared-incident ul{list-style:none;margin:5px 0 0;padding:0}
 #shared-incident [data-link]{box-sizing:border-box;width:100%}

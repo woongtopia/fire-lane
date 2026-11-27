@@ -1,0 +1,539 @@
+{
+  "experiment": "EXP-20261124-03",
+  "obstacle": "car only: sportage-2020-simplified-v1 (4.485 x 2.1 m incl. mirrors)",
+  "frame": "scene3d/gis/generated/expansion.json local metres (east, north), heading deg clockwise from north",
+  "placements": {
+    "J1": {
+      "cars": [
+        {
+          "camera": "3-3",
+          "direction_id": "DM-193315-283468-1GLE:south",
+          "road_id": "DM-193315-283468-1GLE",
+          "design": {
+            "centerline_distance_m": 9.6,
+            "lateral_offset_m": 0.0,
+            "angle_deg": 0
+          },
+          "center_m": [
+            -1.518,
+            -11.291
+          ],
+          "heading_deg": 12.59,
+          "camera_distance_m": 9.6,
+          "truth": {
+            "road_width_m": 5.21,
+            "lateral_offset_m": -0.0,
+            "angle_to_road_deg": 0.0,
+            "car_half_extent_m": 1.05,
+            "gap_left_m": 1.555,
+            "gap_right_m": 1.555,
+            "truth_width_m": 1.555
+          }
+        },
+        {
+          "camera": "3-2",
+          "direction_id": "DM-193327-283490-U9HZ:east",
+          "road_id": "DM-193327-283490-U9HZ",
+          "design": {
+            "centerline_distance_m": 9.4,
+            "lateral_offset_m": 0.0,
+            "angle_deg": 0
+          },
+          "center_m": [
+            8.699,
+            2.023
+          ],
+          "heading_deg": 76.91,
+          "camera_distance_m": 9.4,
+          "truth": {
+            "road_width_m": 4.29,
+            "lateral_offset_m": 0.0,
+            "angle_to_road_deg": 0.0,
+            "car_half_extent_m": 1.05,
+            "gap_left_m": 1.095,
+            "gap_right_m": 1.095,
+            "truth_width_m": 1.095
+          }
+        },
+        {
+          "camera": "3-1",
+          "direction_id": "DM-193322-283550-1GLE:north",
+          "road_id": "DM-193322-283550-1GLE",
+          "design": {
+            "centerline_distance_m": 12.6,
+            "lateral_offset_m": 0.0,
+            "angle_deg": 0
+          },
+          "center_m": [
+            0.381,
+            10.765
+          ],
+          "heading_deg": 2.02,
+          "camera_distance_m": 12.6,
+          "truth": {
+            "road_width_m": 5.08,
+            "lateral_offset_m": -0.0,
+            "angle_to_road_deg": 0.0,
+            "car_half_extent_m": 1.05,
+            "gap_left_m": 1.49,
+            "gap_right_m": 1.489,
+            "truth_width_m": 1.49
+          }
+        },
+        {
+          "camera": "4-3",
+          "direction_id": "DM-193325-283628-1GLE:south",
+          "road_id": "DM-193325-283628-1GLE",
+          "design": {
+            "centerline_distance_m": 11.7,
+            "lateral_offset_m": 0.0,
+            "angle_deg": 10
+          },
+          "center_m": [
+            5.014,
+            140.411
+          ],
+          "heading_deg": 11.32,
+          "camera_distance_m": 11.7,
+          "truth": {
+            "road_width_m": 6.77,
+            "lateral_offset_m": 0.0,
+            "angle_to_road_deg": 10.0,
+            "car_half_extent_m": 1.424,
+            "gap_left_m": 1.961,
+            "gap_right_m": 1.961,
+            "truth_width_m": 1.961
+          }
+        }
+      ]
+    },
+    "J2": {
+      "cars": [
+        {
+          "camera": "3-3",
+          "direction_id": "DM-193315-283468-1GLE:south",
+          "road_id": "DM-193315-283468-1GLE",
+          "design": {
+            "centerline_distance_m": 10.3,
+            "lateral_offset_m": 0.0,
+            "angle_deg": 10
+          },
+          "center_m": [
+            -1.671,
+            -11.975
+          ],
+          "heading_deg": 22.59,
+          "camera_distance_m": 10.3,
+          "truth": {
+            "road_width_m": 5.21,
+            "lateral_offset_m": 0.0,
+            "angle_to_road_deg": 10.0,
+            "car_half_extent_m": 1.424,
+            "gap_left_m": 1.181,
+            "gap_right_m": 1.182,
+            "truth_width_m": 1.182
+          }
+        },
+        {
+          "camera": "3-2",
+          "direction_id": "DM-193327-283490-U9HZ:east",
+          "road_id": "DM-193327-283490-U9HZ",
+          "design": {
+            "centerline_distance_m": 10.1,
+            "lateral_offset_m": 0.0,
+            "angle_deg": 12
+          },
+          "center_m": [
+            9.393,
+            2.184
+          ],
+          "heading_deg": 88.91,
+          "camera_distance_m": 10.1,
+          "truth": {
+            "road_width_m": 4.29,
+            "lateral_offset_m": 0.0,
+            "angle_to_road_deg": 12.0,
+            "car_half_extent_m": 1.493,
+            "gap_left_m": 0.652,
+            "gap_right_m": 0.652,
+            "truth_width_m": 0.652
+          }
+        },
+        {
+          "camera": "3-1",
+          "direction_id": "DM-193322-283550-1GLE:north",
+          "road_id": "DM-193322-283550-1GLE",
+          "design": {
+            "centerline_distance_m": 13.7,
+            "lateral_offset_m": 0.0,
+            "angle_deg": 10
+          },
+          "center_m": [
+            0.419,
+            11.865
+          ],
+          "heading_deg": 12.02,
+          "camera_distance_m": 13.7,
+          "truth": {
+            "road_width_m": 5.08,
+            "lateral_offset_m": 0.0,
+            "angle_to_road_deg": 10.0,
+            "car_half_extent_m": 1.423,
+            "gap_left_m": 1.116,
+            "gap_right_m": 1.117,
+            "truth_width_m": 1.117
+          }
+        },
+        {
+          "camera": "4-3",
+          "direction_id": "DM-193325-283628-1GLE:south",
+          "road_id": "DM-193325-283628-1GLE",
+          "design": {
+            "centerline_distance_m": 13.7,
+            "lateral_offset_m": -2.1,
+            "angle_deg": 0
+          },
+          "center_m": [
+            7.067,
+            138.328
+          ],
+          "heading_deg": 1.32,
+          "camera_distance_m": 13.5,
+          "truth": {
+            "road_width_m": 6.77,
+            "lateral_offset_m": -2.1,
+            "angle_to_road_deg": 0.0,
+            "car_half_extent_m": 1.05,
+            "gap_left_m": 4.435,
+            "gap_right_m": 0.235,
+            "truth_width_m": 4.435
+          }
+        }
+      ]
+    },
+    "J3": {
+      "cars": [
+        {
+          "camera": "3-3",
+          "direction_id": "DM-193315-283468-1GLE:south",
+          "road_id": "DM-193315-283468-1GLE",
+          "design": {
+            "centerline_distance_m": 11.1,
+            "lateral_offset_m": 0.0,
+            "angle_deg": -12
+          },
+          "center_m": [
+            -1.845,
+            -12.757
+          ],
+          "heading_deg": 0.59,
+          "camera_distance_m": 11.1,
+          "truth": {
+            "road_width_m": 5.21,
+            "lateral_offset_m": -0.0,
+            "angle_to_road_deg": 12.0,
+            "car_half_extent_m": 1.493,
+            "gap_left_m": 1.112,
+            "gap_right_m": 1.111,
+            "truth_width_m": 1.112
+          }
+        },
+        {
+          "camera": "3-2",
+          "direction_id": "DM-193327-283490-U9HZ:east",
+          "road_id": "DM-193327-283490-U9HZ",
+          "design": {
+            "centerline_distance_m": 10.8,
+            "lateral_offset_m": 0.9,
+            "angle_deg": 0
+          },
+          "center_m": [
+            9.882,
+            3.222
+          ],
+          "heading_deg": 76.91,
+          "camera_distance_m": 10.99,
+          "truth": {
+            "road_width_m": 4.29,
+            "lateral_offset_m": 0.9,
+            "angle_to_road_deg": 0.0,
+            "car_half_extent_m": 1.05,
+            "gap_left_m": 0.195,
+            "gap_right_m": 1.995,
+            "truth_width_m": 1.995
+          }
+        },
+        {
+          "camera": "3-1",
+          "direction_id": "DM-193322-283550-1GLE:north",
+          "road_id": "DM-193322-283550-1GLE",
+          "design": {
+            "centerline_distance_m": 14.8,
+            "lateral_offset_m": 0.5,
+            "angle_deg": 0
+          },
+          "center_m": [
+            -0.041,
+            12.982
+          ],
+          "heading_deg": 2.02,
+          "camera_distance_m": 14.82,
+          "truth": {
+            "road_width_m": 5.08,
+            "lateral_offset_m": 0.5,
+            "angle_to_road_deg": 0.0,
+            "car_half_extent_m": 1.05,
+            "gap_left_m": 0.99,
+            "gap_right_m": 1.989,
+            "truth_width_m": 1.989
+          }
+        },
+        {
+          "camera": "4-3",
+          "direction_id": "DM-193325-283628-1GLE:south",
+          "road_id": "DM-193325-283628-1GLE",
+          "design": {
+            "centerline_distance_m": 15.6,
+            "lateral_offset_m": 0.0,
+            "angle_deg": 5
+          },
+          "center_m": [
+            4.923,
+            136.452
+          ],
+          "heading_deg": 6.32,
+          "camera_distance_m": 15.6,
+          "truth": {
+            "road_width_m": 6.77,
+            "lateral_offset_m": 0.0,
+            "angle_to_road_deg": 5.0,
+            "car_half_extent_m": 1.242,
+            "gap_left_m": 2.143,
+            "gap_right_m": 2.144,
+            "truth_width_m": 2.144
+          }
+        }
+      ]
+    },
+    "J4": {
+      "cars": [
+        {
+          "camera": "3-3",
+          "direction_id": "DM-193315-283468-1GLE:south",
+          "road_id": "DM-193315-283468-1GLE",
+          "design": {
+            "centerline_distance_m": 11.8,
+            "lateral_offset_m": 0.5,
+            "angle_deg": 0
+          },
+          "center_m": [
+            -2.486,
+            -13.331
+          ],
+          "heading_deg": 12.59,
+          "camera_distance_m": 11.79,
+          "truth": {
+            "road_width_m": 5.21,
+            "lateral_offset_m": 0.5,
+            "angle_to_road_deg": 0.0,
+            "car_half_extent_m": 1.05,
+            "gap_left_m": 1.055,
+            "gap_right_m": 2.055,
+            "truth_width_m": 2.055
+          }
+        },
+        {
+          "camera": "3-2",
+          "direction_id": "DM-193327-283490-U9HZ:east",
+          "road_id": "DM-193327-283490-U9HZ",
+          "design": {
+            "centerline_distance_m": 11.5,
+            "lateral_offset_m": -0.6,
+            "angle_deg": 0
+          },
+          "center_m": [
+            10.912,
+            1.921
+          ],
+          "heading_deg": 76.91,
+          "camera_distance_m": 11.42,
+          "truth": {
+            "road_width_m": 4.29,
+            "lateral_offset_m": -0.6,
+            "angle_to_road_deg": 0.0,
+            "car_half_extent_m": 1.05,
+            "gap_left_m": 1.695,
+            "gap_right_m": 0.495,
+            "truth_width_m": 1.695
+          }
+        },
+        {
+          "camera": "3-1",
+          "direction_id": "DM-193322-283550-1GLE:north",
+          "road_id": "DM-193322-283550-1GLE",
+          "design": {
+            "centerline_distance_m": 15.9,
+            "lateral_offset_m": 0.0,
+            "angle_deg": -8
+          },
+          "center_m": [
+            0.497,
+            14.063
+          ],
+          "heading_deg": 354.02,
+          "camera_distance_m": 15.9,
+          "truth": {
+            "road_width_m": 5.08,
+            "lateral_offset_m": 0.0,
+            "angle_to_road_deg": 8.0,
+            "car_half_extent_m": 1.352,
+            "gap_left_m": 1.188,
+            "gap_right_m": 1.188,
+            "truth_width_m": 1.188
+          }
+        },
+        {
+          "camera": "4-3",
+          "direction_id": "DM-193325-283628-1GLE:south",
+          "road_id": "DM-193325-283628-1GLE",
+          "design": {
+            "centerline_distance_m": 17.6,
+            "lateral_offset_m": 0.0,
+            "angle_deg": 15
+          },
+          "center_m": [
+            4.877,
+            134.433
+          ],
+          "heading_deg": 16.32,
+          "camera_distance_m": 17.6,
+          "truth": {
+            "road_width_m": 6.77,
+            "lateral_offset_m": -0.0,
+            "angle_to_road_deg": 15.0,
+            "car_half_extent_m": 1.595,
+            "gap_left_m": 1.79,
+            "gap_right_m": 1.79,
+            "truth_width_m": 1.79
+          }
+        }
+      ]
+    },
+    "J5": {
+      "cars": [
+        {
+          "camera": "2-1",
+          "direction_id": "DM-193315-283468-1GLE:north",
+          "road_id": "DM-193315-283468-1GLE",
+          "design": {
+            "centerline_distance_m": 15.3,
+            "lateral_offset_m": 0.0,
+            "angle_deg": 0
+          },
+          "center_m": [
+            -10.344,
+            -31.446
+          ],
+          "heading_deg": 25.93,
+          "camera_distance_m": 15.3,
+          "truth": {
+            "road_width_m": 5.21,
+            "lateral_offset_m": -0.001,
+            "angle_to_road_deg": 0.0,
+            "car_half_extent_m": 1.05,
+            "gap_left_m": 1.556,
+            "gap_right_m": 1.554,
+            "truth_width_m": 1.556
+          }
+        }
+      ]
+    },
+    "J6": {
+      "cars": [
+        {
+          "camera": "2-1",
+          "direction_id": "DM-193315-283468-1GLE:north",
+          "road_id": "DM-193315-283468-1GLE",
+          "design": {
+            "centerline_distance_m": 16.0,
+            "lateral_offset_m": 0.0,
+            "angle_deg": 8
+          },
+          "center_m": [
+            -10.021,
+            -30.78
+          ],
+          "heading_deg": 33.93,
+          "camera_distance_m": 16.0,
+          "truth": {
+            "road_width_m": 5.21,
+            "lateral_offset_m": 0.0,
+            "angle_to_road_deg": 8.0,
+            "car_half_extent_m": 1.352,
+            "gap_left_m": 1.253,
+            "gap_right_m": 1.253,
+            "truth_width_m": 1.253
+          }
+        }
+      ]
+    },
+    "J7": {
+      "cars": [
+        {
+          "camera": "2-1",
+          "direction_id": "DM-193315-283468-1GLE:north",
+          "road_id": "DM-193315-283468-1GLE",
+          "design": {
+            "centerline_distance_m": 16.6,
+            "lateral_offset_m": 0.0,
+            "angle_deg": -5
+          },
+          "center_m": [
+            -9.745,
+            -30.212
+          ],
+          "heading_deg": 20.93,
+          "camera_distance_m": 16.6,
+          "truth": {
+            "road_width_m": 5.21,
+            "lateral_offset_m": 0.0,
+            "angle_to_road_deg": 5.0,
+            "car_half_extent_m": 1.241,
+            "gap_left_m": 1.363,
+            "gap_right_m": 1.364,
+            "truth_width_m": 1.364
+          }
+        }
+      ]
+    },
+    "J8": {
+      "cars": [
+        {
+          "camera": "2-1",
+          "direction_id": "DM-193315-283468-1GLE:north",
+          "road_id": "DM-193315-283468-1GLE",
+          "design": {
+            "centerline_distance_m": 17.3,
+            "lateral_offset_m": -0.4,
+            "angle_deg": 0
+          },
+          "center_m": [
+            -9.064,
+            -29.727
+          ],
+          "heading_deg": 25.93,
+          "camera_distance_m": 17.42,
+          "truth": {
+            "road_width_m": 5.21,
+            "lateral_offset_m": -0.4,
+            "angle_to_road_deg": 0.0,
+            "car_half_extent_m": 1.05,
+            "gap_left_m": 1.955,
+            "gap_right_m": 1.155,
+            "truth_width_m": 1.955
+          }
+        }
+      ]
+    }
+  }
+}

@@ -126,22 +126,26 @@ test("같은 신고 링크의 위치·차량과 재검토 요구는 복원하되
   assert.equal(calls.length,1);assert.equal(calls[0].method,undefined);
 });
 
-test("출동 연결 오류에만 안내와 다시 연결을 표시하고 복구 뒤 숨긴다",async t=>{
-  const dom=new JSDOM('<section id="panel"></section>',{url:"https://test.invalid/gis/"}),w=dom.window;
+test("출동 연결 오류에만 경고를 표시하고 버튼 없이 자동으로 다시 시도해 복구 뒤 숨긴다",async t=>{
+  const dom=new JSDOM('<section id="panel"></section>',{url:"https://test.invalid/gis/",pretendToBeVisual:true}),w=dom.window;
   let failed=true,calls=0;
   const store=createSharedIncident({makeId:()=>id,request:async()=>{
     calls++;if(failed)throw new Error("출동 정보를 불러오지 못했습니다.");return base;
   }});
   const host=w.document.getElementById("panel");
-  const panel=createSharedIncidentPanel({host,browser:w,store,input:()=>selection,
+  const panel=createSharedIncidentPanel({host,browser:w,store,input:()=>selection,pollMs:20,
     restore(){},onBound(){},onSnapshot(){}});
   t.after(()=>{panel.destroy();w.close();});
   assert.equal(host.hidden,true,"연결 전에는 불필요한 내부 안내를 표시하지 않는다");
   await panel.sync();
   assert.equal(host.hidden,false);assert.match(host.textContent,/출동 정보를 불러오지 못했습니다/);
-  const retry=host.querySelector("[data-retry]");assert.equal(retry.hidden,false);
-  failed=false;retry.click();await new Promise(resolve=>setImmediate(resolve));
-  assert.equal(calls,2);assert.equal(panel.boundId(),id);assert.equal(host.hidden,true);
+  assert.ok(host.querySelector("[data-message] svg"),"경고 표시를 문구 앞에 둔다");
+  assert.equal(host.querySelector("[data-retry]"),null,"다시 연결 버튼은 두지 않는다");
+  // 서버가 계속 실패하는 동안에도 사람이 누르지 않아도 다시 시도한다.
+  await new Promise(resolve=>setTimeout(resolve,70));
+  assert.ok(calls>=2,"실패 뒤 자동으로 다시 요청한다");assert.equal(host.hidden,false);
+  failed=false;await new Promise(resolve=>setTimeout(resolve,70));
+  assert.equal(panel.boundId(),id);assert.equal(host.hidden,true);
 });
 
 test("잘못된 신고 링크에서도 오류를 알리고 새 출동으로 복구할 수 있다",async t=>{
@@ -166,6 +170,7 @@ test("출발·도착 입력 전 안내는 숨기되 출동 연결을 막는 차�
   await panel.sync();assert.equal(host.hidden,true);
   input={...input,to:selection.to};await panel.sync();
   assert.equal(host.hidden,false);assert.match(host.textContent,/서버에 등록된 기준 차량/);
+  assert.ok(host.querySelector("[data-message] svg"),"경고 표시를 문구 앞에 둔다");
   input={...input,registered:true};await panel.sync();
   assert.equal(panel.boundId(),id);assert.equal(host.hidden,true);
 });
