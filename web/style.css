@@ -74,6 +74,29 @@ body.jisan-comparison #map{left:min(30vw,288px)}
 .compare-pin.destination span{left:10px;right:auto;top:10px;bottom:auto}
 .compare-pin.camera{width:16px;height:16px;background:#ffe15c;box-shadow:0 0 0 2px #ffe15c}
 .compare-pin.camera span{left:11px;right:auto;color:#202521;background:#ffe15c;border-color:#312f24}
+/* 운전자 내비가 보낸 차량 위치(layers/vehicle-positions.js). 흰 원에 빨간 차종 그림, 원 아래 태그, 원 밖 방향 세모.
+   빨강은 web/assets/vehicles의 소방차 그림과 같은 값이며 도로 판정 색(--blocked)과는 다른 뜻이다. */
+.vehicle-position{--vp-red:#d92d20;--vp-bg:#fff;position:relative;width:44px;height:44px}
+.vehicle-position .vp-circle{position:absolute;inset:0;display:grid;place-items:center;border-radius:50%;
+  background:var(--vp-bg);border:2.5px solid var(--vp-red);box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.vehicle-position .vp-circle svg{width:30px;height:21px}
+.vehicle-position .vp-body{fill:var(--vp-red)}
+.vehicle-position .vp-cut{fill:var(--vp-bg)}
+.vehicle-position .vp-body-line{stroke:var(--vp-red);fill:none}
+.vehicle-position .vp-cut-line{stroke:var(--vp-bg);fill:none}
+.vehicle-position .vp-arrow{position:absolute;inset:-12px;pointer-events:none;
+  transform:rotate(calc(var(--vp-bearing,0deg) - var(--vp-map-bearing,0deg)))}
+.vehicle-position .vp-arrow::before{content:"";position:absolute;left:50%;top:0;margin-left:-7px;
+  border:7px solid transparent;border-top:0;border-bottom:11px solid var(--vp-red)}
+.vehicle-position.no-bearing .vp-arrow{display:none}
+.vehicle-position .vp-tag{position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:6px;white-space:nowrap;
+  color:#1c1a17;background:#fff;font:700 12px/1.3 Pretendard,sans-serif;border:1px solid #cad6e0;border-radius:11px;padding:2px 9px}
+.vehicle-position.is-stale{--vp-red:#8b94a3}
+.vehicle-position.is-stale :is(.vp-circle,.vp-tag){border-style:dashed}
+.vehicle-positions-far .vehicle-position :is(.vp-tag,.vp-circle svg){display:none}
+.vehicle-positions-far .vehicle-position .vp-circle{inset:14px;background:var(--vp-red);border:2px solid #fff}
+.vehicle-positions-far .vehicle-position .vp-arrow{inset:4px}
+.vehicle-positions-far .vehicle-position .vp-arrow::before{margin-left:-5px;border-width:0 5px 8px}
 @media(max-width:820px){
   body.jisan-comparison #panel{width:100%;height:170px;max-height:170px;padding:10px 16px}
   body.jisan-comparison #panel>.brand{display:none}

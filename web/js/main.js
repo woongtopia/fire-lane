@@ -30,6 +30,8 @@ import { setDispatchMode, setDispatchHandler, setDispatchSituation } from "./ui/
 import { setDispatchScope } from "./layers/dispatch-scope.js";
 import { createRealCctvSites } from "./layers/real-cctv-sites.js";
 import { createPhotoWindow } from "./ui/photo-window.js";
+import { createVehiclePositions } from "./ui/vehicle-positions.js";
+import { attachVehiclePositions } from "./layers/vehicle-positions.js";
 
 // 저장소 루트에서 서비스하는 로컬 GIS에서만 별도 실험 경로를 표시한다.
 const localStudy = ["localhost", "127.0.0.1", "[::1]"].includes(window.location?.hostname)
@@ -270,6 +272,9 @@ await startMap({
   onMarkerClick:photos.onMarkerClick,
 });
 photos.attachToMap(S.map);
+// 같은 주소에 열린 운전자 내비 탭의 차량 위치를 지도에 그린다(docs/CONNECT.md §5.5). 내비 탭이 없으면 아무것도 그리지 않는다.
+const vehiclePositions=jisanComparison ? null : createVehiclePositions();
+const detachVehiclePositions=vehiclePositions ? attachVehiclePositions(S.map,vehiclePositions) : null;
 if(!jisanComparison){
   virtualCameras=createVirtualCameras({request:sharedPhotoApi.readWidths,
     getStaticSiteIds:()=>S.DATA.cctv?.features?.map(f=>f.properties?.cctv_site_id) ?? [],
@@ -400,6 +405,7 @@ window.addEventListener("pageshow", onPageShow);
 S.map.on("remove", () => {
   connectionClosed=true;connectionPanel?.remove();connectionPanel=null;
   virtualSuspended=true;scheduleVirtualRefresh();virtualCameras?.destroy();
+  detachVehiclePositions?.();vehiclePositions?.destroy();
   unsubscribeSharedPhotos?.();
   stopIncidentVehicle();incidentPanel?.destroy();realAnalysis.destroy();
   vehiclePicker?.removeEventListener("change",onIncidentVehicleChange);
