@@ -294,6 +294,9 @@ p { margin: 0; }
 .map-notice-danger { background: var(--color-bg-danger); color: var(--neutral-0); }
 /* 주의 알림(과속방지턱, 어린이보호구역 부근). 노란색은 tokens.css 의 --yellow-500 이다. */
 .map-notice-caution { background: var(--yellow-500); color: var(--navy-950); }
+/* 주의 알림 앞의 경고 아이콘(세모 안 느낌표). 글자 옆에 나란히 둔다. */
+.map-notice-caution { display: flex; align-items: center; gap: calc(12 * var(--u)); text-align: left; }
+.map-notice-icon { flex: none; width: calc(36 * var(--u)); height: calc(36 * var(--u)); }
 
 /* ── 경로 변경 창 ────────────────────────────────────── */
 .route-panel {

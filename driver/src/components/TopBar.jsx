@@ -2,8 +2,9 @@ import { useEffect, useState } from "react";
 import { SearchIcon } from "./BottomPill.jsx";
 import VehicleIcon from "./VehicleIcon.jsx";
 
-/* 주행 화면 상단 바. 왼쪽부터 다음 안내, 음성 단추, 기준 차량과 목적지, 시간, 관제실 단추.
+/* 주행 화면 상단 바. 왼쪽부터 다음 안내, 음성 단추, 기준 차량과 목적지, 시간.
    지금 상태(준비 중·실패)는 왼쪽 안내 문구로 알린다(2026-11-23 사용자 결정으로 상태 칸을 없앰).
+   관제실 연결(헤드셋) 단추는 연결된 기능이 없어 뺐다(2026-11-27 사용자 결정).
    목적지 줄을 누르면 경로 변경 창이, 차량 칩을 누르면 차량 선택 창이 열린다.
    기준 차량·목적지는 화면 가로 한가운데에 두고, 나머지를 그 왼쪽 묶음과 오른쪽 묶음으로 나눈다. */
 
@@ -94,14 +95,6 @@ export default function TopBar({ guidance, destinationName, vehicleKind, vehicle
           <span>출발 {clock(startedAt)}</span>
         </p>
       </div>
-
-      <button type="button" className="round-button" disabled title="관제실 연결은 아직 준비 중입니다" aria-label="관제실 연결">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M5 14v-2a7 7 0 0 1 14 0v2" fill="none" stroke="currentColor" strokeWidth="2" />
-          <rect x="3.5" y="13" width="4" height="6" rx="1.5" fill="currentColor" />
-          <rect x="16.5" y="13" width="4" height="6" rx="1.5" fill="currentColor" />
-        </svg>
-      </button>
       </div>
     </header>
   );

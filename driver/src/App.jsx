@@ -14,6 +14,7 @@ import { ASSUMED_SPEED_KMH, assumedMeters, assumedMinutes, distanceText, instruc
 import { DEMO_TRIP } from "./demoTrip.js";
 import { childZoneText, childZonesAlong } from "./zones.js";
 import { BUMP_AHEAD_M, BUMP_TEXT, speedBumpsAlong } from "./bumps.js";
+import { createPositionShare } from "./positionShare.js";
 import { ARRIVED_TEXT, cueStage, saveVoiceOn, savedVoiceOn, speak, spokenInstruction, stopSpeaking, voiceSupported } from "./voice.js";
 
 /* 기준 차량을 아직 읽지 못했을 때 보일 이름. 처음에는 팀 GIS 설정의 기본 차량이다.
@@ -25,6 +26,16 @@ function currentPlace(trip) {
   const done = Math.min(assumedMeters(Date.now() - trip.legStartedAt), trip.line.meters);
   return done < 1 ? trip.od.from : { kind: "현재", name: "현재 위치(추정)", c: positionAlong(trip.line, done).c };
 }
+
+/* 주의 알림(과속방지턱, 어린이보호구역 부근) 앞에 붙이는 경고 아이콘. 세모 안의 느낌표다.
+   느낌표는 알림 바탕색(노랑)으로 뚫어 보이게 한다. */
+const CautionIcon = () => (
+  <svg viewBox="0 0 24 24" className="map-notice-icon" aria-hidden="true">
+    <path d="M12 2.6 22.4 20.6a1 1 0 0 1-.87 1.5H2.47a1 1 0 0 1-.87-1.5z" fill="currentColor" />
+    <path d="M12 9.2v5.6" stroke="var(--yellow-500)" strokeWidth="2.4" strokeLinecap="round" />
+    <circle cx="12" cy="18.2" r="1.4" fill="var(--yellow-500)" />
+  </svg>
+);
 
 const clockText = date => `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
 const SPEED_NOTE = `시속 ${ASSUMED_SPEED_KMH}km 로 간다고 가정한 값입니다`;
@@ -114,6 +125,21 @@ export default function App() {
     const timer = setInterval(() => setNow(Date.now()), MOVE_TICK_MS);
     return () => clearInterval(timer);
   }, []);
+
+  /* 같은 주소에 열린 GIS 탭에 이 차량의 자리를 알린다(1초마다, positionShare.js).
+     경로와 기준 차량이 준비된 뒤부터 보내고, 창을 닫으면 GIS 가 이 차량을 지우도록 알린다. */
+  const share = useRef(null);
+  useEffect(() => {
+    share.current = createPositionShare();
+    const leave = () => share.current?.leave();
+    window.addEventListener("pagehide", leave);
+    return () => { window.removeEventListener("pagehide", leave); leave(); share.current?.close(); share.current = null; };
+  }, []);
+  useEffect(() => {
+    if (!trip || !vehicle || error) return;
+    share.current?.send({ vehicle, position: positionAlong(trip.line, travelled),
+      incidentId: linked ? incidentLink()?.id ?? null : null, arrived: travelled >= trip.line.meters });
+  }, [trip, vehicle, error, linked, travelled, now]);
 
   /* 음성 안내. 기본은 켜짐이고 지도 왼쪽 스피커 단추로 켜고 끈다(2026-11-26 사용자 결정).
      unlocked: 브라우저는 사용자가 화면을 한 번 누르기 전에는 소리를 막으므로, 눌렀는지를 기억한다. */
@@ -337,7 +363,12 @@ export default function App() {
       <main className="map-area">
         <DriveMap ref={map} data={mapData} line={trip?.line || null} getPosition={getPosition} onError={setError} />
         <MapControls onAction={id => map.current?.action(id)} voiceOn={voiceOn} onToggleVoice={voiceSupported ? toggleVoice : null} />
-        {notice && <p className={`map-notice map-notice-${notice.tone}`} role="status">{notice.text}</p>}
+        {notice && (
+          <p className={`map-notice map-notice-${notice.tone}`} role="status">
+            {notice.tone === "caution" && <CautionIcon />}
+            {notice.text}
+          </p>
+        )}
         <BottomPill timeText={!trip ? null : remaining > 0 ? `${assumedMinutes(remaining)}분` : "도착"} timeNote={SPEED_NOTE}
           distanceText={trip ? distanceText(remaining) : null}
           caption={trip ? `시속 ${ASSUMED_SPEED_KMH}km 가정 · 추정 위치` : null} />
