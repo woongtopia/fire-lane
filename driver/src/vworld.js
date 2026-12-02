@@ -9,4 +9,4 @@
 export const VWORLD_KEY = "6AC5DAA5-7732-4988-B4C1-47585194EF68";
 
 // 그 키를 발급받을 때 등록한 서비스 주소.
-export const VWORLD_DOMAIN = "https://marscoolcat.github.io";
+export const VWORLD_DOMAIN = "https://woongtopia.github.io";
