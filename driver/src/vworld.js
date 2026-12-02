@@ -6,7 +6,7 @@
    키의 만료일과 연장은 브이월드(vworld.kr) 오픈API > 인증키 관리에서 확인한다. */
 
 // 브이월드에서 발급받은 인증키. 따옴표 안에 적는다.
-export const VWORLD_KEY = "";
+export const VWORLD_KEY = "6AC5DAA5-7732-4988-B4C1-47585194EF68";
 
 // 그 키를 발급받을 때 등록한 서비스 주소.
 export const VWORLD_DOMAIN = "https://marscoolcat.github.io";
