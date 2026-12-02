@@ -1,6 +1,7 @@
 /* 지도 모양. 팀 GIS(web/js/map.js, layers/mask.js, layers/segments.js)와
    같은 배경·건물·도로 판정 색을 쓴다. 색과 카메라 값은 CONFIG 에서 가져온다. */
 import { CONFIG, GIS_URL } from "./gis.js";
+import { VWORLD_KEY, VWORLD_DOMAIN } from "./vworld.js";
 
 const rgb = c => `rgb(${c[0]},${c[1]},${c[2]})`;
 
@@ -12,13 +13,12 @@ const verdict = ["coalesce", ["get", "demo_effective_verdict"], ["get", "demo_ve
 
 function baseTiles() {
   const vworld = CONFIG.vworld;
-  /* 배경 지도 키. 기본은 팀 GIS 설정(config.js)의 키다. 이 앱만 다른 키를 쓰려면
-     .env.local 의 VITE_VWORLD_KEY 에 적는다(비워 두면 팀 키). 키 값은 저장소에 올리지 않는다. */
-  const key = import.meta.env.VITE_VWORLD_KEY || vworld?.key;
+  /* 배경 지도 키. vworld.js 에 이 앱의 키가 적혀 있으면 그 키를, 비어 있으면 팀 GIS 설정(config.js)의 키를 쓴다. */
+  const key = VWORLD_KEY || vworld?.key;
   if (vworld?.enabled && key) {
-    /* V-World 는 등록한 주소에서만 타일을 준다. 기본은 지금 화면 주소이고,
-       다르게 등록했으면 .env.local 의 VITE_VWORLD_DOMAIN 에 적는다. */
-    const domain = import.meta.env.VITE_VWORLD_DOMAIN || location.origin;
+    /* V-World 는 등록한 주소에서만 타일을 준다. 이 앱의 키를 쓰면 vworld.js 에 적은 등록 주소를,
+       팀 키를 쓰면 지금 화면 주소를 보낸다. 다르게 하려면 .env.local 의 VITE_VWORLD_DOMAIN 에 적는다. */
+    const domain = import.meta.env.VITE_VWORLD_DOMAIN || (VWORLD_KEY && VWORLD_DOMAIN) || location.origin;
     return {
       tiles: [`https://api.vworld.kr/req/wmts/1.0.0/${key}/Base/{z}/{y}/{x}.png?domain=${encodeURIComponent(domain)}`],
       attribution: "공간정보 오픈플랫폼(브이월드)",
