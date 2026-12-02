@@ -5,11 +5,13 @@ const text = value => typeof value === "string" && value.trim().length > 0;
 const id = value => text(value) && /^[^\s\\{}?#/\u0000-\u001f\u007f]{1,200}$/u.test(value)
   && value !== "." && value !== "..";
 
-export function realDirectionObservation(snapshot,roadId,cameraId,{directionId,photoId,version}){
+const missingAnalysis = row => row?.analysis_result_id===null && row.ai_color===null && row.free_width_m===null;
+
+export function realDirectionObservation(snapshot,roadId,cameraId,{directionId,photoId,version,allowMissingAnalysis=false}){
   if(snapshot?.dataset!=="real")return null;
   const rows=(snapshot.direction_observations ?? []).filter(row=>row.road_segment_id===roadId && row.camera_id===cameraId
     && (directionId==null || row.direction_id===directionId) && (photoId==null || row.photo_id===photoId && row.photo_version===version));
-  return rows.length===1 && id(rows[0].analysis_result_id) ? rows[0] : null;
+  return rows.length===1 && (id(rows[0].analysis_result_id) || allowMissingAnalysis && missingAnalysis(rows[0])) ? rows[0] : null;
 }
 
 function scopeOf({dataset, incidentId, scenarioId, contextId, photo, roadId, vehicleProfileId}) {
@@ -49,10 +51,21 @@ function writeError({photo:expected, dataset, roadId, vehicleProfileId, scenario
   if(incident && dataset==="simulation")return null;
   if(incident && dataset==="real" && directionObservation){
     // 서버가 신고 조회에서 준 정확한 방향의 관측은 같은 도로의 다른 방향이 더 늦게 게시돼도 유효하다.
-    return directionObservation.photo_id===photo.photo_id && directionObservation.photo_version===photo.version
+    const matching=directionObservation?.photo_id===photo.photo_id && directionObservation.photo_version===photo.version
       && directionObservation.camera_id===photo.camera_id && directionObservation.road_segment_id===roadId
-      && id(directionObservation.direction_id) && id(directionObservation.analysis_result_id)
-      ? null : "이번 신고의 CCTV 방향과 사진 분석 근거가 다릅니다.";
+      && id(directionObservation.direction_id);
+    if(!matching)return "이번 신고의 CCTV 방향과 최신 사진 근거가 다릅니다.";
+    const analysis=expected.analysis;
+    if(analysis && (analysis.is_current===false || analysis.photo_id!==undefined && analysis.photo_id!==photo.photo_id
+      || analysis.version!==undefined && analysis.version!==photo.version
+      || analysis.result?.road_segment_id!==undefined && analysis.result.road_segment_id!==roadId))
+      return "선택한 사진과 분석 결과가 일치하지 않습니다.";
+    if(analysis && !["failed","succeeded"].includes(analysis.status))
+      return "이번 신고의 최신 사진 분석 상태를 다시 확인하세요.";
+    // history_only 결과는 사진 캐시까지 전달되지 않아 같은 버전의 과거 성공이 남을 수 있다.
+    // 성공 ID와 실패 null 모두 최신 신고 방향을 기준으로 삼고 캐시·다른 방향의 값으로 채우지 않는다.
+    return id(directionObservation.analysis_result_id) || missingAnalysis(directionObservation)
+      ? null : "이번 신고의 최신 사진 분석 상태를 다시 확인하세요.";
   }
   const analysis = expected.analysis;
   if (analysis && (analysis.is_current === false || analysis.status !== "succeeded"

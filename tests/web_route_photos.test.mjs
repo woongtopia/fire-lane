@@ -121,8 +121,9 @@ test("설치 CCTV가 없는 경로는 빈 목록만 안내하며 미연결 도�
     const evidence=collectRoutePhotos(input,localCatalog,{cctvFeatures:[],radiusM});
     const doc=fragment(routePhotosHTML(evidence));
     assert.equal(doc.querySelector("h3").textContent,"추천 경로의 CCTV");
-    assert.ok(doc.textContent.includes("출발 → 목적지 순서 · 0개 CCTV"));
+    assert.ok(!doc.textContent.includes("0개 CCTV"),"없다는 안내와 겹치는 개수 줄은 두지 않는다");
     assert.ok(doc.textContent.includes(`경로에서 ${radiusM}m 이내에 등록된 CCTV가 없습니다.`));
+    assert.equal(doc.querySelector(".route-photos-empty")?.textContent,`경로에서 ${radiusM}m 이내에 등록된 CCTV가 없습니다.`,"없다는 안내는 붉은 글자 클래스를 쓴다");
     assert.equal(doc.querySelector(".route-photo-missing"),null);
     assert.equal(doc.querySelectorAll("details,[data-act^='route-photo:']").length,0);
     assert.deepEqual(buttons(routePhotosHTML(evidence)),["route-frame"]);

@@ -451,6 +451,120 @@ def test_real_incident_observations_follow_capture_order_across_retries_and_dire
     assert separate["direction_observations"] == separate["confirmed_roads"] == []
 
 
+@pytest.mark.parametrize("decision", ["passable", "impassable"])
+@pytest.mark.parametrize("other_direction_succeeds", [False, True])
+def test_real_failed_frame_accepts_photo_only_judgment_and_preserves_unknown_ai(
+        shared, pg, decision, other_direction_succeeds):  # noqa: F811
+    """#517: 합성 폭 산출 실패도 최신 방향 사진이면 사람이 판단하고 다른 화면에서 복원한다."""
+    from contracts.analysis_models import CONFIG_ID
+    from contracts.navigation import TEAM_VEHICLE_WIDTHS_M
+    from firelane_api.photo_analysis_service import PhotoAnalysisService
+
+    client, template = shared
+    vehicle, width = next(iter(TEAM_VEHICLE_WIDTHS_M.items()))
+    road = template["road_segment_id"]
+    with psycopg.connect(pg.admin_dsn) as db:
+        db.execute("UPDATE real.road_segment SET reference_width_m=6.0 WHERE id=%s", (road,))
+        db.execute("""INSERT INTO real.vehicle_profile(id,name,input_width_m,width_basis)
+            VALUES (%s,'team',%s,'body')""", (vehicle, width))
+        db.execute("""INSERT INTO real.road_status(road_segment_id,vehicle_profile_id,observation_state)
+            VALUES (%s,%s,'missing')""", (road, vehicle))
+    failed_image = image_bytes(color="blue")
+    def analyze(data, *_args, **_kwargs):
+        return (WidthEstimate("unavailable", None, None, "합성 폭 산출 실패", None) if data == failed_image
+                else synthetic_width(data, 4.5))
+
+    client.app.state.photo_analysis_service = PhotoAnalysisService(
+        lambda: psycopg.connect(pg.api_dsn), client.app.state.object_storage,
+        analyzer=analyze)
+    definition = {**DEFINITION, "vehicle_profile_id": vehicle}
+    client.put(INCIDENT, headers=headers(key="create-failed-incident"), json=definition).raise_for_status()
+    other = "/api/v1/incidents/" + str(uuid4())
+    client.put(other, headers=headers(key="other-failed-incident"), json=definition).raise_for_status()
+    start = datetime.now(UTC) - timedelta(minutes=1)
+
+    def frame(seconds, direction="north", succeeds=False):
+        metadata = {**METADATA, "captured_at": (start + timedelta(seconds=seconds)).isoformat(), "captured_date": None}
+        photo = client.post("/api/v1/photos", headers=headers(key=str(uuid4())),
+                            data={"metadata": json.dumps(metadata)},
+                            files={"file": ("synthetic.png", image_bytes(color="red") if succeeds else failed_image, "image/png")})
+        photo.raise_for_status()
+        key = str(uuid4())
+        accepted = client.post("/api/v1/analysis-jobs", headers=headers(key=key), json={
+            "client_run_id": key, "photo_id": photo.json()["photo_id"], "config_id": CONFIG_ID,
+            "vehicle_profile_id": vehicle, "incident_id": INCIDENT.rsplit("/", 1)[1], "direction_id": direction})
+        accepted.raise_for_status()
+        job = client.get(accepted.json()["status_path"], headers=headers()).json()
+        assert job["status"] == ("succeeded" if succeeds else "failed"), job
+        if not succeeds:
+            assert job["reason_code"] == "width_unavailable", job
+        observations = client.get(INCIDENT, headers=headers()).json()["direction_observations"]
+        return next(evidence for evidence in observations if evidence["direction_id"] == direction)
+
+    previous, current = frame(0), frame(1)
+    assert previous["photo_id"] != current["photo_id"]
+    assert [current[key] for key in ("ai_color", "analysis_result_id", "free_width_m")] == [None] * 3
+    if other_direction_succeeds:
+        frame(2, "south", succeeds=True)
+    before = client.get(INCIDENT, headers=headers()).json()
+    query = {"vehicle_profile_id": vehicle, "road_segment_id": road}
+    [state] = client.get("/api/v1/roads/status", headers=headers(), params=query).json()["items"]
+    body = {**template, **query, "photo_id": current["photo_id"], "photo_version": current["photo_version"],
+            "direction_id": current["direction_id"], "expected_status_version": state["version"],
+            "based_on_analysis_result_id": None, "decision": decision,
+            "reason": "관제자 확인 · AI 결과 없이 사람이 사진만 보고 판단함"}
+    for change in ({"photo_id": previous["photo_id"]}, {"photo_version": 2}, {"direction_id": "south"},
+                   {"based_on_analysis_result_id": state["analysis_result_id"] or "unverified-analysis"}):
+        response = client.post(INCIDENT + "/judgments", headers=headers(key=str(uuid4())), json=body | change)
+        assert response.status_code == 409, response.text
+    assert client.post(other + "/judgments", headers=headers(key="wrong-incident"), json=body).status_code == 409
+    assert client.post(INCIDENT + "/judgments", headers=headers(key="wrong-dataset", dataset="simulation"),
+                       json=body).status_code == 404
+    saved = client.post(INCIDENT + "/judgments", headers=headers(key="photo-only"), json=body)
+    assert saved.status_code == 201, saved.text
+    judgment = saved.json()
+    assert judgment["status"] == "active" and judgment["decision"] == decision
+    assert judgment["reason"] == body["reason"] and judgment["based_on_analysis_result_id"] is None
+    assert judgment["was_blocked"] is None  # 성공한 AI 색이 없다는 사실을 그대로 보존한다.
+    assert client.post(INCIDENT + "/judgments", headers=headers(key="photo-only"), json=body).json() == judgment
+    snapshot = client.get(INCIDENT, headers=headers("viewer")).json()
+    assert snapshot["judgments"] == [judgment]
+    assert snapshot["direction_observations"] == before["direction_observations"]
+    assert snapshot["confirmed_roads"] == before["confirmed_roads"]
+    assert client.get("/api/v1/roads/status", headers=headers(), params=query).json()["items"] == [state]
+
+
+def test_simulation_failed_photo_still_requires_verified_analysis_for_judgment(pg):  # noqa: F811
+    """#517의 사진만 보고 판단하는 허용 범위는 real이며 simulation의 검증 계약은 유지한다."""
+    from tests import test_api_capture_requests as capture
+
+    incident_id = str(uuid4())
+    path = "/api/v1/incidents/" + incident_id
+    scope = capture.create_body(incident_id=incident_id)
+    definition = {**DEFINITION, "vehicle_profile_id": scope["vehicle_profile_id"], "scenario_id": scope["scenario_id"],
+                  "destination": [scope["destination"]["lon"], scope["destination"]["lat"]]}
+    with capture.api(pg, public_demo=True) as client:
+        client.put(path, headers=capture.headers(key="failed-simulation"), json=definition).raise_for_status()
+        request_id = capture.create(client, **scope).json()["capture_request_id"]
+        direction = capture.item()
+        capture.put(client, request_id, capture.report(1, [direction])).raise_for_status()
+        photo = capture.register_photo(client, scenario_id=scope["scenario_id"], captured_at=datetime.now(UTC).isoformat())
+        failed = capture.photographed(photo, analysis_status="failed", reason_code="width_unavailable",
+                                      reason_message="합성 폭 산출 실패")
+        capture.put(client, request_id, capture.report(2, [failed], "failed")).raise_for_status()
+        query = {"road_segment_id": capture.ROAD_ID, "vehicle_profile_id": scope["vehicle_profile_id"]}
+        [state] = client.get("/api/v1/roads/status", headers=capture.headers(), params=query).json()["items"]
+        body = {**query, "photo_id": photo["photo_id"], "photo_version": photo["version"],
+                "expected_status_version": state["version"], "based_on_analysis_result_id": None,
+                "expected_judgment_id": None, "expected_version": 0, "decision": "impassable",
+                "reason": "AI 결과 없이 사람이 사진만 보고 판단함", "observation_scope": "북쪽 사진", "observed_at": None,
+                "capture_request_id": request_id, "direction_id": direction["direction_id"]}
+        response = client.post(path + "/judgments", headers={"X-Dataset-Id": "simulation", "Idempotency-Key": "photo-only"},
+                               json=body)
+        assert response.status_code == 422, response.text
+        assert client.get(path, headers=capture.headers(capture.VIEWER)).json()["judgments"] == []
+
+
 def test_simulation_confirms_blockage_only_when_the_whole_scene_stabilizes(pg, traffic_scene, monkeypatch):  # noqa: F811
     from tests import test_api_capture_requests as capture
 

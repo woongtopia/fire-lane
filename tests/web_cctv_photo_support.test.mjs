@@ -250,6 +250,13 @@ function assertNearbyRoad(ui,collection={type:"FeatureCollection",features:[]},m
   assert.deepEqual(ui.nearbySource.data,collection,message);
 }
 
+// 사진에 연결된 도로가 있으면 다른 도로의 근접 부분선은 남기지 않는다. 그 도로의 촬영 방향 쪽 부분선만 있을 수 있다.
+function assertOnlyPhotoRoad(ui,photo){
+  const roadId=roadByPhoto.get(photo.url);
+  assert.ok(ui.nearbySource.data.features.every(feature=>feature.properties.seg_uid===roadId),
+    "사진 도로가 아닌 근접 부분선을 함께 칠하지 않는다");
+}
+
 function layout(element,left,top,width,height){
   element.getBoundingClientRect=()=>({left,top,width,height,right:left+width,bottom:top+height});
 }
@@ -276,7 +283,13 @@ function assertGalleryPhoto(ui,{group,photo}){
   assert.equal(select.value,String(index));
 }
 
+/* 촬영 방향을 아는 사진은 연결 도로에서 그 방향 쪽 부분선만 근접 도로 원천에 그린다.
+   방향을 모르면 종전처럼 seg 원천의 구간 전체를 필터로 표시한다. */
 function assertRoadFilter(ui,roadId=""){
+  const parts=ui.nearbySource.data.features;
+  const directed=Boolean(roadId) && parts.length>0 && parts.every(feature=>feature.properties.seg_uid===roadId)
+    && [...ui.roadLayers.values()].every(layer=>layer.filter[2]==="");
+  if(directed)return;
   for(const layer of ui.roadLayers.values())
     assert.deepEqual(layer.filter,["==",["get","seg_uid"],roadId],`${layer.id}는 현재 사진의 연결 구간만 표시한다`);
 }
@@ -423,7 +436,7 @@ test("자동 이동 없이 사진을 넘겨도 검수 도로를 우선하고 연
   const userMotion={bearing:123,pitch:37};ui.motion.active=userMotion;ui.motion.bearing=123;
   ui.fire("m-cctv-sign",{cctv_site_id:group.siteId});
   assertPhotoRoad(ui,group.photos[0]);
-  assertNearbyRoad(ui);
+  assertOnlyPhotoRoad(ui,group.photos[0]);
   ui.find('[data-photo-step="1"]').click();
   assert.equal(ui.photos.getSelectedSiteId(),group.siteId);
   assertRoadFilter(ui);
@@ -431,7 +444,7 @@ test("자동 이동 없이 사진을 넘겨도 검수 도로를 우선하고 연
   assert.equal(ui.find(".cctv-photo-road").dataset.roadStatus,"unavailable");
   ui.find('[data-photo-step="-1"]').click();
   assertPhotoRoad(ui,group.photos[0]);
-  assertNearbyRoad(ui);
+  assertOnlyPhotoRoad(ui,group.photos[0]);
   ui.find('[data-photo-step="1"]').click();
   ui.find('[data-photo-step="1"]').click();
   assert.equal(ui.photos.getSelectedSiteId(),data.groups[1].siteId,"마지막 사진의 다음은 사진이 있는 이웃 CCTV로 이어진다(DECISIONS §447)");
@@ -458,7 +471,7 @@ test("검수 사진 도로 다음에는 일치하는 선택 경로 범위를 우
   ui.photos.openSite(group.siteId);
   ui.photos.setNearbyRoadCoverage(coverage);
   assertPhotoRoad(ui,group.photos[0]);
-  assertNearbyRoad(ui);
+  assertOnlyPhotoRoad(ui,group.photos[0]);
   assert.equal(nearbyQueries,0,"검수된 사진 도로가 있으면 전체 도로 범위를 계산하지 않는다");
   ui.photos.locateSite(group.siteId);
   assertCoverageAroundSite(ui,group.siteId);
@@ -653,14 +666,14 @@ test("사진 도로 연결을 우선하고 같은 CCTV의 연결 미확인 사�
   });
   ui.photos.openSite(group.siteId);
   assertPhotoRoad(ui,group.photos[0]);
-  assertNearbyRoad(ui);
+  assertOnlyPhotoRoad(ui,group.photos[0]);
   ui.find('[data-photo-step="1"]').click();
   assertRoadFilter(ui);
   assertNearbyRoad(ui,coverage.collection);
   assert.equal(ui.find(".cctv-photo-road").dataset.roadStatus,"unavailable");
   ui.find('[data-photo-step="-1"]').click();
   assertPhotoRoad(ui,group.photos[0]);
-  assertNearbyRoad(ui);
+  assertOnlyPhotoRoad(ui,group.photos[0]);
   ui.find('[data-photo-step="1"]').click();
   assertNearbyRoad(ui,coverage.collection);
   assert.deepEqual(changes,[group.siteId],"같은 지점의 사진 전환은 새 선택 알림 없이 범위를 갱신한다");
@@ -684,7 +697,7 @@ test("늦게 확인된 사진 도로는 근접 부분선을 대체하고 카메�
   resolveRoads({ok:true,json:async()=>roadManifest});
   await ui.photos.roadReady;
   assertPhotoRoad(ui,group.photos[0]);
-  assertNearbyRoad(ui);
+  assertOnlyPhotoRoad(ui,group.photos[0]);
   assert.equal(ui.flights.length,flights);
 });
 
@@ -1757,19 +1770,25 @@ for(const entry of ["index","demo"]){
   }
 }
 
-test("반대 방향의 실제 장동로43번길 사진은 같은 후보 구간을 강조하고 원본 형상·숨김을 보존한다",async t=>{
+test("반대 방향의 실제 장동로43번길 사진은 같은 후보 구간에서 고른 방향 쪽만 강조하고 원본 형상·숨김을 보존한다",async t=>{
   const ui=setup(t),before=JSON.stringify(segments);
   await Promise.all([ui.photos.ready,ui.photos.roadReady]);
   const [first,second]=gallery;
   assert.equal(roadByPhoto.get(first.photo.url),roadByPhoto.get(second.photo.url));
   for(const layer of ui.roadLayers.values()) layer.layout.visibility="none";
   ui.fire("m-cctv-sign",{cctv_site_id:first.group.siteId});
+  // 2026-11-23 사용자 요청: 같은 도로를 양쪽으로 찍는 CCTV는 고른 사진의 촬영 방향 쪽만 칠한다(DECISIONS §461).
+  const site=cctvs.features.find(feature=>feature.properties.cctv_site_id===first.group.siteId).geometry.coordinates;
+  const latitudes=()=>ui.nearbySource.data.features.flatMap(feature=>feature.geometry.coordinates.map(point=>point[1]));
   assertPhotoRoad(ui,first.photo);
-  const firstFilter=structuredClone([...ui.roadLayers.values()].map(layer=>layer.filter));
+  assert.equal(first.photo.viewBearingDeg,0);
+  assert.ok(latitudes().length>1 && latitudes().every(lat=>lat>=site[1]-1e-9),"북쪽 사진은 설치 지점 북쪽 부분만 칠한다");
+  assertRoadFilter(ui);
   ui.find('[data-photo-step="1"]').click();
   assertPhotoRoad(ui,second.photo);
-  assert.deepEqual([...ui.roadLayers.values()].map(layer=>layer.filter),firstFilter,
-    "같은 후보 구간을 임의로 촬영 방향에 따라 잘라 나누지 않는다");
+  assert.equal(second.photo.viewBearingDeg,180);
+  assert.ok(latitudes().length>1 && latitudes().every(lat=>lat<=site[1]+1e-9),"남쪽 사진은 설치 지점 남쪽 부분만 칠한다");
+  assertRoadFilter(ui);
   assert.deepEqual(ui.flights.map(flight=>flight.bearing),[0,180]);
   for(const layer of ui.roadLayers.values()) assert.equal(layer.layout.visibility,"none");
   assert.equal(S.DATA.segRaw,segments);
@@ -1821,7 +1840,7 @@ test("늦은 도로 목록은 즉시 열린 사진을 막지 않고 현재 사�
   await ui.photos.roadReady;
   assertPhotoRoad(ui,gallery[index].photo);
   assert.equal(ui.flights.length,flightCount,"도로 목록 도착은 카메라를 다시 움직이지 않는다");
-  assert.ok(ui.filterChanges.slice(changesBefore).every(change=>change.filter[2]===roadByPhoto.get(gallery[index].photo.url)),
+  assert.ok(ui.filterChanges.slice(changesBefore).every(change=>[roadByPhoto.get(gallery[index].photo.url),""].includes(change.filter[2])),
     "목록 도착 당시의 현재 사진만 적용하며 먼저 열었던 사진을 재강조하지 않는다");
 });
 
@@ -2176,9 +2195,10 @@ test("서버 인증 연결은 사진창에 토큰 입력을 만들지 않고 브
   assert.equal(rig.calls.reset,0);assert.deepEqual(events,[]);
 });
 
-test("DB에 저장된 배포 사진 수정본은 새 카탈로그에서 원본을 대체하며 저장 ID를 유지한다",async t=>{
+test("DB에 저장된 배포 사진의 설명 수정본은 같은 파일의 방향과 저장 ID를 유지한다",async t=>{
   const group=manifest.groups[0],original=group.photos[0];
-  const stored=sharedPhoto(group.siteId,{sourcePhotoRef:original.url.replace(/^\.\//,""),version:3,label:"수정한 설명"});
+  const stored=sharedPhoto(group.siteId,{sourcePhotoRef:original.url.replace(/^\.\//,""),version:3,label:"수정한 설명",
+    roadId:roadByPhoto.get(original.url),sha256:original.viewBearingSha256});
   const rig=sharedStub({list:async()=>[stored]}),ui=setup(t,{supportOptions:{sharedApi:rig.api}});
   await Promise.all([ui.photos.ready,ui.photos.roadReady]);ui.fire("m-cctv-sign",{cctv_site_id:group.siteId});await sharedTick();
   const photos=ui.photos.getCatalog().groups.find(item=>item.siteId===group.siteId).photos;
@@ -2189,6 +2209,37 @@ test("DB에 저장된 배포 사진 수정본은 새 카탈로그에서 원본�
   assert.equal(ui.find('[data-photo-manage="edit"]'),null,"화면에는 사진 수정 버튼이 없다(2026-10-23 제거)");
   assert.equal(rig.calls.save.length,0);
 });
+
+for(const [name,details,direction] of [
+  ["파일이 달라 원본 방위를 확인할 수 없음",{sha256:manifest.groups[0].photos[1].viewBearingSha256},null],
+  ["현재 파일 해시 없음",{},null],
+  ["방위 기록과 현재 파일 해시가 모두 없음",{viewBearingSha256:null},null],
+  ["원본 파일과 같은 바이트",{sha256:manifest.groups[0].photos[0].viewBearingSha256},0],
+  ["교체한 파일에 기록한 남쪽 방위",{sha256:"a".repeat(64),viewBearingSha256:"a".repeat(64),
+    viewBearingDeg:180,viewBearingBasis:"현재 파일을 보고 확인한 남쪽 방향"},180],
+]){
+test(`#519 공유 원본 교체본 강조: ${name}`,async t=>{
+  const group=manifest.groups[0],original=group.photos[0],roadId=roadByPhoto.get(original.url);
+  const stored=sharedPhoto(group.siteId,{sourcePhotoRef:original.url.replace(/^\.\//,""),version:2,roadId,...details});
+  const pending=sharedDeferred(),rig=sharedStub({list:()=>pending.promise});
+  const ui=setup(t,{supportOptions:{sharedApi:rig.api}});
+  await Promise.all([ui.photos.ready,ui.photos.roadReady]);
+  ui.fire("m-cctv-sign",{cctv_site_id:group.siteId});
+  const site=cctvs.features.find(feature=>feature.properties.cctv_site_id===group.siteId).geometry.coordinates;
+  const latitudes=()=>ui.nearbySource.data.features.flatMap(feature=>feature.geometry.coordinates.map(point=>point[1]));
+  assert.ok(latitudes().length>1 && latitudes().every(lat=>lat>=site[1]-1e-9),"원본 사진을 그대로 열면 북쪽 강조를 유지한다");
+  pending.resolve([stored]);await sharedTick();
+  assert.equal(ui.find(".cctv-photo-image").src,"blob:shared-a");
+  if(direction===null){
+    assert.deepEqual(ui.nearbySource.data.features,[],"원본의 방향 기록을 다른 파일의 강조에 쓰지 않는다");
+    for(const layer of ui.roadLayers.values())assert.deepEqual(layer.filter,["==",["get","seg_uid"],roadId]);
+  }else{
+    assert.ok(latitudes().length>1 && latitudes().every(lat=>direction===0 ? lat>=site[1]-1e-9 : lat<=site[1]+1e-9),
+      "현재 파일에서 확인한 방향 쪽만 칠한다");
+    for(const layer of ui.roadLayers.values())assert.deepEqual(layer.filter,["==",["get","seg_uid"],""]);
+  }
+});
+}
 
 test("경로에서 선택한 배포 사진이 DB 수정본으로 바뀌어도 같은 원본 한 장만 유지한다",async t=>{
   const group=manifest.groups[0],original=group.photos[0],gate=sharedDeferred();
@@ -2428,6 +2479,36 @@ function localRestoreFixture(t,{loadError=null}={}){
   t.after(()=>access.destroy());
   return {writer,access,store};
 }
+
+test("#519 실제 로컬 저장의 파일 교체는 방위를 비우고 현재 파일에 다시 기록한 방향만 강조한다",async t=>{
+  const {writer,access}=localRestoreFixture(t),group=manifest.groups[0],original=group.photos[0];
+  const roadId=roadByPhoto.get(original.url),input={siteId:group.siteId,roadId,label:"교체 사진",capturedAt:"2026-10-23",
+    sourcePhotoRef:original.url.replace(/^\.\//,"")};
+  let result=await writer.save({...input,file:new File(["synthetic south photo"],"south.jpg",{type:"image/jpeg"})});
+  const ui=setup(t,{supportOptions:{sharedApi:access}});
+  await Promise.all([ui.photos.ready,ui.photos.roadReady]);
+  await ui.photos.refreshSharedPhotos();
+  ui.photos.openSite(group.siteId,{photoUrls:[result.photo.url]});await sharedTick();
+  const wholeRoad=()=>{
+    assert.deepEqual(ui.nearbySource.data.features,[]);
+    for(const layer of ui.roadLayers.values())assert.deepEqual(layer.filter,["==",["get","seg_uid"],roadId]);
+  };
+  wholeRoad();
+  const update=async patch=>{
+    result=await writer.save({...input,photoId:result.photo.photoId,expectedVersion:result.photo.version,...patch});
+    await ui.photos.refreshSharedPhotos({reset:false});await sharedTick();
+  };
+  await update({viewBearingDeg:180});
+  const site=cctvs.features.find(feature=>feature.properties.cctv_site_id===group.siteId).geometry.coordinates;
+  const southRoad=()=>{
+    const latitudes=ui.nearbySource.data.features.flatMap(feature=>feature.geometry.coordinates.map(point=>point[1]));
+    assert.ok(latitudes.length>1 && latitudes.every(lat=>lat<=site[1]+1e-9));
+    for(const layer of ui.roadLayers.values())assert.deepEqual(layer.filter,["==",["get","seg_uid"],""]);
+  };
+  southRoad();
+  await update({label:"사진 파일은 그대로 두고 설명만 수정"});southRoad();
+  await update({file:new File(["different synthetic photo"],"changed.jpg",{type:"image/jpeg"})});wholeRoad();
+});
 
 test("로컬 사진 보관함을 다시 열면 CCTV 클릭 전 경로 창에 저장 사진과 원본 교체본을 복원한다",async t=>{
   const {writer,access,store}=localRestoreFixture(t),group=manifest.groups[0],original=group.photos[0];
