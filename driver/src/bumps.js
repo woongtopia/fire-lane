@@ -3,7 +3,9 @@
 
    자료: data/speedBumps.json — 동구청 건설과 공개 자료 '과속방지턱정보_전남광주동구.csv'(342곳)에서
    종류·도로명·설치장소·좌표만 옮긴 것이다. 데이터기준일자가 2023-04-05 라 그 뒤에 새로 생기거나
-   없어진 방지턱은 들어 있지 않다. 이 자료의 이용·재배포 조건은 아직 확인하지 않았다. 공개하는 곳에 올리기 전에 확인한다.
+   없어진 방지턱은 들어 있지 않다.
+   출처: 공공데이터포털 '전국과속방지턱표준데이터'(https://www.data.go.kr/data/15028195/standard.do,
+   내려받기 https://file.localdata.go.kr/file/speed_bump_info/info). 이용허락범위 제한 없음·무료(2026-12-01 확인).
 
    자료의 높이는 한 곳만 빼고 모두 0 으로 비어 있어 쓰지 않는다. */
 import SPEED_BUMPS from "./data/speedBumps.json";
