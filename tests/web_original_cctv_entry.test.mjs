@@ -87,6 +87,8 @@ function mainUiHarness(){
       createPhotoWindow(){calls.created++;return photoWindow;},
       // #459 탭 사이 통로는 이 VM에서 열지 않는다. 요청·수신은 web_cctv_photo_support의 #459 검사가 본다.
       createLiveView:()=>null,
+      // 운전자 내비의 차량 위치 통로(CONNECT §5.5)도 이 VM에서 열지 않는다. 수신·표시는 web_vehicle_positions가 검사한다.
+      createVehiclePositions:()=>null,attachVehiclePositions:()=>()=>{},
       setDispatchHandler(handler){dispatch=handler;},
       setDispatchMode(active){calls.modes.push(active);},
       setDispatchSituation(state){calls.situations.push(state);},
