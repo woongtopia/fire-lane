@@ -3,7 +3,7 @@
 # 로그 그룹 하나와 그 그룹에 쓰는 권한만 둔다. 대시보드·경보·수집 프로그램은 만들지 않는다.
 resource "aws_cloudwatch_log_group" "api" {
   name = "/firelane/ai-test/api"
-  # 정하지 않으면 영원히 쌓인다. 발표(12/11)와 그 뒤 정리 기간을 덮는 값이다.
+  # 정하지 않으면 영원히 쌓인다. 최종 발표(12/9)·수료식(12/11)과 그 뒤 정리 기간을 덮는 값이다.
   retention_in_days = 30
   tags              = aws_iam_role.ai_test.tags
 }
