@@ -52,7 +52,7 @@ def test_issue_writer_uses_trusted_code_and_minimum_permissions():
     assert checkouts[0]["with"]["persist-credentials"] == "false"
     assert set(checkouts[0]["with"]["sparse-checkout"].split()) == {
         "/tools/pr_conflict.py", "/.github/workflows/pr-conflict.yml"}
-    assert not any(step.get("uses", "").startswith("astral-sh/setup-uv") for step in job["steps"])
+    assert any(step.get("uses", "").startswith("astral-sh/setup-uv@") for step in job["steps"])
     for step in job["steps"]:
         assert "github.event.pull_request" not in step.get("run", "")
         assert "github.head_ref" not in step.get("run", "")
@@ -104,9 +104,10 @@ def test_recording_waits_for_installation_on_the_trusted_default_branch(tmp_path
     steps = workflow("pr-conflict.yml")["jobs"]["record"]["steps"]
     installation = next(step for step in steps if step.get("id") == "installation")
     checkout = next(step for step in steps if step.get("uses", "").startswith("actions/checkout@"))
-    writer = next(step for step in steps if step.get("run") == "python tools/pr_conflict.py sync")
+    python = "uv run --no-project --python 3.12 python"
+    writer = next(step for step in steps if step.get("run") == f"{python} tools/pr_conflict.py sync")
     assert steps.index(checkout) < steps.index(installation) < steps.index(writer)
-    assert installation["shell"] == "python"
+    assert installation["shell"] == f"{python} {{0}}"
     assert writer["if"] == "steps.installation.outputs.ready == 'true'"
     if tool_present:
         (tmp_path / "tools").mkdir()
