@@ -15,6 +15,8 @@
 /docs/DECISIONS.md          @diyon13  # !strict
 /docs/ROI_PROGRESS.md       @diyon13
 /docs/PRD.md                @diyon13
+/docs/proposal.docx         @diyon13
+/docs/figures/branch.svg     @diyon13 @wlsdnr052475  # !strict
 /docs/figures/deploy.svg     @diyon13 @wlsdnr052475  # !strict
 /docs/figures/.lock.json     @diyon13 @wlsdnr052475  # !strict
 # 2026-10-26 전달 문서(outputs/)는 범위 정리·현황 갱신을 재웅이 맡으므로 폴더 전체를 재웅 담당으로 명시한다(개별 파일 줄은 유지).
