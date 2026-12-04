@@ -19,22 +19,19 @@ def workflow(name):
 def test_conflicts_are_detected_when_normal_pr_ci_cannot_run():
     doc = workflow("pr-conflict.yml")
     events = doc["on"]
-    assert {"opened", "synchronize", "reopened", "edited", "closed"} <= set(
-        events["pull_request_target"]["types"])
+    assert "pull_request_target" not in events
+    assert events["schedule"] == [{"cron": "17,47 * * * *"}]
     # push는 PR base가 움직이는 main·dev만 본다. 파트 push는 열린 PR의
     # synchronize가 같은 확인을 돌리므로 중복이었다(DECISIONS §342).
     assert set(events["push"]["branches"]) == {"main", "dev"}
     record_filter = doc["jobs"]["record"]["if"]
-    assert "github.event_name == 'pull_request_target'" in record_filter
+    assert "github.event_name == 'schedule'" in record_filter
     assert ("github.event.action == 'requested' && github.event.workflow_run.event == 'pull_request' && "
             "github.event.workflow_run.name == '검사' && "
             "github.event.workflow_run.path == '.github/workflows/contract.yml'") in " ".join(record_filter.split())
     assert "github.event_name == 'push'" in record_filter
     for branch in ("main", "dev"):
         assert f"github.ref == 'refs/heads/{branch}'" in record_filter
-        assert f"github.base_ref == '{branch}'" in record_filter
-    for prefix in ("part/", "feat/"):
-        assert f"startsWith(github.base_ref, '{prefix}')" in record_filter
     inputs = events["workflow_dispatch"]["inputs"]
     assert inputs["operation"]["default"] == "conflict"
     assert set(inputs["operation"]["options"]) == {"review", "conflict", "pages", "ec2"}
@@ -53,6 +50,9 @@ def test_issue_writer_uses_trusted_code_and_minimum_permissions():
     assert len(checkouts) == 1
     assert checkouts[0]["with"]["ref"] == "${{ github.event.repository.default_branch }}"
     assert checkouts[0]["with"]["persist-credentials"] == "false"
+    assert set(checkouts[0]["with"]["sparse-checkout"].split()) == {
+        "/tools/pr_conflict.py", "/.github/workflows/pr-conflict.yml"}
+    assert not any(step.get("uses", "").startswith("astral-sh/setup-uv") for step in job["steps"])
     for step in job["steps"]:
         assert "github.event.pull_request" not in step.get("run", "")
         assert "github.head_ref" not in step.get("run", "")
@@ -63,18 +63,15 @@ def test_issue_writer_uses_trusted_code_and_minimum_permissions():
 def test_designated_review_uses_trusted_dev_code_for_review_events():
     doc = workflow("pr-conflict.yml")
     events = doc["on"]
-    # edited/closed에서 base를 dev 밖으로 옮긴 PR도 승인 상태를 다시 평가한다.
-    assert "branches" not in events["pull_request_target"]
-    assert "branches-ignore" not in events["pull_request_target"]
+    # PR 상태 변경의 신호는 권한 없는 검사 워크플로에서 온다.
     assert {"closed", "edited", "ready_for_review", "converted_to_draft"} <= set(
-        events["pull_request_target"]["types"])
+        workflow("contract.yml")["on"]["pull_request"]["types"])
     assert {"검사", "Dev review signal"} <= set(events["workflow_run"]["workflows"])
     assert set(events["workflow_run"]["types"]) == {"requested", "completed"}
     job = doc["jobs"]["evaluate"]
     assert job["permissions"] == {"contents": "read", "pull-requests": "write", "statuses": "write"}
     assert job["concurrency"] == {"group": "dev-designated-review", "cancel-in-progress": "false"}
     condition = " ".join(job["if"].split())
-    assert "github.event_name == 'pull_request_target'" in condition
     assert ("github.event.action == 'requested' && github.event.workflow_run.event == 'pull_request' && "
             "github.event.workflow_run.name == '검사' && "
             "github.event.workflow_run.path == '.github/workflows/contract.yml'") in condition
@@ -107,11 +104,9 @@ def test_recording_waits_for_installation_on_the_trusted_default_branch(tmp_path
     steps = workflow("pr-conflict.yml")["jobs"]["record"]["steps"]
     installation = next(step for step in steps if step.get("id") == "installation")
     checkout = next(step for step in steps if step.get("uses", "").startswith("actions/checkout@"))
-    writer = next(step for step in steps if step.get("run") == "uv run --frozen python tools/pr_conflict.py sync")
-    uv_setup = next(step for step in steps if step.get("uses", "").startswith("astral-sh/setup-uv@"))
+    writer = next(step for step in steps if step.get("run") == "python tools/pr_conflict.py sync")
     assert steps.index(checkout) < steps.index(installation) < steps.index(writer)
-    assert steps.index(uv_setup) < steps.index(installation)
-    assert installation["shell"] == "uv run --frozen python {0}"
+    assert installation["shell"] == "python"
     assert writer["if"] == "steps.installation.outputs.ready == 'true'"
     if tool_present:
         (tmp_path / "tools").mkdir()

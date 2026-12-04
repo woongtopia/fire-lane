@@ -10,6 +10,7 @@ const {
 const HEAD = "a".repeat(40);
 const NEXT = "b".repeat(40);
 const BASE = "c".repeat(40);
+const REPO = "woongtopia/fire-lane";
 const OTHER = "gayeoniii";
 const JIHYE = "marscoolcat";
 const OWNERS = `* @diyon13
@@ -33,25 +34,33 @@ const review = (overrides = {}) => ({
   id: 10, user: { login: POLICY.primary }, state: "APPROVED", commit_id: HEAD, ...overrides,
 });
 const context = (overrides = {}) => ({
-  eventName: "pull_request_target", ref: "refs/heads/dev", runId: 100,
+  eventName: "workflow_run", ref: "refs/heads/dev", runId: 100,
   repo: { owner: "woongtopia", repo: "fire-lane" },
-  payload: { action: "opened", pull_request: pr() }, ...overrides,
+  payload: { action: "requested", workflow_run: {
+    name: "검사", path: ".github/workflows/contract.yml", event: "pull_request",
+    repository: { full_name: REPO }, head_sha: HEAD, pull_requests: [pr()],
+  } }, ...overrides,
 });
 
 const checksRun = (action, event, overrides = {}) => context({
   eventName: "workflow_run", payload: { action, workflow_run: {
-    name: "검사", path: ".github/workflows/contract.yml", event, ...overrides,
+    ...context().payload.workflow_run, event, ...overrides,
   } },
 });
 
-function harness({ pulls = [pr()], reviews = [review()], timeline = [], get, list, errorAt, postError,
+function harness({ pulls = [pr()], reviews = [review()], timeline = [], byHead = [], get, list, errorAt, postError,
   files = [{ filename: "tools/infra.cjs", status: "modified" }], codeowners = OWNERS } = {}) {
   const calls = { statuses: [], requests: [], gets: [], lists: [], contents: [], warnings: [], infos: [] };
   const github = {
     rest: {
       issues: { listEventsForTimeline: () => {} },
       pulls: {
-        list: () => {}, listReviews: () => {}, listFiles: () => {},
+        list: async (args) => {
+          calls.lists.push(args);
+          if (errorAt === "byHead") throw new Error("fork lookup unavailable");
+          return { data: byHead };
+        },
+        listReviews: () => {}, listFiles: () => {},
         get: async (args) => {
           calls.gets.push(args);
           if (errorAt === "get") throw new Error("API unavailable");
@@ -372,7 +381,7 @@ test("검사 중 본문·base가 바뀌면 최신 영향 범위를 다시 확인
       list: (count) => count === 1 ? [initial] : [updated],
       codeowners: change.base ? OWNERS.replace("/tools/infra.cjs @diyon13", "/tools/infra.cjs @diyon13 @gayeoniii") : OWNERS,
     });
-    const result = await run({ ...h, context: context({ payload: { action: "edited", pull_request: initial } }) });
+    const result = await run({ ...h, context: checksRun("requested", "pull_request", { pull_requests: [initial] }) });
     assert.equal(result[0].state, "failure");
     assert.equal(h.calls.statuses.some((s) => s.state === "success"), false);
     assert.ok(h.calls.gets.length >= 4);
@@ -402,7 +411,9 @@ test("변경 파일·기준 CODEOWNERS API 실패도 알려진 head를 실패로
 
 test("승인 수동 실행은 dev 브랜치의 review 작업만 허용한다", () => {
   assert.equal(acceptsEvent(context()), true);
-  assert.equal(acceptsEvent(context({ eventName: "pull_request_review" })), false);
+  for (const eventName of ["pull_request_target", "pull_request", "pull_request_review", "schedule"]) {
+    assert.equal(acceptsEvent(context({ eventName })), false);
+  }
   const dispatch = (operation, ref) => context({
     eventName: "workflow_dispatch", ref, payload: { inputs: { operation } },
   });
@@ -425,6 +436,7 @@ test("PR은 검사의 요청 시점, 리뷰는 검사와 이전 신호의 완료
   for (const [action, event, override] of [
     ["requested", "pull_request_review"], ["in_progress", "pull_request"], ["completed", "pull_request"],
     ["requested", "push"], ["requested", "pull_request", { name: "다른 검사" }],
+    ["requested", "pull_request", { repository: { full_name: "fork/fire-lane" } }],
     ["requested", "pull_request", { path: ".github/workflows/other.yml" }],
     ["requested", "pull_request", { name: "Dev review signal", path: ".github/workflows/dev-review-signal.yml" }],
   ]) assert.equal(acceptsEvent(checksRun(action, event, override)), false);
@@ -440,7 +452,7 @@ test("신뢰 workflow 호출은 현재 head에 pending 뒤 승인 결과를 기�
   assert.equal(h.calls.requests.length, 0); // 이미 리뷰한 사람에게 반복 요청하지 않는다.
 });
 
-test("승인 요청은 opened에서 최초 한 번만 하고 초안·기존 요청·재실행을 보존한다", async () => {
+test("PR 검사 신호는 최초 리뷰 요청을 보내고 초안·기존 요청은 보존한다", async () => {
   const h = harness({ reviews: [] });
   await run({ ...h, context: context() });
   assert.deepEqual(h.calls.requests[0].reviewers, [POLICY.primary]);
@@ -449,15 +461,12 @@ test("승인 요청은 opened에서 최초 한 번만 하고 초안·기존 요�
     await run({ ...existing, context: context() });
     assert.equal(existing.calls.requests.length, 0);
   }
-  const repeated = harness({ reviews: [] });
-  await run({ ...repeated, context: context({ payload: { action: "synchronize", pull_request: pr() } }) });
-  assert.equal(repeated.calls.requests.length, 0);
 });
 
 test("재웅 PR을 열면 경로 담당자 대신 지혜에게 한 번만 요청하고 최신 지혜 승인으로 통과한다", async () => {
   const candidate = ownPr();
   const h = harness({ pulls: [candidate], reviews: [] });
-  const ctx = context({ payload: { action: "opened", pull_request: candidate } });
+  const ctx = checksRun("requested", "pull_request", { pull_requests: [candidate] });
   const pending = await run({ ...h, context: ctx });
   assert.deepEqual(h.calls.requests.map(request => request.reviewers), [[JIHYE]]);
   assert.deepEqual(pending[0].missing, [JIHYE]);
@@ -493,6 +502,34 @@ test("PR 신호는 열린 dev PR 전체를 재평가하고 GitHub가 연결한 P
     assert.deepEqual(h.calls.requests.map(r => r.pull_number), expected);
     assert.deepEqual(h.calls.lists.filter(r => r.issue_number).map(r => r.issue_number), expected);
   }
+});
+
+test("번호가 빈 fork 신호는 모든 base·상태에서 원본 브랜치의 유일한 현재 dev PR에만 요청한다", async () => {
+  const source = { owner: { login: "contributor" }, full_name: "contributor/fire-lane" };
+  const fork = pr({ base: { ref: "dev", sha: BASE, repo: { full_name: REPO } },
+    head: { ref: "fix", sha: HEAD, repo: source } });
+  const options = { head_repository: source, head_branch: "fix", head_sha: HEAD, pull_requests: [] };
+  const other = pr({ number: 43, state: "closed", base: { ref: "main" } });
+  const cases = [
+    [[fork], {}, [42]], [[fork, other], {}, []], [[], {}, []],
+    [[{ ...fork, state: "closed" }], {}, []], [[{ ...fork, base: { ref: "main" } }], {}, []],
+    [[{ ...fork, head: { ...fork.head, repo: { full_name: "another/fire-lane" } } }], {}, []],
+    [[{ ...fork, head: { ...fork.head, ref: "different" } }], {}, []], [[fork], { head_sha: NEXT }, []],
+  ];
+  for (const [byHead, overrides, expected] of cases) {
+    const h = harness({ pulls: [fork], reviews: [], byHead });
+    const result = await run({ ...h, context: checksRun("requested", "pull_request", { ...options, ...overrides }) });
+    assert.equal(result[0].state, "failure");
+    assert.deepEqual(h.calls.requests.map(r => r.pull_number), expected);
+    assert.deepEqual(h.calls.lists.filter(r => r.state === "all"), [
+      { ...context().repo, state: "all", head: "contributor:fix", per_page: 2 },
+    ]);
+  }
+  const h = harness({ pulls: [fork], reviews: [], errorAt: "byHead" });
+  const result = await run({ ...h, context: checksRun("requested", "pull_request", options) });
+  assert.equal(result[0].state, "failure");
+  assert.deepEqual(h.calls.requests, []);
+  assert.match(h.calls.warnings[0], /연결 PR/);
 });
 
 test("PR 신호 재실행은 과거 요청·해제를 존중하고 이력 조회에 실패하면 재요청하지 않는다", async () => {
@@ -566,9 +603,7 @@ test("성공 전 현재 head 소유 목록을 확인하지 못하면 승인 대�
 test("중복 PR이 dev에서 다른 base로 이동한 edited에서도 남은 PR 상태를 갱신한다", async () => {
   const h = harness();
   const moved = pr({ number: 43, base: { ref: "main" } });
-  const result = await run({ ...h, context: context({
-    ref: "refs/heads/main", payload: { action: "edited", pull_request: moved },
-  }) });
+  const result = await run({ ...h, context: checksRun("requested", "pull_request", { pull_requests: [moved] }) });
   assert.equal(result[0].state, "success");
   assert.ok(h.calls.lists.filter((call) => call.state === "open").every((call) => call.base === "dev"));
   assert.equal(h.calls.requests.length, 0);

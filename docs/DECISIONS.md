@@ -11972,7 +11972,7 @@ AI가 폭을 산출하지 못했을 때 사람의 판단 버튼도 막히던 조
 
 검사·리뷰 신호, PR 관리·개발 배포, 운영 릴리스를 세 워크플로로 묶는다. 공통·엄격 검사와 지정 승인 상태 이름은 기존 브랜치 규칙과 맞춘다. 리뷰 신호는 권한 없이 전달하고, 승인과 충돌 기록은 신뢰된 브랜치의 코드로 처리한다. 운영 태그는 AWS 역할이 신뢰하는 `ecs-main-release.yml@main`을 호출한다.
 
-이 저장소에서는 공개 저장소 기본 정책으로 `pull_request_target`이 실행 전에 차단됐다. 일반 PR의 생성·변경·종료는 `검사`의 실행 요청을 신호로 삼고, 쓰기 작업은 기본 브랜치에서 GitHub API의 PR 상태를 다시 확인한다. [기존 실행의 차단 주석](https://github.com/woongtopia/fire-lane/actions/runs/47324122979) · [GitHub 이벤트 정책](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target#default-policy-for-pull_request_target)
+이 저장소에서는 공개 저장소 기본 정책으로 `pull_request_target`이 실행 전에 차단됐다. 일반 PR의 생성·변경·종료는 `검사`의 실행 요청을 신호로 삼고, 쓰기 작업은 기본 브랜치에서 GitHub API의 PR 상태를 다시 확인한다. 처음부터 충돌해 검사 이벤트가 없는 PR은 같은 워크플로에서 30분 간격으로 확인한다. 점검에는 Python 표준 라이브러리만 사용한다. [기존 실행의 차단 주석](https://github.com/woongtopia/fire-lane/actions/runs/47324122979) · [GitHub 이벤트 정책](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target#default-policy-for-pull_request_target)
 
 검사 완료 이벤트는 저장소 기본 브랜치에서 실행된다. 개발 Pages와 EC2는 성공한 `dev` 커밋을 받아 각자 `dev`에서 실행해 배포 환경과 AWS의 브랜치 조건을 유지한다. 공개 지도와 개발 지도는 같은 Pages 배포 대기열에서 전체 사이트를 준비한다. [실행 조건과 수동 작업](MASTER.md#12-7-자동으로-도는-것)
 

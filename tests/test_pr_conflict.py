@@ -5,6 +5,7 @@ import copy
 import json
 import re
 import urllib.error
+import urllib.parse
 
 import pr_conflict as C
 import pytest
@@ -44,6 +45,7 @@ def pr(*, mergeable=True, text=None, state="open", merged=False):
 class FakeAPI:
     def __init__(self, pull=None):
         self.pull = pull or pr()
+        self.extra_pulls = {}
         self.issues = []
         self.comments = {}
         self.calls = []
@@ -83,14 +85,19 @@ class FakeAPI:
             if self.mergeable_queue:
                 result["mergeable"] = self.mergeable_queue.pop(0)
             return result
+        if method == "GET" and re.fullmatch(r"/pulls/\d+", relative):
+            return copy.deepcopy(self.extra_pulls[int(relative.rsplit("/", 1)[-1])])
         if method == "GET" and re.fullmatch(r"/commits/[0-9a-f]{40}/pulls\?.+", relative):
             return copy.deepcopy(self.commit_pulls)
         if method == "GET" and relative.startswith("/pulls?state=all&head="):
             return copy.deepcopy(self.branch_pulls)
         if method == "GET" and relative.startswith("/pulls?"):
-            return [copy.deepcopy(self.pull)] if self.pull["state"] == "open" else []
+            return [copy.deepcopy(item) for item in [self.pull, *self.extra_pulls.values()]
+                    if item["state"] == "open"]
         if method == "GET" and relative.startswith("/issues?"):
-            return copy.deepcopy(self.issues)
+            filters = urllib.parse.parse_qs(urllib.parse.urlsplit(relative).query)
+            state, = filters["state"]
+            return [copy.deepcopy(item) for item in self.issues if state == "all" or item["state"] == state]
         match = re.match(r"/issues/(\d+)/comments", relative)
         if match:
             number = int(match.group(1))
@@ -578,6 +585,105 @@ def test_full_scan_recovers_a_missed_closed_event_even_without_issue_body_marker
     api.pull.update(state="closed", merged=False, mergeable=None)
     assert C._event_numbers(api, REPO, {"inputs": {"pr_number": ""}}, None) == [NUMBER]
     assert C.sync_pr(api, REPO, NUMBER).outcome == "cancelled"
+
+
+@pytest.mark.parametrize("event_name,ref,selected", [
+    ("schedule", None, [17, 18]), ("push", "refs/heads/dev", [17]), ("push", "refs/heads/main", [18]),
+])
+def test_automatic_sweep_clean_prs_use_only_open_lists_and_current_state(tmp_path, monkeypatch,
+                                                                       event_name, ref, selected):
+    api = FakeAPI()
+    for number, branch in [(18, "main"), (19, "unsupported")]:
+        pull = dict(pr(), number=number)
+        pull["base"]["ref"] = branch
+        api.extra_pulls[number] = pull
+    event = tmp_path / "event.json"
+    event.write_text(json.dumps({"ref": ref} if ref else {"schedule": "17,47 * * * *"}), encoding="utf-8")
+    monkeypatch.setattr(C, "GitHubAPI", lambda token: api)
+    monkeypatch.setenv("GITHUB_EVENT_NAME", event_name)
+    assert C.main(["sync", "--repo", REPO, "--event-file", str(event)]) == 0
+    assert not api.writes
+    paths = [path for method, path, payload in api.calls]
+    assert len(paths) == 2 + len(selected)
+    assert any("issues?state=open&creator=github-actions%5Bbot%5D" in path for path in paths)
+    assert {int(path.rsplit("/", 1)[-1]) for path in paths if re.search(r"/pulls/\d+$", path)} == set(selected)
+
+
+def test_sweep_reuses_edited_archived_issue_and_loads_closed_index_once_for_new_conflicts():
+    api, old_occurrence = detected()
+    api.issues[0].update(body="사람이 본문을 편집함", state="closed")
+    api.extra_pulls[18] = dict(pr(mergeable=False), number=18)
+    for pull in (api.pull, api.extra_pulls[18]):
+        pull["created_at"] = "2026-10-18T01:00:00Z"
+    api.calls.clear()
+    sweep = C._ActiveSweep(api, REPO)
+    results = [C.sync_pr(api, REPO, n, sweep=sweep) for n in sweep.numbers]
+    assert results[0].issue == 90 and results[0].occurrence == old_occurrence
+    assert [r.issue for r in results] == [90, 91]
+    assert all(r.outcome == "conflict-recorded" and not r.errors and r.warnings for r in results)
+    archived = [path for _, path, _ in api.calls if "issues?state=closed" in path]
+    assert len(archived) == 1 and "since=2026-10-18T00%3A59%3A59" in archived[0]
+    assert not any("issues?state=all" in path for _, path, _ in api.calls)
+    api.calls.clear()
+    sweep = C._ActiveSweep(api, REPO)
+    for number in sweep.numbers:
+        assert not C.sync_pr(api, REPO, number, sweep=sweep).errors
+    assert not api.writes and not any("state=closed" in path for _, path, _ in api.calls)
+    assert C.check_pr(api, REPO, NUMBER) and C.sync_pr(api, REPO, NUMBER).errors
+
+
+@pytest.mark.parametrize("merged", [False, True])
+def test_sweep_finds_closed_pr_from_open_bot_record_and_preserves_failed_final_validation(merged):
+    api, _ = detected()
+    api.issues[0]["body"] = "발생 댓글의 PR 번호만 보존"
+    api.pull.update(state="closed", merged=merged, mergeable=None)
+    api.calls.clear()
+    sweep = C._ActiveSweep(api, REPO)
+    assert sweep.numbers == [NUMBER]
+    result = C.sync_pr(api, REPO, NUMBER, sweep=sweep)
+    if merged:
+        assert result.errors
+        assert api.issues[0]["state"] == "open"
+    else:
+        assert result.outcome == "cancelled" and not result.errors
+        assert api.issues[0]["state_reason"] == "not_planned"
+    assert not any("issues?state=closed" in path or "issues?state=all" in path for _, path, _ in api.calls)
+    assert sum("/issues/90/comments?" in path for _, path, _ in api.calls) == 1
+
+
+def test_sweep_rejects_duplicate_tracker_or_corrupt_history_before_write():
+    api, _ = detected()
+    api.issues.append(dict(api.issues[0], number=91))
+    api.calls.clear()
+    with pytest.raises(C.ConflictError, match="여러 개"):
+        C._ActiveSweep(api, REPO)
+    assert not api.writes
+    api.issues.pop()
+    api.comments[90][0]["body"] = C.EVENT_MARKER + "\n손상됨"
+    with pytest.raises(C.ConflictError, match="손상"):
+        C._ActiveSweep(api, REPO)
+    assert not api.writes
+
+
+def test_scheduled_cli_reports_failed_write_and_finishes_partial_record_on_retry(tmp_path, monkeypatch):
+    api = FakeAPI(pr(mergeable=False))
+    event = tmp_path / "event.json"
+    event.write_text("{}", encoding="utf-8")
+    monkeypatch.setattr(C, "GitHubAPI", lambda token: api)
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "schedule")
+    api.fail_once = lambda method, path, payload: method == "POST" and path.endswith("/comments")
+    args = ["sync", "--repo", REPO, "--event-file", str(event)]
+    assert C.main(args) == 1
+    assert len(api.issues) == 1 and not api.comments
+    assert C.main(args) == 0
+    assert len(api.issues) == 1 and len(C._occurrences(events(api))) == 1
+
+
+def test_manual_audit_includes_other_base_and_closed_issues():
+    api = FakeAPI()
+    event = {"ref": "refs/heads/main", "inputs": {"operation": "conflict", "pr_number": ""}}
+    assert C._event_numbers(api, REPO, event, None) == [NUMBER]
+    assert any("issues?state=all" in path for _, path, _ in api.calls)
 
 
 def test_comment_post_unknown_outcome_does_not_duplicate_on_retry(monkeypatch):

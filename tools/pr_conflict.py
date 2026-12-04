@@ -18,7 +18,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -499,17 +499,80 @@ def _assign(api, repo: str, issue: dict, pr: dict) -> str | None:
     return None
 
 
-def sync_pr(api, repo: str, number: int, *, workflow_run: dict | None = None) -> SyncResult:
+def _affected_by_branch(repo: str, pr: dict, branch: str) -> bool:
+    head = pr.get("head") or {}
+    return (not branch or (pr.get("base") or {}).get("ref") == branch or
+            (head.get("ref") == branch and (head.get("repo") or {}).get("full_name") == repo))
+
+
+class _ActiveSweep:
+    """One shared index for automatic reconciliation. Explicit audits still cover all history."""
+
+    def __init__(self, api, repo: str, branch: str = ""):
+        self.api, self.repo = api, repo
+        self.since = None
+        self.open = self._index("open")
+        self.closed = None
+        pulls = _pages(api, _repo(repo) + "/pulls?state=open")
+        selected = [pr for pr in pulls if _supported_base(repo, pr) and _affected_by_branch(repo, pr, branch)]
+        self.numbers = sorted(set(self.open) | {pr["number"] for pr in selected})
+        # Any previous tracking issue for these PRs must have been created after
+        # the PR opened. Include that second for GitHub's exclusive "since" filter.
+        if selected and all(pr.get("created_at") for pr in selected):
+            first = min(datetime.fromisoformat(pr["created_at"]) for pr in selected)
+            self.since = (first - timedelta(seconds=1)).isoformat()
+
+    def _index(self, state: str):
+        query = {"state": state, "creator": BOT}
+        if state == "closed" and self.since:
+            query["since"] = self.since
+        issues = _pages(self.api, f"{_repo(self.repo)}/issues?{urllib.parse.urlencode(query)}")
+        index = {}
+        marker = rf"<!-- {re.escape(ISSUE_MARKER)} repo={re.escape(self.repo)} pr=(\d+) -->"
+        for issue in issues:
+            if "pull_request" in issue or not _bot(issue):
+                continue
+            history = [] if issue.get("comments") == 0 else _history(self.api, self.repo, issue)
+            numbers = {int(n) for n in re.findall(marker, issue.get("body") or "")}
+            numbers.update(event["pr"] for event in _occurrences(history))
+            if len(numbers) > 1:
+                raise ConflictError("봇 이슈의 충돌 기록이 여러 PR을 가리킨다.")
+            for number in numbers:
+                if number in index:
+                    raise ConflictError("같은 PR의 봇 충돌 이슈가 여러 개다.")
+                index[number] = (issue, history)
+        return index
+
+    def tracking(self, number: int):
+        if number in self.open:
+            return self.open[number]
+        if self.closed is None:
+            closed = self._index("closed")
+            if self.open.keys() & closed.keys():
+                raise ConflictError("같은 PR의 열린 봇 충돌 이슈와 닫힌 이슈가 중복된다.")
+            self.closed = closed
+        return self.closed.get(number, (None, []))
+
+
+def sync_pr(api, repo: str, number: int, *, workflow_run: dict | None = None,
+            sweep: _ActiveSweep | None = None) -> SyncResult:
     """The only public operation that writes issues/comments; serialize in workflow."""
     pr = _pr(api, repo, number)
     if workflow_run is not None and not _matches_run_pr(repo, workflow_run, pr):
         return SyncResult(number, outcome="skipped_stale")
-    issue = _find_issue(api, repo, number)
-    history = _history(api, repo, issue)
     report, shape_errors = _parse(pr.get("body") or "")
-    occurrences = _occurrences(history)
+    reported = report is not None and report.conflicted
     actual = pr.get("state") == "open" and pr.get("mergeable") is False
-    manual = report is not None and report.conflicted and not occurrences
+    if sweep is None:
+        issue = _find_issue(api, repo, number)
+        history = _history(api, repo, issue)
+    else:
+        if number not in sweep.open and (pr.get("state") != "open" or not _supported_base(repo, pr)
+                                        or not (actual or reported)):
+            return SyncResult(number)
+        issue, history = sweep.tracking(number)
+    occurrences = _occurrences(history)
+    manual = reported and not occurrences
     result = SyncResult(number, issue["number"] if issue else None)
     if actual or manual:
         head = (pr.get("head") or {}).get("sha", "")
@@ -620,15 +683,25 @@ def sync_pr(api, repo: str, number: int, *, workflow_run: dict | None = None) ->
         # A manually closed issue must not masquerade as verified completion.
         api.request("PATCH", f"{_repo(repo)}/issues/{issue['number']}", {"state": "open"})
         result.outcome = "missing-resolution-record"
+    if sweep is not None and result.outcome == "conflict-recorded":
+        # The monitor recorded this open conflict successfully. Its PR check
+        # still reports the pending resolution, and errors on final verification stand.
+        result.warnings.extend(result.errors)
+        result.errors = []
     return result
 
 
-def _matches_run_pr(repo: str, run: dict, pr: dict) -> bool:
-    base, head = pr.get("base") or {}, pr.get("head") or {}
+def _supported_base(repo: str, pr: dict) -> bool:
+    base = pr.get("base") or {}
     target = base.get("ref") or ""
-    if ((base.get("repo") or {}).get("full_name") != repo or
-            not (target in {"main", "dev"} or target.startswith(("part/", "feat/")))):
+    return (base.get("repo") or {}).get("full_name") == repo and (
+        target in {"main", "dev"} or target.startswith(("part/", "feat/")))
+
+
+def _matches_run_pr(repo: str, run: dict, pr: dict) -> bool:
+    if not _supported_base(repo, pr):
         return False
+    target, head = pr["base"]["ref"], pr.get("head") or {}
     if run.get("pull_requests") and not any(
         isinstance(row, dict) and row.get("number") == pr.get("number")
         and (row.get("base") or {}).get("ref", target) == target
@@ -712,15 +785,12 @@ def _event_numbers(api, repo: str, event: dict, explicit: int | None) -> list[in
             return [int(number)]
         except (TypeError, ValueError):
             raise ConflictError("PR 번호 입력이 올바르지 않다.") from None
-    ref = event.get("ref", "")
+    ref = "" if "inputs" in event else event.get("ref", "")
     if ref and not ref.startswith("refs/heads/"):
         return []
     branch = ref.removeprefix("refs/heads/")
     pulls = _pages(api, _repo(repo) + "/pulls?state=open")
-    numbers = [item["number"] for item in pulls if not branch
-            or (item.get("base") or {}).get("ref") == branch
-            or ((item.get("head") or {}).get("ref") == branch
-                and ((item.get("head") or {}).get("repo") or {}).get("full_name") == repo)]
+    numbers = [item["number"] for item in pulls if _affected_by_branch(repo, item, branch)]
     # Reconcile already tracked closed PRs too: a lost closed event must not
     # leave a completed/cancelled issue permanently in the wrong state.
     marker_pattern = rf"<!-- {re.escape(ISSUE_MARKER)} repo={re.escape(repo)} pr=(\d+) -->"
@@ -751,7 +821,14 @@ def main(argv: list[str] | None = None) -> int:
         if event_repo and event_repo != args.repo:
             raise ConflictError("이벤트 저장소와 지정 저장소가 다르다.")
         api = GitHubAPI(os.environ.get("GITHUB_TOKEN", ""))
-        numbers = _event_numbers(api, args.repo, event, args.pr)
+        event_name = os.environ.get("GITHUB_EVENT_NAME")
+        sweep = None
+        if args.command == "sync" and args.pr is None:
+            if event_name == "schedule":
+                sweep = _ActiveSweep(api, args.repo)
+            elif event_name == "push" and event.get("ref") in {"refs/heads/main", "refs/heads/dev"}:
+                sweep = _ActiveSweep(api, args.repo, event["ref"].removeprefix("refs/heads/"))
+        numbers = sweep.numbers if sweep is not None else _event_numbers(api, args.repo, event, args.pr)
         if "workflow_run" in event and not numbers:
             print("검사 실행과 일치하는 대상 PR이 없어 기록을 건너뛴다.")
         if args.command == "check" and not numbers:
@@ -760,7 +837,7 @@ def main(argv: list[str] | None = None) -> int:
         for number in numbers:
             try:
                 if args.command == "sync":
-                    result = sync_pr(api, args.repo, number, workflow_run=event.get("workflow_run"))
+                    result = sync_pr(api, args.repo, number, workflow_run=event.get("workflow_run"), sweep=sweep)
                     print(f"PR #{number}: {result.outcome}, issue={result.issue}, id={result.occurrence}")
                     errors = result.errors
                     for warning in result.warnings:

@@ -46,11 +46,11 @@ def test_workflow_only_uses_successful_dev_push_contracts_and_temporary_credenti
     doc = yaml.load((ROOT / ".github/workflows/pr-conflict.yml").read_text(encoding="utf-8"),
                     Loader=yaml.BaseLoader)
     assert "검사" in doc["on"]["workflow_run"]["workflows"]
-    assert doc["on"]["workflow_run"]["types"] == ["completed"]
+    assert "completed" in doc["on"]["workflow_run"]["types"]
     relay = doc["jobs"]["dispatch-dev"]
     assert relay["permissions"] == {"actions": "write"}
     assert not any("checkout" in step.get("uses", "") for step in relay["steps"])
-    for fragment in ("github.event_name == 'workflow_run'", "conclusion == 'success'",
+    for fragment in ("github.event_name == 'workflow_run'", "github.event.action == 'completed'", "conclusion == 'success'",
                      "event == 'push'", "head_branch == 'dev'",
                      "head_repository.full_name == github.repository", ".github/workflows/contract.yml"):
         assert fragment in relay["if"]

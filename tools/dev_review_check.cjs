@@ -310,13 +310,12 @@ async function checkPull({ github, repo, listed, requestReview, targetUrl, core,
 }
 
 function acceptsEvent(context) {
-  if (context.eventName === "pull_request_target") return true;
   if (context.eventName === "workflow_dispatch") {
     return context.ref === `refs/heads/${POLICY.base}` && context.payload.inputs?.operation === "review";
   }
   if (context.eventName !== "workflow_run") return false;
   const run = context.payload.workflow_run;
-  if (!run) return false;
+  if (login(run?.repository?.full_name) !== login(`${context.repo.owner}/${context.repo.repo}`)) return false;
   const checks = run.name === "검사" && run.path === ".github/workflows/contract.yml";
   if (context.payload.action === "requested") return checks && run.event === "pull_request";
   if (context.payload.action !== "completed" || run.event !== "pull_request_review" || run.status !== "completed") return false;
@@ -325,15 +324,31 @@ function acceptsEvent(context) {
     || (run.name === "Dev review signal" && run.path === ".github/workflows/dev-review-signal.yml");
 }
 
-function initialRequestPull(context) {
-  if (context.eventName === "pull_request_target" && context.payload.action === "opened") {
-    return context.payload.pull_request?.number;
-  }
+async function initialRequestPull(github, context, core) {
   if (context.eventName !== "workflow_run" || context.payload.action !== "requested") return;
-  // 번호가 비거나 여러 개면 head·브랜치 이름만으로 다른 PR에 요청하지 않는다.
-  const associated = context.payload.workflow_run.pull_requests;
-  if (Array.isArray(associated) && associated.length === 1 && associated[0].base?.ref === POLICY.base) {
-    return associated[0].number;
+  const run = context.payload.workflow_run;
+  const associated = run.pull_requests;
+  if (!Array.isArray(associated)) return;
+  if (associated.length) {
+    if (associated.length === 1 && associated[0]?.base?.ref === POLICY.base) return associated[0].number;
+    return;
+  }
+  // fork의 연결 번호가 비면 닫힌 PR과 다른 base도 조회해 같은 브랜치가 재사용됐는지 확인한다.
+  const source = run.head_repository;
+  const owner = source?.owner?.login;
+  if (!owner || !source.full_name || login(source.full_name) === login(run.repository.full_name)
+      || !run.head_branch || !/^[0-9a-f]{40}$/i.test(run.head_sha)) return;
+  try {
+    const { data: matches } = await github.rest.pulls.list({
+      ...context.repo, state: "all", head: `${owner}:${run.head_branch}`, per_page: 2,
+    });
+    if (matches.length !== 1) return;
+    const [pr] = matches;
+    if (active(pr) && login(pr.base.repo?.full_name) === login(run.repository.full_name)
+        && login(pr.head?.repo?.full_name) === login(source.full_name)
+        && pr.head.ref === run.head_branch && pr.head.sha === run.head_sha) return pr.number;
+  } catch {
+    core.warning("fork의 연결 PR을 조회하지 못해 최초 리뷰 요청을 건너뜁니다.");
   }
 }
 
@@ -354,14 +369,13 @@ async function run({ github, context, core, resolveOwnership }) {
     if (!Array.isArray(pulls)) throw new Error("PR 목록 API 응답이 배열이 아닙니다.");
   } catch (error) {
     // 목록 조회 실패 시 이벤트에 알려진 커밋은 실패로 표시한다. 성공은 절대 게시하지 않는다.
-    const hinted = context.payload.pull_request?.head?.sha
-      || context.payload.workflow_run?.head_sha;
+    const hinted = context.payload.workflow_run?.head_sha;
     await failKnownHead(github, repo, hinted, targetUrl, core);
     throw error;
   }
   const results = [];
   const failures = [];
-  const requestNumber = initialRequestPull(context);
+  const requestNumber = await initialRequestPull(github, context, core);
   // Commit status는 PR 번호가 아닌 SHA에 붙는다. 같은 SHA의 다른 PR이 승인을
   // 대신 충족하지 못하도록 겹친 head는 검토 범위를 분리할 때까지 차단한다.
   const headCounts = new Map();

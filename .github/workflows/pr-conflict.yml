@@ -2,8 +2,9 @@
 name: PR 관리·개발 배포
 
 on:
-  pull_request_target:
-    types: [opened, synchronize, reopened, closed, edited, ready_for_review, converted_to_draft]
+  schedule:
+    # 처음부터 충돌해 일반 PR 검사 이벤트가 생기지 않은 경우를 확인한다.
+    - cron: '17,47 * * * *'
   workflow_run:
     # 기본 브랜치 전환 중 이미 시작한 이전 이름의 실행도 처리한다.
     workflows: [검사, contract, Dev review signal]
@@ -31,7 +32,6 @@ jobs:
   evaluate:
     name: dev 지정 승인
     if: >-
-      github.event_name == 'pull_request_target' ||
       (github.event_name == 'workflow_dispatch' && inputs.operation == 'review' && github.ref == 'refs/heads/dev') ||
       (github.event_name == 'workflow_run' && github.event.action == 'requested' &&
        github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.name == '검사' &&
@@ -63,15 +63,12 @@ jobs:
   record:
     name: PR 충돌 기록
     if: >-
+      github.event_name == 'schedule' ||
       (github.event_name == 'workflow_dispatch' && inputs.operation == 'conflict') ||
       (github.event_name == 'workflow_run' && github.event.action == 'requested' &&
        github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.name == '검사' &&
        github.event.workflow_run.path == '.github/workflows/contract.yml') ||
-      (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev')) ||
-      (github.event_name == 'pull_request_target' &&
-       contains(fromJSON('["opened","synchronize","reopened","edited","closed"]'), github.event.action) &&
-       (github.base_ref == 'main' || github.base_ref == 'dev' ||
-        startsWith(github.base_ref, 'part/') || startsWith(github.base_ref, 'feat/')))
+      (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev'))
     permissions:
       contents: read
       pull-requests: read
@@ -87,16 +84,16 @@ jobs:
         with:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /tools/pr_conflict.py
+            /.github/workflows/pr-conflict.yml
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - uses: astral-sh/setup-uv@v3
-        with:
-          enable-cache: true
-          cache-dependency-glob: "uv.lock"
       - name: 기본 브랜치 설치 확인
         id: installation
-        shell: uv run --frozen python {0}
+        shell: python
         run: |
           import os
           from pathlib import Path
@@ -114,12 +111,12 @@ jobs:
         if: steps.installation.outputs.ready == 'true'
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: uv run --frozen python tools/pr_conflict.py sync
+        run: python tools/pr_conflict.py sync
 
   dispatch-dev:
     name: 개발 배포 요청 · ${{ matrix.operation }}
     if: >-
-      github.event_name == 'workflow_run' &&
+      github.event_name == 'workflow_run' && github.event.action == 'completed' &&
       github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.head_branch == 'dev' &&
