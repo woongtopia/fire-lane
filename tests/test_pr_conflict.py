@@ -49,6 +49,8 @@ class FakeAPI:
         self.calls = []
         self.waits = []
         self.mergeable_queue = []
+        self.commit_pulls = []
+        self.branch_pulls = []
         self.fail_once = None
         self.comparisons = {}
         self.default_branch = "main"
@@ -81,6 +83,10 @@ class FakeAPI:
             if self.mergeable_queue:
                 result["mergeable"] = self.mergeable_queue.pop(0)
             return result
+        if method == "GET" and re.fullmatch(r"/commits/[0-9a-f]{40}/pulls\?.+", relative):
+            return copy.deepcopy(self.commit_pulls)
+        if method == "GET" and relative.startswith("/pulls?state=all&head="):
+            return copy.deepcopy(self.branch_pulls)
         if method == "GET" and relative.startswith("/pulls?"):
             return [copy.deepcopy(self.pull)] if self.pull["state"] == "open" else []
         if method == "GET" and relative.startswith("/issues?"):
@@ -436,6 +442,106 @@ def test_push_updates_both_target_branch_and_same_repo_source_branch():
     assert C._event_numbers(api, REPO, {"ref": "refs/heads/feat/test"}, None) == [NUMBER]
     assert C._event_numbers(api, REPO, {"ref": "refs/heads/main"}, None) == []
     assert C._event_numbers(api, REPO, {"ref": "refs/tags/v1"}, None) == []
+
+
+def requested_run(*, head_repo=REPO, linked=True):
+    url = f"https://api.github.com/repos/{REPO}"
+    row = {"url": f"{url}/pulls/{NUMBER}", "number": NUMBER,
+           "base": {"ref": "dev", "repo": {"url": url, "name": "fire-lane", "id": 1}},
+           "head": {"sha": HEAD}}
+    return {"action": "requested", "repository": {"full_name": REPO}, "workflow_run": {
+        "event": "pull_request", "status": "queued", "path": ".github/workflows/contract.yml",
+        "repository": {"full_name": REPO}, "head_repository": {"full_name": head_repo},
+        "head_sha": HEAD, "head_branch": "feat/test", "pull_requests": [row] if linked else []}}
+
+
+def test_requested_run_reads_only_linked_pr_and_rechecks_before_writing():
+    api = FakeAPI(pr(mergeable=False))
+    event = requested_run()
+    assert C._event_numbers(api, REPO, event, None) == [NUMBER]
+    assert api.calls == [("GET", f"/repos/{REPO}/pulls/{NUMBER}", None)]
+    api.pull["head"]["sha"] = NEXT_HEAD
+    assert C.sync_pr(api, REPO, NUMBER, workflow_run=event["workflow_run"]).outcome == "skipped_stale"
+    assert not api.writes
+    api.pull["head"]["sha"] = HEAD
+    assert C.sync_pr(api, REPO, NUMBER, workflow_run=event["workflow_run"]).issue == 90
+
+
+def test_requested_run_filters_unrelated_workflows_and_untrusted_target():
+    api = FakeAPI()
+    for field, value in (("event", "pull_request_review"), ("path", ".github/workflows/other.yml")):
+        event = requested_run()
+        event["workflow_run"][field] = value
+        assert C._event_numbers(api, REPO, event, None) == []
+    event = requested_run()
+    event["action"] = "completed"
+    assert C._event_numbers(api, REPO, event, None) == []
+    assert not api.calls
+    for target in ("repository", "base", "url"):
+        event = requested_run()
+        row = event["workflow_run"]["pull_requests"][0]
+        if target == "repository":
+            event["workflow_run"]["repository"]["full_name"] = "other/repo"
+        elif target == "base":
+            row["base"]["repo"]["url"] = "https://api.github.com/repos/other/repo"
+        else:
+            row["url"] = "https://api.github.com/repos/other/repo/pulls/17"
+        with pytest.raises(C.ConflictError, match="저장소"):
+            C._event_numbers(api, REPO, event, None)
+    assert not api.calls
+    api.pull["base"]["ref"] = "unsupported"
+    assert C._event_numbers(api, REPO, requested_run(), None) == []
+    with pytest.raises(C.ConflictError, match="지정한 PR"):
+        C._event_numbers(api, REPO, requested_run(), 29)
+    assert not api.writes
+
+
+@pytest.mark.parametrize("state", ["open", "closed"])
+def test_fork_run_without_linked_pr_uses_scoped_candidates(state):
+    fork = "contributor/fire-lane"
+    event = requested_run(head_repo=fork, linked=False)
+    api = FakeAPI(pr(state=state))
+    api.pull["head"]["repo"]["full_name"] = fork
+    api.commit_pulls = [pr()]  # Same SHA in another source repository.
+    api.branch_pulls = [api.pull]
+    assert C._event_numbers(api, REPO, event, None) == [NUMBER]
+    assert any("/commits/" + HEAD + "/pulls?" in path for _, path, _ in api.calls)
+    assert any("state=all&head=contributor%3Afeat%2Ftest&" in path for _, path, _ in api.calls)
+    assert not api.writes
+    api.commit_pulls.append(dict(api.pull, number=18))
+    with pytest.raises(C.ConflictError, match="여러 PR"):
+        C._event_numbers(api, REPO, event, None)
+    assert not api.writes
+
+
+def test_closed_run_merge_commit_is_bound_to_the_actual_target():
+    event = requested_run(linked=False)
+    event["workflow_run"].update(head_sha=NEXT_HEAD, head_branch="dev")
+    api = FakeAPI(pr(state="closed", merged=True))
+    api.commit_pulls = [api.pull]
+    assert C._event_numbers(api, REPO, event, None) == [NUMBER]
+    api.pull["base"]["ref"] = "main"
+    assert C._event_numbers(api, REPO, event, None) == []
+
+
+def test_fork_commit_absent_from_base_uses_only_its_exact_branch_head(monkeypatch):
+    fork = "contributor/fire-lane"
+    event = requested_run(head_repo=fork, linked=False)
+    api = FakeAPI(pr(state="closed"))
+    api.pull["head"]["repo"]["full_name"] = fork
+    api.branch_pulls = [api.pull]
+    request = api.request
+
+    def no_fork_commit(method, path, payload=None):
+        if "/commits/" in path:
+            raise C._NotFound("HTTP 404")
+        return request(method, path, payload)
+
+    monkeypatch.setattr(api, "request", no_fork_commit)
+    assert C._event_numbers(api, REPO, event, None) == [NUMBER]
+    api.pull["head"]["sha"] = NEXT_HEAD
+    assert C._event_numbers(api, REPO, event, None) == []
+    assert not api.writes
 
 
 @pytest.mark.parametrize("inputs", [{"pr_number": "538"}, {"operation": "conflict", "pr_number": "538"}])

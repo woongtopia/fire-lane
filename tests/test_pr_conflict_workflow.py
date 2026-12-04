@@ -26,6 +26,9 @@ def test_conflicts_are_detected_when_normal_pr_ci_cannot_run():
     assert set(events["push"]["branches"]) == {"main", "dev"}
     record_filter = doc["jobs"]["record"]["if"]
     assert "github.event_name == 'pull_request_target'" in record_filter
+    assert ("github.event.action == 'requested' && github.event.workflow_run.event == 'pull_request' && "
+            "github.event.workflow_run.name == '검사' && "
+            "github.event.workflow_run.path == '.github/workflows/contract.yml'") in " ".join(record_filter.split())
     assert "github.event_name == 'push'" in record_filter
     for branch in ("main", "dev"):
         assert f"github.ref == 'refs/heads/{branch}'" in record_filter
@@ -66,13 +69,18 @@ def test_designated_review_uses_trusted_dev_code_for_review_events():
     assert {"closed", "edited", "ready_for_review", "converted_to_draft"} <= set(
         events["pull_request_target"]["types"])
     assert {"검사", "Dev review signal"} <= set(events["workflow_run"]["workflows"])
-    assert events["workflow_run"]["types"] == ["completed"]
+    assert set(events["workflow_run"]["types"]) == {"requested", "completed"}
     job = doc["jobs"]["evaluate"]
     assert job["permissions"] == {"contents": "read", "pull-requests": "write", "statuses": "write"}
     assert job["concurrency"] == {"group": "dev-designated-review", "cancel-in-progress": "false"}
-    assert "github.event_name == 'pull_request_target'" in job["if"]
-    assert "github.event.workflow_run.event == 'pull_request_review'" in job["if"]
-    assert "inputs.operation == 'review' && github.ref == 'refs/heads/dev'" in job["if"]
+    condition = " ".join(job["if"].split())
+    assert "github.event_name == 'pull_request_target'" in condition
+    assert ("github.event.action == 'requested' && github.event.workflow_run.event == 'pull_request' && "
+            "github.event.workflow_run.name == '검사' && "
+            "github.event.workflow_run.path == '.github/workflows/contract.yml'") in condition
+    assert ("github.event.action == 'completed' && "
+            "github.event.workflow_run.event == 'pull_request_review'") in condition
+    assert "inputs.operation == 'review' && github.ref == 'refs/heads/dev'" in condition
     checkout, evaluate = job["steps"]
     assert re.fullmatch(r"actions/checkout@[0-9a-f]{40}", checkout["uses"])
     assert checkout["with"] == {"ref": "refs/heads/dev", "persist-credentials": "false"}

@@ -39,6 +39,10 @@ class ConflictError(RuntimeError):
     """A fail-closed API, history or report error with no credential detail."""
 
 
+class _NotFound(ConflictError):
+    """This repository has no accessible object at the requested GitHub path."""
+
+
 @dataclass
 class ConflictReport:
     conflicted: bool
@@ -89,7 +93,8 @@ class GitHubAPI:
                 return json.loads(response.read().decode("utf-8"))
         except urllib.error.HTTPError as exc:
             # API response bodies may contain user input: do not print them.
-            raise ConflictError(f"GitHub API {method} 요청 실패: HTTP {exc.code}") from None
+            error = _NotFound if exc.code == 404 else ConflictError
+            raise error(f"GitHub API {method} 요청 실패: HTTP {exc.code}") from None
         except (urllib.error.URLError, OSError, ValueError):
             raise ConflictError(f"GitHub API {method} 응답을 확인할 수 없다.") from None
 
@@ -494,9 +499,11 @@ def _assign(api, repo: str, issue: dict, pr: dict) -> str | None:
     return None
 
 
-def sync_pr(api, repo: str, number: int) -> SyncResult:
+def sync_pr(api, repo: str, number: int, *, workflow_run: dict | None = None) -> SyncResult:
     """The only public operation that writes issues/comments; serialize in workflow."""
     pr = _pr(api, repo, number)
+    if workflow_run is not None and not _matches_run_pr(repo, workflow_run, pr):
+        return SyncResult(number, outcome="skipped_stale")
     issue = _find_issue(api, repo, number)
     history = _history(api, repo, issue)
     report, shape_errors = _parse(pr.get("body") or "")
@@ -616,7 +623,86 @@ def sync_pr(api, repo: str, number: int) -> SyncResult:
     return result
 
 
+def _matches_run_pr(repo: str, run: dict, pr: dict) -> bool:
+    base, head = pr.get("base") or {}, pr.get("head") or {}
+    target = base.get("ref") or ""
+    if ((base.get("repo") or {}).get("full_name") != repo or
+            not (target in {"main", "dev"} or target.startswith(("part/", "feat/")))):
+        return False
+    if run.get("pull_requests") and not any(
+        isinstance(row, dict) and row.get("number") == pr.get("number")
+        and (row.get("base") or {}).get("ref", target) == target
+        for row in run["pull_requests"]
+    ):
+        return False
+    source_repo = run["head_repository"]["full_name"]
+    same_source = ((head.get("repo") or {}).get("full_name") == source_repo
+                   and head.get("ref") == run["head_branch"])
+    sha = run["head_sha"]
+    if same_source and sha in (head.get("sha"), pr.get("merge_commit_sha")):
+        return True
+    # After a merge, GitHub can identify the merged base commit instead of the head.
+    return (pr.get("state") == "closed" and bool(pr.get("merged") or pr.get("merged_at"))
+            and sha == pr.get("merge_commit_sha") and source_repo == repo and run["head_branch"] == target)
+
+
+def _workflow_run_numbers(api, repo: str, event: dict) -> list[int]:
+    run = event["workflow_run"]
+    if (event.get("action") != "requested" or not isinstance(run, dict)
+            or run.get("event") != "pull_request" or run.get("path") != ".github/workflows/contract.yml"):
+        return []
+    if ((event.get("repository") or {}).get("full_name") != repo
+            or (run.get("repository") or {}).get("full_name") != repo):
+        raise ConflictError("검사 실행과 대상 저장소가 다르다.")
+    head_repo = (run.get("head_repository") or {}).get("full_name")
+    if (not isinstance(head_repo, str) or not isinstance(run.get("head_branch"), str)
+            or not run["head_branch"] or not FULL_SHA.fullmatch(str(run.get("head_sha", "")))):
+        raise ConflictError("검사 실행의 원본 저장소·브랜치·커밋을 확인할 수 없다.")
+    _repo(head_repo)
+    path = _repo(repo)
+    linked = run.get("pull_requests")
+    if not isinstance(linked, list):
+        raise ConflictError("검사 실행의 연결 PR 목록을 확인할 수 없다.")
+    if linked:
+        numbers = set()
+        for row in linked:
+            number = row.get("number") if isinstance(row, dict) else None
+            if type(number) is not int or number <= 0:
+                raise ConflictError("검사 실행에 유효한 PR 번호가 없다.")
+            repo_url = f"https://api.github.com{path}"
+            base_repo = (row.get("base") or {}).get("repo") or {}
+            if (row.get("url", f"{repo_url}/pulls/{number}") != f"{repo_url}/pulls/{number}"
+                    or base_repo.get("url", repo_url) != repo_url or base_repo.get("full_name", repo) != repo):
+                raise ConflictError("검사 실행에 다른 저장소의 PR이 연결돼 있다.")
+            pr = api.request("GET", f"{path}/pulls/{number}")
+            if isinstance(pr, dict) and pr.get("number") == number and _matches_run_pr(repo, run, pr):
+                numbers.add(number)
+    else:
+        # GitHub may omit linked PRs for forks. The commit endpoint may itself
+        # omit an unmerged closed PR, so look up that exact source branch too.
+        owner = head_repo.split("/", 1)[0]
+        query = urllib.parse.urlencode({"state": "all", "head": f"{owner}:{run['head_branch']}"})
+        candidates = _pages(api, f"{path}/pulls?{query}")
+        try:
+            candidates.extend(_pages(api, f"{path}/commits/{run['head_sha']}/pulls"))
+        except _NotFound:
+            # Unmerged fork commits may be absent in the base repository. Only
+            # accept a PR that independently identifies that exact fork head.
+            if head_repo == repo:
+                raise
+            candidates = [pr for pr in candidates if (pr.get("head") or {}).get("sha") == run["head_sha"]]
+        numbers = {pr["number"] for pr in candidates if _matches_run_pr(repo, run, pr)}
+    if len(numbers) > 1:
+        raise ConflictError("같은 검사 커밋에 여러 PR이 연결돼 대상을 특정할 수 없다.")
+    return list(numbers)
+
+
 def _event_numbers(api, repo: str, event: dict, explicit: int | None) -> list[int]:
+    if "workflow_run" in event:
+        numbers = _workflow_run_numbers(api, repo, event)
+        if explicit is not None and explicit not in numbers:
+            raise ConflictError("지정한 PR이 검사 실행과 일치하지 않는다.")
+        return numbers
     if explicit is not None:
         return [explicit]
     pr = event.get("pull_request") or {}
@@ -666,13 +752,15 @@ def main(argv: list[str] | None = None) -> int:
             raise ConflictError("이벤트 저장소와 지정 저장소가 다르다.")
         api = GitHubAPI(os.environ.get("GITHUB_TOKEN", ""))
         numbers = _event_numbers(api, args.repo, event, args.pr)
+        if "workflow_run" in event and not numbers:
+            print("검사 실행과 일치하는 대상 PR이 없어 기록을 건너뛴다.")
         if args.command == "check" and not numbers:
             raise ConflictError("검사할 PR 번호가 없다.")
         failed = False
         for number in numbers:
             try:
                 if args.command == "sync":
-                    result = sync_pr(api, args.repo, number)
+                    result = sync_pr(api, args.repo, number, workflow_run=event.get("workflow_run"))
                     print(f"PR #{number}: {result.outcome}, issue={result.issue}, id={result.occurrence}")
                     errors = result.errors
                     for warning in result.warnings:

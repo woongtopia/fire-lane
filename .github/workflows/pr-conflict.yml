@@ -7,7 +7,7 @@ on:
   workflow_run:
     # 기본 브랜치 전환 중 이미 시작한 이전 이름의 실행도 처리한다.
     workflows: [검사, contract, Dev review signal]
-    types: [completed]
+    types: [requested, completed]
   push:
     branches: [main, dev]
     tags: ['v[0-9]*']
@@ -33,7 +33,11 @@ jobs:
     if: >-
       github.event_name == 'pull_request_target' ||
       (github.event_name == 'workflow_dispatch' && inputs.operation == 'review' && github.ref == 'refs/heads/dev') ||
-      (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request_review' &&
+      (github.event_name == 'workflow_run' && github.event.action == 'requested' &&
+       github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.name == '검사' &&
+       github.event.workflow_run.path == '.github/workflows/contract.yml') ||
+      (github.event_name == 'workflow_run' && github.event.action == 'completed' &&
+       github.event.workflow_run.event == 'pull_request_review' &&
        ((github.event.workflow_run.name == '검사' && github.event.workflow_run.path == '.github/workflows/contract.yml') ||
         (github.event.workflow_run.name == 'Dev review signal' && github.event.workflow_run.path == '.github/workflows/dev-review-signal.yml')))
     permissions:
@@ -60,6 +64,9 @@ jobs:
     name: PR 충돌 기록
     if: >-
       (github.event_name == 'workflow_dispatch' && inputs.operation == 'conflict') ||
+      (github.event_name == 'workflow_run' && github.event.action == 'requested' &&
+       github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.name == '검사' &&
+       github.event.workflow_run.path == '.github/workflows/contract.yml') ||
       (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev')) ||
       (github.event_name == 'pull_request_target' &&
        contains(fromJSON('["opened","synchronize","reopened","edited","closed"]'), github.event.action) &&

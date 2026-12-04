@@ -1,5 +1,5 @@
-# main·dev push와 PR의 공통·엄격 검사가 기존 필수 체크 이름을 발행한다.
-# part/3d push에서는 차량 파일을 확인하고, 리뷰 이벤트에서는 무권한 신호만 보낸다.
+# main·dev push와 PR 열기·변경·재개에서 공통·엄격 검사가 기존 필수 체크 이름을 발행한다.
+# part/3d push에서는 차량 파일을 확인한다. PR 준비·초안·종료와 dev 리뷰는 무권한 신호를 보낸다.
 # 신호·차량 전용 실행의 건너뛴 잡은 보호 브랜치의 필수 체크와 다른 이름을 쓴다.
 name: 검사
 on:
@@ -7,25 +7,34 @@ on:
     branches: [main, dev, part/3d]
   pull_request:
     branches: [main, dev, 'part/**', 'feat/**']
-    types: [opened, synchronize, reopened, edited]
+    types: [opened, synchronize, reopened, edited, ready_for_review, converted_to_draft, closed]
   pull_request_review:
     types: [submitted, dismissed, edited]
 
 permissions: {}
 
-# PR의 이전 실행과 차량 전용 push는 취소한다. 배포에 쓰는 main·dev push는 끝까지 실행한다.
-# 리뷰 신호는 매번 전달하므로 실행별 그룹을 쓴다.
+# PR의 이전 검사와 차량 전용 push는 취소한다. 배포에 쓰는 main·dev push는 끝까지 실행한다.
+# 리뷰와 PR 상태 변경 신호에는 실행별 그룹을 부여해 진행 중인 검사와 독립적으로 전달한다.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event_name == 'pull_request_review' && github.run_id || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref == 'refs/heads/part/3d' }}
+  group: >-
+    ${{ github.workflow }}-${{ github.event_name }}-${{
+      (github.event_name == 'pull_request_review' ||
+       contains(fromJSON('["ready_for_review","converted_to_draft","closed"]'), github.event.action))
+      && github.run_id || github.ref }}
+  cancel-in-progress: >-
+    ${{ (github.event_name == 'pull_request' && contains(fromJSON('["opened","synchronize","reopened","edited"]'), github.event.action)) ||
+        (github.event_name == 'push' && github.ref == 'refs/heads/part/3d') }}
 
 jobs:
   # ── 전원 공통. 여기가 최소선이다 ─────────────────────────────
   contract-shared:
     name: >-
-      ${{ (github.event_name == 'pull_request' || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev')))
+      ${{ ((github.event_name == 'pull_request' && contains(fromJSON('["opened","synchronize","reopened","edited"]'), github.event.action)) ||
+           (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev')))
           && 'contract-shared' || '공통 검사 대상 외' }}
-    if: github.event_name == 'pull_request' || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev'))
+    if: >-
+      (github.event_name == 'pull_request' && contains(fromJSON('["opened","synchronize","reopened","edited"]'), github.event.action)) ||
+      (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev'))
     permissions:
       contents: read
       pull-requests: write  # PR 브리핑 댓글
@@ -284,9 +293,12 @@ jobs:
   # ── CODEOWNERS의 !strict 경로. 소유자 수와는 별개다 ──────────
   contract-strict:
     name: >-
-      ${{ (github.event_name == 'pull_request' || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev')))
+      ${{ ((github.event_name == 'pull_request' && contains(fromJSON('["opened","synchronize","reopened","edited"]'), github.event.action)) ||
+           (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev')))
           && 'contract-strict' || '엄격 검사 대상 외' }}
-    if: github.event_name == 'pull_request' || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev'))
+    if: >-
+      (github.event_name == 'pull_request' && contains(fromJSON('["opened","synchronize","reopened","edited"]'), github.event.action)) ||
+      (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev'))
     permissions:
       contents: read
     runs-on: ubuntu-latest
@@ -355,7 +367,8 @@ jobs:
   vehicle-paths:
     if: >-
       (github.event_name == 'push' && github.ref == 'refs/heads/part/3d' && !github.event.deleted) ||
-      (github.event_name == 'pull_request' && github.base_ref == 'dev')
+      (github.event_name == 'pull_request' && github.base_ref == 'dev' &&
+       contains(fromJSON('["opened","synchronize","reopened","edited"]'), github.event.action))
     permissions:
       contents: read
     runs-on: ubuntu-latest
@@ -424,7 +437,10 @@ jobs:
         run: uv run --locked pytest tests/test_scene3d_preserved_bytes.py -q
 
   signal:
-    if: github.event_name == 'pull_request_review' && github.event.pull_request.base.ref == 'dev'
+    if: >-
+      (github.event_name == 'pull_request_review' && github.event.pull_request.base.ref == 'dev') ||
+      (github.event_name == 'pull_request' &&
+       contains(fromJSON('["ready_for_review","converted_to_draft","closed"]'), github.event.action))
     permissions: {}
     runs-on: ubuntu-latest
     timeout-minutes: 1

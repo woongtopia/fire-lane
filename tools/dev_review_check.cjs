@@ -238,6 +238,23 @@ async function failKnownHead(github, repo, sha, targetUrl, core,
   }
 }
 
+async function requestInitialReview(github, repo, pr, reviews, reviewers) {
+  const candidates = reviewers.filter((reviewer) =>
+    !pr.requested_reviewers.some((user) => login(user.login) === login(reviewer))
+    && !reviews.some((review) => login(review.user?.login) === login(reviewer)));
+  if (!candidates.length) return;
+  // workflow_run에는 원래 PR 동작(opened/edited 등)이 없다. 해제된 요청도 존중한다.
+  const timeline = await github.paginate(github.rest.issues.listEventsForTimeline, {
+    ...repo, issue_number: pr.number, per_page: 100,
+  });
+  const toRequest = candidates.filter((reviewer) => !timeline.some((event) =>
+    ["review_requested", "review_request_removed"].includes(event.event)
+    && login(event.requested_reviewer?.login) === login(reviewer)));
+  if (toRequest.length) {
+    await github.rest.pulls.requestReviewers({ ...repo, pull_number: pr.number, reviewers: toRequest });
+  }
+}
+
 async function checkPull({ github, repo, listed, requestReview, targetUrl, core, resolveOwnership }) {
   let knownHead = listed.head?.sha;
   try {
@@ -252,17 +269,11 @@ async function checkPull({ github, repo, listed, requestReview, targetUrl, core,
         await status(github, repo, knownHead, "pending", "새 커밋의 승인을 확인합니다.", targetUrl);
       }
       const { reviews, ...result } = await inspectPull({ github, repo, pr, resolveOwnership });
-      // 자동 요청은 opened 한 번만. 재실행·지연 실행 때도 기존 요청/리뷰를 보존한다.
-      const toRequest = result.reviewers.filter((reviewer) =>
-        !pr.requested_reviewers?.some((user) => login(user.login) === reviewer)
-        && !reviews.some((review) => login(review.user?.login) === reviewer));
-      if (requestReview && !pr.draft && toRequest.length) {
+      if (requestReview && !pr.draft) {
         try {
-          await github.rest.pulls.requestReviewers({
-            ...repo, pull_number: pr.number, reviewers: toRequest,
-          });
+          await requestInitialReview(github, repo, pr, reviews, result.reviewers);
         } catch {
-          core.warning(`PR #${pr.number}: 자동 리뷰 요청 실패. ${toRequest.join(", ")}에게 직접 요청하세요.`);
+          core.warning(`PR #${pr.number}: 자동 리뷰 요청을 확인하지 못했습니다. ${result.reviewers.join(", ")}의 요청 이력을 확인하세요.`);
         }
         requestReview = false;
       }
@@ -305,10 +316,25 @@ function acceptsEvent(context) {
   }
   if (context.eventName !== "workflow_run") return false;
   const run = context.payload.workflow_run;
-  if (run?.event !== "pull_request_review" || run.status !== "completed") return false;
+  if (!run) return false;
+  const checks = run.name === "검사" && run.path === ".github/workflows/contract.yml";
+  if (context.payload.action === "requested") return checks && run.event === "pull_request";
+  if (context.payload.action !== "completed" || run.event !== "pull_request_review" || run.status !== "completed") return false;
   // 기존 PR의 merge ref는 통합 전 신호 워크플로를 실행할 수 있다.
-  return (run.name === "검사" && run.path === ".github/workflows/contract.yml")
+  return checks
     || (run.name === "Dev review signal" && run.path === ".github/workflows/dev-review-signal.yml");
+}
+
+function initialRequestPull(context) {
+  if (context.eventName === "pull_request_target" && context.payload.action === "opened") {
+    return context.payload.pull_request?.number;
+  }
+  if (context.eventName !== "workflow_run" || context.payload.action !== "requested") return;
+  // 번호가 비거나 여러 개면 head·브랜치 이름만으로 다른 PR에 요청하지 않는다.
+  const associated = context.payload.workflow_run.pull_requests;
+  if (Array.isArray(associated) && associated.length === 1 && associated[0].base?.ref === POLICY.base) {
+    return associated[0].number;
+  }
 }
 
 async function run({ github, context, core, resolveOwnership }) {
@@ -335,6 +361,7 @@ async function run({ github, context, core, resolveOwnership }) {
   }
   const results = [];
   const failures = [];
+  const requestNumber = initialRequestPull(context);
   // Commit status는 PR 번호가 아닌 SHA에 붙는다. 같은 SHA의 다른 PR이 승인을
   // 대신 충족하지 못하도록 겹친 head는 검토 범위를 분리할 때까지 차단한다.
   const headCounts = new Map();
@@ -351,9 +378,7 @@ async function run({ github, context, core, resolveOwnership }) {
       }
       results.push(await checkPull({
         github, repo, listed: pr, targetUrl, core, resolveOwnership,
-        requestReview: context.eventName === "pull_request_target"
-          && context.payload.action === "opened"
-          && context.payload.pull_request?.number === pr.number,
+        requestReview: requestNumber === pr.number,
       }));
     } catch (error) {
       failures.push(pr.number);

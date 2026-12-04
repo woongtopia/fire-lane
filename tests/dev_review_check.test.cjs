@@ -38,11 +38,18 @@ const context = (overrides = {}) => ({
   payload: { action: "opened", pull_request: pr() }, ...overrides,
 });
 
-function harness({ pulls = [pr()], reviews = [review()], get, list, errorAt, postError,
+const checksRun = (action, event, overrides = {}) => context({
+  eventName: "workflow_run", payload: { action, workflow_run: {
+    name: "검사", path: ".github/workflows/contract.yml", event, ...overrides,
+  } },
+});
+
+function harness({ pulls = [pr()], reviews = [review()], timeline = [], get, list, errorAt, postError,
   files = [{ filename: "tools/infra.cjs", status: "modified" }], codeowners = OWNERS } = {}) {
   const calls = { statuses: [], requests: [], gets: [], lists: [], contents: [], warnings: [], infos: [] };
   const github = {
     rest: {
+      issues: { listEventsForTimeline: () => {} },
       pulls: {
         list: () => {}, listReviews: () => {}, listFiles: () => {},
         get: async (args) => {
@@ -67,6 +74,10 @@ function harness({ pulls = [pr()], reviews = [review()], get, list, errorAt, pos
     },
     paginate: async (endpoint, args) => {
       calls.lists.push(args);
+      if (endpoint === github.rest.issues.listEventsForTimeline) {
+        if (errorAt === "timeline") throw new Error("timeline unavailable");
+        return timeline;
+      }
       if (endpoint === github.rest.pulls.list) {
         if (errorAt === "list") throw new Error("PR list unavailable");
         return list ? list(calls.lists.filter((call) => call.state === "open").length) : pulls;
@@ -402,17 +413,21 @@ test("승인 수동 실행은 dev 브랜치의 review 작업만 허용한다", (
   }
 });
 
-test("새 검사와 이전 신호의 완료된 리뷰 이벤트만 승인 상태를 재평가한다", () => {
-  const signal = { name: "검사", path: ".github/workflows/contract.yml", event: "pull_request_review", status: "completed" };
-  const completed = (overrides = {}) => context({
-    eventName: "workflow_run", payload: { workflow_run: { ...signal, ...overrides } },
-  });
+test("PR은 검사의 요청 시점, 리뷰는 검사와 이전 신호의 완료 시점에 재평가한다", () => {
+  const completed = (overrides = {}) => checksRun("completed", "pull_request_review", { status: "completed", ...overrides });
   assert.equal(acceptsEvent(completed()), true);
   assert.equal(acceptsEvent(completed({ name: "Dev review signal", path: ".github/workflows/dev-review-signal.yml" })), true);
   for (const overrides of [{ name: "Dev review signal" }, { path: ".github/workflows/other.yml" },
     { event: "push" }, { event: "pull_request" }, { status: "in_progress" }]) {
     assert.equal(acceptsEvent(completed(overrides)), false);
   }
+  assert.equal(acceptsEvent(checksRun("requested", "pull_request", { status: "queued" })), true);
+  for (const [action, event, override] of [
+    ["requested", "pull_request_review"], ["in_progress", "pull_request"], ["completed", "pull_request"],
+    ["requested", "push"], ["requested", "pull_request", { name: "다른 검사" }],
+    ["requested", "pull_request", { path: ".github/workflows/other.yml" }],
+    ["requested", "pull_request", { name: "Dev review signal", path: ".github/workflows/dev-review-signal.yml" }],
+  ]) assert.equal(acceptsEvent(checksRun(action, event, override)), false);
 });
 
 test("신뢰 workflow 호출은 현재 head에 pending 뒤 승인 결과를 기록한다", async () => {
@@ -454,14 +469,44 @@ test("재웅 PR을 열면 경로 담당자 대신 지혜에게 한 번만 요청
 
 test("review signal의 PR 목록이 없어도 현재 열린 dev PR을 API로 조회한다", async () => {
   const h = harness();
-  const ctx = context({ eventName: "workflow_run", payload: { workflow_run: {
-    name: "검사", path: ".github/workflows/contract.yml", event: "pull_request_review", status: "completed", pull_requests: [],
-  } } });
+  const ctx = checksRun("completed", "pull_request_review", { status: "completed", pull_requests: [] });
   await run({ ...h, context: ctx });
   assert.equal(h.calls.lists[0].state, "open");
   assert.equal(h.calls.lists[0].base, POLICY.base);
   assert.equal(h.calls.statuses.at(-1).state, "success");
   assert.equal(h.calls.requests.length, 0);
+});
+
+test("PR 신호는 열린 dev PR 전체를 재평가하고 GitHub가 연결한 PR에만 최초 리뷰를 요청한다", async () => {
+  const other = ownPr({ number: 43, head: { sha: NEXT } });
+  const target = { number: 42, base: { ref: "dev" } };
+  for (const [associated, expected] of [
+    [[target], [42]], [[], []], [[{ ...target, number: 99 }], []],
+    [[{ ...target, base: { ref: "main" } }], []], [[target, other], []],
+  ]) {
+    const h = harness({ pulls: [pr(), other], reviews: [] });
+    const ctx = checksRun("requested", "pull_request", {
+      pull_requests: associated, head_sha: HEAD, conclusion: "success",
+    });
+    const result = await run({ ...h, context: ctx });
+    assert.deepEqual(result.map(r => [r.number, r.state]), [[42, "failure"], [43, "failure"]]);
+    assert.deepEqual(h.calls.requests.map(r => r.pull_number), expected);
+    assert.deepEqual(h.calls.lists.filter(r => r.issue_number).map(r => r.issue_number), expected);
+  }
+});
+
+test("PR 신호 재실행은 과거 요청·해제를 존중하고 이력 조회에 실패하면 재요청하지 않는다", async () => {
+  const ctx = checksRun("requested", "pull_request", { pull_requests: [{ number: 42, base: { ref: "dev" } }] });
+  for (const event of ["review_requested", "review_request_removed"]) {
+    const h = harness({ reviews: [], timeline: [{ event, requested_reviewer: { login: POLICY.primary.toUpperCase() } }] });
+    await run({ ...h, context: ctx });
+    assert.deepEqual(h.calls.requests, []);
+  }
+  const h = harness({ reviews: [], errorAt: "timeline" });
+  await run({ ...h, context: ctx });
+  assert.deepEqual(h.calls.requests, []);
+  assert.equal(h.calls.statuses.at(-1).state, "failure");
+  assert.match(h.calls.warnings[0], /요청 이력/);
 });
 
 test("검사 도중 새 커밋이 생기면 이전 승인으로 새 head를 통과시키지 않는다", async () => {

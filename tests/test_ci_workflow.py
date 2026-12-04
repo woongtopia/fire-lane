@@ -1,6 +1,7 @@
 """검사 Workflow의 이벤트 경계와 실제 Git 변경 경로를 확인한다."""
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import subprocess
@@ -14,6 +15,13 @@ ROOT = Path(__file__).resolve().parents[1]
 WORKFLOWS = ROOT / ".github/workflows"
 WORKFLOW = yaml.load((WORKFLOWS / "contract.yml").read_text(encoding="utf-8"),
                      Loader=yaml.BaseLoader)
+CHECK_ACTIONS = ["opened", "synchronize", "reopened", "edited"]
+SIGNAL_ACTIONS = ["ready_for_review", "converted_to_draft", "closed"]
+
+
+def action_condition(actions):
+    values = json.dumps(actions, separators=(",", ":"))
+    return f"contains(fromJSON('{values}'), github.event.action)"
 
 
 def test_actions_lists_exactly_three_workflows():
@@ -46,9 +54,11 @@ def test_ship_explains_part_3d_push_and_pr_checks(monkeypatch, capsys):
 def test_required_names_are_published_only_for_contract_events():
     assert WORKFLOW["name"] == "검사"
     assert set(WORKFLOW["on"]) == {"push", "pull_request", "pull_request_review"}
+    assert set(WORKFLOW["on"]["pull_request"]["types"]) == set(CHECK_ACTIONS + SIGNAL_ACTIONS)
     assert WORKFLOW["permissions"] == {}
     contract_event = (
-        "github.event_name == 'pull_request' || (github.event_name == 'push' && "
+        f"(github.event_name == 'pull_request' && {action_condition(CHECK_ACTIONS)}) || "
+        "(github.event_name == 'push' && "
         "(github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev'))"
     )
     for name, skipped in (("contract-shared", "공통 검사 대상 외"), ("contract-strict", "엄격 검사 대상 외")):
@@ -61,10 +71,13 @@ def test_required_names_are_published_only_for_contract_events():
     assert WORKFLOW["jobs"]["contract-strict"]["permissions"] == {"contents": "read"}
 
 
-def test_review_signal_never_checks_out_or_writes():
+def test_review_and_pr_state_signals_never_check_out_or_write():
     assert WORKFLOW["on"]["pull_request_review"]["types"] == ["submitted", "dismissed", "edited"]
     signal = WORKFLOW["jobs"]["signal"]
-    assert signal["if"] == "github.event_name == 'pull_request_review' && github.event.pull_request.base.ref == 'dev'"
+    assert " ".join(signal["if"].split()) == (
+        "(github.event_name == 'pull_request_review' && github.event.pull_request.base.ref == 'dev') || "
+        f"(github.event_name == 'pull_request' && {action_condition(SIGNAL_ACTIONS)})"
+    )
     assert signal["permissions"] == {}
     assert len(signal["steps"]) == 1
     assert set(signal["steps"][0]) == {"run"}
@@ -73,11 +86,24 @@ def test_review_signal_never_checks_out_or_writes():
     ]
 
 
+def test_signal_runs_cannot_cancel_pr_checks_or_other_signals():
+    concurrency = WORKFLOW["concurrency"]
+    assert " ".join(concurrency["group"].split()) == (
+        "${{ github.workflow }}-${{ github.event_name }}-${{ "
+        f"(github.event_name == 'pull_request_review' || {action_condition(SIGNAL_ACTIONS)}) "
+        "&& github.run_id || github.ref }}"
+    )
+    assert " ".join(concurrency["cancel-in-progress"].split()) == (
+        "${{ " + f"(github.event_name == 'pull_request' && {action_condition(CHECK_ACTIONS)}) || "
+        "(github.event_name == 'push' && github.ref == 'refs/heads/part/3d') }}"
+    )
+
+
 def test_vehicle_matrix_only_runs_after_matching_changes():
     paths = WORKFLOW["jobs"]["vehicle-paths"]
-    assert paths["if"] == (
+    assert " ".join(paths["if"].split()) == (
         "(github.event_name == 'push' && github.ref == 'refs/heads/part/3d' && !github.event.deleted) || "
-        "(github.event_name == 'pull_request' && github.base_ref == 'dev')"
+        f"(github.event_name == 'pull_request' && github.base_ref == 'dev' && {action_condition(CHECK_ACTIONS)})"
     )
     assert paths["permissions"] == {"contents": "read"}
     assert paths["steps"][0]["with"] == {"fetch-depth": "0", "persist-credentials": "false"}
