@@ -11965,3 +11965,13 @@ AI가 폭을 산출하지 못했을 때 사람의 판단 버튼도 막히던 조
 `Pages · 개발 지도`는 개발 검사를 통과한 커밋을 골라 `/dev/`를 갱신하므로 별도로 유지했다. 차량 모델의 운영체제별 재현 검사는 현재 작업 브랜치 `part/3d`의 push와 `dev` 대상 PR에서 실행하도록 과거 `3D_TEST` push 조건을 제거했다. [배포 조건과 산출물](MASTER.md#12-7-자동으로-도는-것)
 
 강제자 — [Pages 배포 경로·개발 지도 보존 검사](../tests/test_stage_dev_pages.py) · [공개 파일 보존 검사](../tests/test_pages_preservation.py)
+
+## 467. Actions 메뉴를 검사, PR 관리·개발 배포, 운영 릴리스로 모은다
+
+> 2026-12-04 · [PR #538](https://github.com/woongtopia/fire-lane/pull/538)
+
+검사·리뷰 신호, PR 관리·개발 배포, 운영 릴리스를 세 워크플로로 묶는다. 공통·엄격 검사와 지정 승인 상태 이름은 기존 브랜치 규칙과 맞춘다. 리뷰 신호는 권한 없이 전달하고, 승인과 충돌 기록은 신뢰된 브랜치의 코드로 처리한다. 운영 태그는 AWS 역할이 신뢰하는 `ecs-main-release.yml@main`을 호출한다.
+
+검사 완료 이벤트는 저장소 기본 브랜치에서 실행된다. 개발 Pages와 EC2는 성공한 `dev` 커밋을 받아 각자 `dev`에서 실행해 배포 환경과 AWS의 브랜치 조건을 유지한다. 공개 지도와 개발 지도는 같은 Pages 배포 대기열에서 전체 사이트를 준비한다. [실행 조건과 수동 작업](MASTER.md#12-7-자동으로-도는-것)
+
+강제자 — [지정 승인·충돌 작업](../tests/test_pr_conflict_workflow.py) · [개발 EC2](../tests/test_ec2_dev_workflow.py) · [운영 ECS](../tests/test_ecs_main_release.py) · [Pages](../tests/test_pages_preservation.py)

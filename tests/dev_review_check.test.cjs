@@ -2,8 +2,6 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const {
   CONTEXT, POLICY, readOwnership, parseImpact, parseDocumentChange, changedPaths, reviewersForImpact,
   evaluateReview: evaluate, inspectPull, acceptsEvent, run,
@@ -391,14 +389,30 @@ test("변경 파일·기준 CODEOWNERS API 실패도 알려진 head를 실패로
   }
 });
 
-test("허용 이벤트만 실행하고 수동 실행은 dev ref만 허용한다", () => {
+test("승인 수동 실행은 dev 브랜치의 review 작업만 허용한다", () => {
   assert.equal(acceptsEvent(context()), true);
   assert.equal(acceptsEvent(context({ eventName: "pull_request_review" })), false);
-  assert.equal(acceptsEvent(context({ eventName: "workflow_dispatch", ref: "refs/heads/feat/change" })), false);
-  assert.equal(acceptsEvent(context({ eventName: "workflow_dispatch" })), true);
-  const signal = { name: POLICY.signalWorkflow, event: "pull_request_review", status: "completed" };
-  assert.equal(acceptsEvent(context({ eventName: "workflow_run", payload: { workflow_run: signal } })), true);
-  assert.equal(acceptsEvent(context({ eventName: "workflow_run", payload: { workflow_run: { ...signal, event: "push" } } })), false);
+  const dispatch = (operation, ref) => context({
+    eventName: "workflow_dispatch", ref, payload: { inputs: { operation } },
+  });
+  assert.equal(acceptsEvent(dispatch("review", "refs/heads/dev")), true);
+  assert.equal(acceptsEvent(dispatch("review", "refs/heads/main")), false);
+  for (const operation of ["conflict", "pages", "ec2", undefined]) {
+    assert.equal(acceptsEvent(dispatch(operation, "refs/heads/dev")), false);
+  }
+});
+
+test("새 검사와 이전 신호의 완료된 리뷰 이벤트만 승인 상태를 재평가한다", () => {
+  const signal = { name: "검사", path: ".github/workflows/contract.yml", event: "pull_request_review", status: "completed" };
+  const completed = (overrides = {}) => context({
+    eventName: "workflow_run", payload: { workflow_run: { ...signal, ...overrides } },
+  });
+  assert.equal(acceptsEvent(completed()), true);
+  assert.equal(acceptsEvent(completed({ name: "Dev review signal", path: ".github/workflows/dev-review-signal.yml" })), true);
+  for (const overrides of [{ name: "Dev review signal" }, { path: ".github/workflows/other.yml" },
+    { event: "push" }, { event: "pull_request" }, { status: "in_progress" }]) {
+    assert.equal(acceptsEvent(completed(overrides)), false);
+  }
 });
 
 test("신뢰 workflow 호출은 현재 head에 pending 뒤 승인 결과를 기록한다", async () => {
@@ -441,7 +455,7 @@ test("재웅 PR을 열면 경로 담당자 대신 지혜에게 한 번만 요청
 test("review signal의 PR 목록이 없어도 현재 열린 dev PR을 API로 조회한다", async () => {
   const h = harness();
   const ctx = context({ eventName: "workflow_run", payload: { workflow_run: {
-    name: POLICY.signalWorkflow, event: "pull_request_review", status: "completed", pull_requests: [],
+    name: "검사", path: ".github/workflows/contract.yml", event: "pull_request_review", status: "completed", pull_requests: [],
   } } });
   await run({ ...h, context: ctx });
   assert.equal(h.calls.lists[0].state, "open");
@@ -544,31 +558,3 @@ test("한 PR의 API 오류가 다른 열린 PR의 상태 갱신을 막지 않는
   assert.equal(h.calls.statuses.findLast((s) => s.sha === HEAD).state, "failure");
   assert.equal(h.calls.statuses.findLast((s) => s.sha === NEXT).state, "success");
 });
-
-test("workflow는 신뢰된 dev만 checkout하고 signal은 권한·checkout·산출물이 없다", () => {
-  const read = (file) => fs.readFileSync(path.join(__dirname, "..", ".github", "workflows", file), "utf8");
-  const main = read("dev-review.yml");
-  const signal = read("dev-review-signal.yml");
-  assert.match(main, /pull_request_target:/);
-  const targetTrigger = main.split("  pull_request_target:")[1].split("  workflow_run:")[0];
-  assert.doesNotMatch(targetTrigger, /branches(?:-ignore)?:/);
-  assert.match(targetTrigger, /types: \[[^\]]*closed[^\]]*edited[^\]]*\]/);
-  assert.match(main, /workflow_run:\s*\n\s*workflows: \[Dev review signal\]/);
-  assert.match(main, /ref: refs\/heads\/dev\s*\n\s*persist-credentials: false/);
-  assert.match(main, /contents: read/);
-  assert.match(main, /pull-requests: write/);
-  assert.match(main, /statuses: write/);
-  assert.match(main, /cancel-in-progress: false/);
-  assert.match(main, /await run\(\{ github, context, core \}\)/);
-  assert.match(main, /event_name != 'workflow_dispatch' \|\| github.ref == 'refs\/heads\/dev'/);
-  assert.equal((main.match(/actions\/checkout@/g) || []).length, 1);
-  assert.doesNotMatch(main, /pull_request\.head|download-artifact|upload-artifact|secrets\./);
-  assert.match(signal, /pull_request_review:/);
-  assert.match(signal, /types: \[submitted, dismissed, edited\]/);
-  assert.match(signal, /permissions: \{\}/);
-  assert.doesNotMatch(signal, /uses:|write|checkout@|artifact@/);
-  for (const action of main.matchAll(/uses: ([^\s]+)@(\S+)/g)) {
-    assert.match(action[2], /^[a-f0-9]{40}$/);
-  }
-});
-

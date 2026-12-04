@@ -1,34 +1,78 @@
-# 충돌 중에는 pull_request CI가 실행되지 않으므로 별도로 기록한다.
-# 쓰기 토큰으로 PR의 코드를 실행하지 않는다. 도구는 기본 브랜치에서만 받는다.
-# push는 PR의 base가 움직이는 main·dev만 본다. 파트 push는 열린 PR의
-# synchronize가 같은 확인을 돌려 중복이었다(2026-10-23, DECISIONS §342).
-name: PR 충돌 기록
+# PR 코드는 여기서 실행하지 않는다. 각 작업에 필요한 권한과 대기열만 부여한다.
+name: PR 관리·개발 배포
 
 on:
   pull_request_target:
-    branches: [main, dev, 'part/**', 'feat/**']
-    types: [opened, synchronize, reopened, edited, closed]
+    types: [opened, synchronize, reopened, closed, edited, ready_for_review, converted_to_draft]
+  workflow_run:
+    # 기본 브랜치 전환 중 이미 시작한 이전 이름의 실행도 처리한다.
+    workflows: [검사, contract, Dev review signal]
+    types: [completed]
   push:
     branches: [main, dev]
+    tags: ['v[0-9]*']
   workflow_dispatch:
     inputs:
+      operation:
+        description: 실행할 작업
+        type: choice
+        default: conflict
+        options: [conflict, review, pages, ec2]
       pr_number:
-        description: '다시 확인할 PR 번호. 비우면 열린 PR과 기존 충돌 이력'
-        required: false
+        description: '충돌을 확인할 PR 번호 (비우면 전체 확인)'
+        type: string
+      verified_sha:
+        description: '자동 배포를 요청한 검사의 dev 커밋 (수동 실행은 비워 둠)'
         type: string
 
-permissions:
-  contents: read
-  pull-requests: read
-  issues: write
-
-concurrency:
-  group: pr-conflict-record
-  queue: max
-  cancel-in-progress: false
+permissions: {}
 
 jobs:
+  evaluate:
+    name: dev 지정 승인
+    if: >-
+      github.event_name == 'pull_request_target' ||
+      (github.event_name == 'workflow_dispatch' && inputs.operation == 'review' && github.ref == 'refs/heads/dev') ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request_review' &&
+       ((github.event.workflow_run.name == '검사' && github.event.workflow_run.path == '.github/workflows/contract.yml') ||
+        (github.event.workflow_run.name == 'Dev review signal' && github.event.workflow_run.path == '.github/workflows/dev-review-signal.yml')))
+    permissions:
+      contents: read
+      pull-requests: write
+      statuses: write
+    concurrency:
+      group: dev-designated-review
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: refs/heads/dev
+          persist-credentials: false
+      - uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        with:
+          script: |
+            const { run } = require('./tools/dev_review_check.cjs');
+            await run({ github, context, core });
+
   record:
+    name: PR 충돌 기록
+    if: >-
+      (github.event_name == 'workflow_dispatch' && inputs.operation == 'conflict') ||
+      (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev')) ||
+      (github.event_name == 'pull_request_target' &&
+       contains(fromJSON('["opened","synchronize","reopened","edited","closed"]'), github.event.action) &&
+       (github.base_ref == 'main' || github.base_ref == 'dev' ||
+        startsWith(github.base_ref, 'part/') || startsWith(github.base_ref, 'feat/')))
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: write
+    concurrency:
+      group: pr-conflict-record
+      queue: max
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -64,3 +108,308 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: uv run --frozen python tools/pr_conflict.py sync
+
+  dispatch-dev:
+    name: 개발 배포 요청 · ${{ matrix.operation }}
+    if: >-
+      github.event_name == 'workflow_run' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_branch == 'dev' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.path == '.github/workflows/contract.yml'
+    permissions:
+      actions: write
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        operation: [pages, ec2]
+    steps:
+      - uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        env:
+          DEPLOY_OPERATION: ${{ matrix.operation }}
+        with:
+          script: |
+            await github.rest.actions.createWorkflowDispatch({
+              ...context.repo,
+              workflow_id: 'pr-conflict.yml',
+              ref: 'dev',
+              inputs: {
+                operation: process.env.DEPLOY_OPERATION,
+                verified_sha: context.payload.workflow_run.head_sha
+              }
+            });
+
+  pages-changes:
+    name: main 공개 파일 변경 확인
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'push' && !github.event.deleted) ||
+      (github.event_name == 'workflow_dispatch' && inputs.operation == 'pages'))
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    outputs:
+      publish: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.changed.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+        if: github.event_name == 'push'
+        with:
+          ref: ${{ github.event.after }}
+          fetch-depth: 0
+          persist-credentials: false
+      - id: changed
+        if: github.event_name == 'push'
+        shell: bash
+        env:
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.event.after }}
+        run: |
+          set -euo pipefail
+          [[ "$BEFORE" =~ ^[0-9a-f]{40}$ && "$AFTER" =~ ^[0-9a-f]{40}$ ]]
+          if [[ "$BEFORE" == 0000000000000000000000000000000000000000 ]]; then
+            BEFORE=$(git hash-object -w -t tree --stdin < /dev/null)
+          fi
+          changed=false
+          git diff --quiet --no-ext-diff "$BEFORE" "$AFTER" -- web/ docs/MASTER.md \
+            docs/proposal.docx tools/render_workflow.py tools/stage_pages.py || {
+            status=$?
+            [[ $status == 1 ]] || exit "$status"
+            changed=true
+          }
+          echo "publish=$changed" >> "$GITHUB_OUTPUT"
+
+  pages-public:
+    name: Pages · 공개 사이트
+    needs: pages-changes
+    if: needs.pages-changes.outputs.publish == 'true'
+    permissions:
+      actions: read
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      queue: max
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - name: 검증된 dev 지도 소스 준비
+        id: dev-source
+        uses: ./.github/actions/dev-pages-source
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v3
+        with:
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+      - run: uv sync --frozen --all-extras
+
+      - name: MASTER §12 → web/workflow.html
+        run: uv run python tools/render_workflow.py
+
+      - name: 캐시 무효화 스탬프 주입
+        # ★ 2026-08-24 신설. 종전에는 publish_web.py 가 저장소의
+        #   index.html 을 직접 고쳤다. 그 파일은 CODEOWNERS 상 UI 담당과
+        #   공동 소유라, GIS 가 파이프라인만 돌려도 UI 리뷰가 걸렸다.
+        #   스탬프가 내용 해시라 **판정이 바뀐 그 순간에만** 걸린다.
+        #
+        #   저장소는 ?v=BUILD 로 두고 여기서 찍는다. 값은 view.json 의
+        #   build 로, publish_web.py 가 쓰고 js/data.js 가 읽는 그 값이다.
+        #   정본이 하나다.
+        run: |
+          B=$(sed -n 's/.*"build": *"\([0-9a-f]*\)".*/\1/p' web/data/view.json)
+          test -n "$B" || { echo "view.json 에 build 가 없다"; exit 1; }
+          echo "스탬프 $B"
+          sed -i "s/?v=BUILD/?v=$B/g" web/index.html
+          grep -c "?v=$B" web/index.html
+
+      - name: 배포 준비 (docs/proposal.docx → web/)
+        run: uv run python tools/stage_pages.py
+
+      - name: 개발 지도 보존 (web/dev/)
+        env:
+          DEV_SHA: ${{ steps.dev-source.outputs.sha }}
+        run: |
+          uv run python tools/stage_dev_pages.py \
+            --source .dev-source/web \
+            --output web/dev \
+            --commit "$DEV_SHA" \
+            --deployed-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web
+      - id: deployment
+        uses: actions/deploy-pages@v4
+
+  pages-dev:
+    name: Pages · 개발 지도
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.operation == 'pages' &&
+      github.ref == 'refs/heads/dev'
+    permissions:
+      actions: read
+      contents: read
+      pages: write
+      id-token: write
+    runs-on: ubuntu-latest
+    # 실패한 검사 등 건너뛸 실행은 다른 Pages 배포의 대기열에 들어가지 않는다.
+    concurrency:
+      group: pages
+      queue: max
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}dev/
+    steps:
+      - name: dev 배포 도구 체크아웃
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: 정식 지도 소스 체크아웃 (main)
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: .production
+          persist-credentials: false
+
+      - name: 검증된 dev 지도 소스 준비
+        id: dev-source
+        uses: ./.github/actions/dev-pages-source
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v3
+        with:
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+      - run: uv sync --frozen
+
+      - name: main의 협업 방침 준비
+        run: uv run python .production/tools/render_workflow.py
+
+      - name: 정식 지도 캐시 무효화 스탬프 주입
+        run: |
+          B=$(sed -n 's/.*"build": *"\([0-9a-f]*\)".*/\1/p' .production/web/data/view.json)
+          test -n "$B" || { echo "view.json에 build가 없다"; exit 1; }
+          sed -i "s/?v=BUILD/?v=$B/g" .production/web/index.html
+
+      - name: 정식 페이지 준비
+        run: uv run python .production/tools/stage_pages.py
+
+      - name: 개발 지도 준비 (정식 소스와 별도 경로)
+        env:
+          DEV_SHA: ${{ steps.dev-source.outputs.sha }}
+        run: |
+          uv run python tools/stage_dev_pages.py \
+            --source .dev-source/web \
+            --output .production/web/dev \
+            --commit "$DEV_SHA" \
+            --deployed-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+
+      - uses: actions/configure-pages@v5
+        if: inputs.verified_sha == '' || inputs.verified_sha == steps.dev-source.outputs.sha
+      - uses: actions/upload-pages-artifact@v3
+        if: inputs.verified_sha == '' || inputs.verified_sha == steps.dev-source.outputs.sha
+        with:
+          path: .production/web
+      - name: 개발 지도 배포
+        id: deployment
+        if: inputs.verified_sha == '' || inputs.verified_sha == steps.dev-source.outputs.sha
+        uses: actions/deploy-pages@v4
+
+  ec2-dev:
+    name: EC2 · 개발 서버
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.operation == 'ec2' &&
+      github.ref == 'refs/heads/dev' && vars.EC2_DEV_DEPLOY_PAUSED != 'true' &&
+      (inputs.verified_sha == '' || inputs.verified_sha == github.sha)
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    concurrency:
+      group: ec2-dev-deploy
+      queue: max
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      GH_TOKEN: ${{ github.token }}
+      AWS_DEPLOY_ACCOUNT_ID: ${{ vars.AWS_DEPLOY_ACCOUNT_ID }}
+      AWS_DEPLOY_REGION: ${{ vars.AWS_DEPLOY_REGION }}
+      EC2_DEPLOY_INSTANCE_ID: ${{ vars.EC2_DEPLOY_INSTANCE_ID }}
+      EC2_DEPLOY_BUCKET: ${{ vars.EC2_DEPLOY_BUCKET }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v3
+        with:
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+      - name: 현재 dev의 성공한 검사 확인
+        id: verified
+        run: uv run --no-project --python 3.12 python tools/dispatch_ec2_deploy.py resolve
+      - uses: actions/checkout@v4
+        if: steps.verified.outputs.ready == 'true'
+        with:
+          ref: ${{ steps.verified.outputs.sha }}
+          path: .deploy-source
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        if: steps.verified.outputs.ready == 'true'
+        with:
+          node-version: "22"
+      - name: 확정한 커밋의 실행 파일만 준비
+        if: steps.verified.outputs.ready == 'true'
+        env:
+          DEPLOY_SHA: ${{ steps.verified.outputs.sha }}
+        run: |
+          cd .deploy-source
+          uv sync --frozen --no-dev
+          uv run --no-sync python tools/package_ec2_team.py --commit "$DEPLOY_SHA" --output-dir "$RUNNER_TEMP/ec2-dev-package"
+      - name: GitHub OIDC로 임시 배포 권한 받기
+        if: steps.verified.outputs.ready == 'true'
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_DEPLOY_REGION }}
+          role-session-name: firelane-dev-${{ github.run_id }}
+          role-duration-seconds: 3600
+      - name: 기존 EC2 배포·확인·임시 전송 파일 정리
+        if: steps.verified.outputs.ready == 'true'
+        env:
+          DEPLOY_SHA: ${{ steps.verified.outputs.sha }}
+        run: >-
+          uv run --no-project --python 3.12 python tools/dispatch_ec2_deploy.py deploy
+          --commit "$DEPLOY_SHA"
+          --package-dir "$RUNNER_TEMP/ec2-dev-package"
+          --script .deploy-source/tools/deploy_ec2_release.py
+
+  release-tag:
+    name: 운영 태그 배포 요청
+    if: >-
+      github.event_name == 'push' && github.ref_type == 'tag' && startsWith(github.ref, 'refs/tags/v') &&
+      github.event.created && !github.event.deleted && !github.event.forced
+    permissions:
+      contents: read
+      id-token: write
+    uses: woongtopia/fire-lane/.github/workflows/ecs-main-release.yml@main

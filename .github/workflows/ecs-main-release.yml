@@ -1,4 +1,4 @@
-name: ECS 운영 릴리스
+name: 운영 릴리스
 on:
   workflow_call:
 permissions: {}

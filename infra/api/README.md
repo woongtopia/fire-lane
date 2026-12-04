@@ -389,7 +389,7 @@ git tag -a v0.12 origin/main -m "FireLane v0.12"
 git push origin refs/tags/v0.12
 ```
 
-GitHub Actions의 **운영 버전 태그 배포**에서 결과를 확인한다. 워크플로는 GitHub의 현재 태그, 이벤트 커밋과 main의 병합 이력을 대조한다. 웹은 태그의 GIS·3D 자료를 생성하고, API는 태그의 코드와 체크섬이 고정된 모델을 사용한다. 두 이미지를 `firelane/main-web`과 `firelane/main-api`에 올린 뒤, 현재 태스크 정의의 배포 설정을 복사해 두 이미지 주소만 새 다이제스트로 교체한다.
+GitHub Actions의 **PR 관리·개발 배포**에서 버전 태그 실행을 열면 **운영 릴리스**의 검증·이미지 게시·ECS 배포 결과를 확인할 수 있다. 워크플로는 GitHub의 현재 태그, 이벤트 커밋과 main의 병합 이력을 대조한다. 웹은 태그의 GIS·3D 자료를 생성하고, API는 태그의 코드와 체크섬이 고정된 모델을 사용한다. 두 이미지를 `firelane/main-web`과 `firelane/main-api`에 올린 뒤, 현재 태스크 정의의 배포 설정을 복사해 두 이미지 주소만 새 다이제스트로 교체한다.
 
 ECS가 목표 리비전에 안정화되면 실행 중인 컨테이너의 이미지, 운영 HTTPS의 GIS·3D 문서와 시나리오 API를 확인한다. UI에서 장면을 복원하는 전체 브라우저 검증은 버전별 시연 검수에서 수행한다. 운영 데이터베이스 마이그레이션이 필요한 릴리스는 기존 서비스와 호환되도록 별도로 준비한다.
 
@@ -431,7 +431,7 @@ aws stepfunctions describe-execution --execution-arn $executionArn --profile fir
 
 이미지 빌드 중 하나가 실패하면 ECS는 기존 버전을 계속 제공한다. 실패한 실행을 GitHub에서 재실행하면 이미 올라간 이미지의 Git 커밋·버전 라벨을 확인하고 남은 작업을 진행한다. ECR의 운영 태그는 덮어쓸 수 없다. 실행 중인 서비스보다 낮은 버전의 재배포는 거부한다.
 
-ECS는 새 태스크의 상태 검사가 실패하면 이전 정상 배포로 복구한다. 배포 스크립트도 실제 태스크와 운영 HTTPS를 확인하고, 검사가 실패하면 이전 리비전으로 복구를 요청한 뒤 상태를 확인한다. GitHub 실행 로그에서 복구 결과를 확인하고 원인을 수정한 후 재시도한다. [태그 이벤트](../../.github/workflows/ecs-main-tag.yml) · [배포 작업](../../.github/workflows/ecs-main-release.yml) · [검증·복구 코드](../ecs/release/deploy.py)
+ECS는 새 태스크의 상태 검사가 실패하면 이전 정상 배포로 복구한다. 배포 스크립트도 실제 태스크와 운영 HTTPS를 확인하고, 검사가 실패하면 이전 리비전으로 복구를 요청한 뒤 상태를 확인한다. GitHub 실행 로그에서 복구 결과를 확인하고 원인을 수정한 후 재시도한다. [운영 태그 호출 작업](../../.github/workflows/pr-conflict.yml) · [배포 작업](../../.github/workflows/ecs-main-release.yml) · [검증·복구 코드](../ecs/release/deploy.py)
 
 ### AWS 연결
 

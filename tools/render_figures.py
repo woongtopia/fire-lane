@@ -28,6 +28,9 @@ import json
 import re
 import sys
 from pathlib import Path
+from xml.sax.saxutils import escape
+
+import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "docs/figures"
@@ -269,7 +272,8 @@ def fig_branch() -> str:
 
 def fig_deploy() -> str:
     """배포. `MASTER §12-8·§12-8b` · `workflows/*.yml` · `docker-compose.yml` 이 정본."""
-    wf = sorted(p.stem for p in (ROOT / ".github/workflows").glob("*.yml"))
+    wf = sorted(escape(yaml.safe_load(p.read_text(encoding="utf-8"))["name"])
+                for p in (ROOT / ".github/workflows").glob("*.yml"))
     workflow_height = max(90, 50 + 15 * (len(wf) - 1))
     compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
     svcs = re.findall(r"^  (\w+):", compose.split("\nvolumes:", 1)[0], re.M)
@@ -299,7 +303,7 @@ def fig_deploy() -> str:
             ("운영 ECS · Fargate", ["두 이미지로 태스크 갱신", "ALB · firelane.co.kr (HTTPS)"]),
         ]),
         ("#fef3c7", "#f59e0b", [
-            ("개발 · dev push", ["contract 검사가 성공한", "현재 dev 커밋 확인"]),
+            ("개발 · dev push", ["검사를 통과한", "현재 dev 커밋 확인"]),
             ("AWS Systems Manager", ["OIDC로 임시 권한 발급", "S3 임시 전송 · SSM 명령"]),
             ("개발 EC2 · Docker Compose", ["GIS · 3D · API · DB", "DB 구조가 바뀌면 배포 중단"]),
         ]),

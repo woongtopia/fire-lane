@@ -1,5 +1,5 @@
 name: 검증된 dev 지도 소스
-description: 배포 잠금을 얻은 뒤 가장 최근 contract에 성공한 dev 커밋을 .dev-source에 체크아웃한다.
+description: 배포 잠금을 얻은 뒤 가장 최근 검사를 통과한 dev 커밋을 .dev-source에 체크아웃한다.
 
 outputs:
   sha:
@@ -9,7 +9,7 @@ outputs:
 runs:
   using: composite
   steps:
-    - name: contract 성공 커밋 확인
+    - name: dev 검사 성공 커밋 확인
       id: resolve
       shell: bash
       env:

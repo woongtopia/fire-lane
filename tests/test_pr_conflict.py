@@ -438,6 +438,12 @@ def test_push_updates_both_target_branch_and_same_repo_source_branch():
     assert C._event_numbers(api, REPO, {"ref": "refs/tags/v1"}, None) == []
 
 
+@pytest.mark.parametrize("inputs", [{"pr_number": "538"}, {"operation": "conflict", "pr_number": "538"}])
+def test_targeted_dispatch_does_not_scan_unrelated_prs(inputs):
+    event = {"ref": "refs/heads/dev", "inputs": inputs}
+    assert C._event_numbers(None, REPO, event, None) == [538]
+
+
 def test_edited_issue_body_cannot_hide_bot_occurrence_history():
     api, _ = detected()
     api.issues[0]["body"] = "사람이 이슈 설명을 편집하면서 마커를 지웠다."

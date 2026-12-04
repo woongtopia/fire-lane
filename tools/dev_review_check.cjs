@@ -11,7 +11,6 @@ const POLICY = Object.freeze({
   base: configured.base_branch,
   primary: configured.primary_reviewer,
   primaryAuthorReviewer: configured.primary_author_reviewer,
-  signalWorkflow: "Dev review signal",
   maxHeadAttempts: 3,
   // 기존 키 이름을 유지한다. 경로 검증 예외일 뿐 지정 승인을 면제하지 않는다.
   exemptFiles: configured.approval_exempt_files,
@@ -301,11 +300,15 @@ async function checkPull({ github, repo, listed, requestReview, targetUrl, core,
 
 function acceptsEvent(context) {
   if (context.eventName === "pull_request_target") return true;
-  if (context.eventName === "workflow_dispatch") return context.ref === `refs/heads/${POLICY.base}`;
+  if (context.eventName === "workflow_dispatch") {
+    return context.ref === `refs/heads/${POLICY.base}` && context.payload.inputs?.operation === "review";
+  }
   if (context.eventName !== "workflow_run") return false;
   const run = context.payload.workflow_run;
-  return run?.event === "pull_request_review" && run.name === POLICY.signalWorkflow
-    && run.status === "completed";
+  if (run?.event !== "pull_request_review" || run.status !== "completed") return false;
+  // 기존 PR의 merge ref는 통합 전 신호 워크플로를 실행할 수 있다.
+  return (run.name === "검사" && run.path === ".github/workflows/contract.yml")
+    || (run.name === "Dev review signal" && run.path === ".github/workflows/dev-review-signal.yml");
 }
 
 async function run({ github, context, core, resolveOwnership }) {
