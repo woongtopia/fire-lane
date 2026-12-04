@@ -1,27 +1,16 @@
-# 지도와 협업 방침 문서를 GitHub Pages 로 배포한다.
-#
-# 왜 필요한가
-#   지혜님도, 심사위원도, 소방서 담당자도 clone·서버실행 없이 URL 하나로 본다.
-#   file:// 로 열어 빈 화면을 보는 사고도 원천 차단된다.
-#
-# 배포되는 것
-#   web/ 폴더 전체. 정식 지도는 루트, 검증된 dev 지도는 dev/ 경로다.
-#   web/workflow.html 은 각 Pages 작업이 MASTER §12 에서 배포 직전에 생성한다.
-#   생성물을 봇이 main에 커밋하지 않는다. 각 작업은 검증된 dev 지도까지
-#   합성한 전체 사이트를 같은 배포 대기열에서 게시한다.
-#   data/raw 는 .gitignore 로 저장소에 없으므로 애초에 올라가지 않는다.
-#
-# 켜는 법 (1회)
-#   Settings > Pages > Source 를 "GitHub Actions" 로 변경
-#   그러면 main 브랜치에 푸시할 때마다 자동 갱신된다.
-#   ★ 2026-08-27. gis 트렁크 폐기. 배포 게이트는 main 단독이다 —
-#     dev 는 트렁크, main 은 배포 스냅샷이다.
-name: 정식 지도 배포
+# main의 지도, 협업 방침, 기획서를 한 사이트로 게시한다.
+# GitHub Pages는 사이트 전체를 교체하므로 검증된 dev 지도도 /dev/에 함께 담는다.
+name: Pages · 공개 사이트
 
 on:
   push:
     branches: [main]
-    paths: ['web/**']
+    paths:
+      - 'web/**'
+      - 'docs/MASTER.md'
+      - 'tools/render_workflow.py'
+      - 'docs/proposal.docx'
+      - 'tools/stage_pages.py'
   workflow_dispatch:
 
 permissions:
@@ -58,8 +47,6 @@ jobs:
       - run: uv sync --frozen --all-extras
 
       - name: MASTER §12 → web/workflow.html
-        # ★ 여기서도 생성한다. 이 워크플로도 web/ 전체를 올리므로
-        #   생성하지 않으면 낡은 협업 방침이 배포된다.
         run: uv run python tools/render_workflow.py
 
       - name: 캐시 무효화 스탬프 주입

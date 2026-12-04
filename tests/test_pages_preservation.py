@@ -30,42 +30,30 @@ def test_encoding_result_survives_cp949(monkeypatch):
     assert "\\u2014" in buffer.getvalue().decode("cp949")
 
 
-def test_every_production_pages_workflow_preserves_dev():
-    workflows = {}
-    for path in (ROOT / ".github/workflows").glob("*.yml"):
-        # dev의 별도 배포는 향후 릴리즈로 main에 들어와도 정식 배포 검사의 대상이 아니다.
-        if path.name == "dev-pages.yml":
-            continue
-        text = path.read_text(encoding="utf-8")
-        if "actions/deploy-pages@" in text:
-            workflows[path.name] = yaml.load(text, Loader=yaml.BaseLoader)
+def test_production_deployment_prepares_the_complete_site_before_upload():
+    workflow = yaml.load((ROOT / ".github/workflows/pages.yml").read_text(encoding="utf-8"),
+                         Loader=yaml.BaseLoader)
+    assert workflow["permissions"]["actions"] == "read"
+    steps = workflow["jobs"]["deploy"]["steps"]
+    upload_index = next(i for i, step in enumerate(steps)
+                        if step.get("uses", "").startswith("actions/upload-pages-artifact@"))
+    assert steps[upload_index]["with"]["path"] == "web"
+    assert any(step.get("uses", "").startswith("actions/deploy-pages@")
+               for step in steps[upload_index + 1:])
 
-    assert set(workflows) == {"pages.yml", "docs.yml", "proposal.yml"}
-    assert workflows["pages.yml"]["name"] == "정식 지도 배포"
-    for name, workflow in workflows.items():
-        deploy = workflow["jobs"]["deploy"]
-        assert deploy["if"] == "github.ref == 'refs/heads/main'", name
-        assert workflow["on"]["push"]["branches"] == ["main"], name
-        assert workflow["permissions"]["actions"] == "read", name
-        assert "concurrency" not in workflow, name
-        assert deploy["concurrency"] == {"group": "pages", "cancel-in-progress": "false"}, name
-        steps = deploy["steps"]
-        checkout = next(step for step in steps
-                        if step.get("uses", "").startswith("actions/checkout@"))
-        assert checkout["with"] == {"ref": "main", "persist-credentials": "false"}, name
-        source_index = next(i for i, step in enumerate(steps)
-                            if step.get("uses") == "./.github/actions/dev-pages-source")
-        stage_index = next(i for i, step in enumerate(steps)
-                           if "tools/stage_dev_pages.py" in step.get("run", ""))
-        upload_index = next(i for i, step in enumerate(steps)
-                            if step.get("uses", "").startswith("actions/upload-pages-artifact@"))
-        assert source_index < stage_index < upload_index, name
-        stage = steps[stage_index]
-        assert "--source .dev-source/web" in stage["run"], name
-        assert "--output web/dev" in stage["run"], name
-        assert '--commit "$DEV_SHA"' in stage["run"], name
-        assert stage["env"]["DEV_SHA"] == "${{ steps.dev-source.outputs.sha }}", name
-        assert steps[upload_index]["with"]["path"] == "web", name
+    prepare = steps[:upload_index]
+    runs = [step["run"] for step in prepare if "run" in step]
+    assert "uv run python tools/render_workflow.py" in runs
+    assert "uv run python tools/stage_pages.py" in runs
+    stamp = next(run for run in runs if "sed -i" in run)
+    assert "web/data/view.json" in stamp and "?v=BUILD" in stamp and "web/index.html" in stamp
+
+    source_index = next(i for i, step in enumerate(prepare)
+                        if step.get("uses") == "./.github/actions/dev-pages-source")
+    stage = next(step for step in prepare[source_index + 1:]
+                 if "tools/stage_dev_pages.py" in step.get("run", ""))
+    assert '--commit "$DEV_SHA"' in stage["run"]
+    assert stage["env"]["DEV_SHA"] == "${{ steps.dev-source.outputs.sha }}"
 
 
 def test_dev_runtime_is_nested_without_changing_production_files(tmp_path):

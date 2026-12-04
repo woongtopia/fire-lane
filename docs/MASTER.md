@@ -619,7 +619,7 @@ data/processed/    직전 전량 54종(OK 27 · SKIP 27). 신규 원룸 현황�
   ↓ src/firelane/publish_web.py       표출용 경량 사본
 web/data/          UI 입력 · git 포함 (지형·정사영상 타일 포함)
   ↓ web/index.html   MapLibre GL JS 5 + deck.gl 9 (interleaved) + V-World
-GitHub Pages       정적 지도. main의 web/ 변경 시 배포
+GitHub Pages       정적 지도. main의 지도·공개 문서 변경 또는 dev push의 contract 성공 시 배포(§12-7)
 ```
 
 ### 5-1. 왜 나눴나
@@ -1903,10 +1903,9 @@ PR 충돌 이슈에는 §12-4의 별도 절차를 적용한다. 자동 이슈와
 | `contract` | `main` · `dev` 로 push · `main` · `dev` · `part/**` · `feat/**` 대상 PR | 계약·위생·문서 검사. 파트 작업은 dev 대상 PR(Draft 포함)에서 결과 알림, dev/main은 필수 검사 실패 시 병합 차단. 같은 PR의 이전 실행은 새 push가 취소한다 |
 | `Dev designated review` (`dev-review.yml`) · `Dev review signal` (`dev-review-signal.yml`) | dev 대상 PR 변경·리뷰 신호·수동 확인 | 현재 커밋의 조건부 담당자 승인을 확인하며 dev의 필수 상태를 갱신 |
 | `PR 충돌 기록` (`pr-conflict.yml`) | PR 생성·수정·재개·종료, `main` · `dev` push, 수동 확인 | 충돌 이슈 자동 등록·재사용, 발생과 해결 기록 보존 |
-| `정식 지도 배포` (`pages.yml`) | `main` 의 `web/**` 변경 · `main`에서 수동 실행 | 정식 `web/` + 검증된 `web/dev/` **전체** 배포 |
-| `개발자용 지도 배포` (`dev-pages.yml`) | `dev` push의 `contract` 성공 · `dev`에서 수동 실행 | 별도 체크아웃한 `main`의 정식 페이지 + 검증된 dev 지도를 `/dev/`에 넣어 **전체** 배포 |
-| `협업 방침 배포` (`docs.yml`) | `main` 의 `docs/MASTER.md` · `render_workflow.py` 변경 | 재생성 후 dev를 포함한 `web/` **전체** 배포 |
-| `기획서 배포` (`proposal.yml`) | `main` 의 `docs/proposal.docx` · `web/proposal.html` · `stage_pages.py` 변경 | `stage_pages` 후 dev를 포함한 `web/` **전체** 배포 |
+| `Pages · 공개 사이트` (`pages.yml`) | `main`의 `web/**`, `docs/MASTER.md`, `docs/proposal.docx`, `tools/render_workflow.py`, `tools/stage_pages.py` 변경 또는 `main`에서 수동 실행 | main의 정적 지도·협업 방침·기획서와 검증된 개발 지도를 한 번에 배포 |
+| `Pages · 개발 지도` (`dev-pages.yml`) | `dev` push의 `contract` 성공 또는 `dev`에서 수동 실행 | main의 공개 사이트에 검증된 dev 지도를 `/dev/`로 합쳐 전체 배포 |
+| `vehicle-models` (`vehicle-models.yml`) | `part/3d` push 또는 `dev` 대상 PR에서 워크플로가 지정한 차량 모델 관련 경로 변경 | Linux·Windows에서 차량 모델을 다시 생성해 저장된 GLB와 비교하고 인계 자료의 해시를 확인 |
 
 **충돌 기록 자동화의 활성화 조건.** 현재는 `part/infra`에 이식하는 준비 단계이며 원격 자동화가 실행된 것으로 보고하지 않는다. `part/infra`에 코드를 보관하는 것과 기본 브랜치에서 자동화를 활성화하는 것은 별개다. 기본 브랜치 `dev`에 도구·워크플로·양식을 반영하고, PR 대상 브랜치에도 새 PR 검사와 워크플로가 적용됐는지 확인한다. push 감지는 해당 브랜치에 워크플로가 있어야 실행된다. 기본 브랜치에 도구가 없으면 준비 중임을 표시하고 기록 실행을 건너뛰며, 이를 충돌 없음이나 기록 완료로 보고하지 않는다. 최초 도입 PR은 기본 브랜치의 도구·워크플로 부재를 원격 조회로 확인한 경우에만 미활성으로 표시하고, 봇 이슈·발생 ID 요구를 활성화까지 보류한다. 충돌 원인·해결 방법·해결 커밋·검사 결과는 계속 필수이며, 원격 확인 실패는 실패로 처리하고 활성화 뒤에는 전체 기록 검사를 적용한다. 적용 전 충돌은 사람이 기존 PR·이슈에 기록하며, 기록되지 않은 과거 충돌을 자동으로 복원한 것으로 보지 않는다.
 
@@ -1916,8 +1915,7 @@ GitHub의 `mergeable=false`만 충돌로 기록하고, `null`은 계산 중이�
 
 필수 검사 이름은 유지한다. `contract-shared`의 PR 본문 검사에 `--check-conflicts`를 붙이고 이슈 조회 권한만 추가한다. 이력 확인과 형식 검사는 PR 본문을 사람이 수정한 뒤 재실행되며, 봇이 이슈에 댓글을 쓴 것만으로 기존 CI가 다시 실행되지는 않는다. 기록 이슈 생성이 끝나기 전에 검사가 실행돼 실패하면 이슈·발생 ID를 보충해 본문을 다시 저장한다. 이 자동화는 Pages 배포와 별개다(근거는 DECISIONS §266).
 
-★ **워크플로 이름은 촉발 조건이지 배포 대상이 아니다.** Pages 워크플로는
-모두 사이트 전체를 올린다. Pages 는 저장소당 사이트가 하나라, 한쪽이
+두 Pages 워크플로는 같은 사이트 전체를 올린다. Pages는 저장소당 사이트가 하나라, 한쪽이
 부분만 올리면 다른 쪽 파일이 사이트에서 사라진다. 08-31 에 그 사고가 났다.
 정식 지도의 소스는 항상 `main`, 개발 지도의 소스는 contract에 성공한 `dev`
 커밋이다. 개발 Action은 배포 도구와 별도로 `main`을 `.production/`에,
@@ -1926,22 +1924,10 @@ GitHub의 `mergeable=false`만 충돌로 기록하고, `null`은 계산 중이�
 두 경로를 한 배포 파일 묶음으로 만드는 것이며 **dev 코드를 main에 병합하는
 작업이 아니다.** 정식 배포 완료를 계기로 개발 Action을 다시 실행하지 않는다.
 
-★ **표는 이 변경의 배포 설정이다. 적용 브랜치를 구분한다.** 저장소 기본
-브랜치는 `dev`이므로 PR #182의 대상도 `dev`다. 개발 Action은 이 PR이 `dev`에
-병합된 뒤 실행할 수 있다. `workflow_run`의 기본 브랜치 SHA를 정식 소스로
-쓰지 않고 `main`을 명시한다. `github-pages` 환경도 `main` 허용과
-승인 규칙을 유지하면서 **`dev` 브랜치를 추가로 허용해야 한다.** 예전
-`gis` 허용은 2026-10-21 삭제했다(DECISIONS §314).
+공개 사이트 배포 설정은 `main`에, 개발 지도 설정은 기본 브랜치 `dev`에 각각 반영해야 적용된다.
+`github-pages` 배포 환경은 두 브랜치를 허용해야 한다. 예전 `gis` 허용은 2026-10-21 삭제했다(DECISIONS §314).
 
-`dev`에만 병합하면 실제 `main`의 기존 세 Pages 워크플로는 바뀌지 않는다.
-그 상태에서 정식 배포가 실행되면 `/dev/`가 사라질 수 있다. 이를 막는
-`/dev/` 보존 변경은 **main 대상 배포 설정 전용 PR**으로 별도 검토·반영한다.
-이 설정에는 개발 지도 코드나 데이터를 main에 합치는 작업이 없다.
-양쪽 배포 설정과 환경 허용이 실제 반영되기 전에는 보존이 완료됐다고 보지
-않는다. 보존 설정이 적용된 정식 배포는 최근 contract 성공 dev를 사용하므로
-최신 dev 검사의 실패만으로 정식 배포를 막지 않는다.
-
-정식 배포 셋은 `main` 실행만 허용하고 사이트 소스도 `main` 으로 고정한다.
+`Pages · 공개 사이트`는 `main`에서 실행하고 같은 브랜치의 사이트 소스를 사용한다.
 공유 `pages` 배포 잠금을 얻은 뒤 `dev` push의 `contract` 최근 성공 커밋을
 조회한다. `tools/stage_dev_pages.py` 가 그 커밋의 지도 실행 파일만 `web/dev/` 에
 넣는다. JS는 `js/<커밋>/` 한 단계 아래에 두므로 `js/` 밖(`../../data/…`)을
@@ -1950,17 +1936,15 @@ import하는 모듈은 배포 복사본의 import를 실제 위치(`../../../dat
 중단한다(DECISIONS §348). 성공 기록이 없거나 준비가 실패하면 배포를 중단한다. 개발 코드가
 `main` 에 병합되는 것은 아니며 정식 지도 코드·데이터도 바꾸지 않는다.
 
-`개발자용 지도 배포` 는 기본 브랜치 `dev` 의 별도 워크플로다. 개발 배포를
+`Pages · 개발 지도`는 기본 브랜치 `dev`의 별도 워크플로다. 개발 배포를
 시작하려면 그 워크플로와 `github-pages` 환경의 `dev` 허용 설정도 필요하다.
 정식 배포 완료가 개발 배포를 연쇄 실행하지 않는다. 두 Action은 각자 같은
 사이트 전체를 구성하며 `/fire-lane/` 는 정식, `/fire-lane/dev/` 는 개발 지도다.
 강제자 — `tests/test_pages_preservation.py` (배포 경로·main 제한·정식 파일 보존)
 
-★ **`협업 방침 배포` 는 생성물을 커밋하지 않는다.** 종전에는 봇이
-`web/workflow.html` 을 `main` 에 밀었고, 그러려면 룰셋에 구멍이 필요했다.
-배포 시점에 생성하는 것으로 바꿔 그 구멍을 없앴다. 커밋된
-`web/workflow.html` 은 `test_workflow_html_sync` 가 재생성 결과와
-대조하므로 낡을 수 없다.
+두 워크플로 모두 배포 직전에 `tools/render_workflow.py`로 협업 방침 HTML을 생성하고,
+`tools/stage_pages.py`로 기획서 원본을 배포 폴더에 복사한다. 저장소에 커밋한
+`web/workflow.html`은 `tests/test_workflow_html_sync.py`가 재생성 결과와 대조한다.
 
 ★ `contract` 의 `pull_request` 트리거는 `types` 에 **`edited` 를 포함한다.**
 없으면 PR 본문을 고쳐도 `pr_body_check` 가 다시 돌지 않아, 실패 메시지의
@@ -2001,8 +1985,8 @@ CI 가 데이터를 다시 만들지는 **않는다.** `data/raw` 가 저장소�
 
 | 갈래 | 트리거 | 산출 |
 |---|---|---|
-| `pages` | `main` 의 `web/**` | GitHub Pages. 정적 지도 |
-| `pages-dev` | `dev` push의 `contract` 성공 · `dev`에서 수동 실행 | 같은 Pages의 `/dev/`. 검사 성공 커밋의 개발 검수 지도 |
+| `pages.yml` | `main`의 지도·공개 문서 또는 배포 준비 도구 변경(§12-7), `main`에서 수동 실행 | GitHub Pages의 정적 지도·공개 문서와 `/dev/` 개발 지도 |
+| `dev-pages.yml` | `dev` push의 `contract` 성공 또는 `dev`에서 수동 실행 | 같은 사이트에 `/dev/`의 개발 검수 지도를 합쳐 전체 배포 |
 
 기존 API·vision 이미지에 대한 안내와 API 배포 준비 설정은 현재 트리에서 제거했다. 로컬·원격 컨테이너 이미지를 삭제한 변경은 아니다. 10월 8일 현재 설계는 공통 API·GIS/3D 웹을 제공하는 클라우드 서버와 PostgreSQL·비공개 S3다. Terraform은 AWS 자원·권한 구성, Compose는 서버 프로그램 실행 구성에 사용한다. AI 실행 위치·서버 사양·비용·접속 주소와 새 구성의 실제 적용은 미정이며 과거 EC2·Compose 결정은 DECISIONS §93의 이력이다. 새 운영 계획은 PLAN #106·#108·#112를 따른다. 실행 중인 원격 서비스를 중단하거나 새 백엔드를 배포한 변경은 아니다. 현재 `docker-compose.yml`의 실물은 정적 nginx `web`, 선택 `etl`, 로컬 PostgreSQL `db`와 공통 API `api` 프로필이다. 기능 API·AI 워커는 아직 연결하지 않았다. 루트 `Dockerfile`은 GIS ETL 이미지다. 기존 배포 도식과 이 실물을 신규 서비스의 클라우드 배포 완료 증거로 사용하지 않는다.
 

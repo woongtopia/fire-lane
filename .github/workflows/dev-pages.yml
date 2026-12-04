@@ -3,7 +3,7 @@
 # GitHub Pages는 저장소마다 하나뿐이다. dev만 올리면 정식 지도가 사라지므로
 # main의 정식 web/을 먼저 준비하고, 검증된 dev 지도만 web/dev/에 넣은 뒤
 # 완전한 사이트 하나를 배포한다.
-name: 개발자용 지도 배포
+name: Pages · 개발 지도
 
 on:
   workflow_run:
