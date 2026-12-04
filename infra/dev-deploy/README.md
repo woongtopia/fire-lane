@@ -1,6 +1,6 @@
 # 기존 EC2의 dev 자동 배포
 
-`dev` push의 `contract`가 성공하면 `.github/workflows/ec2-dev.yml`이 그 커밋을 기존 팀 시험 EC2에 배포한다. `main` 발표 배포와 GitHub Pages는 기존 절차를 유지한다. 구현·원격 설정·dev 반영·실제 첫 배포는 [이슈 #365](https://github.com/woongtopia/fire-lane/issues/365)의 근거로 구분한다. 현재 변경에는 기존 EC2 팀 화면의 HTTPS·인증 구성과 커밋 패키저를 재사용하기 위한 선행 파일, dev에 없던 3D 공통 API 촬영 분기가 포함된다. 최신 dev의 시나리오 저장·복원을 보존하며 3D 담당의 지정 승인을 거쳐 반영한다.
+`dev` push의 `contract`가 성공하면 `.github/workflows/ec2-dev.yml`이 그 커밋을 기존 팀 시험 EC2에 배포한다. [운영 GIS](https://firelane.co.kr/)는 [ECS 버전 태그 배포](../api/README.md#운영-ecs-버전-태그-배포)로 갱신한다. GitHub Pages는 [main 정적 지도](https://woongtopia.github.io/fire-lane/)와 [dev 정적 지도](https://woongtopia.github.io/fire-lane/dev/)를 제공한다. 구현·원격 설정·dev 반영·실제 첫 배포는 [이슈 #365](https://github.com/woongtopia/fire-lane/issues/365)의 근거로 구분한다. 현재 변경에는 기존 EC2 팀 화면의 HTTPS·인증 구성과 커밋 패키저를 재사용하기 위한 선행 파일, dev에 없던 3D 공통 API 촬영 분기가 포함된다. 최신 dev의 시나리오 저장·복원을 보존하며 3D 담당의 지정 승인을 거쳐 반영한다.
 
 마지막으로 확인한 실제 배포 기록은 2026-11-11의 dev `23de477e`·DB head `62d54a7c83bf`다([EXP-20261111-02](../../data/field/experiments/EXP-20261111-02/inputs.md)). PR #450의 DB 변경을 백업·격리 복원 확인 뒤 수동 적용하고 같은 커밋의 API 이미지·GIS/3D 마운트·배포 state를 검증했다. [Actions `42975839671`의 2회차](https://github.com/woongtopia/fire-lane/actions/runs/42975839671/attempts/2) 성공은 이 수동 배포 버전의 재검증이다.
 

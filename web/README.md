@@ -8,12 +8,15 @@ MapLibre GL JS 5 + deck.gl 9 (interleaved) + V-World.
 
 ## 실행
 
+운영 관제 화면은 [FireLane](https://firelane.co.kr/)에서 연다. 지도만 둘러보려면 [GitHub Pages의 정적 지도](https://woongtopia.github.io/fire-lane/)를 사용한다.
+
+로컬에서 GIS 화면을 개발할 때는 저장소 루트에서 아래 명령을 실행한 뒤 브라우저 주소창에 `http://127.0.0.1:8000/`을 입력한다.
+
 ```bash
 uv run python tools/serve.py        # 캐시 없는 개발 서버
-# http://localhost:8000
 ```
 
-기본 지도는 `/index.html`(또는 `/`)을 연다. 예를 들어 서버를 `8001` 포트로 실행하면 주소는 `http://localhost:8001/`이다. 발표용 `/demo.html`은 2026-10-23 제거했다(DECISIONS §354).
+개발 서버는 `web/index.html`을 첫 화면으로 제공한다. 실행 명령에 포트를 지정했다면 주소의 `8000`을 해당 포트로 바꾼다. 발표용 `/demo.html`은 2026-10-23 제거했다(DECISIONS §354). GIS·3D·공통 API를 함께 쓰는 로컬 시연은 [Docker Compose 실행 절차](../infra/api/README.md#로컬-시연-순서db--api--웹--분석-작업자)에 따라 준비한 뒤 `http://127.0.0.1:8080/`에서 연다.
 
 저장소 루트를 로컬 5500에서 서비스할 때는 출발·도착 아래 **지산 → A 경로 비교**를 누르거나 [비교 지도](http://127.0.0.1:5500/web/index.html?compare=jisan-a)를 연다. [실험 EXP-20261105-10](../data/field/experiments/EXP-20261105-10/inputs.md)에 저장한 지산119안전센터 → A의 기존 경로(파란 실선), 큰길 우선 후보(주황 점선), CCTV 56 설치점(노란 점)을 표시한다. **갈림길 확대**로 동계천로와 장동로 방면의 차이를 볼 수 있다.
 
@@ -406,7 +409,7 @@ $resultPath
 
 ## 파일 구조
 
-GIS·지도 주책임은 이가연이며 우지혜가 공통 경로·내비 인터페이스를 연결한다. 역할과 FL-01~FL-09 정본은 `docs/MASTER.md` §8 및 `docs/PRD.md`다. 파일 계층을 나눠 변경 지점을 분명히 한다.
+우지혜는 공통 경로·내비 인터페이스를 연결하고, 이가연은 GIS·지도의 주 담당이다. 역할과 FL-01~FL-09 정본은 `docs/MASTER.md` §8 및 `docs/PRD.md`다. 파일 계층을 나눠 변경 지점을 분명히 한다.
 
 기존 GIS는 **오창준의 GIS 데이터 기반 지도 시각화**와 **우지혜의 UI·사이드바 구현**을 바탕으로 함께 구축했다. 현재 역할은 앞으로의 개발·인수 책임이며, 오창준의 졸업 이후에도 기존 기여 이력을 보존한다. [기여 기록](../docs/MASTER.md#8-역할)을 따른다. 아래 파일 표와 CODEOWNERS는 현재 유지보수·검토 담당을 나타낸다.
 
@@ -494,9 +497,7 @@ dispatch: { clearWidthScale: 1.6, dimAlpha: 102, pulseMs: 1200 }
 
 ## V-World 배경
 
-`config.js` 의 `vworld.enabled` 를 `true` 로 바꾼다. 그 전에 V-World 에
-서비스 URL(`http://localhost:8000`) 을 등록해야 한다. `&domain=` 이 등록 문자열과
-정확히 같아야 타일이 나온다.
+`config.js`에서 V-World 배경을 기본으로 사용한다. 배경 타일 요청의 `domain` 값은 브라우저에서 연 주소의 출처(`location.origin`)다. 로컬에서는 V-World에 등록한 주소로 접속한다. 예를 들어 등록값이 `http://localhost:8000`이면 브라우저에서도 `http://localhost:8000/`을 연다.
 
 ## 지형
 

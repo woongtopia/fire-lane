@@ -121,7 +121,9 @@ uv run python tools/docnum_check.py
 착수      2026-08-03
 기간      4개월
 대상      동명동 422구간 + 접근 회랑 + 안전센터 반경 300m
-지도      https://woongtopia.github.io/fire-lane/
+운영 관제  https://firelane.co.kr/
+정적 지도  https://woongtopia.github.io/fire-lane/
+개발 지도  https://woongtopia.github.io/fire-lane/dev/
 ```
 
 ---
@@ -617,7 +619,7 @@ data/processed/    직전 전량 54종(OK 27 · SKIP 27). 신규 원룸 현황�
   ↓ src/firelane/publish_web.py       표출용 경량 사본
 web/data/          UI 입력 · git 포함 (지형·정사영상 타일 포함)
   ↓ web/index.html   MapLibre GL JS 5 + deck.gl 9 (interleaved) + V-World
-GitHub Pages       gis · main 푸시 시 자동 배포
+GitHub Pages       정적 지도. main의 web/ 변경 시 배포
 ```
 
 ### 5-1. 왜 나눴나
@@ -966,19 +968,19 @@ lightpoles   1,143점             실제 폴 위치. 구분만 있고 등 수는
 
 | 담당 | 현재 업무 | 기능 경계 |
 |---|---|---|
-| 이가연 `@gayeoniii` | 사진 분석·판정 | 통행폭 추정·차량 통행 가능 여부 판정과 관련 화면·API·저장 |
-| 우지혜 `@marscoolcat` | 경로·사람 검토 | 경로 추천·선택, 검토 기록과 경로 반영, 관련 GIS 화면·API·저장 |
 | 김재웅 `@diyon13` | PM·일정 관리·인프라·배포 | 일정·진척 관리, Terraform 기반 공통 실행 환경과 배포. 기능 연결은 관련 담당자가 수행 |
 | 백진욱 `@wlsdnr052475` | 3D 가상환경 | 장면·장애물 배치·편집·가상 카메라·실험 이미지·재현 조건 |
+| 우지혜 `@marscoolcat` | 경로·사람 검토 | 경로 추천·선택, 검토 기록과 경로 반영, 관련 GIS 화면·API·저장 |
+| 이가연 `@gayeoniii` | 사진 분석·판정 | 통행폭 추정·차량 통행 가능 여부 판정과 관련 화면·API·저장 |
 
-가연·지혜는 기능별 저장 로직을 구현하고 재웅은 공통 DB 적용·운영을 맡는다. 테이블·식별자·스키마 변경은 공동 검토한다. 사람의 판단은 원본 AI 결과를 보존한 별도 기록이며, 최종 경로에 적용한 근거·차량·도로 상태 버전을 남기는 설계다. 진욱은 기존 재웅의 편집 구현을 인수하고 가연과 촬영 입력을, 지혜와 시나리오 평가를 연결한다. GIS·3D 웹은 클라우드에서 제공하고 브라우저에서 표시한다. AI 실행 위치는 성능·비용 검토 후 정하며 팀 PC를 필수 운영 전제로 고정하지 않는다.
+재웅은 공통 DB 적용·운영을 맡고 지혜·가연은 기능별 저장 로직을 구현한다. 테이블·식별자·스키마 변경은 공동 검토한다. 사람의 판단은 원본 AI 결과를 보존한 별도 기록이며, 최종 경로에 적용한 근거·차량·도로 상태 버전을 남기는 설계다. 진욱은 기존 재웅의 편집 구현을 인수하고 가연과 촬영 입력을, 지혜와 시나리오 평가를 연결한다. GIS·3D 웹은 클라우드에서 제공하고 브라우저에서 표시한다. AI 실행 위치는 성능·비용 검토 후 정하며 팀 PC를 필수 운영 전제로 고정하지 않는다.
 
 | 담당 | 먼저 읽을 설계 | 첫 연결 과제 |
 |---|---|---|
-| 이가연 | [분석](../outputs/04_데이터분석설계서.md) · [API](../outputs/09_API명세서.md) | 사진·폭·차량 판정 계약. PLAN #95~97 |
-| 우지혜 | [화면](../outputs/06_화면설계서.md) · [API](../outputs/09_API명세서.md) | 도로 상태 소비·경로·선택·사람 검토. PLAN #98·99·#111 |
 | 김재웅 | [시스템](../outputs/05_시스템및연동설계서.md) · [DB](../outputs/03_데이터베이스설계서.md) | 공통 실행 환경·S3·PostgreSQL·권한·보관·복구. PLAN #106·108·112 |
 | 백진욱 | [요구](../outputs/02_요구사항정의서.md) · [검증](../outputs/07_검증계획서.md) | 편집 인수·가상 촬영·조건 기록. PLAN #100~103 |
+| 우지혜 | [화면](../outputs/06_화면설계서.md) · [API](../outputs/09_API명세서.md) | 도로 상태 소비·경로·선택·사람 검토. PLAN #98·99·#111 |
+| 이가연 | [분석](../outputs/04_데이터분석설계서.md) · [API](../outputs/09_API명세서.md) | 사진·폭·차량 판정 계약. PLAN #95~97 |
 
 파일별 리뷰 대상은 `.github/CODEOWNERS`를 따른다. 2026-10-11 원격 설정 확인으로 nav/roi/3d/infra의 단독 담당 push 권한과 dev 통합 검사를 적용했다(§12·DECISIONS §264). 기능별 파일 경계와 인수의 남은 작업은 PLAN #110을 따른다. 코드 폴더를 담당이나 브랜치 이름에 맞춰 임의로 옮기지 않는다. 예전 CV·관측 API는 제거한 상태이며 새 정식 API 구현과 구분한다.
 
@@ -1263,8 +1265,10 @@ CCTV 원본은 설치연도별로 행이 쪼개져 있어 좌표로 묶어 지�
 ```bash
 git switch dev && git pull --ff-only
 uv run python tools/serve.py        # 캐시 없는 개발 서버
-# http://localhost:8000
+# 실행한 PC에서 http://127.0.0.1:8000/ 접속
 ```
+
+공통 API와 DB까지 연결할 때는 [로컬 시연 순서](../infra/api/README.md#로컬-시연-순서db--api--웹--분석-작업자)에 따라 서비스를 실행하고 Compose 웹 주소 `http://127.0.0.1:8080/`를 연다.
 
 **`index.html` 을 더블클릭하면 빈 화면이 뜬다.** `file://` 에서는 `fetch()` 가
 CORS 로 막힌다. 설치할 것은 없다. MapLibre 와 deck.gl 은 CDN 에서 온다.
@@ -1517,20 +1521,20 @@ if (p.width_max_m < 3.0)  …        // 이러면 안 된다
 ```
 main ────────────────────── 배포. PR · 승인 1 · 공통/엄격 검사
  └ dev ─────────────────── 통합. PR · 승인 0 · 공통/엄격/지정 승인 검사
-    ├ part/nav ─────────── 우지혜(@marscoolcat). 본인 직접 push
-    ├ part/roi ─────────── 이가연(@gayeoniii). 본인 직접 push
+    ├ part/infra ───────── 김재웅(@diyon13). 본인 직접 push
     ├ part/3d ──────────── 백진욱(@wlsdnr052475). 본인 직접 push
-    └ part/infra ───────── 김재웅(@diyon13). 본인 직접 push
+    ├ part/nav ─────────── 우지혜(@marscoolcat). 본인 직접 push
+    └ part/roi ─────────── 이가연(@gayeoniii). 본인 직접 push
 ```
 
 | 영역 | 담당 | 작업 경계 |
 |---|---|---|
+| `part/infra` | 김재웅 | PM·일정 관리·인프라·배포 |
+| `part/3d` | 백진욱 | 3D 장면·모델·객체 편집·가상 카메라·실험 이미지 생성 |
 | `part/nav` | 우지혜 | 경로 추천·사람 검토와 관련 GIS 화면·API·저장 |
 | `part/roi` | 이가연 | 사진 분석·폭 추정·차량별 판정과 관련 화면·API·저장 |
-| `part/3d` | 백진욱 | 3D 장면·모델·객체 편집·가상 카메라·실험 이미지 생성 |
-| `part/infra` | 김재웅 | PM·일정 관리·인프라·배포 |
 
-현재 영구 브랜치는 `main`·`dev`·`part/nav`·`part/roi`·`part/3d`·`part/infra` 여섯 개다. 9월의 이전 브랜치 정리와 stash 보존은 §12-1a·DECISIONS §142의 당시 이력이다. 10월 11일 PR #270으로 현재 기획 작업본을 `part/infra`에 반영했다. 다른 파트의 현재 커밋을 이번 권한 변경으로 이동하거나 병합하지 않았다.
+현재 영구 브랜치는 `main`·`dev`·`part/infra`·`part/3d`·`part/nav`·`part/roi` 여섯 개다. 9월의 이전 브랜치 정리와 stash 보존은 §12-1a·DECISIONS §142의 당시 이력이다. 10월 11일 PR #270으로 현재 기획 작업본을 `part/infra`에 반영했다. 다른 파트의 현재 커밋을 이번 권한 변경으로 이동하거나 병합하지 않았다.
 현재 전달 기획은 §15-4와 outputs/README.md의 10월 11일 기획·설계·API 9종이다. 문서의 상세 파일·좌표·서버 계약은 현재 실행 구현과 구분한다. 브랜치 동기화는 기능 구현 완료가 아니다.
 
 ★ **브랜치는 폴더가 아니다.** `part/nav`에도 GIS 생성 코드와 웹 등 저장소 전체가
@@ -1613,20 +1617,20 @@ diff 가 쌓인다. 하루짜리 셋이면 매일 착지한다.
 | `release` | `refs/heads/main` | 1 | — | shared · strict | Merge | 필수 |
 | `trunk` | `refs/heads/dev` | 0 | — | shared · strict · dev-designated-review | Merge | 필수 |
 | `part` | `refs/heads/part/**` | 0 | — | — | — | 선택 |
+| `infra` | `refs/heads/part/infra` | 0 | — | — | — | 선택 |
+| `3d` | `refs/heads/part/3d` | 0 | — | — | — | 선택 |
 | `nav` | `refs/heads/part/nav` | 0 | — | — | — | 선택 |
 | `roi` | `refs/heads/part/roi` | 0 | — | — | — | 선택 |
-| `3d` | `refs/heads/part/3d` | 0 | — | — | — | 선택 |
-| `infra` | `refs/heads/part/infra` | 0 | — | — | — | 선택 |
 | — | `feat/**` · `codex/**` | — | — | — | — | 선택 |
 
 `part`는 제외 대상 없이 모든 `part/**`의 삭제(`deletion`)·강제 push(`non_fast_forward`)를 막으며 우회 권한은 없다. 네 개별 룰셋은 해당 브랜치의 갱신(`update`)만 제한하고 단독 담당 팀 하나에만 `always` 우회를 준다. 이 우회는 담당자의 일반 push 허용용이며 공통 삭제·강제 push 보호나 dev/main의 PR·검사를 우회하지 않는다. upstream 자동 갱신 예외도 허용하지 않는다.
 
 | 파트 | 담당 계정 | 허용 팀 ID | 개별 룰셋 ID |
 |---|---|---|---|
+| infra | `diyon13` | 19977508 | 24875192 |
+| 3d | `wlsdnr052475` | 19176521 | 24875191 |
 | nav | `marscoolcat` | 19176432 | 23744327 |
 | roi | `gayeoniii` | 19176456 | 23744328 |
-| 3d | `wlsdnr052475` | 19176521 | 24875191 |
-| infra | `diyon13` | 19977508 | 24875192 |
 
 각 팀은 표의 담당자 한 명이며 부모 팀이 없다. 팀에 다른 계정을 추가하면 push 허용 대상도 늘어나므로 `tools/ruleset_check.py`가 룰셋과 팀 멤버를 함께 확인한다. 네 사람의 기존 관리자 역할은 변경하지 않았다. 일반 push에는 이 제한이 적용되지만 관리자가 설정 자체를 변경할 수 있는 권한까지 없앤 것은 아니다.
 
@@ -1813,7 +1817,7 @@ bypass 를 한시로 부여하고 회수를 사람 기억에 맡겼으므로 `do
 
 ### 12-5. 하루 흐름
 
-각 담당자는 자기 파트에서 작업한다. 아래 `part/nav`를 자신의 `part/roi`·`part/3d`·`part/infra`로 바꾼다.
+각 담당자는 자기 파트에서 작업한다. 아래 `part/nav`는 예시다. 다른 담당자는 자기 브랜치(`part/infra`·`part/3d`·`part/roi`)를 쓴다.
 
 ```bash
 git fetch origin
@@ -1869,7 +1873,7 @@ PR 충돌 이슈에는 §12-4의 별도 절차를 적용한다. 자동 이슈와
 
 2026-10-08 사용자 요청으로 이슈 구현 → 자체 검사 → PR → 필요한 담당자의 로컬 실행·리뷰 → 작성자 수정·재리뷰 → 필요한 승인 → dev 병합 → 완료 조건 확인·이슈 종료 순서를 정했다. 재현 환경·입력·명령·결과와 확인한 커밋을 PR에 남긴다. 실제 로컬 실행은 사람의 운영 절차이며 자동 검사가 대신 증명하지 않는다.
 
-AI·사진 판정은 이가연 `@gayeoniii`, GIS·경로는 우지혜 `@marscoolcat`, 3D는 백진욱 `@wlsdnr052475`, PM·DB·인프라·저장소 운영은 김재웅 `@diyon13`이다. 브랜치 이름이 아니라 기본 dev의 명시적 CODEOWNERS와 실제 영향으로 담당 범위를 판단한다. 2026-10-14의 독립 작업 승인 면제와 연동 담당자 승인 이력은 DECISIONS §223에 보존하고, 지정 승인자는 아래 2026-11-06 기준을 따른다.
+김재웅 `@diyon13`은 PM·DB·인프라·저장소 운영, 백진욱 `@wlsdnr052475`은 3D, 우지혜 `@marscoolcat`는 GIS·경로, 이가연 `@gayeoniii`은 AI·사진 판정을 맡는다. 브랜치 이름이 아니라 기본 dev의 명시적 CODEOWNERS와 실제 영향으로 담당 범위를 판단한다. 2026-10-14의 독립 작업 승인 면제와 연동 담당자 승인 이력은 DECISIONS §223에 보존하고, 지정 승인자는 아래 2026-11-06 기준을 따른다.
 
 2026-11-06 회의와 사용자 요청([#425](https://github.com/woongtopia/fire-lane/issues/425), DECISIONS §415·§223-1)으로 김재웅의 모든 dev PR은 우지혜의 최신 커밋 승인 하나로 판단한다. 다른 작성자의 모든 dev PR은 김재웅의 최신 커밋 승인 하나를 유지한다. 자기 담당 독립 작업·문서·의존성·인프라·다른 파트·공통 계약 변경 모두 같은 기준이다. 지정 승인자는 영향받는 담당자에게 추가 검토를 요청할 수 있다. 이 기준이 dev에 반영되기 전의 승인 기준(2026-10-14 재조정)은 DECISIONS §223에 남아 있다.
 
@@ -1993,7 +1997,7 @@ CI 가 데이터를 다시 만들지는 **않는다.** `data/raw` 가 저장소�
 
 **로그인 없는 공개 시연 준비(2026-11-03, DECISIONS §402, [#402](https://github.com/woongtopia/fire-lane/issues/402)).** EC2 팀 화면 덧판에 `FIRE_LANE_API_PUBLIC_DEMO=true`를 명시해 기존 GIS·3D·사진·분석·경로 API를 공통 작성자 `public-demo`로 사용한다. 방문자별 계정·로그인 세션·저장 영역을 추가하지 않고 real·simulation과 촬영 문맥·실행 탭 구분을 유지한다. 일반 API는 보호 모드가 기본이며 명시적 Bearer와 worker 권한 검사는 보존한다. 이번 변경에는 DB 마이그레이션이 없고 기존 비밀 설정도 보존한다. 코드·검사와 dev 병합·이 공개 모드의 실제 배포는 구분한다. 12월 11일까지 임시 공개 후 종료할 계획이며 자동 종료·비용 0 보장은 구현하지 않는다. 설정·검수는 [API 안내](../infra/api/README.md#ec2-팀-전용-gis3d-화면)와 [자동 배포 안내](../infra/dev-deploy/README.md)를 따른다.
 
-정적 지도는 GitHub Pages로도 배포한다. 정식 화면은 루트, contract에 성공한 개발 검수 지도는 `/dev/`를 사용한다. 같은 사이트이므로 배포 파일에는 두 경로가 함께 들어가야 한다. 실제 배포 조건과 보존 설정은 §12-7을 따른다.
+운영 관제 화면은 [ECS 서비스](https://firelane.co.kr/)에서 제공한다. GitHub Pages의 [정적 지도](https://woongtopia.github.io/fire-lane/)는 main 버전이며 [개발 검수 지도](https://woongtopia.github.io/fire-lane/dev/)는 contract에 성공한 dev 버전이다. 같은 사이트이므로 배포 파일에는 두 경로가 함께 들어가야 한다. 실제 배포 조건과 보존 설정은 §12-7을 따른다.
 
 | 갈래 | 트리거 | 산출 |
 |---|---|---|
@@ -2113,7 +2117,7 @@ git push origin part/infra
 
 ### 12-8c. 파트 통합 담당
 
-`part → dev`는 nav 우지혜, ROI 이가연, 3D 백진욱, infra 김재웅이 각자 올린다. 통합 방식은 merge commit이다. 기능 접점은 해당 담당자가 검토하며 김재웅이 전체 기능 통합을 전담하지 않는다.
+`part → dev`는 김재웅(infra), 백진욱(3D), 우지혜(nav), 이가연(ROI)이 각자 올린다. 통합 방식은 merge commit이다. 기능 접점은 해당 담당자가 검토하며 김재웅이 전체 기능 통합을 전담하지 않는다.
 네 파트 모두 `dev`를 로컬 merge 후 자기 브랜치에 push한다.
 릴리즈 후에도 같은 절차로 `main → dev → 각 파트`를 동기화한다.
 

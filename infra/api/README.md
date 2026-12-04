@@ -4,7 +4,7 @@
 
 공통 API, PostgreSQL, 사진 저장소, AI 실행 환경과 웹 연결의 준비·실행·확인 절차다.
 별도 표시가 없으면 **저장소 루트**에서 명령을 실행한다. 먼저 [개발 환경 설치](../../docs/MASTER.md#14-1-받자마자-한-번)를 마친다.
-GIS 화면만 확인하려면 [빠른 시작](../../README.md#빠른-시작)을 따른다.
+운영 관제 화면은 [운영 GIS](https://firelane.co.kr/)에서 연다. 개발 PC에서 GIS 화면만 띄울 때는 [웹 실행 안내](../../web/README.md#실행)에 따라 `http://127.0.0.1:8000/`을 연다. 로컬 GIS와 공통 API를 연결하려면 [Docker Compose 시연 절차](#로컬-시연-순서db--api--웹--분석-작업자)에 따라 준비한 뒤 `http://127.0.0.1:8080/`을 연다.
 
 현재 발표 범위는 [PRD §2.2](../../docs/PRD.md#22-단계별-범위)에 따른 공통 API·DB·AI·GIS/3D 연결과 EC2 실행이다. EC2 팀 서버는 사진을 비공개 S3에 EC2 역할 권한으로 저장한다(DECISIONS §413, [팀 화면 Compose 조합](#ec2-팀-전용-gis3d-화면)).
 로컬 연결은 아래 폴더 저장·시연 순서에서 시작한다. S3의 마스킹 정식 검증·보관기간 파기·백업 복구 검증은 발표 뒤 범위이며,
@@ -105,7 +105,7 @@ Docker 엔진과 선택한 Compose 파일 조합, `.secrets`의 DB 비밀번호 
 
 ## 기능 담당자의 공통 API 연결 순서
 
-사진·분석(가연), 경로·검토(지혜), 가상 촬영 입력(진욱) 기능을 공통 API에 붙일 때의 실행 순서다. 라우터·저장 규칙의 상세는 [MASTER §18-9](../../docs/MASTER.md#18-9-db-확장)의 1~6단계를 따른다.
+백진욱의 가상 촬영 입력, 우지혜의 경로·검토, 이가연의 사진·분석 기능을 공통 API에 붙일 때의 실행 순서다. 라우터·저장 규칙의 상세는 [MASTER §18-9](../../docs/MASTER.md#18-9-db-확장)의 1~6단계를 따른다.
 
 1. 최신 `dev`를 반영하고 `uv sync --locked --all-extras` 뒤 위의 실행 전 점검을 실행한다.
 2. DB를 켜고(`docker compose --profile db up -d --wait db`) 마이그레이션 적용 전에 아래 **DB 백업과 격리 복원 확인**으로 백업한다. 이어 `alembic upgrade head`, 도로·차량 기준 자료를 넣는 `tools/db_load_roads.py`(먼저 `--dry-run`), `tools/db_check_privileges.py`를 실행한다. 넣기는 같은 자료면 바꾸지 않고 다른 자료가 있으면 전체를 취소한다(DECISIONS §315). 새 차량 ID만 늘었으면(경형 `vehicle-narrow-pumper-team-v1`) 기존 행은 두고 그 차량 행과 도로 상태 행만 더한다(`outcome=added`, DECISIONS §372). 옛 API는 차량 2대인 catalog를 503으로 거부하므로 이 넣기는 API를 새 커밋으로 바꾼 뒤 실행한다. 새 발행 파일이 같은 도로망에서 이름·길이·기준 폭·출처만 바뀌었으면 `tools/db_load_roads.py --update-attributes`로 미리보고 백업 뒤 `--apply`로 그 열만 고친다. 구조가 바뀌면 멈춘다(DECISIONS §337).
