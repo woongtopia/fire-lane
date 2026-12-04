@@ -4,7 +4,7 @@ name: vehicle-models
 
 on:
   push:
-    branches: [3D_TEST, part/3d]
+    branches: [part/3d]
     paths:
       - '.github/workflows/vehicle-models.yml'
       - '.gitattributes'
