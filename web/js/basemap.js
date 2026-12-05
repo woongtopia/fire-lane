@@ -1,6 +1,6 @@
 /* Fire-Lane · 배경 타일 URL
    ────────────────────────────────────────────────────────────
-   V-World 인증키. sources.yaml 의 basemap.key 와 같은 값이다.
+   V-World 인증키. 값은 web/config.js 의 vworld.key 한 곳에만 적는다.
    ★ 브라우저 호출은 &domain= 파라미터가 등록 URL과 문자열까지 정확히
      일치해야 타일이 나온다. 로컬은 V-World에 http://localhost:8000 을
      등록한 뒤 VW_DOMAIN 을 그 값으로 맞출 것.
