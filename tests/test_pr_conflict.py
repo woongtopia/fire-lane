@@ -531,6 +531,29 @@ def test_closed_run_merge_commit_is_bound_to_the_actual_target():
     assert C._event_numbers(api, REPO, event, None) == []
 
 
+@pytest.mark.parametrize("state", ["open", "closed"])
+def test_dev_to_main_run_prefers_the_pr_it_checked_over_the_merged_part_pr(state):
+    # dev → main PR의 검사 실행은 dev 끝 커밋을 head로 삼는데, 그 커밋은 직전에 병합된
+    # part → dev PR의 merge commit이기도 하다(2026-12-05 run 47514165108·47516614809).
+    event = requested_run(linked=False)
+    event["workflow_run"].update(head_sha=NEXT_HEAD, head_branch="dev")
+    merged_part = pr(state="closed", merged=True)
+    release = pr(state=state, merged=state == "closed")
+    release.update(number=NUMBER + 1, merge_commit_sha=NEXT_BASE if state == "closed" else None)
+    release["base"]["ref"] = "main"
+    release["head"].update(ref="dev", sha=NEXT_HEAD)
+    api = FakeAPI(merged_part)
+    api.commit_pulls = [merged_part]
+    api.branch_pulls = [release]
+    assert C._event_numbers(api, REPO, event, None) == [NUMBER + 1]
+    assert not api.writes
+    # 같은 dev 커밋을 head로 둔 PR이 둘이면 여전히 대상을 특정하지 않는다.
+    api.branch_pulls.append(dict(release, number=NUMBER + 2))
+    with pytest.raises(C.ConflictError, match="여러 PR"):
+        C._event_numbers(api, REPO, event, None)
+    assert not api.writes
+
+
 def test_fork_commit_absent_from_base_uses_only_its_exact_branch_head(monkeypatch):
     fork = "contributor/fire-lane"
     event = requested_run(head_repo=fork, linked=False)
