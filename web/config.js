@@ -16,7 +16,7 @@ const CONFIG = {
      &domain= 이 등록 URL 과 문자열까지 같아야 타일이 나온다.
      WMTS 축 순서는 {z}/{y}/{x} 다. {z}/{x}/{y} 로 쓰면 타일이 어긋난다. */
   vworld: {
-    key    : "95E47552-4B32-36AB-885B-E9DC3FCB5352",
+    key    : "6AC5DAA5-7732-4988-B4C1-47585194EF68",
     enabled: true,           // 키의 서비스 주소가 배포 주소(woongtopia.github.io)로 등록돼 있어야 한다
   },
 
