@@ -11986,4 +11986,6 @@ AI가 폭을 산출하지 못했을 때 사람의 판단 버튼도 막히던 조
 
 같은 날 dev에 병합된 §467의 통합 워크플로는 `pull_request_target` 대신 `검사`의 실행 요청과 30분 간격 `schedule`을 쓴다. 이벤트 규칙은 대상 워크플로의 허용 목록이어서 정책을 그대로 두면 통합 워크플로가 `main`에 오른 뒤 `schedule`이 막힌다. 사용자 결정으로 19:44에 허용 목록에 `schedule`을 추가했고(`PUT`, 이름·대상·enforcement는 그대로), 통합 워크플로가 `main`에 반영된 뒤 정책을 삭제한다. 그때 이 절에 삭제 일시를 덧붙인다. 같은 문제를 고치던 `dev-pages.yml`·`ec2-dev.yml`의 relay 초안은 §467의 `dispatch-dev`가 같은 일을 하므로 올리지 않았다. 조회·삭제: `gh api repos/woongtopia/fire-lane/actions/policies`, `gh api -X DELETE repos/woongtopia/fire-lane/actions/policies/23982`. [임시 정책 안내](MASTER.md#12-7-자동으로-도는-것)
 
+**정리 완료(2026-12-05 20:23).** 통합 워크플로가 [PR #545](https://github.com/woongtopia/fire-lane/pull/545)(병합 커밋 312c5991, 20:22)로 `main`에 반영된 직후 정책 23982를 삭제했다(20:23, 남은 Actions 정책 0개). 전환 중에는 `main`의 옛 지정 승인 워크플로가 `dev`의 새 도구를 받아 실행하면서 `pull_request_target` 이벤트를 거부해 dev PR에 `dev-designated-review` 상태가 게시되지 않았다. 그래서 PR #544·#545는 사용자(저장소 소유자) 지시로 `trunk`·`release` 룰셋에 Repository admin 역할의 PR 한정 우회(`bypass_mode: pull_request`)를 임시로 두고 관리자 병합했다. 우회는 이 기록이 `main`에 반영된 직후 제거하며, 제거 여부는 룰셋의 `bypass_actors`가 빈 목록인지로 확인한다(`tools/ruleset_check.py`).
+
 강제자 — 없음(저장소 설정). 정책의 존재·내용은 위 조회 명령과 Actions 기록의 `pull_request_target`·`schedule` 실행 결과로 확인한다.
