@@ -39,17 +39,19 @@ def test_workflows_separate_dev_and_release_and_gate_privileged_jobs():
     def workflow(name):
         return yaml.load((ROOT / ".github/workflows" / name).read_text("utf-8"), Loader=yaml.BaseLoader)
 
-    caller = workflow("ecs-main-tag.yml")
-    assert caller["on"] == {"push": {"tags": ["v[0-9]*"]}}
+    caller = workflow("pr-conflict.yml")
+    assert caller["on"]["push"]["tags"] == ["v[0-9]*"]
     assert caller["permissions"] == {}
-    entry, = caller["jobs"].values()
+    entry = caller["jobs"]["release-tag"]
     assert entry["uses"] == "woongtopia/fire-lane/.github/workflows/ecs-main-release.yml@main"
-    for condition in ("github.event.created", "!github.event.deleted", "!github.event.forced"):
+    for condition in ("github.event_name == 'push'", "github.ref_type == 'tag'",
+                      "github.event.created", "!github.event.deleted", "!github.event.forced"):
         assert condition in entry["if"]
     privilege = {"contents": "read", "id-token": "write"}
     assert entry["permissions"] == privilege
 
     protected = workflow("ecs-main-release.yml")
+    assert protected["name"] == "운영 릴리스"
     assert set(protected["on"]) == {"workflow_call"}
     assert protected["permissions"] == {}
     assert protected["concurrency"]["cancel-in-progress"] == "false"
@@ -108,9 +110,7 @@ def test_workflows_separate_dev_and_release_and_gate_privileged_jobs():
     assert build.index("sha256sum --check") < build.index("tar -xzf") < build.index("docker build")
     switch, = [s for s in deploy["steps"] if s.get("run", "").endswith("deploy.py deploy")]
     assert switch["env"]["EXPECTED_SCENE"] == "${{ needs.prepare-web.outputs.scene }}"
-    dev = workflow("ec2-dev.yml")
-    assert dev["on"]["workflow_run"]["branches"] == ["dev"]
-    assert "refs/heads/dev" in dev["jobs"]["deploy"]["if"]
+    assert "refs/heads/dev" in caller["jobs"]["ec2-dev"]["if"]
 
 
 def test_verify_real_annotated_and_lightweight_tags_and_first_parent(tmp_path, monkeypatch):

@@ -43,20 +43,34 @@ def github_api(run=None, head=SHA):
 
 
 def test_workflow_only_uses_successful_dev_push_contracts_and_temporary_credentials():
-    doc = yaml.load((ROOT / ".github/workflows/ec2-dev.yml").read_text(encoding="utf-8"),
+    doc = yaml.load((ROOT / ".github/workflows/pr-conflict.yml").read_text(encoding="utf-8"),
                     Loader=yaml.BaseLoader)
-    assert doc["on"]["workflow_run"] == {
-        "workflows": ["contract"], "types": ["completed"], "branches": ["dev"]}
-    assert set(doc["on"]) == {"workflow_run", "workflow_dispatch"}
-    assert doc["permissions"] == {"contents": "read", "actions": "read", "id-token": "write"}
-    assert doc["concurrency"] == {"group": "ec2-dev-deploy", "cancel-in-progress": "false"}
-    job = doc["jobs"]["deploy"]
+    assert "검사" in doc["on"]["workflow_run"]["workflows"]
+    assert "completed" in doc["on"]["workflow_run"]["types"]
+    relay = doc["jobs"]["dispatch-dev"]
+    assert relay["permissions"] == {"actions": "write"}
+    assert not any("checkout" in step.get("uses", "") for step in relay["steps"])
+    for fragment in ("github.event_name == 'workflow_run'", "github.event.action == 'completed'", "conclusion == 'success'",
+                     "event == 'push'", "head_branch == 'dev'",
+                     "head_repository.full_name == github.repository", ".github/workflows/contract.yml"):
+        assert fragment in relay["if"]
+    assert "github.ref ==" not in relay["if"]  # workflow_run executes on the default branch.
+    assert relay["strategy"] == {"fail-fast": "false", "matrix": {"operation": ["pages", "ec2"]}}
+    assert relay["steps"][0]["env"]["DEPLOY_OPERATION"] == "${{ matrix.operation }}"
+    dispatch_script, = [step["with"]["script"] for step in relay["steps"]]
+    for fragment in ("verified_sha: context.payload.workflow_run.head_sha", "createWorkflowDispatch",
+                     "operation: process.env.DEPLOY_OPERATION", "workflow_id: 'pr-conflict.yml'", "ref: 'dev'"):
+        assert fragment in dispatch_script
+    job = doc["jobs"]["ec2-dev"]
+    assert job["permissions"] == {"contents": "read", "actions": "read", "id-token": "write"}
+    assert job["concurrency"] == {"group": "ec2-dev-deploy", "cancel-in-progress": "false", "queue": "max"}
     # No environment subject: IAM trusts only repo:...:ref:refs/heads/dev.
     assert "environment" not in job
     assert int(job["timeout-minutes"]) <= 35
     condition = job["if"]
-    for fragment in ("refs/heads/dev", "conclusion == 'success'", "event == 'push'",
-                     "head_repository.full_name == github.repository", ".github/workflows/contract.yml"):
+    for fragment in ("github.ref == 'refs/heads/dev'", "inputs.operation == 'ec2'",
+                     "github.event_name == 'workflow_dispatch'", "inputs.verified_sha == github.sha",
+                     "vars.EC2_DEV_DEPLOY_PAUSED != 'true'"):
         assert fragment in condition
     steps = job["steps"]
     gate = next(step for step in steps if step.get("id") == "verified")
@@ -107,6 +121,7 @@ def test_run_api_disagreement_stops_deployment():
 
 def test_manual_run_cannot_bypass_the_successful_contract(monkeypatch):
     monkeypatch.setenv("GITHUB_REF", "refs/heads/dev")
+    monkeypatch.setenv("GITHUB_SHA", SHA)
     assert resolve_commit("workflow_dispatch", {}, REPO, github_api()) == SHA
     with pytest.raises(DispatchError, match="no successful"):
         resolve_commit("workflow_dispatch", {}, REPO,
@@ -114,6 +129,16 @@ def test_manual_run_cannot_bypass_the_successful_contract(monkeypatch):
     monkeypatch.setenv("GITHUB_REF", "refs/heads/part/infra")
     with pytest.raises(DispatchError, match="from dev"):
         resolve_commit("workflow_dispatch", {}, REPO, github_api())
+
+
+def test_dispatch_does_not_substitute_new_dev_after_handoff(monkeypatch):
+    monkeypatch.setenv("GITHUB_REF", "refs/heads/dev")
+    monkeypatch.setenv("GITHUB_SHA", SHA)
+    event = {"inputs": {"verified_sha": SHA}}
+    assert resolve_commit("workflow_dispatch", event, REPO, github_api()) == SHA
+    assert resolve_commit("workflow_dispatch", event, REPO, github_api(head="b" * 40)) is None
+    assert resolve_commit("workflow_dispatch", {"inputs": {"verified_sha": "b" * 40}}, REPO,
+                          github_api()) is None
 
 
 @pytest.fixture

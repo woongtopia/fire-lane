@@ -1,6 +1,6 @@
 # 기존 EC2의 dev 자동 배포
 
-`dev` push의 `contract`가 성공하면 `.github/workflows/ec2-dev.yml`이 그 커밋을 기존 팀 시험 EC2에 배포한다. `main` 발표 배포와 GitHub Pages는 기존 절차를 유지한다. 구현·원격 설정·dev 반영·실제 첫 배포는 [이슈 #365](https://github.com/woongtopia/fire-lane/issues/365)의 근거로 구분한다. 현재 변경에는 기존 EC2 팀 화면의 HTTPS·인증 구성과 커밋 패키저를 재사용하기 위한 선행 파일, dev에 없던 3D 공통 API 촬영 분기가 포함된다. 최신 dev의 시나리오 저장·복원을 보존하며 3D 담당의 지정 승인을 거쳐 반영한다.
+`dev` push의 `검사`가 성공하면 `PR 관리·개발 배포`가 `dev`에서 EC2 작업을 실행해 그 커밋을 기존 팀 시험 EC2에 배포한다. [운영 GIS](https://firelane.co.kr/)는 [ECS 버전 태그 배포](../api/README.md#운영-ecs-버전-태그-배포)로 갱신한다. GitHub Pages는 [main 정적 지도](https://woongtopia.github.io/fire-lane/)와 [dev 정적 지도](https://woongtopia.github.io/fire-lane/dev/)를 제공한다. 구현·원격 설정·dev 반영·실제 첫 배포는 [이슈 #365](https://github.com/woongtopia/fire-lane/issues/365)의 근거로 구분한다. 현재 변경에는 기존 EC2 팀 화면의 HTTPS·인증 구성과 커밋 패키저를 재사용하기 위한 선행 파일, dev에 없던 3D 공통 API 촬영 분기가 포함된다. 최신 dev의 시나리오 저장·복원을 보존하며 3D 담당의 지정 승인을 거쳐 반영한다.
 
 마지막으로 확인한 실제 배포 기록은 2026-11-11의 dev `23de477e`·DB head `62d54a7c83bf`다([EXP-20261111-02](../../data/field/experiments/EXP-20261111-02/inputs.md)). PR #450의 DB 변경을 백업·격리 복원 확인 뒤 수동 적용하고 같은 커밋의 API 이미지·GIS/3D 마운트·배포 state를 검증했다. [Actions `42975839671`의 2회차](https://github.com/woongtopia/fire-lane/actions/runs/42975839671/attempts/2) 성공은 이 수동 배포 버전의 재검증이다.
 
@@ -69,7 +69,7 @@ GitHub Actions는 매번 정확한 커밋의 서버 배포 도구를 전달하�
 
 새 EC2·S3 버킷·ECR·CodeBuild·CodePipeline은 만들지 않는다. EC2의 SSM Run Command와 IAM/OIDC 자체는 추가 이용료가 없다([AWS SSM](https://docs.aws.amazon.com/systems-manager/latest/userguide/run-command.html), [AWS IAM](https://docs.aws.amazon.com/IAM/latest/UserGuide/introduction.html)). 기존 EC2·디스크·S3 사용량은 기존 요금 기준이며 임시 객체의 요청·보관 비용은 발생할 수 있다. 전송 객체와 서버의 전송 임시 폴더는 완료·실패 후 정리한다. S3 버전 관리가 켜지면 삭제 뒤 버전 보관 비용을 별도 확인한다.
 
-이 저장소는 비공개이므로 GitHub Actions는 계정의 무료 할당량을 사용하고 초과하면 GitHub 비용이 발생할 수 있다([공식 안내](https://docs.github.com/en/billing/concepts/product-billing/github-actions)). 기존 contract를 재사용하고 중복 검사·주기적 polling workflow를 추가하지 않는다. UV 캐시와 기존 EC2 Docker 캐시를 사용하며 API 입력이 같으면 재빌드하지 않는다.
+EC2 배포는 기존 `검사` 성공 이벤트를 사용한다. 배포를 위해 같은 커밋을 다시 검사하거나 주기적으로 조회할 필요가 없다. GitHub Actions 사용량은 조직 Billing에서 확인한다. [Actions 과금 안내](https://docs.github.com/en/billing/concepts/product-billing/github-actions) UV 캐시와 기존 EC2 Docker 캐시를 사용하며 API 입력이 같으면 재빌드하지 않는다.
 
 2026-10-27 조회에서 조직의 기존 Actions 과금 예산은 월 10달러이며 `prevent_further_usage=true`였다. 이 상한은 변경하지 않았다. 한도에 도달하면 Actions 검사·배포가 중단될 수 있으며 EC2는 마지막 성공 버전을 유지한다. 실제 사용료는 GitHub Billing에서 확인한다.
 
@@ -78,13 +78,13 @@ GitHub Actions는 매번 정확한 커밋의 서버 배포 도구를 전달하�
 ## 중지와 실패 확인
 
 ```powershell
-gh workflow disable ec2-dev.yml --repo woongtopia/fire-lane
-# 다시 켠 뒤 현재 dev의 성공한 검사로만 재시도
-gh workflow enable ec2-dev.yml --repo woongtopia/fire-lane
-gh workflow run ec2-dev.yml --ref dev --repo woongtopia/fire-lane
+gh variable set EC2_DEV_DEPLOY_PAUSED --body true --repo woongtopia/fire-lane
+# EC2 배포 재개 후 현재 dev의 검증된 커밋으로 재시도
+gh variable set EC2_DEV_DEPLOY_PAUSED --body false --repo woongtopia/fire-lane
+gh workflow run pr-conflict.yml --ref dev -f operation=ec2 --repo woongtopia/fire-lane
 ```
 
-중지는 다음 배포를 막는다. 이미 진행 중인 서비스 교체를 강제로 취소하지 않는다. Actions 실행 로그에서 게이트·배포 결과를 보고, 상세 단계는 해당 EC2의 비공개 SSM 명령 결과와 `/etc/firelane/dev-deploy-state.json`의 `commit`·`release`·`image`·`previous`를 확인한다. 배포 로그에 `.env`·Compose 확장 설정·토큰·서명 URL을 출력하지 않는다. 현재 API가 정상인지를 먼저 확인하고, 수동 복구가 필요하면 state의 이전 릴리스·이미지와 동일한 Compose 프로젝트·기존 env 파일로 api·edge만 재생성한다. `docker compose down -v`나 새로운 project name을 사용하지 않는다.
+이 저장소 변수는 다음 EC2 배포부터 적용되며, 지정 승인과 Pages 작업은 계속 실행된다. 이미 진행 중인 서비스 교체를 강제로 취소하지 않는다. Actions 실행 로그에서 게이트·배포 결과를 보고, 상세 단계는 해당 EC2의 비공개 SSM 명령 결과와 `/etc/firelane/dev-deploy-state.json`의 `commit`·`release`·`image`·`previous`를 확인한다. 배포 로그에 `.env`·Compose 확장 설정·토큰·서명 URL을 출력하지 않는다. 현재 API가 정상인지를 먼저 확인하고, 수동 복구가 필요하면 state의 이전 릴리스·이미지와 동일한 Compose 프로젝트·기존 env 파일로 api·edge만 재생성한다. `docker compose down -v`나 새로운 project name을 사용하지 않는다.
 
 `schema_changed_manual_backup_migration_required`는 state가 가리키는 릴리스와 새 묶음의 마이그레이션 파일 지문이 다르면 발생한다. 실제 DB revision은 별도로 확인한다. DB만 올리고 이전 state를 유지하면 같은 차단이 반복된다. 기존 릴리스 파일을 덮어 지문을 맞추거나 실행·검증 전 새 SHA로 state를 앞당기지 않는다. 위 순서로 실제 기준 릴리스를 확인한 뒤 최신 dev를 자동 배포하고, Actions·SSM 성공과 state·실행 이미지·화면 경로의 일치를 대조한다. `already_current`는 현재 버전의 상태 확인이며 새 SHA로 교체됐다는 증거는 아니다. 이 수동 기준 갱신 순서는 운영 절차이며 자동 검사가 대신 수행하지 않는다.
 

@@ -62,8 +62,8 @@ def _verdict_rule() -> list[str]:
 # 1. 자동화가 부르는 도구가 상세 실행 안내에 있는가
 # ─────────────────────────────────────────────────────────────
 
-CALLERS = (".github/workflows/contract.yml", ".github/workflows/pages.yml",
-           ".github/workflows/dev-pages.yml", ".github/workflows/pr-conflict.yml",
+CALLERS = (".github/workflows/contract.yml", ".github/workflows/pr-conflict.yml",
+           ".github/workflows/ecs-main-release.yml",
            "tools/verify.sh", "tools/ship.py")
 
 

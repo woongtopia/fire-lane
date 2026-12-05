@@ -1,49 +1,44 @@
-# GIS ↔ UI 계약 및 공통 개발 환경 검증
-#
-# 값(폭·판정)은 실측 후 바뀐다. 구조는 안 바뀐다. 그 경계를 여기서 지킨다.
-#
-# 브랜치 운영과 원격 적용 상태의 정본은 MASTER §12다.
-# nav·roi·3d·infra는 각 담당자만 자기 파트에 직접 push한다.
-# push 트리거는 main·dev만 본다. part/**·feat/** 는 dev 대상 PR(Draft 포함)의
-# pull_request 트리거에서 검사한다. 2026-10-23까지는 push와 PR 양쪽에 걸려
-# PR이 열린 파트 push 한 번에 같은 커밋을 두 번 검사했고, 조직의 Actions
-# 월 2,000분을 두 배 속도로 썼다(DECISIONS §342). 검사를 끄는 것이 아니라 중복을 뺀다.
-#
-# contract-shared: 전 경로의 공통 검사.
-# contract-strict: CODEOWNERS의 # !strict 태그가 붙은 경로의 엄격 검사.
-# 소유자 수로 검사 강도를 추론하지 않으며 tools/owned_paths.py가 태그를 읽는다.
-#
-# 원격 필수 체크는 main에 shared·strict, dev에 shared·strict·dev-designated-review다.
-# 네 파트는 검사·PR을 push 차단 조건으로 두지 않되 CI 실패는 그대로 알린다.
-# 정식 Pages의 소스는 main이고 검증된 dev 지도는 별도 /dev/ 경로에 게시한다.
-name: contract
-
-# ★ 브리핑 코멘트를 달려면 필요하다. 나머지는 읽기만 한다 —
-#   최소 권한으로 둔다.
-permissions:
-  contents: read
-  pull-requests: write
-  issues: read
-
-# ★ 같은 PR에 연달아 push하면 이전 실행을 취소한다. main·dev push는
-#   dev-pages가 성공 기록을 읽으므로 취소하지 않고 순서대로 돈다.
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
+# main·dev push와 PR 열기·변경·재개에서 공통·엄격 검사가 기존 필수 체크 이름을 발행한다.
+# part/3d push에서는 차량 파일을 확인한다. PR 준비·초안·종료와 dev 리뷰는 무권한 신호를 보낸다.
+# 신호·차량 전용 실행의 건너뛴 잡은 보호 브랜치의 필수 체크와 다른 이름을 쓴다.
+name: 검사
 on:
   push:
-    branches: [main, dev]
+    branches: [main, dev, part/3d]
   pull_request:
     branches: [main, dev, 'part/**', 'feat/**']
-    # ★ edited 가 없으면 본문을 고쳐도 검사가 다시 돌지 않는다.
-    #   실패 메시지는 편집하면 다시 돈다고 안내하므로 그 안내가 거짓이 된다.
-    types: [opened, synchronize, reopened, edited]
+    types: [opened, synchronize, reopened, edited, ready_for_review, converted_to_draft, closed]
+  pull_request_review:
+    types: [submitted, dismissed, edited]
+
+permissions: {}
+
+# PR의 이전 검사와 차량 전용 push는 취소한다. 배포에 쓰는 main·dev push는 끝까지 실행한다.
+# 리뷰와 PR 상태 변경 신호에는 실행별 그룹을 부여해 진행 중인 검사와 독립적으로 전달한다.
+concurrency:
+  group: >-
+    ${{ github.workflow }}-${{ github.event_name }}-${{
+      (github.event_name == 'pull_request_review' ||
+       contains(fromJSON('["ready_for_review","converted_to_draft","closed"]'), github.event.action))
+      && github.run_id || github.ref }}
+  cancel-in-progress: >-
+    ${{ (github.event_name == 'pull_request' && contains(fromJSON('["opened","synchronize","reopened","edited"]'), github.event.action)) ||
+        (github.event_name == 'push' && github.ref == 'refs/heads/part/3d') }}
 
 jobs:
   # ── 전원 공통. 여기가 최소선이다 ─────────────────────────────
   contract-shared:
-    name: contract-shared
+    name: >-
+      ${{ ((github.event_name == 'pull_request' && contains(fromJSON('["opened","synchronize","reopened","edited"]'), github.event.action)) ||
+           (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev')))
+          && 'contract-shared' || '공통 검사 대상 외' }}
+    if: >-
+      (github.event_name == 'pull_request' && contains(fromJSON('["opened","synchronize","reopened","edited"]'), github.event.action)) ||
+      (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev'))
+    permissions:
+      contents: read
+      pull-requests: write  # PR 브리핑 댓글
+      issues: read          # 충돌 이력 조회
     runs-on: ubuntu-latest
     services:
       # 실제 자료가 없는 일회성 CI DB. 아래 비밀번호는 시험 전용 합성 값이다.
@@ -97,6 +92,9 @@ jobs:
         #   `checkout@v4` 는 fetch-depth 1 이라 히스토리가 없다. base 만
         #   따로 받아서 센다 — 전체를 받으면 CI 가 느려진다.
         if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_REF: ${{ github.head_ref }}
         run: |
           # ★ 2026-08-31. 처음엔 `--depth=50` 으로 base 만 얕게 받고
           #   `HEAD..FETCH_HEAD` 를 셌다. **270 이 나왔다.** checkout 이
@@ -106,17 +104,17 @@ jobs:
           #
           #   `--deepen` 으로 양쪽을 넓혀 merge-base 가 잡힐 때까지 받는다.
           #   못 찾으면 세지 않는다. **모를 때 막지 않는다.**
-          git fetch --no-tags --deepen=100 origin "+${{ github.base_ref }}:refs/remotes/origin/${{ github.base_ref }}" || true
-          git fetch --no-tags --deepen=100 origin "+${{ github.head_ref }}" || true
-          BASE=$(git merge-base HEAD "origin/${{ github.base_ref }}" 2>/dev/null || true)
+          git fetch --no-tags --deepen=100 origin "+$BASE_REF:refs/remotes/origin/$BASE_REF" || true
+          git fetch --no-tags --deepen=100 origin "+$HEAD_REF" || true
+          BASE=$(git merge-base HEAD "origin/$BASE_REF" 2>/dev/null || true)
           if [ -z "$BASE" ]; then
             echo "공통 조상을 못 찾았다 — 간극을 세지 않는다 (얕은 클론)"
             exit 0
           fi
-          N=$(git rev-list --count "$BASE..origin/${{ github.base_ref }}")
-          echo "이 브랜치는 ${{ github.base_ref }} 보다 $N 커밋 뒤처져 있다"
+          N=$(git rev-list --count "$BASE..origin/$BASE_REF")
+          echo "이 브랜치는 $BASE_REF 보다 $N 커밋 뒤처져 있다"
           if [ "$N" -ge 20 ]; then
-            echo "::error::$N 커밋 뒤처졌다. 머지 전에 base 를 받아라 — git merge origin/${{ github.base_ref }}"
+            echo "::error::$N 커밋 뒤처졌다. 머지 전에 base 를 받아라 — git merge origin/$BASE_REF"
             exit 1
           elif [ "$N" -ge 5 ]; then
             echo "::warning::$N 커밋 뒤처졌다. 아침에 base 를 받는 습관이 없으면 곧 대형 충돌이 난다"
@@ -294,7 +292,15 @@ jobs:
 
   # ── CODEOWNERS의 !strict 경로. 소유자 수와는 별개다 ──────────
   contract-strict:
-    name: contract-strict
+    name: >-
+      ${{ ((github.event_name == 'pull_request' && contains(fromJSON('["opened","synchronize","reopened","edited"]'), github.event.action)) ||
+           (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev')))
+          && 'contract-strict' || '엄격 검사 대상 외' }}
+    if: >-
+      (github.event_name == 'pull_request' && contains(fromJSON('["opened","synchronize","reopened","edited"]'), github.event.action)) ||
+      (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev'))
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -357,3 +363,86 @@ jobs:
           else
             echo "data/processed 없음 — 로컬에서 확인할 것"
           fi
+
+  vehicle-paths:
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/part/3d' && !github.event.deleted) ||
+      (github.event_name == 'pull_request' && github.base_ref == 'dev' &&
+       contains(fromJSON('["opened","synchronize","reopened","edited"]'), github.event.action))
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.paths.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: paths
+        name: 차량 검증 입력의 변경 확인
+        shell: bash
+        env:
+          BEFORE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          AFTER: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          range="$BEFORE..$AFTER"
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            range="$BEFORE...$AFTER"
+          fi
+          # 새 브랜치·강제 push 등 기준 커밋을 읽을 수 없는 경우에도 차량 검사는 실행한다.
+          if git rev-parse --verify --quiet "$BEFORE^{commit}" >/dev/null &&
+             git diff --quiet --no-renames "$range" -- \
+               .github/workflows/contract.yml .gitattributes pyproject.toml uv.lock sources.yaml \
+               scene3d/vehicles/ scene3d/data/building_ledger.csv scene3d/gis/generated/site.json \
+               scene3d/cctv/generated/cameras.json tools/encoding_check.py tests/test_scene3d_preserved_bytes.py; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  vehicle-models:
+    name: vehicle-models (${{ matrix.os }})
+    needs: vehicle-paths
+    if: needs.vehicle-paths.outputs.changed == 'true'
+    permissions:
+      contents: read
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # 고정 Python 3.12.7 배포본이 제공되는 Linux 환경을 사용한다.
+        os: [ubuntu-24.04, windows-latest]
+    env:
+      # Windows에서 보고된 Python 판을 양쪽에서 그대로 재현한다.
+      UV_PYTHON: '3.12.7'
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.7'
+      - uses: astral-sh/setup-uv@v3
+        with:
+          enable-cache: true
+          cache-dependency-glob: 'uv.lock'
+      - name: 잠금 의존성 설치
+        run: uv sync --locked
+      - name: 차량 생성·치수·저장된 GLB 바이트 일치
+        run: uv run --locked python -m unittest discover -s scene3d/vehicles -p 'test_*.py' -q
+      - name: 인계 원본의 SHA-256 보존
+        run: uv run --locked pytest tests/test_scene3d_preserved_bytes.py -q
+
+  signal:
+    if: >-
+      (github.event_name == 'pull_request_review' && github.event.pull_request.base.ref == 'dev') ||
+      (github.event_name == 'pull_request' &&
+       contains(fromJSON('["ready_for_review","converted_to_draft","closed"]'), github.event.action))
+    permissions: {}
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - run: echo "Review event received; trusted workflow will read current GitHub state."

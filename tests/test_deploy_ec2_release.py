@@ -23,6 +23,7 @@ from types import SimpleNamespace
 import deploy_ec2_release as deployer
 import fetch_dev_release as fetcher
 import pytest
+import yaml
 from package_ec2_team import _copy_sources
 
 OLD = "a" * 40
@@ -773,10 +774,11 @@ def test_service_checks_share_one_deadline_instead_of_full_timeout_per_call(serv
 def test_transfer_build_check_and_rollback_budget_fits_remote_and_workflow_timeouts():
     root = Path(__file__).resolve().parents[1]
     dispatcher = (root / "tools/dispatch_ec2_deploy.py").read_text(encoding="utf-8")
-    workflow = (root / ".github/workflows/ec2-dev.yml").read_text(encoding="utf-8")
+    workflow = yaml.load((root / ".github/workflows/pr-conflict.yml").read_text(encoding="utf-8"),
+                         Loader=yaml.BaseLoader)
     remote_seconds = int(re.search(r'"executionTimeout":\s*\["(\d+)"\]', dispatcher)[1])
     poll_seconds = int(re.search(r"POLL_SECONDS = (\d+)", dispatcher)[1])
-    workflow_seconds = int(re.search(r"timeout-minutes: (\d+)", workflow)[1]) * 60
+    workflow_seconds = int(workflow["jobs"]["ec2-dev"]["timeout-minutes"]) * 60
     retry_checks = (deployer.SERVICE_CHECK_ATTEMPTS * deployer.SERVICE_CHECK_SECONDS
                     + (deployer.SERVICE_CHECK_ATTEMPTS - 1) * deployer.SERVICE_RETRY_SECONDS)
     worst_case = (fetcher.CONTAINER_LOOKUP_SECONDS + len(fetcher.FILES) * fetcher.OBJECT_TRANSFER_SECONDS
