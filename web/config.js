@@ -11,11 +11,13 @@
 const CONFIG = {
 
   /* V-World 배경.
+     ★ 키를 바꿀 곳은 아래 key 한 줄뿐이다. 따옴표 안의 값만 바꾼다.
+       sources.yaml 의 basemap.key 는 값을 다시 적지 않고 이 줄을 가리킨다.
      &domain= 이 등록 URL 과 문자열까지 같아야 타일이 나온다.
      WMTS 축 순서는 {z}/{y}/{x} 다. {z}/{x}/{y} 로 쓰면 타일이 어긋난다. */
   vworld: {
-    key    : "95E47552-4B32-36AB-885B-E9DC3FCB5352",
-    enabled: true,           // 2026-09-01 woongtopia.github.io 등록 완료
+    key    : "6AC5DAA5-7732-4988-B4C1-47585194EF68",
+    enabled: true,           // 키의 서비스 주소가 배포 주소(woongtopia.github.io)로 등록돼 있어야 한다
   },
 
   /* 지도·범례 판정 색상. color는 공통값, lightColor는 라이트 전용값이다.

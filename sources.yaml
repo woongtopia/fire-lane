@@ -2518,7 +2518,7 @@ pending:
 # ── 배경지도 (다운로드 아님, 런타임 타일) ───────────────────
 basemap:
   provider: V-World
-  key: 95E47552-4B32-36AB-885B-E9DC3FCB5352
+  key: web/config.js 의 vworld.key 한 곳에 적는다 (여기에 값을 다시 적지 않는다)
   service_url: 등록 필요 (Netlify 배포 후)
   tiles:
     base: https://api.vworld.kr/req/wmts/1.0.0/{KEY}/Base/{z}/{y}/{x}.png

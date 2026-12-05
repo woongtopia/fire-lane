@@ -319,9 +319,7 @@ def test_every_pages_workflow_preserves_the_dev_subsite():
             for step in job.get("steps", [])
         )
     }
-    assert {name for name, _ in pages_jobs} == {
-        "pages.yml", "dev-pages.yml", "docs.yml", "proposal.yml"
-    }
+    assert set(pages_jobs) == {("pages.yml", "deploy"), ("dev-pages.yml", "deploy")}
 
     for (name, _), job in pages_jobs.items():
         site = ".production/web" if name == "dev-pages.yml" else "web"
@@ -350,27 +348,23 @@ def test_every_pages_workflow_preserves_the_dev_subsite():
                 assert "repository" not in step["with"]
 
 
-@pytest.mark.parametrize("name", ["pages.yml", "docs.yml", "proposal.yml"])
-def test_production_workflows_only_publish_main(name: str):
-    workflow = _workflow(name)
-    assert workflow["on"]["push"]["branches"] == ["main"]
+def test_production_workflow_publishes_main_map_and_document_changes():
+    workflow = _workflow("pages.yml")
+    assert workflow["name"] == "Pages · 공개 사이트"
+    assert set(workflow["on"]) == {"push", "workflow_dispatch"}
+    push = workflow["on"]["push"]
+    assert push["branches"] == ["main"]
+    assert {"web/**", "docs/MASTER.md", "tools/render_workflow.py",
+            "docs/proposal.docx", "tools/stage_pages.py"} <= set(push["paths"])
+
     # A manual run on dev is skipped and must not replace a pending Pages deployment.
     assert "concurrency" not in workflow
-    for job in workflow["jobs"].values():
-        if not any(
-            step.get("uses", "").startswith("actions/deploy-pages@")
-            for step in job.get("steps", [])
-        ):
-            continue
-        assert "github.ref == 'refs/heads/main'" in job["if"]
-        assert job["concurrency"] == {"group": "pages", "cancel-in-progress": "false"}
-        checkout = next(
-            step for step in job["steps"]
-            if step.get("uses", "").startswith("actions/checkout@")
-        )
-        assert checkout["with"]["ref"] == "main"
-    if name == "pages.yml":
-        assert workflow["name"] == "정식 지도 배포"
+    job = workflow["jobs"]["deploy"]
+    assert job["if"] == "github.ref == 'refs/heads/main'"
+    assert job["concurrency"] == {"group": "pages", "cancel-in-progress": "false"}
+    checkout = next(step for step in job["steps"]
+                    if step.get("uses", "").startswith("actions/checkout@"))
+    assert checkout["with"] == {"ref": "main", "persist-credentials": "false"}
 
 
 def test_deploy_figure_lists_every_workflow():
@@ -383,7 +377,7 @@ def test_deploy_figure_lists_every_workflow():
 
 def test_dev_workflow_only_runs_on_dev_contract_success_or_manual_dev():
     workflow = _workflow("dev-pages.yml")
-    assert workflow["name"] == "개발자용 지도 배포"
+    assert workflow["name"] == "Pages · 개발 지도"
     assert set(workflow["on"]) == {"workflow_run", "workflow_dispatch"}
     # No follow-up after production deployment, and no main push trigger.
     assert workflow["on"]["workflow_run"] == {
