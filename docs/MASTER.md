@@ -1925,7 +1925,7 @@ GitHub의 `mergeable=false`만 충돌로 기록하고, `null`은 계산 중이�
 두 경로를 한 배포 파일 묶음으로 만드는 것이며 **dev 코드를 main에 병합하는
 작업이 아니다.** 정식 배포 완료를 계기로 개발 Action을 다시 실행하지 않는다.
 
-**임시 Actions 정책(2026-12-05, DECISIONS §468).** 통합 워크플로가 `main`에 오르기 전까지 `main`의 옛 `Dev designated review`·`PR 충돌 기록`은 `pull_request_target`으로 시작한다. 이 이벤트는 기본 브랜치의 워크플로 파일을 쓰고 공개 저장소 기본 정책이 차단하므로, 저장소 Actions 정책 ID 23982로 `.github/workflows/pr-conflict.yml`과 `main`에만 남은 옛 지정 승인 워크플로 파일에 `pull_request_target`·`push`·`workflow_run`·`workflow_dispatch`·`schedule`을 허용해 두었다. 이벤트 규칙은 허용 목록이라 통합 워크플로의 `schedule`도 넣었다. 통합 워크플로가 `main`에 반영된 뒤 정책을 삭제한다. 확인은 `gh api repos/woongtopia/fire-lane/actions/policies`로 하며, 저장소 설정이라 코드 검사가 강제하지 못한다.
+**임시 Actions 정책(2026-12-05, DECISIONS §468).** 통합 워크플로가 `main`에 오르기 전까지 `main`의 옛 `Dev designated review`·`PR 충돌 기록`은 `pull_request_target`으로 시작한다. 이 이벤트는 기본 브랜치의 워크플로 파일을 쓰고 공개 저장소 기본 정책이 차단하므로, 저장소 Actions 정책 ID 23982로 `.github/workflows/pr-conflict.yml`과 `main`에만 남은 옛 지정 승인 워크플로 파일에 `pull_request_target`·`push`·`workflow_run`·`workflow_dispatch`·`schedule`을 허용해 두었다. 이벤트 규칙은 허용 목록이라 통합 워크플로의 `schedule`도 넣었다. 통합 워크플로가 `main`에 반영된 2026-12-05 20:23에 정책을 삭제해 현재 저장소에 Actions 정책은 없다. 확인은 `gh api repos/woongtopia/fire-lane/actions/policies`로 하며, 저장소 설정이라 코드 검사가 강제하지 못한다.
 
 검사 완료와 리뷰 신호를 받으려면 통합 워크플로가 저장소 기본 브랜치(`main`)에 있어야 한다. 개발 Pages·EC2 작업은 검사에 성공한 커밋을 전달받아 `dev`에서 실행한다. 전환 중에는 `dev`의 `PR 관리·개발 배포`에서 지정 승인과 개발 배포를 각각 수동 실행할 수 있다.
 `github-pages` 배포 환경은 두 브랜치를 허용해야 한다. 예전 `gis` 허용은 2026-10-21 삭제했다(DECISIONS §314).
