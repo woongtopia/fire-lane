@@ -698,25 +698,30 @@ def _supported_base(repo: str, pr: dict) -> bool:
         target in {"main", "dev"} or target.startswith(("part/", "feat/")))
 
 
+def _run_checks_pr_head(run: dict, pr: dict) -> bool:
+    """The run checked this PR's own branch: same source repo and branch, at its head or merge ref."""
+    head = pr.get("head") or {}
+    same_source = ((head.get("repo") or {}).get("full_name") == run["head_repository"]["full_name"]
+                   and head.get("ref") == run["head_branch"])
+    return same_source and run["head_sha"] in (head.get("sha"), pr.get("merge_commit_sha"))
+
+
 def _matches_run_pr(repo: str, run: dict, pr: dict) -> bool:
     if not _supported_base(repo, pr):
         return False
-    target, head = pr["base"]["ref"], pr.get("head") or {}
+    target = pr["base"]["ref"]
     if run.get("pull_requests") and not any(
         isinstance(row, dict) and row.get("number") == pr.get("number")
         and (row.get("base") or {}).get("ref", target) == target
         for row in run["pull_requests"]
     ):
         return False
-    source_repo = run["head_repository"]["full_name"]
-    same_source = ((head.get("repo") or {}).get("full_name") == source_repo
-                   and head.get("ref") == run["head_branch"])
-    sha = run["head_sha"]
-    if same_source and sha in (head.get("sha"), pr.get("merge_commit_sha")):
+    if _run_checks_pr_head(run, pr):
         return True
     # After a merge, GitHub can identify the merged base commit instead of the head.
     return (pr.get("state") == "closed" and bool(pr.get("merged") or pr.get("merged_at"))
-            and sha == pr.get("merge_commit_sha") and source_repo == repo and run["head_branch"] == target)
+            and run["head_sha"] == pr.get("merge_commit_sha")
+            and run["head_repository"]["full_name"] == repo and run["head_branch"] == target)
 
 
 def _workflow_run_numbers(api, repo: str, event: dict) -> list[int]:
@@ -737,7 +742,7 @@ def _workflow_run_numbers(api, repo: str, event: dict) -> list[int]:
     if not isinstance(linked, list):
         raise ConflictError("검사 실행의 연결 PR 목록을 확인할 수 없다.")
     if linked:
-        numbers = set()
+        matched = {}
         for row in linked:
             number = row.get("number") if isinstance(row, dict) else None
             if type(number) is not int or number <= 0:
@@ -749,7 +754,7 @@ def _workflow_run_numbers(api, repo: str, event: dict) -> list[int]:
                 raise ConflictError("검사 실행에 다른 저장소의 PR이 연결돼 있다.")
             pr = api.request("GET", f"{path}/pulls/{number}")
             if isinstance(pr, dict) and pr.get("number") == number and _matches_run_pr(repo, run, pr):
-                numbers.add(number)
+                matched[number] = pr
     else:
         # GitHub may omit linked PRs for forks. The commit endpoint may itself
         # omit an unmerged closed PR, so look up that exact source branch too.
@@ -764,10 +769,16 @@ def _workflow_run_numbers(api, repo: str, event: dict) -> list[int]:
             if head_repo == repo:
                 raise
             candidates = [pr for pr in candidates if (pr.get("head") or {}).get("sha") == run["head_sha"]]
-        numbers = {pr["number"] for pr in candidates if _matches_run_pr(repo, run, pr)}
-    if len(numbers) > 1:
+        matched = {pr["number"]: pr for pr in candidates if _matches_run_pr(repo, run, pr)}
+    if len(matched) > 1:
+        # A dev → main PR's run has the dev tip as its head, and that commit is also the
+        # merge commit of the part → dev PR that produced it. Keep the PR the run checked.
+        checked = {number: pr for number, pr in matched.items() if _run_checks_pr_head(run, pr)}
+        if len(checked) == 1:
+            matched = checked
+    if len(matched) > 1:
         raise ConflictError("같은 검사 커밋에 여러 PR이 연결돼 대상을 특정할 수 없다.")
-    return list(numbers)
+    return list(matched)
 
 
 def _event_numbers(api, repo: str, event: dict, explicit: int | None) -> list[int]:
