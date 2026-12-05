@@ -11977,3 +11977,13 @@ AI가 폭을 산출하지 못했을 때 사람의 판단 버튼도 막히던 조
 검사 완료 이벤트는 저장소 기본 브랜치에서 실행된다. 개발 Pages와 EC2는 성공한 `dev` 커밋을 받아 각자 `dev`에서 실행해 배포 환경과 AWS의 브랜치 조건을 유지한다. 공개 지도와 개발 지도는 같은 Pages 배포 대기열에서 전체 사이트를 준비한다. [실행 조건과 수동 작업](MASTER.md#12-7-자동으로-도는-것)
 
 강제자 — [지정 승인·충돌 작업](../tests/test_pr_conflict_workflow.py) · [개발 EC2](../tests/test_ec2_dev_workflow.py) · [운영 ECS](../tests/test_ecs_main_release.py) · [Pages](../tests/test_pages_preservation.py)
+
+## 468. 통합 워크플로가 main에 오르기 전까지 pull_request_target 허용 정책을 임시로 둔다
+
+> 2026-12-05 · [PR #544](https://github.com/woongtopia/fire-lane/pull/544)
+
+저장소는 2026-11-30부터 공개이고 기본 브랜치는 `main`이다(사용자 결정). 공개 저장소 기본 정책이 `pull_request_target`을 차단해 12월 4일부터 `Dev designated review`·`PR 충돌 기록`의 PR 이벤트 실행이 시작 단계에서 실패했다. 이 이벤트는 PR의 base가 아니라 기본 브랜치의 워크플로 파일을 쓴다(base가 `dev`인 PR #544에서 `main`의 `PR 충돌 기록`이 실행된 것으로 확인). 2026-12-05 19:22 저장소 Actions 정책 ID 23982를 등록해 `.github/workflows/dev-review.yml`·`pr-conflict.yml`에 `pull_request_target`·`push`·`workflow_run`·`workflow_dispatch`를 허용했고, 그 뒤 두 워크플로의 PR 이벤트 실행이 성공으로 바뀌었다.
+
+같은 날 dev에 병합된 §467의 통합 워크플로는 `pull_request_target` 대신 `검사`의 실행 요청과 30분 간격 `schedule`을 쓴다. 이벤트 규칙은 대상 워크플로의 허용 목록이어서 정책을 그대로 두면 통합 워크플로가 `main`에 오른 뒤 `schedule`이 막힌다. 사용자 결정으로 19:44에 허용 목록에 `schedule`을 추가했고(`PUT`, 이름·대상·enforcement는 그대로), 통합 워크플로가 `main`에 반영된 뒤 정책을 삭제한다. 그때 이 절에 삭제 일시를 덧붙인다. 같은 문제를 고치던 `dev-pages.yml`·`ec2-dev.yml`의 relay 초안은 §467의 `dispatch-dev`가 같은 일을 하므로 올리지 않았다. 조회·삭제: `gh api repos/woongtopia/fire-lane/actions/policies`, `gh api -X DELETE repos/woongtopia/fire-lane/actions/policies/23982`. [임시 정책 안내](MASTER.md#12-7-자동으로-도는-것)
+
+강제자 — 없음(저장소 설정). 정책의 존재·내용은 위 조회 명령과 Actions 기록의 `pull_request_target`·`schedule` 실행 결과로 확인한다.

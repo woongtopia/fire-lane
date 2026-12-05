@@ -126,7 +126,7 @@ LLM 에 붙일 때는 관련 이슈·변경 이유·검토 위치·산출물과 
 
 - [ ] `git config core.hooksPath .githooks` 를 이 기계에서 한 번 쳤다
 - [ ] 아침에 `git pull --ff-only` 로 원격을 받았다
-- [ ] base 브랜치가 맞다 — 파트 → `dev` · 릴리즈 → `main` (infra·3d·nav·roi는 각 담당자가 자기 파트에 직접 push, 파트 CI는 알림용)
+- [ ] base 브랜치가 맞다 — 파트 → `dev` · 릴리즈 → `main` (infra·3d·nav·roi는 각 담당자가 자기 파트에 직접 push, 파트 CI는 알림용). 기본 브랜치가 `main`이라 `gh pr create`에는 `--base dev`를 명시한다
 - [ ] CI 초록불. 빨간불이면 **실패 메시지를 끝까지 읽었다** (고치는 법이 그 안에 있다)
 </details>
 
