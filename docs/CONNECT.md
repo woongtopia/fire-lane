@@ -16,10 +16,13 @@
 
 | 대상 | 주소 | 비고 |
 | --- | --- | --- |
-| 화면과 공통 API(로컬) | `http://127.0.0.1:8080` | Compose `web`. 화면과 `/api/v1`이 같은 주소에서 만난다. nginx가 `/api/v1`을 `api`로 넘긴다 |
+| 운영 관제 화면 | [GIS 지도](https://firelane.co.kr/) | main 릴리스를 배포하는 ECS 서비스 |
+| GitHub Pages 정적 지도 | [main](https://woongtopia.github.io/fire-lane/) · [dev 검수](https://woongtopia.github.io/fire-lane/dev/) | 정적 웹 파일로 지도를 제공한다 |
+| GIS 개발 서버(로컬) | `http://127.0.0.1:8000/` | 저장소 루트에서 `uv run python tools/serve.py`를 실행한 PC에서 연다. 로컬 사진 분석 경로는 `/api/local-segmentation`·`/api/road-widths`다 |
+| GIS 화면과 공통 API(로컬) | `http://127.0.0.1:8080` | Compose `web`. 화면과 `/api/v1`이 같은 주소에서 만난다. nginx가 `/api/v1`을 `api`로 넘긴다 |
 | 공통 API 직접 호출(로컬) | `http://127.0.0.1:8001` | Compose `api`. `python -m firelane_api`로 직접 띄워도 같은 포트 |
 | PostgreSQL(로컬) | `127.0.0.1:15432` | Compose `db`. 계정·권한은 [API 실행 안내](../infra/api/README.md#공통-api를-로컬-docker에서-실행) |
-| 로컬 사진 분석·3D 촬영 저장 | `http://127.0.0.1:8000` 기본, 시연은 `--scene3d 8011` | `tools/serve.py`. `/api/local-segmentation`·`/api/road-widths`는 같은 PC용 개발 경로이며 공통 API가 아니다. 촬영 저장은 nginx `/api/scene3d/`가 여기로 넘긴다 |
+| 3D 촬영 저장(로컬) | `http://127.0.0.1:8011` | `uv run python tools/serve.py --scene3d 8011`로 실행한다. Compose 웹에서 촬영을 저장하려면 [로컬 촬영 연결 설정](../infra/web/compose.local-scene3d-capture.yml)을 함께 적용한다 |
 | 공통 API(팀 HTTPS) | `https://<재웅이 전달한 이름>/api/v1` | 2026-10-26에 추가한 HTTPS 연결 방식을 아래 신규 팀 서버에서도 이어 사용한다. 인증 방식별 헤더는 §2를 따른다. 주소·공인 IP·SSH 키는 저장소·채팅에 붙이지 않는다. 발급·갱신은 [API 안내의 HTTPS 절](../infra/api/README.md#팀원-https-api-주소ec2), 결정은 DECISIONS §368 |
 | 팀 EC2(HTTPS) | Git 제외 `.secrets/ec2-team-site.json`의 주소 | 2026-10-27 신규 EC2 복구·배포. 최초 GIS `/`·3D `/scene3d/integrated/`·API 점검 `/api-check.html`은 팀 화면 로그인, `/api/v1`은 개인 Bearer 인증을 썼다. 11/3 dev `6c1f0770`·DB `b250c46c0794`를 반영해 팀원 4명은 팀 로그인 한 번으로 화면과 `/api/v1`을 함께 쓰며 멘토 계정은 제거했다(DECISIONS §399). 11/3 PR #403의 공개 시연 모드와 11/5 dev `02494eb2`·DB `c361d57d1805`·B2 모델까지 반영돼 현재는 로그인 없이 GIS·3D·`/api/v1`을 쓴다(EXP-20261105-08). 접속값은 저장소·채팅에 붙이지 않는다. [팀 화면 안내](../infra/api/README.md#ec2-팀-전용-gis3d-화면), DECISIONS §398 |
 
@@ -60,10 +63,10 @@ uv run --no-sync python tools/api_tokens.py list --token-file .secrets/api_token
 
 | 담당 | 역할 | 데이터셋 | 토큰 ID |
 | --- | --- | --- | --- |
+| 진욱 | reviewer | real·simulation | `trial-wlsdnr052475` |
 | 지혜 | reviewer | real·simulation | `trial-marscoolcat` |
 | 가연 | reviewer | real·simulation | `trial-gayeoniii` |
 | 가연 분석 작업자 | worker | real·simulation | `trial-gayeoniii-worker` |
-| 진욱 | reviewer | real·simulation | `trial-wlsdnr052475` |
 
 10/22 발급 trial 토큰은 모두 reviewer·real·simulation이며 reviewer는 operator 권한을 포함한다.
 
@@ -260,9 +263,9 @@ GIS 화면(PR #335)은 공유 모드에서 `POST /analysis-jobs`와 `GET /roads/
 
 | 담당 | 기존 기능에 연결할 부분 |
 | --- | --- |
-| 지혜 | 도착지 직선거리 반경 150m 안에서 안전 경로가 지나는 도로를 찍는 CCTV 방향만 골라(2026-11-06 결정 [#416](https://github.com/woongtopia/fire-lane/issues/416), 구현 전에는 150m 안 전부) `POST /api/v1/capture-requests`. 새 `context_id`에 현재 시나리오·차량·지정 탭을 연결하고 진행·사진·결과 조회, 도로색·경로 갱신과 취소 처리. #448에서는 현재 경로 도로를 먼저 `road_segment_ids`에 넣고, 경로에서 빠진 차단 도로도 차례로 재확인한다. 이후 회차는 새로 계산한 경로를 사용한다 |
-| 진욱 | 지정 탭·시나리오의 대기 요청을 조회·확보하고 기존 CCTV→방향→도로 매핑으로 촬영. 기존 `/photos` 등록 뒤 사진 ID를 먼저 보고하고 분석 흐름의 진행·완료·실패를 방향별 보고. 회차에 `road_segment_ids`가 있으면 그 도로를 찍는 방향만 촬영 |
 | 재웅 | 09 §2.2의 접수·목록·단건·갱신 API, 인증·버전·요청 상태·만료 처리(로컬 구현). 진욱·지혜와 탭 ID 전달 방식과 수령·처리 제한시간(기본값 120초·600초) 확정 |
+| 진욱 | 지정 탭·시나리오의 대기 요청을 조회·확보하고 기존 CCTV→방향→도로 매핑으로 촬영. 기존 `/photos` 등록 뒤 사진 ID를 먼저 보고하고 분석 흐름의 진행·완료·실패를 방향별 보고. 회차에 `road_segment_ids`가 있으면 그 도로를 찍는 방향만 촬영 |
+| 지혜 | 도착지 직선거리 반경 150m 안에서 안전 경로가 지나는 도로를 찍는 CCTV 방향만 골라(2026-11-06 결정 [#416](https://github.com/woongtopia/fire-lane/issues/416), 구현 전에는 150m 안 전부) `POST /api/v1/capture-requests`. 새 `context_id`에 현재 시나리오·차량·지정 탭을 연결하고 진행·사진·결과 조회, 도로색·경로 갱신과 취소 처리. #448에서는 현재 경로 도로를 먼저 `road_segment_ids`에 넣고, 경로에서 빠진 차단 도로도 차례로 재확인한다. 이후 회차는 새로 계산한 경로를 사용한다 |
 | 가연 | 새 사진의 내용·조건을 비교해 유효한 성공 결과만 재사용. 변경·비교 불가면 분석하고 실패와 재사용 출처를 보고 |
 
 **2026-11-20 #462 D1 로컬 연결.** 3D는 기존 사진별 `capture_ms`·`registration_ms`·`analysis_ms`를 회차 PUT의 items로 보내고, 서버는 같은 항목에 보존·응답하며 종료·취소 때 `capture_photo_timing` 로그를 남긴다. 선택 정수 ms(0~3,600,000), 미측정 null, 과거 항목의 생략 허용이다. 등록은 사진 선보고 응답까지, 분석은 그 이후 결과 확인까지로 대기·재시도를 포함한다. 세부 규칙은 [09 §2.2](../outputs/09_API명세서.md#destination-capture-contract)와 [공유 시간 계약](../src/contracts/capture_timing.schema.json)을 따른다. 서버 수신부를 먼저 배포하고 3D 송신자를 반영한다. 서버의 10초 KPI·GIS 표시 참고 시간은 유지하며, dev 반영·공용 회차 실측 대조는 아직 별도다.

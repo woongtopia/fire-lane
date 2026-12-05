@@ -47,7 +47,7 @@ GENERATED_DIR = "web/data"
 def test_repo_index_html_has_no_baked_stamp():
     """저장소의 index.html 에는 ?v=BUILD 만 있어야 한다.
 
-    실제 해시는 배포 시점에 `.github/workflows/pages.yml` 이 찍는다.
+    실제 해시는 공개·개발 Pages 배포 작업이 찍는다.
     """
     s = (ROOT / "web/index.html").read_text(encoding="utf-8")
     baked = re.findall(r"\?v=([0-9a-fA-F]{8})\b", s)

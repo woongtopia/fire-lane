@@ -329,10 +329,10 @@
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-200 text-slate-700">
-            <tr><td class="p-2.5">네비 · 우지혜</td><td class="p-2.5">part/nav 동기화</td><td class="p-2.5">공통 경로 · 비교 · 내비</td><td class="p-2.5">직접 push, 통합 PR은 dev</td></tr>
-            <tr><td class="p-2.5">ROI · 이가연</td><td class="p-2.5">part/roi 동기화</td><td class="p-2.5">ROI · 폭 판정 · GIS</td><td class="p-2.5">직접 push, 통합 PR은 dev</td></tr>
+            <tr><td class="p-2.5">인프라 · 김재웅</td><td class="p-2.5">part/infra 동기화</td><td class="p-2.5">PM · 일정 관리 · 신고별 관제 판단 저장 API·DB · 배포</td><td class="p-2.5">직접 push, 통합 PR은 dev</td></tr>
             <tr><td class="p-2.5">3D · 백진욱</td><td class="p-2.5">part/3d 동기화</td><td class="p-2.5">장면 · 모델 · 편집 · 캡처</td><td class="p-2.5">직접 push, 통합 PR은 dev</td></tr>
-            <tr><td class="p-2.5">인프라 · 김재웅</td><td class="p-2.5">part/infra 동기화</td><td class="p-2.5">PM · 일정 관리 · 인프라 · 배포</td><td class="p-2.5">직접 push, 통합 PR은 dev</td></tr>
+            <tr><td class="p-2.5">GIS 경로 · 우지혜</td><td class="p-2.5">part/nav 동기화</td><td class="p-2.5">안전 경로 하나와 거리 표시 · 관제자 판단 반영·재계산</td><td class="p-2.5">직접 push, 통합 PR은 dev</td></tr>
+            <tr><td class="p-2.5">사진 분석 · 이가연</td><td class="p-2.5">part/roi 동기화</td><td class="p-2.5">사진의 통행폭 추정 · 차량별 통행 판정과 근거 표시</td><td class="p-2.5">직접 push, 통합 PR은 dev</td></tr>
           </tbody>
         </table>
       </div>
@@ -391,7 +391,7 @@
             <span class="text-[10px] bg-white border border-sky-200 text-sky-700 px-1.5 py-0.5 rounded font-bold">Staging</span>
           </div>
           <div class="text-[11px] text-slate-700 space-y-0.5 font-sans">
-            <div>&bull; <b>누가:</b> nav(우지혜) / roi(이가연) / 3d(백진욱) / infra(김재웅)</div>
+            <div>&bull; <b>누가:</b> infra(김재웅) / 3d(백진욱) / nav(우지혜) / roi(이가연)</div>
             <div>&bull; <b>머지 방식:</b> 파트에 직접 push / 선택한 feat 작업은 Squash 가능 / dev 통합은 Merge Commit</div>
             <div>&bull; <b>수명:</b> 영구 · 네 파트 모두 담당자만 직접 push · CI는 알림 · 강제 push·삭제 방지</div>
           </div>
@@ -576,11 +576,11 @@ export FIRE_LANE_INBOX=/mnt/c/Users/&lt;사용자명&gt;/Downloads</pre>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs text-slate-600 pt-1">
           <div class="bg-slate-50 p-3 rounded border border-slate-200">
             <b class="text-slate-900 block mb-1">자기 파트 브랜치의 동기화</b>
-            nav·roi·3d·infra 모두 담당자가 최신 원격 파트를 받은 뒤 dev를 로컬 merge하고 자기 파트에 직접 push합니다. dev·main 통합은 PR과 contract-shared·contract-strict 통과가 필요합니다.
+            infra·3d·nav·roi 모두 담당자가 최신 원격 파트를 받은 뒤 dev를 로컬 merge하고 자기 파트에 직접 push합니다. dev·main 통합은 PR과 contract-shared·contract-strict 통과가 필요합니다.
           </div>
           <div class="bg-slate-50 p-3 rounded border border-slate-200">
             <b class="text-slate-900 block mb-1">파트별 브랜치</b>
-            네비: <code>part/nav</code> | ROI: <code>part/roi</code> | 3D: <code>part/3d</code> | 인프라: <code>part/infra</code>
+            인프라 <code>part/infra</code> | 3D <code>part/3d</code> | GIS 경로·사람 검토 <code>part/nav</code> | 사진 분석·판정 <code>part/roi</code>
           </div>
         </div>
       </div>
@@ -632,7 +632,7 @@ git push origin part/3d
 
       <div class="border border-slate-200 rounded-lg p-3.5 bg-white shadow-sm flex items-center justify-between text-xs" data-slot="12-8c" data-canon="MASTER §12-8c">
         <div class="text-blue-900">
-          <b>파트 통합 PR 담당 (§12-8c):</b> <code class="font-mono">part/* &rarr; dev</code> PR은 각 담당자(네비 우지혜, ROI 이가연, 3D 백진욱, 인프라 김재웅)가 올립니다. 기능 연결은 관련 담당자가 함께 확인하며 PM이 전체 코드 통합을 맡지 않습니다.
+          <b>파트 통합 PR 담당 (§12-8c):</b> <code class="font-mono">part/* &rarr; dev</code> PR은 각 담당자(인프라 김재웅, 3D 백진욱, GIS 경로·사람 검토 우지혜, 사진 분석·판정 이가연)가 올립니다. 기능 연결은 관련 담당자가 함께 확인하며 PM이 전체 코드 통합을 맡지 않습니다.
         </div>
         <span class="canon-tag ml-2 shrink-0">정본: MASTER §12-8c</span>
       </div>
@@ -1054,14 +1054,9 @@ git push -u origin feat/3d-revert   # PR 로 되돌린다</pre>
         </div>
         <div class="space-y-2 font-mono text-[11px]">
           <div class="bg-slate-50 p-2.5 rounded border border-slate-200">
-            <span class="text-sky-700 font-bold block">ROI / GIS 이가연</span>
-            <span class="text-slate-700 font-sans block mt-0.5">경로: <code class="text-slate-900">src/firelane/, data/, web/, docs/</code></span>
-            <span class="text-slate-500 font-sans text-[10px]">데이터 파이프라인, 판정 알고리즘, 지도 UI</span>
-          </div>
-          <div class="bg-slate-50 p-2.5 rounded border border-slate-200">
-            <span class="text-orange-700 font-bold block">공통 경로 / 내비 우지혜</span>
-            <span class="text-slate-700 font-sans block mt-0.5">경로: <code class="text-slate-900">src/firelane/seg/graph.py, src/firelane/seg/vehicle.py, tools/route_probe.py, web/data/route_vehicle.json</code> (GIS 공동 소유)</span>
-            <span class="text-slate-500 font-sans text-[10px]">차량 제약, 그래프, 후보 경로, 경로 평가 · 공통 계약은 CODEOWNERS 기준</span>
+            <span class="text-emerald-700 font-bold block">김재웅 · PM·일정 관리·인프라·배포</span>
+            <span class="text-slate-700 font-sans block mt-0.5"><code class="text-slate-900">src/firelane_api/</code>, <code class="text-slate-900">infra/</code></span>
+            <span class="text-slate-500 font-sans text-[10px]">신고별 관제 판단을 저장하는 서버 API·테이블 구현, 공통 실행 환경과 배포 운영</span>
           </div>
           <div class="bg-slate-50 p-2.5 rounded border border-slate-200">
             <span class="text-purple-700 font-bold block">3D 장면 / 편집 / 캡처 백진욱</span>
@@ -1069,9 +1064,14 @@ git push -u origin feat/3d-revert   # PR 로 되돌린다</pre>
             <span class="text-slate-500 font-sans text-[10px]">자료·도로·건물·차량·CCTV·렌더링</span>
           </div>
           <div class="bg-slate-50 p-2.5 rounded border border-slate-200">
-            <span class="text-emerald-700 font-bold block">PM / 일정 관리 / 인프라 / 배포 김재웅</span>
-            <span class="text-slate-700 font-sans block mt-0.5">서버 환경·Terraform·배포 운영 · 파일 소유권은 CODEOWNERS 기준</span>
-            <span class="text-slate-500 font-sans text-[10px]">일정 관리, 인프라 구성과 배포 환경 운영</span>
+            <span class="text-orange-700 font-bold block">우지혜 · GIS 경로·사람 검토</span>
+            <span class="text-slate-700 font-sans block mt-0.5"><code class="text-slate-900">web/js/ui/route.js</code>, 이가연과 함께 검토하는 <code class="text-slate-900">src/firelane/seg/graph.py</code></span>
+            <span class="text-slate-500 font-sans text-[10px]">GIS에서 관제 판단을 입력·조회하고, 같은 신고 링크로 복원한 판단을 경로 재계산에 반영</span>
+          </div>
+          <div class="bg-slate-50 p-2.5 rounded border border-slate-200">
+            <span class="text-sky-700 font-bold block">이가연 · 사진 분석·통행 판정</span>
+            <span class="text-slate-700 font-sans block mt-0.5"><code class="text-slate-900">web/js/road-roi.js</code>, 우지혜와 함께 검토하는 <code class="text-slate-900">web/js/road-assessment/</code></span>
+            <span class="text-slate-500 font-sans text-[10px]">사진에서 통행폭을 추정하고 차량별 판정·분석 근거를 제공하는 화면·API·저장 담당</span>
           </div>
         </div>
       </div>
@@ -1172,7 +1172,7 @@ uv run python tools/docnum_check.py      # 문서가 적은 숫자 ↔ 산출물
       },
       part: {
         title: "Rule: refs/heads/part/** (Staging)",
-        desc: "• 목적: 파트별 작업 저장 브랜치<br>• nav/roi/3d/infra: 각 담당자만 자기 파트에 직접 push<br>• 파트 CI: 결과 알림용, PR·필수 검사 없음<br>• 공통 규칙: 강제 push·삭제 방지<br>• dev 통합: PR·필수 검사 후 Merge Commit"
+        desc: "• 목적: 파트별 작업 저장 브랜치<br>• infra/3d/nav/roi: 각 담당자만 자기 파트에 직접 push<br>• 파트 CI: 결과 알림용, PR·필수 검사 없음<br>• 공통 규칙: 강제 push·삭제 방지<br>• dev 통합: PR·필수 검사 후 Merge Commit"
       }
     };
 

@@ -79,6 +79,11 @@ def resolve_commit(event_name: str, event: dict, repository: str, get=github) ->
     elif event_name == "workflow_dispatch":
         if os.environ.get("GITHUB_REF") != "refs/heads/dev":
             raise DispatchError("Manual deployment must run from dev")
+        if os.environ.get("GITHUB_SHA") != head:
+            return None
+        expected_sha = event.get("inputs", {}).get("verified_sha")
+        if expected_sha and expected_sha != head:
+            return None
         query = urllib.parse.urlencode({"branch": "dev", "event": "push", "status": "success",
                                         "head_sha": head, "per_page": 100})
         runs = get(f"/repos/{repository}/actions/workflows/contract.yml/runs?{query}")

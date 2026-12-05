@@ -137,10 +137,13 @@ def check_git(R: Report) -> None:
     push_b, pr_b = ci_branches("push"), ci_branches("pull_request")
     if not pr_b:
         R.bad("CI 트리거", "contract.yml 에 pull_request 트리거가 없다")
+    elif "dev" in pr_b and branch_covered(br, pr_b & WORK_BRANCHES):
+        note = f"dev 대상 PR에서 {br} 공통·엄격 검사를 실행한다 — Draft PR을 열어 둔다"
+        if br == "part/3d" and br in push_b:
+            note += ". 차량 관련 파일을 바꾸면 push에서도 차량 검사를 실행한다"
+        R.ok("CI 트리거", note)
     elif branch_covered(br, push_b):
         R.ok("CI 트리거", f"push 로 {br} 를 본다")
-    elif "dev" in pr_b and branch_covered(br, pr_b & WORK_BRANCHES):
-        R.ok("CI 트리거", f"dev 대상 PR 에서 {br} 를 본다 — Draft PR 을 열어 둔다")
     else:
         R.bad("CI 트리거",
               f"{br} 는 push 트리거({', '.join(sorted(push_b))}) 도 "

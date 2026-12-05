@@ -815,8 +815,8 @@ def main():
     #   index.html 주석이 이미 정답을 적어놨다 —
     #     "저장소에 커밋된 상태에서는 문자 그대로 BUILD 이고,
     #      그래도 동작한다(쿼리는 파일 조회에 영향 없음)"
-    #   저장소는 BUILD 로 두고 **배포 시점에** 찍는다(.github/workflows/
-    #   pages.yml). 값은 view.json 의 build 를 그대로 쓴다 — 여기서 이미
+    #   저장소는 BUILD 로 두고 **배포 시점에** Pages 작업이 찍는다.
+    #   값은 view.json 의 build 를 그대로 쓴다 — 여기서 이미
     #   썼고 data.js 가 읽는 그 값이다.
     #
     #   ★ 경계는 경로로 갈린다. 생성물은 web/data/ 안에서 끝나야 하고

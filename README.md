@@ -16,20 +16,19 @@
 
 | 목적 | 열기 |
 |---|---|
-| 정식 지도 | [지도 열기](https://woongtopia.github.io/fire-lane/) |
-| dev 통합 내용 검수 | [개발 지도 열기](https://woongtopia.github.io/fire-lane/dev/) |
+| 운영 관제 지도 | [FireLane 열기](https://firelane.co.kr/) |
+| 정적 지도 보기 | [main 지도](https://woongtopia.github.io/fire-lane/) · [dev 지도](https://woongtopia.github.io/fire-lane/dev/) |
 | 협업 절차 확인 | [협업 방침](https://woongtopia.github.io/fire-lane/workflow.html) · [상황별 플레이북](https://woongtopia.github.io/fire-lane/playbook.html) |
 | 기존 기획 검토본 확인 | [기획서 화면](https://woongtopia.github.io/fire-lane/proposal.html) — 최신 요구는 PRD·outputs 참고 |
 
-정식 지도와 개발 지도는 배포 기준이 다르다. 실행 환경·모델이 필요한 사진 AI와
-DB/API 기능은 정적 지도만 열어서는 모두 실행되지 않는다.
+GitHub Pages는 `main`과 `dev`의 정적 지도를 제공한다. 사진 분석과 공통 API를 사용하는 관제 흐름은 운영 관제 지도에서 확인한다.
 [배포 기준](docs/MASTER.md#12-7-자동으로-도는-것)과 [웹 실행 안내](web/README.md#실행)를 확인한다.
 
 ## 현재 개발 상태
 
 | 영역 | 구현·확인 범위와 남은 일 |
 |---|---|
-| GIS·경로 | 도로 표시, 출발·도착·차량 선택과 경로 비교. [화면 동작](web/README.md#실행) |
+| GIS·경로 | 출발·도착·차량에 맞는 GIS 안전 경로 하나와 실제 거리를 표시한다. 이번 신고의 통행 판단을 서버에 저장해 경로를 다시 계산하고, 같은 신고 링크에서 판단을 복원한다. [화면 동작](web/README.md#실행) |
 | 사진 AI | CCTV 사진 등록·로컬 저장과 공통 API의 사진 조회·분석을 연결. [사진 등록과 실행](web/README.md#사진-등록과-로컬-저장) |
 | 3D | 작업별 편집 도구, 시나리오 파일·서버 보관함, 요청 CCTV 방향별 촬영·사진 등록. [실행·검증 범위](scene3d/README.md) |
 | 공통 API | 사진 등록·조회·분석 접수·결과 조회 기반. 3D·GIS의 전체 연결은 [통합 작업 #342](https://github.com/woongtopia/fire-lane/issues/342)에서 확인. [실행 안내](infra/api/README.md) |
@@ -50,13 +49,11 @@ git config core.hooksPath .githooks
 uv run python tools/serve.py
 ```
 
-브라우저에서 [로컬 지도](http://127.0.0.1:8000/)를 연다.
-파일을 직접 더블클릭하지 않고 개발 서버로 접속한다.
+개발 서버를 실행한 PC의 브라우저에서 `http://127.0.0.1:8000/`을 열면 GIS 지도가 표시된다.
 
 이 단계는 웹 확인용이다. AI 모델·원천 데이터·DB·토큰은 필요한 기능에 맞춰 별도로 준비한다.
-잠금 파일·설치 조건은 [개발 환경 준비](docs/MASTER.md#14-1-받자마자-한-번),
-사진 AI는 [웹 안내](web/README.md#로컬-사진-ai-실행),
-DB→API→웹 연결은 [로컬 시연 순서](infra/api/README.md#로컬-시연-순서db--api--웹--분석-작업자)를 따른다.
+설치 조건은 [개발 환경 준비](docs/MASTER.md#14-1-받자마자-한-번)에서, 사진 AI 설정은 [웹 안내](web/README.md#로컬-사진-ai-실행)에서 확인한다.
+지도와 공통 API를 함께 쓰려면 [로컬 시연 순서](infra/api/README.md#로컬-시연-순서db--api--웹--분석-작업자)에 따라 Docker Compose를 실행한 뒤 `http://127.0.0.1:8080/`을 연다.
 
 ## 필요한 문서 찾기
 
@@ -79,10 +76,10 @@ DB→API→웹 연결은 [로컬 시연 순서](infra/api/README.md#로컬-시�
 
 | 담당 | 현재 역할 | 작업 브랜치 |
 |---|---|---|
-| 이가연 | 사진 분석·통행 판정과 관련 화면·API·저장 | `part/roi` |
-| 우지혜 | 경로 추천·사람 검토와 관련 화면·API·저장 | `part/nav` |
-| 백진욱 | 3D 장면·가상 촬영·실험 환경 | `part/3d` |
 | 김재웅 | PM·일정 관리·인프라·배포 | `part/infra` |
+| 백진욱 | 3D 장면·가상 촬영·실험 환경 | `part/3d` |
+| 우지혜 | 경로 추천·사람 검토와 관련 화면·API·저장 | `part/nav` |
+| 이가연 | 사진 분석·통행 판정과 관련 화면·API·저장 | `part/roi` |
 
 기존 GIS는 오창준의 GIS 데이터·지도 시각화와 우지혜의 UI·사이드바 구현을 바탕으로 함께 구축했다.
 현재 담당과 기존 기여 이력은 [MASTER 역할](docs/MASTER.md#8-역할)에 보존한다.

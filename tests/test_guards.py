@@ -537,35 +537,21 @@ def test_ci_watches_the_working_branch():
       `[main]` 단독으로 되돌아가 있었다(2026-08-23 발견).
 
       README · MASTER · CODEOWNERS 는 `gis` 를 정본 브랜치로 적고
-      pages.yml 은 `[main, gis]` 를 배포한다. contract 만 main 을 보면
+      당시 배포 대상은 `[main, gis]` 였다. contract 만 main 을 보면
       **PR 이 검사 없이 머지된다** — 검사가 죽었는데 초록불이 뜨는,
       이 저장소가 계속 겪은 바로 그 모양이다.
     """
-    import re
-    ci = (ROOT / ".github/workflows/contract.yml").read_text(encoding="utf-8")
-    pages = (ROOT / ".github/workflows/pages.yml").read_text(encoding="utf-8")
+    import yaml
 
-    def lists(txt):
-        """`branches: [...]` 선언을 **하나씩** 낸다.
+    def triggers(filename):
+        path = ROOT / ".github/workflows" / filename
+        return yaml.load(path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)["on"]
 
-        ★ 합집합으로 보면 안 된다. contract.yml 에는 push 와 pull_request
-          두 개가 있고, 둘 중 하나만 gis 를 빠뜨려도 그쪽 이벤트가 검사를
-          비껴간다. 합집합 검사는 그것을 통과시킨다 — 실제로 이 테스트를
-          처음 쓸 때 그렇게 짰다가 역검증에서 걸렸다.
-        """
-        return [{b.strip() for b in m.split(",")}
-                for m in re.findall(r"branches:\s*\[([^\]]+)\]", txt)]
-
-    ci_lists = lists(ci)
-    pg_b = set().union(*lists(pages)) if lists(pages) else set()
-    assert ci_lists, "contract.yml 에 branches 선언이 없다"
-    for i, b in enumerate(ci_lists):
-        missing = pg_b - b
-        assert not missing, (
-            f"배포는 {sorted(pg_b)} 에서 도는데 contract.yml 의 트리거 "
-            f"{i + 1}번은 {sorted(b)} 만 본다.\n"
-            f"  검사를 비껴가는 브랜치: {sorted(missing)}\n"
-            "  pages.yml 이 배포하는 브랜치는 push · pull_request 양쪽에서 봐야 한다.")
+    deploy_branches = set(triggers("pr-conflict.yml")["push"]["branches"])
+    ci = triggers("contract.yml")
+    for event in ("push", "pull_request"):
+        missing = deploy_branches - set(ci[event]["branches"])
+        assert not missing, f"{event} 검사에 없는 배포 브랜치: {sorted(missing)}"
 
 
 def test_docs_point_at_the_real_package():
@@ -757,10 +743,12 @@ def test_local_verify_covers_ci():
     ci = (ROOT / ".github/workflows/contract.yml").read_text(encoding="utf-8")
     vs = (ROOT / "tools/verify.sh").read_text(encoding="utf-8")
 
-    # 현재 CI와 로컬은 같은 잠금 파일의 전체 extras를 설치한다.
-    # 오래된 모사 단계 이름 대신 실제 설치 명령과 잠금 사용을 대조한다.
-    ci_sync = [line.strip().removeprefix("run: ").split()
-               for line in ci.splitlines() if line.strip().startswith("run: uv sync ")]
+    # 로컬 전체 검사와 공통·엄격 잡은 같은 extras를 설치한다. 차량 매트릭스는 전용 환경을 쓴다.
+    import yaml
+
+    jobs = yaml.load(ci, Loader=yaml.BaseLoader)["jobs"]
+    ci_sync = [step["run"].split() for job in ("contract-shared", "contract-strict")
+               for step in jobs[job]["steps"] if step.get("run", "").startswith("uv sync ")]
     local_sync = [line.split()[line.split().index("uv"):]
                   for line in vs.splitlines() if line.startswith("step ") and " uv sync " in line]
     assert ci_sync and local_sync, "CI와 로컬의 uv 설치 명령을 찾지 못했다"
@@ -2186,29 +2174,18 @@ def test_verify_covers_every_ci_job():
       말이라 잡 이름과 다를 수 있다. 대신 **각 잡이 실제로 부르는 명령**이
       `verify.sh` 어딘가에 있는지를 본다.
     """
-    import re
-    yml = (ROOT / ".github/workflows/contract.yml").read_text(encoding="utf-8")
-    vfy = (ROOT / "tools/verify.sh").read_text(encoding="utf-8")
+    import yaml
 
-    jobs = re.findall(r"^  ([a-z][\w-]*):\n    name:", yml, re.M)
-    assert jobs, "contract.yml 에서 잡을 못 찾았다"
+    workflow = (ROOT / ".github/workflows/contract.yml").read_text(encoding="utf-8")
+    jobs = yaml.load(workflow, Loader=yaml.BaseLoader)["jobs"]
+    verify = (ROOT / "tools/verify.sh").read_text(encoding="utf-8")
 
-    # 잡마다 "이것이 로컬에도 있어야 한다" 는 표식
-    NEEDS = {
-        "contract-strict": "owned_paths.py",
-        "contract-shared": "pytest",
-    }
-    miss = [f"{j} → verify.sh 에 `{k}` 가 없다"
-            for j, k in NEEDS.items() if j in jobs and k not in vfy]
-    assert not miss, (
-        "verify.sh 가 CI 잡을 다 안 돈다\n" + "\n".join("  · " + m for m in miss)
-        + "\n\n  로컬 검증이 CI 의 부분집합이면 '내 기계에서는 됐는데' 가 나온다.")
-
-    unknown = [j for j in jobs if j not in NEEDS]
-    assert not unknown, (
-        f"CI 에 새 잡이 생겼다 — {', '.join(unknown)}\n"
-        "  verify.sh 에 같은 검사를 넣고 위 NEEDS 에 표식을 등재해라.\n"
-        "  등재하지 않으면 그 잡은 로컬에서 재현되지 않는다.")
+    # 차량 OS 매트릭스와 GitHub 이벤트 처리는 별도의 workflow 회귀 검사에서 확인한다.
+    supplemental = {"vehicle-paths", "vehicle-models", "signal"}
+    commands = {"contract-strict": "owned_paths.py", "contract-shared": "pytest"}
+    assert set(jobs) - supplemental == set(commands)
+    for job, command in commands.items():
+        assert command in verify, f"{job} → verify.sh 에 {command} 가 없다"
 
 
 def test_strict_lint_args_have_one_home():
@@ -2383,7 +2360,7 @@ def test_ci_checks_one_push_once():
 
       검사를 끄는 것이 아니다. dev 로 올라가는 코드는 전부 PR 을 거치므로
       pull_request 한 번이 검사 범위를 덮는다. push 는 PR 이 없는 main·dev
-      만 본다 — dev push 의 성공 기록은 dev-pages 가 읽는다.
+      검사하며 part/3d push는 차량 입력 변경만 검사한다.
 
     ★ 연달아 push 하면 이전 PR 실행은 취소한다. main·dev push 는 취소하지
       않는다 — 성공 기록이 배포 조건이라 빠진 커밋이 생기면 안 된다.
@@ -2398,8 +2375,8 @@ def test_ci_checks_one_push_once():
         return {b.strip().strip("\"'") for b in m.group(1).split(",")}
 
     ci = (ROOT / ".github/workflows/contract.yml").read_text(encoding="utf-8")
-    assert trigger(ci, "push") == {"main", "dev"}, (
-        "contract 의 push 트리거는 main·dev 만 본다. 파트·feat 는 PR 에서 검사한다.")
+    assert trigger(ci, "push") == {"main", "dev", "part/3d"}, (
+        "전체 검사는 main·dev push와 PR에서, 차량 검사는 part/3d push에서도 실행한다.")
     assert {"main", "dev", "part/**", "feat/**"} <= trigger(ci, "pull_request"), (
         "pull_request 트리거가 파트·feat 를 안 보면 검사 없이 dev 에 올라간다.")
 

@@ -98,14 +98,13 @@ def test_unknown_reasons_fit_canvas(monkeypatch, include_reviewed_side_road):
         assert "별도 골목" in {node.text for node in svg.findall("svg:text", ns)}
 
 
-def test_deploy_lists_all_eight_integrated_workflows(tmp_path, monkeypatch):
-    """승인·충돌 워크플로를 합친 여덟 항목이 Actions 상자와 화면 안에 들어간다."""
-    names = ("contract", "dev-pages", "dev-review-signal", "dev-review",
-             "docs", "pages", "pr-conflict", "proposal")
+def test_deploy_lists_workflow_menu_names(tmp_path, monkeypatch):
+    """워크플로의 표시 이름이 파일명과 달라도 Actions 상자 안에 들어간다."""
+    names = ("검사", "PR 관리·개발 배포", "운영 릴리스")
     workflows = tmp_path / ".github/workflows"
     workflows.mkdir(parents=True)
-    for name in names:
-        (workflows / f"{name}.yml").write_text(f"name: {name}\n", encoding="utf-8")
+    for i, name in enumerate(names):
+        (workflows / f"workflow-{i}.yml").write_text(f"name: {name}\n", encoding="utf-8")
     (tmp_path / "docker-compose.yml").write_text("services:\n  web:\n  etl:\n", encoding="utf-8")
     monkeypatch.setattr(render_figures, "ROOT", tmp_path)
 

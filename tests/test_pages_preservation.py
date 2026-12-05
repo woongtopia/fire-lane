@@ -31,10 +31,11 @@ def test_encoding_result_survives_cp949(monkeypatch):
 
 
 def test_production_deployment_prepares_the_complete_site_before_upload():
-    workflow = yaml.load((ROOT / ".github/workflows/pages.yml").read_text(encoding="utf-8"),
+    workflow = yaml.load((ROOT / ".github/workflows/pr-conflict.yml").read_text(encoding="utf-8"),
                          Loader=yaml.BaseLoader)
-    assert workflow["permissions"]["actions"] == "read"
-    steps = workflow["jobs"]["deploy"]["steps"]
+    job = workflow["jobs"]["pages-public"]
+    assert job["permissions"]["actions"] == "read"
+    steps = job["steps"]
     upload_index = next(i for i, step in enumerate(steps)
                         if step.get("uses", "").startswith("actions/upload-pages-artifact@"))
     assert steps[upload_index]["with"]["path"] == "web"

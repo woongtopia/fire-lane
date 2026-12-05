@@ -319,10 +319,12 @@ def test_every_pages_workflow_preserves_the_dev_subsite():
             for step in job.get("steps", [])
         )
     }
-    assert set(pages_jobs) == {("pages.yml", "deploy"), ("dev-pages.yml", "deploy")}
+    assert set(pages_jobs) == {("pr-conflict.yml", "pages-public"), ("pr-conflict.yml", "pages-dev")}
 
-    for (name, _), job in pages_jobs.items():
-        site = ".production/web" if name == "dev-pages.yml" else "web"
+    for (_, name), job in pages_jobs.items():
+        site = ".production/web" if name == "pages-dev" else "web"
+        assert job["concurrency"] == {"group": "pages", "cancel-in-progress": "false", "queue": "max"}
+        assert job["permissions"] == {"actions": "read", "contents": "read", "pages": "write", "id-token": "write"}
         steps = job["steps"]
         assert any(
             step.get("uses") == "./.github/actions/dev-pages-source" for step in steps
@@ -349,59 +351,106 @@ def test_every_pages_workflow_preserves_the_dev_subsite():
 
 
 def test_production_workflow_publishes_main_map_and_document_changes():
-    workflow = _workflow("pages.yml")
-    assert workflow["name"] == "Pages · 공개 사이트"
-    assert set(workflow["on"]) == {"push", "workflow_dispatch"}
-    push = workflow["on"]["push"]
-    assert push["branches"] == ["main"]
-    assert {"web/**", "docs/MASTER.md", "tools/render_workflow.py",
-            "docs/proposal.docx", "tools/stage_pages.py"} <= set(push["paths"])
-
-    # A manual run on dev is skipped and must not replace a pending Pages deployment.
+    workflow = _workflow("pr-conflict.yml")
     assert "concurrency" not in workflow
-    job = workflow["jobs"]["deploy"]
-    assert job["if"] == "github.ref == 'refs/heads/main'"
-    assert job["concurrency"] == {"group": "pages", "cancel-in-progress": "false"}
+    gate = workflow["jobs"]["pages-changes"]
+    assert gate["permissions"] == {"contents": "read"}
+    for required in ("github.ref == 'refs/heads/main'", "inputs.operation == 'pages'",
+                     "github.event_name == 'push'", "!github.event.deleted"):
+        assert required in gate["if"]
+    assert gate["steps"][0]["with"]["fetch-depth"] == "0"
+    assert gate["steps"][0]["with"]["ref"] == "${{ github.event.after }}"
+    assert "github.event_name == 'workflow_dispatch' && 'true'" in gate["outputs"]["publish"]
+    job = workflow["jobs"]["pages-public"]
+    assert job["name"] == "Pages · 공개 사이트"
+    assert job["needs"] == "pages-changes"
+    assert job["if"] == "needs.pages-changes.outputs.publish == 'true'"
     checkout = next(step for step in job["steps"]
                     if step.get("uses", "").startswith("actions/checkout@"))
     assert checkout["with"] == {"ref": "main", "persist-credentials": "false"}
 
 
+def test_public_pages_path_filter_uses_whole_push_and_handles_missing_history(tmp_path):
+    """Run the Actions diff against a real repo, including initial pushes and deletions."""
+    bash = shutil.which("bash")
+    git_bash = Path("C:/Program Files/Git/bin/bash.exe")
+    if os.name == "nt" and git_bash.is_file():
+        bash = str(git_bash)
+    if not bash:
+        pytest.skip("the Actions path filter requires Bash")
+    steps = _workflow("pr-conflict.yml")["jobs"]["pages-changes"]["steps"]
+    step = next(step for step in steps if step.get("id") == "changed")
+    assert step["shell"] == "bash"
+    script = step["run"].encode("utf-8")
+    env = {**os.environ, "GIT_AUTHOR_NAME": "Test", "GIT_COMMITTER_NAME": "Test",
+           "GIT_AUTHOR_EMAIL": "test@example.invalid", "GIT_COMMITTER_EMAIL": "test@example.invalid"}
+
+    def git(*args):
+        return subprocess.check_output(["git", *args], cwd=tmp_path, env=env, text=True).strip()
+
+    def commit():
+        git("add", "-A")
+        git("commit", "-qm", "change")
+        return git("rev-parse", "HEAD")
+
+    def check(before, after, expected):
+        result = subprocess.run([bash, "--noprofile", "--norc", "-s"], input=script, cwd=tmp_path,
+                                env={**env, "BEFORE": before, "AFTER": after, "GITHUB_OUTPUT": ".git/result"},
+                                capture_output=True, timeout=10)
+        output = tmp_path / ".git/result"
+        if expected is None:
+            assert result.returncode != 0
+            assert not output.exists()
+        else:
+            assert result.returncode == 0, result.stderr
+            assert output.read_text().strip() == f"publish={expected}"
+            output.unlink()
+
+    git("init", "-q")
+    (tmp_path / "README.md").write_text("outside", encoding="utf-8")
+    base = commit()
+    empty = "0" * 40
+    check(empty, base, "false")
+    check("1" * 40, base, None)
+    tip = base
+    for name in ("web/index.html", "docs/MASTER.md", "tools/render_workflow.py",
+                 "docs/proposal.docx", "tools/stage_pages.py"):
+        path = tmp_path / name
+        path.parent.mkdir(exist_ok=True)
+        path.write_text("included", encoding="utf-8")
+        new_tip = commit()
+        check(tip, new_tip, "true")
+        tip = new_tip
+    check(empty, tip, "true")
+    (tmp_path / "README.md").write_text("another change", encoding="utf-8")
+    unrelated = commit()
+    check(tip, unrelated, "false")
+    check(base, unrelated, "true")
+    (tmp_path / "web/index.html").unlink()
+    check(unrelated, commit(), "true")
+
+
 def test_deploy_figure_lists_every_workflow():
     figure = (ROOT / "docs" / "figures" / "deploy.svg").read_text(encoding="utf-8")
     for workflow in (ROOT / ".github" / "workflows").glob("*.yml"):
-        assert f">{workflow.stem}<" in figure, (
+        assert f">{_workflow(workflow.name)['name']}<" in figure, (
             f"deploy figure silently omits {workflow.name}"
         )
 
 
-def test_dev_workflow_only_runs_on_dev_contract_success_or_manual_dev():
-    workflow = _workflow("dev-pages.yml")
-    assert workflow["name"] == "Pages · 개발 지도"
-    assert set(workflow["on"]) == {"workflow_run", "workflow_dispatch"}
-    # No follow-up after production deployment, and no main push trigger.
-    assert workflow["on"]["workflow_run"] == {
-        "workflows": ["contract"], "types": ["completed"], "branches": ["dev"]
-    }
-    job = workflow["jobs"]["deploy"]
-    condition = " ".join(job["if"].split())
-    expected = " ".join("""
-        github.ref == 'refs/heads/dev' &&
-        (github.event_name == 'workflow_dispatch' ||
-        (github.event.workflow_run.event == 'push' &&
-        github.event.workflow_run.conclusion == 'success' &&
-        github.event.workflow_run.head_branch == 'dev' &&
-        github.event.workflow_run.head_repository.full_name == github.repository &&
-        github.event.workflow_run.path == '.github/workflows/contract.yml'))
-    """.split())
-    assert condition == expected
-    # Irrelevant or failed runs must not enter the shared Pages deployment queue.
-    assert "concurrency" not in workflow
-    assert job["concurrency"] == {"group": "pages", "cancel-in-progress": "false"}
+def test_dev_page_dispatch_requires_dev_and_only_publishes_its_verified_success():
+    job = _workflow("pr-conflict.yml")["jobs"]["pages-dev"]
+    assert job["name"] == "Pages · 개발 지도"
+    for required in ("github.event_name == 'workflow_dispatch'", "inputs.operation == 'pages'",
+                     "github.ref == 'refs/heads/dev'"):
+        assert required in job["if"]
+    for step in job["steps"]:
+        if step.get("uses", "").startswith(("actions/upload-pages-artifact@", "actions/deploy-pages@")):
+            assert step["if"] == "inputs.verified_sha == '' || inputs.verified_sha == steps.dev-source.outputs.sha"
 
 
 def test_dev_workflow_uses_main_as_production_source_not_default_branch_sha():
-    job = _workflow("dev-pages.yml")["jobs"]["deploy"]
+    job = _workflow("pr-conflict.yml")["jobs"]["pages-dev"]
     checkouts = {
         step["with"].get("path", "."): step["with"]
         for step in job["steps"]
