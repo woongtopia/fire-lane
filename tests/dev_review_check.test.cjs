@@ -359,12 +359,41 @@ test("잘못된 핸들·자기 지정·중복·혼합 없음·누락·중복 필
   assert.deepEqual(parseImpact("영향 담당자: @GAYEONIII\n영향 근거: API 소비자가 바뀐다.", KNOWN, POLICY.primary), ["gayeoniii"]);
 });
 
+test("변경 파일이 없는 이력 동기화 PR도 작성자별 지정 승인을 요구하고 이유에 그 사실을 남긴다", async () => {
+  // v0.14 릴리스의 main→dev 흡수 PR #550은 파일 차이 0이라 이 검사가 구조적으로 실패했다(DECISIONS §469).
+  const own = ownPr({ changed_files: 0 });
+  const pending = harness({ pulls: [own], reviews: [], files: [] });
+  const result = await inspectPull({ ...pending, repo: context().repo, pr: own });
+  assert.equal(result.state, "failure");
+  assert.deepEqual(result.reviewers, [JIHYE]);
+  assert.ok(result.reason.startsWith("변경 파일 없음(이력 동기화). "));
+  assert.ok(result.reason.includes(`@${JIHYE}의 현재 커밋 승인이 필요합니다.`));
+  assert.equal(pending.calls.contents[0].ref, BASE); // 소유권은 여전히 기준 커밋의 CODEOWNERS로 읽는다
+  const approved = harness({ pulls: [own], reviews: [review({ user: { login: JIHYE } })], files: [] });
+  const ok = await inspectPull({ ...approved, repo: context().repo, pr: own });
+  assert.equal(ok.state, "success");
+  assert.ok(ok.reason.startsWith("변경 파일 없음(이력 동기화). "));
+  const other = pr({ changed_files: 0 });
+  const otherHarness = harness({ pulls: [other], reviews: [review()], files: [] });
+  const otherResult = await inspectPull({ ...otherHarness, repo: context().repo, pr: other });
+  assert.deepEqual(otherResult.reviewers, [POLICY.primary]);
+  assert.equal(otherResult.state, "success");
+  // 영향 선언 세 줄은 변경 파일이 없어도 그대로 필요하다.
+  await assert.rejects(inspectPull({
+    ...harness({ files: [] }), repo: context().repo, pr: ownPr({ changed_files: 0, body: "" }),
+  }));
+  // 파일 수와 목록이 어긋나면 여전히 전체 범위를 확인하지 못한 것으로 본다.
+  assert.deepEqual(changedPaths(ownPr({ changed_files: 0 }), []), []);
+  assert.throws(() => changedPaths(ownPr({ changed_files: 0 }), [{ filename: "a.py" }]));
+  assert.throws(() => changedPaths(ownPr({ changed_files: 1 }), []));
+});
+
 test("미소유·알 수 없는 소유권·누락된 파일·중복·3000개 초과는 독립으로 추정하지 않는다", () => {
   assert.throws(() => reviewersForImpact(ownPr(), ["new.py"], { known_owners: KNOWN, owners: { "new.py": [] } }));
   assert.throws(() => reviewersForImpact(ownPr(), ["new.py"], { known_owners: KNOWN, owners: { "new.py": ["@unknown"] } }));
   assert.throws(() => changedPaths(ownPr({ changed_files: 2 }), [{ filename: "a.py" }]));
   assert.throws(() => changedPaths(ownPr({ changed_files: 3001 }), []));
-  assert.throws(() => changedPaths(ownPr({ changed_files: 0 }), []));
+  assert.throws(() => changedPaths(ownPr({ changed_files: 1 }), []));
   assert.throws(() => changedPaths(ownPr(), [{ filename: "x.py", status: "renamed" }]));
   assert.throws(() => changedPaths(ownPr({ changed_files: 2 }), [{ filename: "a.py" }, { filename: "a.py" }]));
 });

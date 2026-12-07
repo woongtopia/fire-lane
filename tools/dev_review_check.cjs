@@ -88,8 +88,10 @@ function parseImpact(body, knownOwners, author) {
 }
 
 function changedPaths(pr, files) {
+  // 변경 파일 0개(main→dev 흡수처럼 병합 커밋만 있는 이력 동기화 PR)는 빈 목록으로 돌려준다.
+  // 경로가 없어도 작성자별 지정 승인은 그대로 받는다(DECISIONS §469).
   if (!Array.isArray(files) || !Number.isInteger(pr.changed_files)
-      || pr.changed_files < 1 || pr.changed_files > 3000 || files.length !== pr.changed_files) {
+      || pr.changed_files < 0 || pr.changed_files > 3000 || files.length !== pr.changed_files) {
     throw new PolicyError("PR의 변경 파일 전체를 확인하지 못했습니다(최대 3000개). PR 범위를 나누세요.");
   }
   const paths = new Set();
@@ -191,12 +193,14 @@ function evaluateReview(pr, reviews, reviewers) {
 
 async function inspectPull({ github, repo, pr, resolveOwnership = readOwnership }) {
   let reviewers;
+  let synchronization = false;
   {
     if (!pr.base?.sha) throw new Error("PR 기준 브랜치의 커밋을 확인하지 못했습니다.");
     const files = await github.paginate(github.rest.pulls.listFiles, {
       ...repo, pull_number: pr.number, per_page: 100,
     });
     const paths = changedPaths(pr, files);
+    synchronization = paths.length === 0;
     // 실행 코드는 신뢰 dev이며 소유권 데이터도 PR base의 정확한 커밋에서 읽는다.
     const { data } = await github.rest.repos.getContent({
       ...repo, path: ".github/CODEOWNERS", ref: pr.base.sha,
@@ -211,7 +215,10 @@ async function inspectPull({ github, repo, pr, resolveOwnership = readOwnership 
   const reviews = await github.paginate(github.rest.pulls.listReviews, {
     ...repo, pull_number: pr.number, per_page: 100,
   });
-  return { ...evaluateReview(pr, reviews, reviewers), reviews };
+  const result = evaluateReview(pr, reviews, reviewers);
+  // 변경 파일이 없어도 지정 승인 기준은 같다. 왜 승인이 필요한지 상태 설명에 남긴다.
+  if (synchronization) result.reason = `변경 파일 없음(이력 동기화). ${result.reason}`;
+  return { ...result, reviews };
 }
 
 function sameScope(before, after, includeFileCount = true) {
