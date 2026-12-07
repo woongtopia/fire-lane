@@ -11989,3 +11989,13 @@ AI가 폭을 산출하지 못했을 때 사람의 판단 버튼도 막히던 조
 **정리 완료(2026-12-05 20:23).** 통합 워크플로가 [PR #545](https://github.com/woongtopia/fire-lane/pull/545)(병합 커밋 312c5991, 20:22)로 `main`에 반영된 직후 정책 23982를 삭제했다(20:23, 남은 Actions 정책 0개). 전환 중에는 `main`의 옛 지정 승인 워크플로가 `dev`의 새 도구를 받아 실행하면서 `pull_request_target` 이벤트를 거부해 dev PR에 `dev-designated-review` 상태가 게시되지 않았다. 그래서 PR #544·#545는 사용자(저장소 소유자) 지시로 `trunk`·`release` 룰셋에 Repository admin 역할의 PR 한정 우회(`bypass_mode: pull_request`)를 임시로 두고 관리자 병합했다. 우회는 이 기록이 `main`에 반영된 직후 제거하며, 제거 여부는 룰셋의 `bypass_actors`가 빈 목록인지로 확인한다(`tools/ruleset_check.py`).
 
 강제자 — 없음(저장소 설정). 정책의 존재·내용은 위 조회 명령과 Actions 기록의 `pull_request_target`·`schedule` 실행 결과로 확인한다.
+
+## 469. 변경 파일이 없는 dev PR도 작성자별 지정 승인으로 판단한다
+
+> 2026-12-07 · [PR #551](https://github.com/woongtopia/fire-lane/pull/551)
+
+v0.14 운영 릴리스(태그 `v0.14`, main `a8b5b63c`) 뒤 §12-8b 3단계의 main→dev 흡수 [PR #550](https://github.com/woongtopia/fire-lane/pull/550)은 dev→main 병합 커밋만 들어오고 파일 차이가 0이었다. `tools/dev_review_check.cjs`의 범위 확인은 변경 파일 수가 1 미만이면 3000개 초과와 같은 실패로 보아 `dev-designated-review`를 "PR의 변경 파일 전체를 확인하지 못했습니다"로 게시했다. 이 상태는 `trunk` 룰셋의 필수 검사라 지정 리뷰어가 승인해도 병합할 수 없었다. 사용자(저장소 소유자·릴리즈 매니저) 지시로 `trunk` 룰셋에 Repository admin 역할의 PR 한정 우회(`bypass_mode: pull_request`)를 임시로 두고 `gh pr merge 550 --merge --admin`으로 병합한 직후 우회를 제거했다(§468과 같은 방식, `trunk`·`release` 모두 `bypass_actors` 빈 목록 확인). PR #550 자체는 `## 충돌 해결 기록` 절이 빠져 `pr_body_check`에 한 번 막혔고 본문을 보충해 `contract-shared`·`contract-strict`는 통과했다.
+
+변경 파일이 없는 PR은 범위를 확인하지 못한 것이 아니라 확인할 범위가 없는 것이다. 그래서 변경 파일 0개와 빈 목록이 일치하면 빈 경로 목록으로 받고, 작성자별 지정 리뷰어 1명(§12-6b, 재웅의 PR은 지혜, 그 외는 재웅)의 현재 커밋 승인을 그대로 요구한다. 지정 승인을 면제하는 선택지는 쓰지 않았다. 흡수 PR도 두 번째 눈이 보는 것이 3단계를 릴리즈 매니저의 PR로 둔 취지에 맞고, 작성자별 지정 규칙이 이미 있어 새 정책이 필요하지 않기 때문이다. 상태 설명 앞에는 "변경 파일 없음(이력 동기화)."을 붙여 승인이 왜 필요한지 보이게 한다. `tools/owned_paths.py`의 `resolve_paths`도 빈 목록을 거부하지 않고 owners·matched_patterns를 비운 채 known_owners만 돌려준다. 파일 수와 목록이 어긋나거나 3000개를 넘는 경우, 영향 선언 세 줄이 빠진 본문은 이전처럼 실패다. 다음 흡수 PR부터 관리자 우회 없이 지정 승인으로 병합한다. [릴리즈 절차 3단계](MASTER.md#12-8b-릴리즈-절차)
+
+강제자 — [지정 승인 회귀 검사](../tests/dev_review_check.test.cjs)의 "변경 파일이 없는 이력 동기화 PR도 작성자별 지정 승인을 요구하고 이유에 그 사실을 남긴다" · [소유권 조회 검사](../tests/test_owned_paths_review.py)의 `test_review_resolution_returns_known_owners_for_a_pr_without_changed_files`. 룰셋 우회 제거는 `tools/ruleset_check.py`가 `bypass_actors` 빈 목록으로 확인한다.
