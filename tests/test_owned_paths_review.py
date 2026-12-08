@@ -40,7 +40,15 @@ def test_review_resolution_uses_supplied_base_content_not_checkout(tmp_path, mon
     assert owned_paths.owners_of("src/new.py") == {"@checkout-owner"}
 
 
-@pytest.mark.parametrize("paths", [[], None, "a.py", [None], ["../x"], ["/x"], ["a/../x"],
+def test_review_resolution_returns_known_owners_for_a_pr_without_changed_files():
+    # main→dev 흡수처럼 병합 커밋만 있는 PR은 경로가 없다. 소유자는 비우고 known_owners만 준다(DECISIONS §469).
+    result = owned_paths.resolve_paths([], OWNERS)
+    assert result["owners"] == {}
+    assert result["matched_patterns"] == {}
+    assert result["known_owners"] == ["@diyon13", "@gayeoniii", "@marscoolcat"]
+
+
+@pytest.mark.parametrize("paths", [None, "a.py", [None], ["../x"], ["/x"], ["a/../x"],
                                   ["a\\x"], ["C:/x"], ["a//x"]])
 def test_review_resolution_rejects_invalid_path_input(paths):
     with pytest.raises(ValueError):

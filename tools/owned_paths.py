@@ -90,9 +90,13 @@ def owners_of(rel: str, parsed_rules=None) -> set[str]:
 
 
 def resolve_paths(paths: list[str], codeowners_text: str | None = None) -> dict:
-    """PR API에서 받은 경로의 소유권을 읽는다. 파일 존재 여부와 무관하다."""
-    if not isinstance(paths, list) or not paths:
-        raise ValueError("paths는 비어 있지 않은 경로 목록이어야 한다")
+    """PR API에서 받은 경로의 소유권을 읽는다. 파일 존재 여부와 무관하다.
+
+    빈 목록은 변경 파일이 없는 PR(main→dev 흡수 같은 이력 동기화)의 조회다.
+    owners·matched_patterns는 비우고 known_owners만 돌려준다(DECISIONS §469).
+    """
+    if not isinstance(paths, list):
+        raise ValueError("paths는 경로 목록이어야 한다")
     for rel in paths:
         if (not isinstance(rel, str) or not rel or "\\" in rel or ":" in rel
                 or rel.startswith("/") or any(p in ("", ".", "..") for p in rel.split("/"))):
